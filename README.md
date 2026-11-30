@@ -6,7 +6,7 @@
 
 **부부 두 사람의 월급 배분 → 이체 체크 → 지출 기록 → 일정까지, 한 달을 한 앱으로**
 
-![version](https://img.shields.io/badge/version-v0.8.4-f5df4d?style=flat-square&labelColor=222326)
+![version](https://img.shields.io/badge/version-v0.8.5-f5df4d?style=flat-square&labelColor=222326)
 ![Next.js](https://img.shields.io/badge/Next.js_16-PWA-222326?style=flat-square)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres_·_RLS_·_Realtime-939597?style=flat-square&labelColor=222326)
 ![Kotlin](https://img.shields.io/badge/Kotlin_Multiplatform-Android-939597?style=flat-square&labelColor=222326)
@@ -204,6 +204,7 @@ timeline
   11.23 : v0.8.2 일정 추가 직후 옆으로 밀면 모아 보기로 내려가던 달력 버그
   11.23 : v0.8.3 앱 안 시간 바퀴·얼마나 칩, 요약 줄로 다시 짠 일정 시트
   11.24 : v0.8.4 달력에서 접힌 메뉴 동그라미로 바로 다른 화면
+  11.30 : v0.8.5 고정비 받는 곳 · 입력 추천 · 저장본으로 바로 열리는 앱
 ```
 
 ## 기술
