@@ -10,14 +10,14 @@ import { goalProgress, groupTotals, incomeOf, itemRows, itemsOf, lanes, monthRow
 import { monthLabel, num } from "@/lib/format";
 import { payeeOf } from "@/lib/payee";
 import { FirstRun, MonthHeader } from "@/components/MonthHeader";
-import { EmptyState, Money, PersonGlyph, Who } from "@/components/ui";
+import { afterSheet, EmptyState, Money, PersonGlyph, Sheet, Who } from "@/components/ui";
 import { SplitBar } from "@/components/SplitBar";
 import { ShareCalc } from "@/components/ShareCalc";
 import { GoalBar } from "@/components/GoalBar";
 import { Arrange, Slot } from "@/components/Arrange";
 
 /** 플랜에서 옮길 수 있는 카드와 처음 순서 (폰) */
-const PLAN_CARDS = ["flow", "share", "income", "fixed", "living", "allowance", "saving", "goals", "import"];
+const PLAN_CARDS = ["flow", "income", "fixed", "living", "allowance", "saving", "goals", "import"];
 import { Morph } from "@/components/Morph";
 import { useMatch } from "@/lib/media";
 import { IncomeSheet, ItemSheet } from "@/components/ItemSheet";
@@ -31,6 +31,7 @@ export default function PlanPage() {
   const [sheet, setSheet] = useState<{ open: boolean; item?: MonthItem; group?: Group }>({ open: false });
   const [incomeOpen, setIncomeOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   // 폰에서 펼친 묶음 (처음엔 모두 접어 이름 몇 개만 보인다. 데스크톱은 CSS 가 늘 펼친다)
   const [unfolded, setUnfolded] = useState<Group[]>([]);
   // 폰(한 줄 화면)에서만 세 줄 넘는 묶음을 접는다
@@ -177,25 +178,13 @@ export default function PlanPage() {
           <section className="group" aria-labelledby="flow-h">
             <div className="group-head">
               <h2 id="flow-h">월급이 나뉘는 곳</h2>
-              <span className="aside">
-                공동비용 {Math.round(rA * 100)} : {100 - Math.round(rA * 100)}
-              </span>
+              {/* 공동비를 어떻게 나눌지는 따로 카드를 두지 않고 여기서 시트로 연다 (토스 ListHeader RightArrow: 글자 ›) */}
+              <button type="button" className="aside" onClick={() => setShareOpen(true)}>
+                공동비 {Math.round(rA * 100)} : {100 - Math.round(rA * 100)}
+              </button>
             </div>
             <div className="card">
               <SplitBar s={s} lanes={ls} items={items} rA={rA} me={me} month={month} onOpenItem={(item) => setSheet({ open: true, item })} />
-            </div>
-          </section>
-        </Slot>
-        <Slot k="share">
-          <section className="group" aria-labelledby="share-h">
-            <div className="group-head">
-              <h2 id="share-h">공동비 나누기</h2>
-              <span className="aside">
-                {nameOf(s, "a")} {Math.round(rA * 100)} : {100 - Math.round(rA * 100)} {nameOf(s, "b")}
-              </span>
-            </div>
-            <div className="card">
-              <ShareCalc s={s} m={m} items={items} onOpenItem={(item) => setSheet({ open: true, item })} />
             </div>
           </section>
         </Slot>
@@ -278,6 +267,18 @@ export default function PlanPage() {
         </div>
       </Arrange>
 
+      <Sheet open={shareOpen} onOpenChange={setShareOpen} title="공동비 나누기">
+        <ShareCalc
+          s={s}
+          m={m}
+          items={items}
+          onOpenItem={(item) => {
+            // 이 시트를 닫은 뒤(뒤로가기 기록이 빠진 뒤) 항목 시트를 연다
+            afterSheet(() => setSheet({ open: true, item }));
+            setShareOpen(false);
+          }}
+        />
+      </Sheet>
       <ItemSheet open={sheet.open} item={sheet.item} group={sheet.group} onOpenChange={(open) => setSheet((x) => ({ ...x, open }))} />
       <IncomeSheet open={incomeOpen} onOpenChange={setIncomeOpen} />
       <ImportSheet open={importOpen} onOpenChange={setImportOpen} />

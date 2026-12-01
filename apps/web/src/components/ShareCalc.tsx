@@ -12,7 +12,8 @@ import { PersonGlyph, radioKeys, radioTab } from "./ui";
 type Mode = Settings["split_mode"];
 
 /**
- * 공동비 나누기 (docs/design-system/components/ShareCalc) — 공동 항목을 다 적은 뒤 여기서 나누는 방법을 고른다.
+ * 공동비 나누기 시트 (docs/design-system/components/ShareCalc) — 플랜 '월급이 나뉘는 곳' 머리의 '공동비 53 : 47 ›'로 연다.
+ * 공동 항목을 다 적은 뒤 여기서 나누는 방법을 고른다.
  * 1) 세 방식(정한 비율 · 월급 비율 · 남는 돈)을 그달 금액으로 나란히 보여 주고 바로 고른다 (settings.split_mode)
  * 2) 고른 방식으로 두 사람을 나란히: 월급 − 개인 고정비·저축 = 남는 돈 − 공동 몫 − 용돈 = 쓸 수 있는 돈
  *    모든 줄은 lanes()·personalOf() 에서 만들어 더하면 맞는다 (쓸 수 있는 돈 = 월급이 나뉘는 곳의 남음)

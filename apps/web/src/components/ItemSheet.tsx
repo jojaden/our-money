@@ -466,7 +466,7 @@ export function ItemSheet({
       </div>
       {payer === "joint" && (
         <div className="field">
-          {/* 새 공동 항목은 누구 것만 고른다 — 나누는 방법은 다 적은 뒤 플랜의 '공동비 나누기'에서. 이 항목만 금액을 직접 나누는 건 적은 뒤 고칠 때 */}
+          {/* 새 공동 항목은 누구 것만 고른다 — 나누는 방법은 다 적은 뒤 플랜 '월급이 나뉘는 곳' 머리의 '공동비 ›'에서. 이 항목만 금액을 직접 나누는 건 적은 뒤 고칠 때 */}
           {item && (
             <div className="switchrow">
               <div>
@@ -479,7 +479,7 @@ export function ItemSheet({
           {!splitOn && amount > 0 && (
             <p className="help">
               {s.split_mode === "residual" ? `남는 돈 비율(${pctA} : ${100 - pctA})` : "분담 비율"}대로 {nameOf(s, "a")} {num(even.a)}원 · {nameOf(s, "b")} {num(even.b)}원씩 각자 월급통장에서 옮겨요.
-              {!item && " 나누는 방법은 플랜의 ‘공동비 나누기’에서 바꿔요."}
+              {!item && " 나누는 방법은 플랜 ‘월급이 나뉘는 곳’의 ‘공동비’를 눌러 바꿔요."}
             </p>
           )}
         </div>

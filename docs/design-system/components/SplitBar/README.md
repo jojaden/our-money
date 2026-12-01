@@ -35,4 +35,4 @@
 - `app/plan/page.tsx`의 "월급이 나뉘는 곳" 카드.
 
 ## 함께 쓰는 카드
-- 바로 아래 "공동비 나누기" 카드와 고정비의 누구별 칸은 [ShareCalc](../ShareCalc/README.md)에 있습니다.
+- 머리 오른쪽 "공동비 53 : 47 ›"는 공동비 나누는 방법을 고르는 시트를 엽니다. 그 시트와 고정비의 누구별 칸은 [ShareCalc](../ShareCalc/README.md)에 있습니다.
