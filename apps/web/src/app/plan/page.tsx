@@ -28,7 +28,7 @@ export default function PlanPage() {
   // 아직 시작하지 않은 달도 빈 플랜을 그대로 보여 준다 (항목·월급을 처음 저장하면 그 달이 생긴다)
   const saved = monthRow(data, month);
   const m = saved ?? blankMonth(data, month);
-  const [sheet, setSheet] = useState<{ open: boolean; item?: MonthItem; group?: Group; payer?: Owner }>({ open: false });
+  const [sheet, setSheet] = useState<{ open: boolean; item?: MonthItem; group?: Group }>({ open: false });
   const [incomeOpen, setIncomeOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   // 폰에서 펼친 묶음 (처음엔 모두 접어 이름 몇 개만 보인다. 데스크톱은 CSS 가 늘 펼친다)
@@ -103,18 +103,14 @@ export default function PlanPage() {
             <span className={`dot ${g}`} aria-hidden="true" />
             {GROUP_LABEL[g]}
           </h2>
-          <span className="aside head-tail">
-            <span>
-              <Money value={totals[g]} /> · {pctOf(totals[g])}
-            </span>
-            <button type="button" className="head-add" aria-label={`${GROUP_LABEL[g]} 추가`} onClick={() => setSheet({ open: true, group: g })}>
-              <Plus aria-hidden="true" />
-            </button>
+          {/* 머리 오른쪽은 글자만 (토스 ListHeader RightText) — 추가는 카드 맨 아래 한 줄 */}
+          <span className="aside">
+            <Money value={totals[g]} /> · {pctOf(totals[g])}
           </span>
         </div>
         {/* 펼치기·접기: 줄이 차례로 떠오르고 상자 높이가 따라간다 (Morph). 접는 것은 폰만 — 데스크톱은 늘 펼침 */}
         <Morph className="card" track=":scope > *, .rows > *" follow>
-          {/* 고정비는 비어 있어도 공동·사람마다 칸과 추가 버튼을 보여 준다 */}
+          {/* 고정비는 비어 있어도 공동·사람마다 칸을 보여 준다 */}
           {rows.length === 0 && g !== "fixed" ? (
             <EmptyState title="아직 항목이 없어요" action={`${GROUP_LABEL[g]} 추가`} onAction={() => setSheet({ open: true, group: g })} />
           ) : (
@@ -136,7 +132,7 @@ export default function PlanPage() {
             {open && (
             <div className={g === "fixed" ? "owner-parts" : "rows"}>
               {g === "fixed"
-                ? // 고정비는 누구 것인지로 나눠 본다: 공동(나눠 내기 포함) · 사람마다. 칸마다 합계와 그 사람 몫 추가 버튼
+                ? // 고정비는 누구 것인지로 나눠 본다: 공동(나눠 내기 포함) · 사람마다. 칸마다 합계
                   (["joint", "a", "b"] as Owner[]).map((o) => {
                     const part = rows.filter((r) => (r.partner ? "joint" : r.item.payer) === o);
                     const total = ownerTotal(o);
@@ -149,9 +145,6 @@ export default function PlanPage() {
                             {label}
                             <span className="num">{part.length ? `${num(total)}원` : "없음"}</span>
                           </span>
-                          <button type="button" className="owner-add" aria-label={`${label} 고정비 추가`} onClick={() => setSheet({ open: true, group: "fixed", payer: o })}>
-                            <Plus aria-hidden="true" />
-                          </button>
                         </div>
                         {part.length > 0 && <div className="rows">{part.map(renderRow)}</div>}
                       </div>
@@ -160,6 +153,11 @@ export default function PlanPage() {
                 : rows.map(renderRow)}
             </div>
             )}
+            {/* 추가는 카드마다 하나 — 목록 맨 아래 줄 (토스 ListFooter). 누구 것인지는 시트 맨 위에서 고른다. 접혀 있어도 보인다 */}
+            <button type="button" className="more-row add" onClick={() => setSheet({ open: true, group: g })}>
+              <Plus aria-hidden="true" />
+              {GROUP_LABEL[g]} 추가
+            </button>
             </>
           )}
         </Morph>
@@ -281,7 +279,7 @@ export default function PlanPage() {
         </div>
       </Arrange>
 
-      <ItemSheet open={sheet.open} item={sheet.item} group={sheet.group} payer={sheet.payer} onOpenChange={(open) => setSheet((x) => ({ ...x, open }))} />
+      <ItemSheet open={sheet.open} item={sheet.item} group={sheet.group} onOpenChange={(open) => setSheet((x) => ({ ...x, open }))} />
       <IncomeSheet open={incomeOpen} onOpenChange={setIncomeOpen} />
       <ImportSheet open={importOpen} onOpenChange={setImportOpen} />
     </>

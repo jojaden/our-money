@@ -379,10 +379,6 @@
 .owner-name { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font: 600 14px/20px var(--font-text); }
 .owner-name svg { width: 18px; height: 18px; }
 .owner-name .num { margin-left: 2px; color: var(--faint); font-weight: 500; }
-.owner-add { position: relative; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--accent-ink); transition: background-color var(--dur-press) var(--ease-out); }
-.owner-add::after { content: ""; position: absolute; inset: -8px; }
-.owner-add:active { background: var(--well); }
-.owner-add svg { width: 18px; height: 18px; stroke-width: 2.2; }
 @media (prefers-reduced-motion: reduce) {
   .split-track i, .split-row, .split-row .chev { transition: none; }
 }

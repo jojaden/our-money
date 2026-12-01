@@ -130,14 +130,11 @@ export function ItemSheet({
   onOpenChange,
   item,
   group: initialGroup,
-  payer: initialPayer,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   item?: MonthItem;
   group?: Group;
-  /** 새 항목의 처음 '누구 것' (플랜 고정비의 공동·사람 칸에서 연 경우) */
-  payer?: Owner;
 }) {
   const { data, month, batch, toast } = useData();
   const s = data.settings;
@@ -191,7 +188,7 @@ export function ItemSheet({
       setGroup(g);
       setAmount(paired ? ia!.amount + ib!.amount : item?.amount ?? 0);
       setTotalLed(Boolean(item));
-      setPayer(paired ? "joint" : item?.payer ?? initialPayer ?? "joint");
+      setPayer(paired ? "joint" : item?.payer ?? "joint");
       setSource(sourceOf(paired ? ia : item, dm));
       setSplit(paired);
       setParts({
