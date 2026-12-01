@@ -195,7 +195,7 @@ export default function PlanPage() {
               </span>
             </div>
             <div className="card">
-              <ShareCalc s={s} m={m} items={items} />
+              <ShareCalc s={s} m={m} items={items} onOpenItem={(item) => setSheet({ open: true, item })} />
             </div>
           </section>
         </Slot>
