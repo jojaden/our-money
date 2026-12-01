@@ -6,7 +6,7 @@
 
 **부부 두 사람의 월급 배분 → 이체 체크 → 지출 기록 → 일정까지, 한 달을 한 앱으로**
 
-![version](https://img.shields.io/badge/version-v0.8.6-f5df4d?style=flat-square&labelColor=222326)
+![version](https://img.shields.io/badge/version-v0.8.7-f5df4d?style=flat-square&labelColor=222326)
 ![Next.js](https://img.shields.io/badge/Next.js_16-PWA-222326?style=flat-square)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres_·_RLS_·_Realtime-939597?style=flat-square&labelColor=222326)
 ![Kotlin](https://img.shields.io/badge/Kotlin_Multiplatform-Android-939597?style=flat-square&labelColor=222326)
@@ -206,6 +206,7 @@ timeline
   11.24 : v0.8.4 달력에서 접힌 메뉴 동그라미로 바로 다른 화면
   11.30 : v0.8.5 고정비 받는 곳 · 입력 추천 · 저장본으로 바로 열리는 앱
   12.01 : v0.8.6 남는 돈 비율로 공동비 나누기 · 고정비 누구별 칸
+        : v0.8.7 월급마다 낼 카드값·고정비·용돈 잇기 · 카드 이용기간
 ```
 
 ## 기술
