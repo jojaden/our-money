@@ -228,7 +228,7 @@ function build(
         key: id,
         kind: "card",
         title: `${b.card.name} 결제 준비`,
-        sub: b.billing ? `${b.billing.name}에 있어야 해요` : "결제 계좌 미지정",
+        sub: `${b.usage ? `${shortDate(b.usage.start)}~${shortDate(b.usage.last)} 사용분 · ` : ""}${b.billing ? `${b.billing.name}에 있어야 해요` : "결제 계좌 미지정"}`,
         amount: b.dueAmount,
         due: b.dueDate,
         done: Boolean(c),

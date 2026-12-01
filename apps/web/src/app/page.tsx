@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowRightLeft, Banknote, CalendarClock, CircleAlert, CircleCheck, CircleHelp, TrendingUp } from "lucide-react";
 import { useData } from "@/lib/store";
 import type { Spending } from "@/lib/types";
-import { allowanceStatus, cardBills, currentMonth, livingStatus, nameOf, spendingsIn } from "@/lib/calc";
+import { addMonths, allowanceStatus, cardBills, currentMonth, livingStatus, nameOf, spendingsIn } from "@/lib/calc";
 import { PAY_KIND_LABEL } from "@/lib/types";
 import { iga, monthName, num, ro } from "@/lib/format";
 import { FirstRun, MonthHeader } from "@/components/MonthHeader";
@@ -30,8 +30,10 @@ const HOME_CARDS = ["living", "allowance", "todo", "cards", "recent"];
 const HOME_TODOS = 3;
 
 export default function Home() {
-  const { data, month, today, me } = useData();
+  const { data, month, today, me, setMonth } = useData();
   const { tasks, paydays, started } = useTasks(month);
+  // 다음 달 플랜에 드는 월급(023)은 이번 달 안에 들어온다 — 그날이면 다음 달 옮길 돈을 알린다
+  const ahead = useTasks(addMonths(month, 1));
   const { openSpending } = useSheets();
   usePrimaryAction("지출 기록", "spending", () => openSpending());
   useFirstHint("arrange", "카드를 꾹 누르면 순서를 옮길 수 있어요", started);
@@ -54,7 +56,9 @@ export default function Home() {
   const asks = open.filter((t) => asking(t, today));
   // 월급날이 아직 안 온 사람의 이체는 지금 할 일로 재촉하지 않는다
   const pendingTransfers = open.filter((t) => t.kind === "transfer" && !waiting(t, today));
-  const paydayToday = paydays.find((g) => g.date === today && g.transfers.some((t) => !t.done));
+  const paydayHere = paydays.find((g) => g.date === today && g.transfers.some((t) => !t.done));
+  const paydayAhead = paydayHere ? undefined : ahead.paydays.find((g) => g.date === today && g.transfers.some((t) => !t.done));
+  const paydayToday = paydayHere ?? paydayAhead;
   const nextPayday = paydays.find((g) => g.date > today);
   const bills = cardBills(data, month).filter((b) => b.dueAmount > 0 || b.usingAmount > 0);
   const recent = spendingsIn(data, month).slice(0, 4);
@@ -103,9 +107,12 @@ export default function Home() {
       tone: "positive",
       icon: Banknote,
       href: "/check",
+      // 다음 달 몫이면 체크를 그 달로 연다
+      onClick: paydayAhead ? () => setMonth(addMonths(month, 1)) : undefined,
       text: (
         <>
-          오늘은 <strong>{nameOf(s, paydayToday.person)} 월급날</strong>이에요 · 옮길 돈 {left.length}건 <Money value={left.reduce((a, t) => a + t.amount, 0)} />
+          오늘은 <strong>{nameOf(s, paydayToday.person)} 월급날</strong>이에요 · {paydayAhead ? `${Number(addMonths(month, 1).slice(5))}월 ` : ""}옮길 돈 {left.length}건{" "}
+          <Money value={left.reduce((a, t) => a + t.amount, 0)} />
         </>
       ),
     });
@@ -197,13 +204,14 @@ export default function Home() {
                           <div className="t">{b.card.name}</div>
                           <div className="s">
                             {b.dueDate ? `${Number(b.dueDate.slice(5, 7))}/${Number(b.dueDate.slice(8))} 결제` : "결제일 미지정"}
-                            {b.billing ? ` · ${b.billing.name}` : ""}
+                            {b.usage ? ` · ${shortDate(b.usage.start)}~${shortDate(b.usage.last)} 사용분` : b.billing ? ` · ${b.billing.name}` : ""}
                           </div>
                         </div>
                         <div className="r">
                           <Money value={b.dueAmount} />
                           <div className="s">
-                            쓰는 중 <Money value={b.usingAmount} />
+                            {/* 이용기간 카드는 기간이 이미 끝났을 수 있어 '쓰는 중'이 아니라 다음 결제분 */}
+                            {b.usage ? "다음 결제" : "쓰는 중"} <Money value={b.usingAmount} />
                           </div>
                         </div>
                       </div>

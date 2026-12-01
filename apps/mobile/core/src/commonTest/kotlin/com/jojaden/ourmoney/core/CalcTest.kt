@@ -413,6 +413,7 @@ class CalcTest {
         // 12/1 결제 = 10/18~11/17 사용분 + 11/10 에 찍힌 통신비 (11/25 월급으로 낸다)
         assertEquals("2026-12-01", dec.getValue("card-a").dueDate)
         assertEquals(5_000 + 10_000 + 55_000L, dec.getValue("card-a").dueAmount)
+        assertEquals(Period("2026-10-18", "2026-11-18", "2026-11-17"), dec.getValue("card-a").usage)
         // 쌓이는 중 = 11/18~12/17: 20,000 + 할부 1회차 30,000 + 12/10 통신비
         assertEquals(20_000 + 30_000 + 55_000L, dec.getValue("card-a").usingAmount)
         // 1/1 결제는 그 금액, 2/1 에는 할부 2회차만

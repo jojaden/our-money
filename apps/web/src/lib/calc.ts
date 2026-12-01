@@ -550,9 +550,11 @@ export interface CardBill {
   /** 이번 달에 결제되는 금액 (지난 기간 사용분) */
   dueAmount: number;
   dueDate: string | null;
-  /** 이번 기간에 쌓이는 중인 금액 (다음 달 청구) */
+  /** 이번 기간에 쌓이는 중인 금액 (다음 달 청구). 이용기간을 정한 카드는 다음 결제분 */
   usingAmount: number;
   billing: Account | null;
+  /** 이번 결제분의 이용기간 (이용기간 시작일을 정한 카드만) */
+  usage: { start: string; last: string } | null;
 }
 
 /** 그달에 실제로 나간 금액: 납부 확인 때 다른 금액을 적었으면 그 금액, 아니면 플랜 금액 */
@@ -600,12 +602,14 @@ export function cardBills(data: Data, month: string): CardBill[] {
       const cy = card.usage_start && dueDate ? dayCycle(card.usage_start) : null;
       // 결제일이 든 이용기간은 아직 안 끝났으니 그 앞 기간이 이번 결제분
       const key = cy && dueDate ? addMonths(cy.monthOf(dueDate), -1) : addMonths(month, -1);
+      const p = cy?.period(key);
       return {
         card,
         dueAmount: cardUsage(data, card.id, key, cy),
         dueDate,
         usingAmount: cardUsage(data, card.id, addMonths(key, 1), cy),
         billing: card.billing_account_id ? acc.get(card.billing_account_id) ?? null : null,
+        usage: p ? { start: p.start, last: p.last } : null,
       };
     });
 }

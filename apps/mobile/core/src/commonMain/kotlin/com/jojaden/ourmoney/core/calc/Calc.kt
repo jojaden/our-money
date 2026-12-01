@@ -367,9 +367,11 @@ data class CardBill(
     /** 이번 달에 결제되는 금액 (지난 기간 사용분) */
     val dueAmount: Long,
     val dueDate: String?,
-    /** 이번 기간에 쌓이는 중인 금액 (다음 달 청구) */
+    /** 이번 기간에 쌓이는 중인 금액 (다음 달 청구). 이용기간을 정한 카드는 다음 결제분 */
     val usingAmount: Long,
     val billing: Account?,
+    /** 이번 결제분의 이용기간 (이용기간 시작일을 정한 카드만) */
+    val usage: Period? = null,
 )
 
 /** 그달에 실제로 나간 금액: 납부 확인 때 다른 금액을 적었으면 그 금액, 아니면 플랜 금액 */
@@ -404,6 +406,7 @@ fun AppData.cardBills(month: String): List<CardBill> {
             dueDate = dueDate,
             usingAmount = cardUsage(card.id, addMonths(key, 1), cycle),
             billing = card.billingAccountId?.let { acc[it] },
+            usage = cycle?.period(key),
         )
     }
 }
