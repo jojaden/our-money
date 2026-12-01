@@ -187,6 +187,8 @@ create table public.accounts (
   institution text not null default '',
   billing_account_id text constraint accounts_billing_fk references public.accounts(id) on delete set null,
   pay_day int check (pay_day between 1 and 31),
+  -- 카드 이용기간 시작일: 18 이면 18일 ~ 다음 달 17일 사용분을 그 뒤 첫 결제일에 낸다 (비우면 지난 공동 달)
+  usage_start int check (usage_start between 1 and 28),
   last4 text check (last4 ~ '^[0-9]{4}$'),
   color text check (color in ('black', 'silver', 'gold', 'rose', 'red', 'green', 'blue', 'purple')),
   note text not null default '',
@@ -201,6 +203,7 @@ create table public.accounts (
   constraint accounts_rev_range check (rev between 1 and 1000000000)
 );
 comment on column public.accounts.color is '지갑 카드 그림 색(카드만). 비면 이번 달 쓴 버킷 색';
+comment on column public.accounts.usage_start is '카드 이용기간 시작일 — 18 이면 18일~다음 달 17일 사용분 (비우면 지난 공동 달) (migrations/023)';
 
 -- ---------- 설정 (한 줄) ----------
 create table public.settings (
@@ -224,6 +227,9 @@ create table public.settings (
   payday_b int not null default 25 check (payday_b between 1 and 31),
   payday_holiday_a boolean not null default true,
   payday_holiday_b boolean not null default true,
+  -- 월급이 다음 달 플랜에 드는가 (비우면 공동 기간 안의 월급날). 정하면 용돈도 월급날부터 다음 월급 전날까지
+  payday_next_a boolean,
+  payday_next_b boolean,
   rev integer not null default 1,
   created_at timestamptz not null default now(),
   created_by text check (created_by in ('a', 'b')),
@@ -238,6 +244,8 @@ comment on column public.settings.cycle_start_a is 'A 의 한 달 시작일 — 
 comment on column public.settings.cycle_start_b is 'B 의 한 달 시작일 — 용돈·내 지출 기준 (비우면 cycle_start) (migrations/017)';
 comment on column public.settings.payday_holiday_a is 'A 의 월급날이 공휴일이면 앞 영업일에 들어오는가 (migrations/018)';
 comment on column public.settings.payday_holiday_b is 'B 의 월급날이 공휴일이면 앞 영업일에 들어오는가 (migrations/018)';
+comment on column public.settings.payday_next_a is 'A 의 월급이 다음 달 플랜에 드는가 (비우면 공동 기간 안의 월급날) (migrations/023)';
+comment on column public.settings.payday_next_b is 'B 의 월급이 다음 달 플랜에 드는가 (비우면 공동 기간 안의 월급날) (migrations/023)';
 insert into public.settings (id) values (1);
 
 -- ---------- 반복 플랜 항목 (템플릿) ----------

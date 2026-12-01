@@ -24,7 +24,7 @@ A household money plan built around the couple's real money flow: each partner r
 
 ## Operating Context
 
-- Each partner is paid on the same day, with nearly fixed amounts.
+- Each partner is paid on their own payday, with nearly fixed amounts. Card bills differ too: each card has its own usage window (e.g. the 18th to the 17th) and payment day, so one salary pays the card bill for spending made before it arrived (a 25th salary pays the 1st's bill for the 18th–17th window) plus the coming month's fixed costs, and the allowance runs from that payday to the day before the next one.
 - Salaries land in each person's own account; a joint share moves to joint account(s). Fixed costs are paid by card auto-pay, account auto-debit, or manual transfer from various accounts.
 - Monthly ritual (the two paydays differ; each partner does this on their own payday): payday → open the month → move their share from their own salary account → tick it off → confirm fixed costs and savings went out → prepare card bills before each card's payment date.
 - Daily: log joint living spending with method (card / cash / transfer) and which card.

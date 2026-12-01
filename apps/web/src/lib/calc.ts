@@ -52,9 +52,29 @@ export function inPeriod(date: string, p: { start: string; end: string }): boole
   return date >= p.start && date < p.end;
 }
 
+/** key 달의 day 일 (그 달에 없는 날이면 말일) */
+function onDay(key: string, day: number): string {
+  const [y, m] = key.split("-").map(Number);
+  return ymd(new Date(y, m - 1, Math.min(day, new Date(y, m, 0).getDate())));
+}
+
+/** 한 달을 나누는 방법: 시작일 하나로 나누거나(dayCycle) 그 사람의 월급날로 나눈다(salaryCycle) */
+export interface Cycle {
+  period(key: string): { start: string; end: string; last: string };
+  monthOf(date: string): string;
+}
+
+export function dayCycle(start: number): Cycle {
+  return { period: (key) => periodOf(key, start), monthOf: (date) => monthOf(date, start) };
+}
+
+function cycleFrom(c: number | Cycle): Cycle {
+  return typeof c === "number" ? dayCycle(c) : c;
+}
+
 /** 기간 중 오늘까지 지난 비율 (0~1) 과 남은 일수 */
-export function periodProgress(key: string, cycleStart: number, today = ymd(new Date())) {
-  const p = periodOf(key, cycleStart);
+export function periodProgress(key: string, c: number | Cycle, today = ymd(new Date())) {
+  const p = cycleFrom(c).period(key);
   const s = parseYmd(p.start).getTime();
   const e = parseYmd(p.end).getTime();
   const t = parseYmd(today).getTime();
@@ -152,21 +172,29 @@ export function cycleOf(s: Settings, p: Person): number {
   return (p === "a" ? s.cycle_start_a : s.cycle_start_b) ?? s.cycle_start;
 }
 
+/** 이 사람의 용돈·내 지출을 세는 한 달: 월급 달을 정했으면 월급 기간(salaryCycle), 아니면 사람별(없으면 공동) 시작일 */
+export function personCycle(s: Settings, p: Person): Cycle {
+  return paydayNextOf(s, p) === null ? dayCycle(cycleOf(s, p)) : salaryCycle(s, p);
+}
+
+/** 이 사람이 공동 기준과 다른 한 달을 쓰는가 */
+function ownCycle(s: Settings, p: Person): boolean {
+  return paydayNextOf(s, p) !== null || cycleOf(s, p) !== s.cycle_start;
+}
+
 /**
- * 공동 달 month 에 맞는 이 사람의 달(키). 공동 기준과 시작일이 다르면 기간이 엇갈려 1:1 로 맞지 않으므로,
+ * 공동 달 month 에 맞는 이 사람의 달(키). 공동 기준과 한 달이 다르면 기간이 엇갈려 1:1 로 맞지 않으므로,
  * 오늘이 든 공동 달과 오늘이 든 개인 달의 차이만큼 옮긴다 — 지금 달을 보면 늘 오늘이 든 개인 기간이고, 달을 넘기면 함께 넘어간다.
  */
 export function personalMonth(s: Settings, month: string, p: Person, today = ymd(new Date())): string {
-  const c = cycleOf(s, p);
-  if (c === s.cycle_start) return month;
-  return addMonths(month, monthsBetween(currentMonth(s.cycle_start, today), currentMonth(c, today)));
+  if (!ownCycle(s, p)) return month;
+  return addMonths(month, monthsBetween(currentMonth(s.cycle_start, today), personCycle(s, p).monthOf(today)));
 }
 
 /** 이 사람의 그날(date)이 드는 개인 기간에 맞는 공동 달 — personalMonth 의 반대 (지출 한 건이 어느 달 용돈에서 빠지는지) */
 export function sharedMonthOf(s: Settings, date: string, p: Person, today = ymd(new Date())): string {
-  const c = cycleOf(s, p);
-  if (c === s.cycle_start) return monthOf(date, c);
-  return addMonths(monthOf(date, c), -monthsBetween(currentMonth(s.cycle_start, today), currentMonth(c, today)));
+  if (!ownCycle(s, p)) return monthOf(date, s.cycle_start);
+  return addMonths(personCycle(s, p).monthOf(date), -monthsBetween(currentMonth(s.cycle_start, today), personCycle(s, p).monthOf(today)));
 }
 
 /** 이 사람의 월급날 (1~31). 사람별 월급날이 없으면(migrations/006 전) 예전 공통 월급날 */
@@ -190,9 +218,43 @@ export function holidayShiftOf(s: Settings, p: Person): boolean {
   return (p === "a" ? s.payday_holiday_a : s.payday_holiday_b) ?? true;
 }
 
-/** 이 가계부 달 안에서 이 사람의 월급날 (YYYY-MM-DD). 주말(그리고 holidayShiftOf 면 공휴일)이면 월급이 실제로 들어오는 앞 영업일 */
+/** 이 사람의 월급이 다음 달 플랜에 드는가 (migrations/023). null 이면 정하지 않음 — 예전대로 공동 기간 안의 월급날 */
+export function paydayNextOf(s: Settings, p: Person): boolean | null {
+  return (p === "a" ? s.payday_next_a : s.payday_next_b) ?? null;
+}
+
+/**
+ * 플랜 달 month 에 드는 이 사람의 월급날 (주말·공휴일로 당기기 전).
+ * 다음 달 플랜이면 전 달력 달의 월급날(12월 플랜 ← 11/25), 받은 달이면 그 달력 달(12월 플랜 ← 12/5)
+ */
+export function paydayNominal(month: string, s: Settings, p: Person): string {
+  const next = paydayNextOf(s, p);
+  if (next === null) return dateInMonth(month, paydayOf(s, p), s.cycle_start);
+  return onDay(next ? addMonths(month, -1) : month, paydayOf(s, p));
+}
+
+/** 플랜 달 month 에 드는 이 사람의 월급날 (YYYY-MM-DD). 주말(그리고 holidayShiftOf 면 공휴일)이면 월급이 실제로 들어오는 앞 영업일 */
 export function paydayDate(month: string, s: Settings, p: Person): string {
-  return businessDayOnOrBefore(dateInMonth(month, paydayOf(s, p), s.cycle_start), holidayShiftOf(s, p));
+  return businessDayOnOrBefore(paydayNominal(month, s, p), holidayShiftOf(s, p));
+}
+
+/** 이 사람의 월급 기간: 그 플랜 달 월급날부터 다음 달 월급날 전날까지. 그 월급으로 한 달을 보낸다 */
+export function salaryCycle(s: Settings, p: Person): Cycle {
+  const period = (key: string) => {
+    const start = paydayDate(key, s, p);
+    const end = paydayDate(addMonths(key, 1), s, p);
+    const e = parseYmd(end);
+    return { start, end, last: ymd(new Date(e.getFullYear(), e.getMonth(), e.getDate() - 1)) };
+  };
+  return {
+    period,
+    monthOf: (date) => {
+      let key = addMonths(date.slice(0, 7), paydayNextOf(s, p) ? 1 : 0);
+      while (date < period(key).start) key = addMonths(key, -1);
+      while (date >= period(key).end) key = addMonths(key, 1);
+      return key;
+    },
+  };
 }
 
 export function accountMap(accounts: Account[]): Map<string, Account> {
@@ -372,8 +434,9 @@ function shiftMonths(date: string, n: number): string {
  * 그 달 기간의 지출. 할부는 산 달부터 개월 수만큼 매달 나눈 금액이 그 달 지출이 된다
  * (예산·카드값·정산 모두 이 금액). 2회차부터는 산 날과 같은 날짜에 둔다.
  */
-export function spendingsIn(data: Data, month: string, c = data.settings.cycle_start): MonthSpending[] {
-  const p = periodOf(month, c);
+export function spendingsIn(data: Data, month: string, c: number | Cycle = data.settings.cycle_start): MonthSpending[] {
+  const cy = cycleFrom(c);
+  const p = cy.period(month);
   const out: MonthSpending[] = [];
   for (const x of data.spendings) {
     const n = installmentsOf(x);
@@ -381,7 +444,7 @@ export function spendingsIn(data: Data, month: string, c = data.settings.cycle_s
       if (inPeriod(x.date, p)) out.push(x);
       continue;
     }
-    const no = monthsBetween(monthOf(x.date, c), month) + 1;
+    const no = monthsBetween(cy.monthOf(x.date), month) + 1;
     if (no < 1 || no > n) continue;
     const at = no === 1 ? x.date : shiftMonths(x.date, no - 1);
     out.push({ ...x, date: inPeriod(at, p) ? at : p.start, amount: installmentShare(x.amount, n, no), inst: { no, of: n, orig: x } });
@@ -411,22 +474,26 @@ export interface LivingStatus {
 /**
  * 예산 대비 사용. owner 가 joint 면 공동 생활비, 사람이면 그 사람의 용돈.
  * 지출의 비용귀속(owner)이 같은 기록을 더한다. 예산은 그 공동 달의 플랜에서, 용돈의 쓴 돈은 그 사람의 한 달 기준 기간에서 센다.
+ * 월급 달을 정한 사람(migrations/023)의 용돈은 그 월급 기간의 플랜 달 예산이다 — 그 월급으로 보내는 한 달.
  */
 export function budgetStatus(data: Data, month: string, owner: Owner, today = ymd(new Date())): LivingStatus {
   const s = data.settings;
-  const items = itemsOf(data, month).filter((i) => (owner === "joint" ? i.group === "living" : i.group === "allowance" && i.payer === owner));
+  const person = owner === "joint" ? null : owner;
+  const cy = person ? personCycle(s, person) : dayCycle(s.cycle_start);
+  const key = person ? personalMonth(s, month, person, today) : month;
+  const items = itemsOf(data, person && paydayNextOf(s, person) !== null ? key : month).filter((i) =>
+    owner === "joint" ? i.group === "living" : i.group === "allowance" && i.payer === owner,
+  );
   const budget = sum(items, (i) => i.amount);
-  const c = owner === "joint" ? s.cycle_start : cycleOf(s, owner);
-  const key = owner === "joint" ? month : personalMonth(s, month, owner, today);
-  const rows = spendingsIn(data, key, c).filter((x) => x.owner === owner);
+  const rows = spendingsIn(data, key, cy).filter((x) => x.owner === owner);
   const spent = sum(rows, (r) => r.amount);
   const byKind = {
     card: sum(rows.filter((r) => r.pay_kind === "card"), (r) => r.amount),
     cash: sum(rows.filter((r) => r.pay_kind === "cash"), (r) => r.amount),
     transfer: sum(rows.filter((r) => r.pay_kind === "transfer"), (r) => r.amount),
   };
-  const prog = periodProgress(key, c, today);
-  const p = periodOf(key, c);
+  const prog = periodProgress(key, cy, today);
+  const p = cy.period(key);
   const left = budget - spent;
   return {
     budget,
@@ -434,7 +501,7 @@ export function budgetStatus(data: Data, month: string, owner: Owner, today = ym
     left,
     byKind,
     period: { start: p.start, last: p.last },
-    own: c !== s.cycle_start,
+    own: person ? ownCycle(s, person) : false,
     pace: prog.state === "current" ? Math.round(budget * prog.ratio) : null,
     daysLeft: prog.daysLeft,
     perDay: prog.state === "current" && prog.daysLeft > 0 && left > 0 ? Math.floor(left / prog.daysLeft) : null,
@@ -484,30 +551,54 @@ export function actualAmount(i: Pick<MonthItem, "amount" | "paid" | "paid_amount
   return i.paid && i.paid_amount != null ? i.paid_amount : i.amount;
 }
 
-function cardUsage(data: Data, cardId: string, month: string): number {
+/**
+ * 그 카드로 key 기간에 쓴 금액 + 그 카드로 나간 자동결제 고정비.
+ * 이용기간(cy)이 있으면 고정비는 카드에 찍힌 날(chargeDate)로 기간을 가르고, 없으면 그 공동 달의 항목이다.
+ */
+function cardUsage(data: Data, cardId: string, key: string, cy: Cycle | null): number {
+  const cs = data.settings.cycle_start;
+  const p = cy ? cy.period(key) : null;
   const spent = sum(
-    spendingsIn(data, month).filter((x) => x.pay_kind === "card" && x.account_id === cardId),
+    spendingsIn(data, key, cy ?? cs).filter((x) => x.pay_kind === "card" && x.account_id === cardId),
     (x) => x.amount,
   );
   const fixed = sum(
-    data.month_items.filter((i) => i.month === month && i.method === "card_auto" && i.card_id === cardId),
+    data.month_items.filter(
+      (i) => i.method === "card_auto" && i.card_id === cardId && (p ? inPeriod(chargeDate(i, cs), p) : i.month === key),
+    ),
     actualAmount,
   );
   return spent + fixed;
 }
 
+/** 카드 자동결제 항목이 카드에 찍히는 날: 그달의 결제일, 없으면 그달 기간 첫날 */
+function chargeDate(i: Pick<MonthItem, "month" | "due_day">, cs: number): string {
+  return i.due_day ? dateInMonth(i.month, i.due_day, cs) : periodOf(i.month, cs).start;
+}
+
+/**
+ * 그 달에 결제되는 카드값. 이용기간 시작일을 정한 카드(migrations/023)는 결제일 전에 끝난 이용기간 사용분
+ * (18일 시작·1일 결제면 12/1 에 10/18~11/17), 정하지 않았으면 지난 공동 달 사용분.
+ */
 export function cardBills(data: Data, month: string): CardBill[] {
   const acc = accountMap(data.accounts);
+  const cs = data.settings.cycle_start;
   return data.accounts
     .filter((a) => a.kind === "card" && !a.archived)
     .sort((a, b) => a.sort - b.sort)
-    .map((card) => ({
-      card,
-      dueAmount: cardUsage(data, card.id, addMonths(month, -1)),
-      dueDate: card.pay_day ? dateInMonth(month, card.pay_day, data.settings.cycle_start) : null,
-      usingAmount: cardUsage(data, card.id, month),
-      billing: card.billing_account_id ? acc.get(card.billing_account_id) ?? null : null,
-    }));
+    .map((card) => {
+      const dueDate = card.pay_day ? dateInMonth(month, card.pay_day, cs) : null;
+      const cy = card.usage_start && dueDate ? dayCycle(card.usage_start) : null;
+      // 결제일이 든 이용기간은 아직 안 끝났으니 그 앞 기간이 이번 결제분
+      const key = cy && dueDate ? addMonths(cy.monthOf(dueDate), -1) : addMonths(month, -1);
+      return {
+        card,
+        dueAmount: cardUsage(data, card.id, key, cy),
+        dueDate,
+        usingAmount: cardUsage(data, card.id, addMonths(key, 1), cy),
+        billing: card.billing_account_id ? acc.get(card.billing_account_id) ?? null : null,
+      };
+    });
 }
 
 /* ---------- 정산 ---------- */

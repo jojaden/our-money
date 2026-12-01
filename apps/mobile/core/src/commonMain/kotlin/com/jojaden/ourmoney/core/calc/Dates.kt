@@ -63,13 +63,34 @@ fun periodOf(key: String, cycleStart: Int): Period {
     return Period(start.toString(), end.toString(), last.toString())
 }
 
+/** key 달의 day 일 (그 달에 없는 날이면 말일) */
+fun onDay(key: String, day: Int): String {
+    val (y, m) = ym(key)
+    val last = LocalDate(y, m, 1).plus(DatePeriod(months = 1)).plus(DatePeriod(days = -1)).day
+    return dayOf(y, m, minOf(day, last)).toString()
+}
+
+/** 한 달을 나누는 방법: 시작일 하나(dayCycle) 또는 그 사람의 월급날(salaryCycle). 웹 Cycle 과 같다 */
+interface Cycle {
+    fun period(key: String): Period
+    fun monthOf(date: String): String
+}
+
+fun dayCycle(start: Int): Cycle = object : Cycle {
+    override fun period(key: String) = periodOf(key, start)
+    override fun monthOf(date: String) = com.jojaden.ourmoney.core.calc.monthOf(date, start)
+}
+
 enum class PeriodState { FUTURE, CURRENT, PAST }
 
 data class PeriodProgress(val ratio: Double, val daysLeft: Int, val total: Int, val state: PeriodState)
 
 /** 기간 중 오늘까지 지난 비율 (0~1) 과 남은 일수 */
-fun periodProgress(key: String, cycleStart: Int, today: String = todayString()): PeriodProgress {
-    val p = periodOf(key, cycleStart)
+fun periodProgress(key: String, cycleStart: Int, today: String = todayString()): PeriodProgress =
+    periodProgress(key, dayCycle(cycleStart), today)
+
+fun periodProgress(key: String, cycle: Cycle, today: String = todayString()): PeriodProgress {
+    val p = cycle.period(key)
     val s = parseDate(p.start)
     val e = parseDate(p.end)
     val t = parseDate(today)

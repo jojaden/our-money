@@ -88,28 +88,60 @@ fun Settings.paydayOf(p: Person): Int = (if (p == Person.A) paydayA else paydayB
 /** 이 사람의 한 달 시작일 (1~28). 따로 정하지 않았으면 공동 기준 */
 fun Settings.cycleOf(p: Person): Int = (if (p == Person.A) cycleStartA else cycleStartB) ?: cycleStart
 
+/** 이 사람의 용돈·내 지출을 세는 한 달: 월급 달을 정했으면 월급 기간, 아니면 사람별(없으면 공동) 시작일. 웹 personCycle 과 같다 */
+fun Settings.personCycle(p: Person): Cycle = if (paydayNextOf(p) == null) dayCycle(cycleOf(p)) else salaryCycle(p)
+
+/** 이 사람이 공동 기준과 다른 한 달을 쓰는가 */
+private fun Settings.ownCycle(p: Person): Boolean = paydayNextOf(p) != null || cycleOf(p) != cycleStart
+
 /**
  * 공동 달 month 에 맞는 이 사람의 달(키): 오늘이 든 공동 달과 오늘이 든 개인 달의 차이만큼 옮긴다.
  * 지금 달을 보면 늘 오늘이 든 개인 기간이다. 웹 personalMonth 와 같다.
  */
 fun Settings.personalMonth(month: String, p: Person, today: String = todayString()): String {
-    val c = cycleOf(p)
-    if (c == cycleStart) return month
-    return addMonths(month, monthsBetween(currentMonth(cycleStart, today), currentMonth(c, today)))
+    if (!ownCycle(p)) return month
+    return addMonths(month, monthsBetween(currentMonth(cycleStart, today), personCycle(p).monthOf(today)))
 }
 
 /** 이 사람의 그날이 드는 개인 기간에 맞는 공동 달 — personalMonth 의 반대. 웹 sharedMonthOf 와 같다 */
 fun Settings.sharedMonthOf(date: String, p: Person, today: String = todayString()): String {
-    val c = cycleOf(p)
-    if (c == cycleStart) return monthOf(date, c)
-    return addMonths(monthOf(date, c), -monthsBetween(currentMonth(cycleStart, today), currentMonth(c, today)))
+    if (!ownCycle(p)) return monthOf(date, cycleStart)
+    return addMonths(personCycle(p).monthOf(date), -monthsBetween(currentMonth(cycleStart, today), personCycle(p).monthOf(today)))
 }
 
 /** 이 사람의 월급이 공휴일이면 앞 영업일에 들어오는가 (018 전·비워 두면 그렇다고 본다). 주말은 늘 앞 금요일 */
 fun Settings.holidayShiftOf(p: Person): Boolean = (if (p == Person.A) paydayHolidayA else paydayHolidayB) ?: true
 
-/** 이 가계부 달 안에서 이 사람의 월급날. 주말(그리고 holidayShiftOf 면 공휴일)이면 실제로 들어오는 앞 영업일 */
-fun Settings.paydayDate(month: String, p: Person): String = businessDayOnOrBefore(dateInMonth(month, paydayOf(p), cycleStart), holidayShiftOf(p))
+/** 이 사람의 월급이 다음 달 플랜에 드는가 (migrations/023). null 이면 정하지 않음 — 예전대로 공동 기간 안의 월급날 */
+fun Settings.paydayNextOf(p: Person): Boolean? = if (p == Person.A) paydayNextA else paydayNextB
+
+/** 플랜 달 month 에 드는 이 사람의 월급날 (당기기 전). 다음 달 플랜이면 전 달력 달의 월급날. 웹 paydayNominal 과 같다 */
+fun Settings.paydayNominal(month: String, p: Person): String = when (val next = paydayNextOf(p)) {
+    null -> dateInMonth(month, paydayOf(p), cycleStart)
+    else -> onDay(if (next) addMonths(month, -1) else month, paydayOf(p))
+}
+
+/** 플랜 달 month 에 드는 이 사람의 월급날. 주말(그리고 holidayShiftOf 면 공휴일)이면 실제로 들어오는 앞 영업일 */
+fun Settings.paydayDate(month: String, p: Person): String = businessDayOnOrBefore(paydayNominal(month, p), holidayShiftOf(p))
+
+/** 이 사람의 월급 기간: 그 플랜 달 월급날부터 다음 달 월급날 전날까지. 웹 salaryCycle 과 같다 */
+fun Settings.salaryCycle(p: Person): Cycle {
+    val s = this
+    return object : Cycle {
+        override fun period(key: String): Period {
+            val start = s.paydayDate(key, p)
+            val end = s.paydayDate(addMonths(key, 1), p)
+            return Period(start, end, shiftDays(end, -1))
+        }
+
+        override fun monthOf(date: String): String {
+            var key = addMonths(date.substring(0, 7), if (s.paydayNextOf(p) == true) 1 else 0)
+            while (date < period(key).start) key = addMonths(key, -1)
+            while (date >= period(key).end) key = addMonths(key, 1)
+            return key
+        }
+    }
+}
 
 /** 이 항목의 돈이 결제일에 있어야 하는 계좌 */
 fun destinationOf(item: MonthItem, accounts: Map<String, Account>): String? {
@@ -240,8 +272,10 @@ fun installmentShare(amount: Long, months: Int, no: Int): Long {
  * 그 달 기간의 지출. 할부는 산 달부터 개월 수만큼 매달 나눈 금액이 그 달 지출이 된다
  * (예산·카드값·정산 모두 이 금액). 2회차부터는 산 날과 같은 날짜에 둔다. 웹 spendingsIn 과 같다.
  */
-fun AppData.spendingsIn(month: String, c: Int = settings.cycleStart): List<Spending> {
-    val p = periodOf(month, c)
+fun AppData.spendingsIn(month: String, c: Int = settings.cycleStart): List<Spending> = spendingsIn(month, dayCycle(c))
+
+fun AppData.spendingsIn(month: String, cycle: Cycle): List<Spending> {
+    val p = cycle.period(month)
     val out = mutableListOf<Spending>()
     for (x in spendings) {
         val n = x.installments
@@ -249,7 +283,7 @@ fun AppData.spendingsIn(month: String, c: Int = settings.cycleStart): List<Spend
             if (x.date in p) out += x
             continue
         }
-        val no = monthsBetween(monthOf(x.date, c), month) + 1
+        val no = monthsBetween(cycle.monthOf(x.date), month) + 1
         if (no < 1 || no > n) continue
         val at = if (no == 1) x.date else parseDate(x.date).plus(DatePeriod(months = no - 1)).toString()
         out += x.copy(date = if (at in p) at else p.start, amount = installmentShare(x.amount, n, no))
@@ -273,21 +307,24 @@ data class BudgetStatus(
     val own: Boolean,
 )
 
-/** 예산 대비 사용. owner 가 JOINT 면 공동 생활비, 사람이면 그 사람의 용돈. */
+/**
+ * 예산 대비 사용. owner 가 JOINT 면 공동 생활비, 사람이면 그 사람의 용돈.
+ * 월급 달을 정한 사람(migrations/023)의 용돈은 그 월급 기간의 플랜 달 예산이다. 웹 budgetStatus 와 같다.
+ */
 fun AppData.budgetStatus(month: String, owner: Owner, today: String = todayString()): BudgetStatus {
-    val items = itemsOf(month).filter {
+    // 예산은 그 공동 달의 플랜에서, 용돈의 쓴 돈은 그 사람의 한 달 기준 기간에서
+    val person = Person.entries.firstOrNull { it.owner == owner }
+    val cycle = if (person == null) dayCycle(settings.cycleStart) else settings.personCycle(person)
+    val key = if (person == null) month else settings.personalMonth(month, person, today)
+    val items = itemsOf(if (person != null && settings.paydayNextOf(person) != null) key else month).filter {
         if (owner == Owner.JOINT) it.group == Group.LIVING else it.group == Group.ALLOWANCE && it.payer == owner
     }
     val budget = items.sumOf { it.amount }
-    // 예산은 그 공동 달의 플랜에서, 용돈의 쓴 돈은 그 사람의 한 달 기준 기간에서
-    val person = Person.entries.firstOrNull { it.owner == owner }
-    val c = if (person == null) settings.cycleStart else settings.cycleOf(person)
-    val key = if (person == null) month else settings.personalMonth(month, person, today)
-    val rows = spendingsIn(key, c).filter { it.owner == owner }
+    val rows = spendingsIn(key, cycle).filter { it.owner == owner }
     val spent = rows.sumOf { it.amount }
     val byKind = PayKind.entries.associateWith { k -> rows.filter { it.payKind == k }.sumOf { it.amount } }
-    val prog = periodProgress(key, c, today)
-    val period = periodOf(key, c)
+    val prog = periodProgress(key, cycle, today)
+    val period = cycle.period(key)
     val left = budget - spent
     val current = prog.state == PeriodState.CURRENT
     return BudgetStatus(
@@ -300,7 +337,7 @@ fun AppData.budgetStatus(month: String, owner: Owner, today: String = todayStrin
         perDay = if (current && prog.daysLeft > 0 && left > 0) left / prog.daysLeft else null,
         periodStart = period.start,
         periodLast = period.last,
-        own = c != settings.cycleStart,
+        own = person != null && settings.ownCycle(person),
     )
 }
 
@@ -336,20 +373,34 @@ data class CardBill(
 /** 그달에 실제로 나간 금액: 납부 확인 때 다른 금액을 적었으면 그 금액, 아니면 플랜 금액 */
 val MonthItem.actualAmount: Long get() = if (paid && paidAmount != null) paidAmount else amount
 
-private fun AppData.cardUsage(cardId: String, month: String): Long {
-    val spent = spendingsIn(month).filter { it.payKind == PayKind.CARD && it.accountId == cardId }.sumOf { it.amount }
-    val fixed = monthItems.filter { it.month == month && it.method == Method.CARD_AUTO && it.cardId == cardId }.sumOf { it.actualAmount }
+/** 그 카드로 key 기간에 쓴 금액 + 자동결제 고정비. 이용기간(cycle)이 있으면 고정비는 카드에 찍힌 날로 가른다. 웹 cardUsage 와 같다 */
+private fun AppData.cardUsage(cardId: String, key: String, cycle: Cycle?): Long {
+    val cs = settings.cycleStart
+    val p = cycle?.period(key)
+    val spent = spendingsIn(key, cycle ?: dayCycle(cs)).filter { it.payKind == PayKind.CARD && it.accountId == cardId }.sumOf { it.amount }
+    val fixed = monthItems.filter {
+        it.method == Method.CARD_AUTO && it.cardId == cardId && (if (p != null) chargeDate(it, cs) in p else it.month == key)
+    }.sumOf { it.actualAmount }
     return spent + fixed
 }
 
+/** 카드 자동결제 항목이 카드에 찍히는 날: 그달의 결제일, 없으면 그달 기간 첫날 */
+private fun chargeDate(i: MonthItem, cs: Int): String = i.dueDay?.let { dateInMonth(i.month, it, cs) } ?: periodOf(i.month, cs).start
+
+/** 그 달에 결제되는 카드값. 이용기간을 정한 카드(migrations/023)는 결제일 전에 끝난 이용기간 사용분. 웹 cardBills 와 같다 */
 fun AppData.cardBills(month: String): List<CardBill> {
     val acc = accounts.associateBy { it.id }
+    val cs = settings.cycleStart
     return accounts.filter { it.kind == AccountKind.CARD && !it.archived }.sortedBy { it.sort }.map { card ->
+        val dueDate = card.payDay?.let { dateInMonth(month, it, cs) }
+        val cycle = if (card.usageStart != null && dueDate != null) dayCycle(card.usageStart) else null
+        // 결제일이 든 이용기간은 아직 안 끝났으니 그 앞 기간이 이번 결제분
+        val key = if (cycle != null && dueDate != null) addMonths(cycle.monthOf(dueDate), -1) else addMonths(month, -1)
         CardBill(
             card = card,
-            dueAmount = cardUsage(card.id, addMonths(month, -1)),
-            dueDate = card.payDay?.let { dateInMonth(month, it, settings.cycleStart) },
-            usingAmount = cardUsage(card.id, month),
+            dueAmount = cardUsage(card.id, key, cycle),
+            dueDate = dueDate,
+            usingAmount = cardUsage(card.id, addMonths(key, 1), cycle),
             billing = card.billingAccountId?.let { acc[it] },
         )
     }

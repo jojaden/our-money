@@ -16,9 +16,16 @@ export function ReminderSync() {
   const month = currentMonth(data.settings.cycle_start, today);
   const cur = useTasks(month);
   const next = useTasks(addMonths(month, 1));
+  // 다음 달 플랜에 드는 월급(migrations/023)은 한 달 앞서 들어와서, 달 말에는 다다음 달 월급날도 35일 안에 든다
+  const after = useTasks(addMonths(month, 2));
   const items = useMemo(
-    () => reminders(data, me, today, [{ month, ...cur }, { month: addMonths(month, 1), ...next }]),
-    [data, me, today, month, cur, next],
+    () =>
+      reminders(data, me, today, [
+        { month, ...cur },
+        { month: addMonths(month, 1), ...next },
+        { month: addMonths(month, 2), ...after },
+      ]),
+    [data, me, today, month, cur, next, after],
   );
   const latest = useRef(items);
   const sent = useRef("");

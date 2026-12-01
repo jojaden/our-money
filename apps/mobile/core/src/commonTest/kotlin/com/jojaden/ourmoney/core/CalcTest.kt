@@ -326,4 +326,100 @@ class CalcTest {
         val data = AppData(settings = settings, planItems = plan, months = listOf(dec), monthItems = listOf(item("net", Group.FIXED, 33_000, Owner.JOINT, Method.ACCOUNT_AUTO, "acc-fixed", month = "2026-12")))
         assertEquals(setOf("2027-01:net", "2027-01:save"), data.itemsFromMonth("2026-12", "2027-01").map { it.id }.toSet())
     }
+
+    // 월급 달·카드 이용기간 (migrations/023): 현빈 월급 25일 → 다음 달 플랜, 카드 18일~다음 달 17일 사용분을 1일 결제.
+    // 예진 월급 5일 → 받은 달 플랜, 카드 22일~다음 달 21일 사용분을 5일 결제. 공동 기준은 달력 한 달(1일)
+    private val paySettings = settings.copy(cycleStart = 1, paydayA = 25, paydayB = 5, paydayNextA = true, paydayNextB = false)
+    private val payCards = listOf(
+        Account("card-a", "현빈 카드", AccountKind.CARD, Owner.A, billingAccountId = "acc-a", payDay = 1, usageStart = 18),
+        Account("card-b", "예진 카드", AccountKind.CARD, Owner.B, billingAccountId = "acc-b", payDay = 5, usageStart = 22),
+    )
+
+    @Test fun payday_next_puts_salary_in_next_month_plan() {
+        val s = paySettings
+        // 12월 플랜 ← 현빈 11/25(수), 예진 12/5(토)라 12/4(금). 1월 플랜 ← 현빈 12/25 성탄절이라 12/24
+        assertEquals("2026-11-25", s.paydayDate("2026-12", Person.A))
+        assertEquals("2026-12-04", s.paydayDate("2026-12", Person.B))
+        assertEquals("2026-12-24", s.paydayDate("2027-01", Person.A))
+        assertEquals("2026-12-25", s.paydayNominal("2027-01", Person.A))
+        // 월급 기간: 월급날부터 다음 월급 전날까지
+        assertEquals(Period("2026-11-25", "2026-12-24", "2026-12-23"), s.salaryCycle(Person.A).period("2026-12"))
+        assertEquals(Period("2026-12-04", "2027-01-05", "2027-01-04"), s.salaryCycle(Person.B).period("2026-12"))
+        // 11월 플랜 현빈 월급은 10/25(일)이라 10/23 — 11/24 까지는 11월, 11/25 부터 12월, 12/24 부터 1월
+        assertEquals("2026-11", s.salaryCycle(Person.A).monthOf("2026-11-24"))
+        assertEquals("2026-12", s.salaryCycle(Person.A).monthOf("2026-11-25"))
+        assertEquals("2027-01", s.salaryCycle(Person.A).monthOf("2026-12-24"))
+        assertEquals("2026-11", s.salaryCycle(Person.B).monthOf("2026-12-03"))
+        assertEquals("2026-12", s.salaryCycle(Person.B).monthOf("2026-12-04"))
+        // 정하지 않으면 예전대로 공동 기간 안의 월급날
+        assertEquals("2026-12-24", s.copy(paydayNextA = null).paydayDate("2026-12", Person.A))
+    }
+
+    @Test fun allowance_runs_from_payday_to_next_payday() {
+        val s = paySettings
+        val items = listOf(
+            item("allow-a", Group.ALLOWANCE, 300_000, Owner.A, Method.MANUAL, "acc-a", month = "2026-12"),
+            item("allow-b", Group.ALLOWANCE, 200_000, Owner.B, Method.MANUAL, "acc-b", month = "2026-11"),
+            item("allow-b", Group.ALLOWANCE, 250_000, Owner.B, Method.MANUAL, "acc-b", month = "2026-12"),
+        )
+        val data = AppData(
+            settings = s, months = listOf(Month("2026-11"), Month("2026-12")), monthItems = items,
+            spendings = listOf(
+                Spending("a1", "2026-11-24", 10_000, null, PayKind.CASH, null, Owner.A, Person.A, "11월 월급 기간"),
+                Spending("a2", "2026-11-25", 20_000, null, PayKind.CARD, "card-a", Owner.A, Person.A, "12월 월급 기간"),
+                Spending("b1", "2026-12-03", 30_000, null, PayKind.CASH, null, Owner.B, Person.B, "11월 월급 기간"),
+                Spending("b2", "2026-12-04", 40_000, null, PayKind.CASH, null, Owner.B, Person.B, "12월 월급 기간"),
+            ),
+        )
+        // 12/1 에 12월을 보면: 현빈은 11/25 월급으로 보내는 12월 용돈, 예진은 아직 11/5 월급으로 보내는 11월 용돈
+        val a = data.allowanceStatus("2026-12", Person.A, "2026-12-01")
+        assertEquals(listOf(300_000L, 20_000L), listOf(a.budget, a.spent))
+        assertEquals("2026-11-25" to "2026-12-23", a.periodStart to a.periodLast)
+        assertTrue(a.own)
+        val b = data.allowanceStatus("2026-12", Person.B, "2026-12-01")
+        assertEquals(listOf(200_000L, 30_000L), listOf(b.budget, b.spent))
+        assertEquals("2026-11-05" to "2026-12-03", b.periodStart to b.periodLast)
+        // 12/4 부터 예진도 12월 용돈
+        val b2 = data.allowanceStatus("2026-12", Person.B, "2026-12-04")
+        assertEquals(listOf(250_000L, 40_000L), listOf(b2.budget, b2.spent))
+        // 지출 한 건이 어느 화면 달의 용돈에서 빠지는지 (12/1 기준)
+        assertEquals("2026-12", s.sharedMonthOf("2026-12-03", Person.B, "2026-12-01"))
+        assertEquals("2027-01", s.sharedMonthOf("2026-12-04", Person.B, "2026-12-01"))
+        // 공동 생활비는 그대로 달력 한 달
+        assertEquals("2026-12-01", data.livingStatus("2026-12", "2026-12-01").periodStart)
+    }
+
+    @Test fun card_bill_follows_usage_window() {
+        val items = listOf(
+            item("phone", Group.FIXED, 55_000, Owner.A, Method.CARD_AUTO, card = "card-a", due = 10, month = "2026-11"),
+            item("phone", Group.FIXED, 55_000, Owner.A, Method.CARD_AUTO, card = "card-a", due = 10, month = "2026-12"),
+        )
+        val data = AppData(
+            settings = paySettings, accounts = accounts + payCards, months = listOf(Month("2026-11"), Month("2026-12")), monthItems = items,
+            spendings = listOf(
+                Spending("s1", "2026-10-18", 5_000, null, PayKind.CARD, "card-a", Owner.A, Person.A, "이용기간 첫날"),
+                Spending("s2", "2026-11-17", 10_000, null, PayKind.CARD, "card-a", Owner.A, Person.A, "이용기간 끝날"),
+                Spending("s3", "2026-11-18", 20_000, null, PayKind.CARD, "card-a", Owner.A, Person.A, "다음 이용기간"),
+                Spending("tv", "2026-11-20", 90_000, null, PayKind.CARD, "card-a", Owner.A, Person.A, "3개월 할부", installmentMonths = 3),
+                Spending("b1", "2026-11-21", 7_000, null, PayKind.CARD, "card-b", Owner.B, Person.B, "예진 이용기간 끝날"),
+                Spending("b2", "2026-11-22", 8_000, null, PayKind.CARD, "card-b", Owner.B, Person.B, "예진 다음 이용기간"),
+            ),
+        )
+        val dec = data.cardBills("2026-12").associateBy { it.card.id }
+        // 12/1 결제 = 10/18~11/17 사용분 + 11/10 에 찍힌 통신비 (11/25 월급으로 낸다)
+        assertEquals("2026-12-01", dec.getValue("card-a").dueDate)
+        assertEquals(5_000 + 10_000 + 55_000L, dec.getValue("card-a").dueAmount)
+        // 쌓이는 중 = 11/18~12/17: 20,000 + 할부 1회차 30,000 + 12/10 통신비
+        assertEquals(20_000 + 30_000 + 55_000L, dec.getValue("card-a").usingAmount)
+        // 1/1 결제는 그 금액, 2/1 에는 할부 2회차만
+        assertEquals(20_000 + 30_000 + 55_000L, data.cardBills("2027-01").first { it.card.id == "card-a" }.dueAmount)
+        assertEquals(30_000, data.cardBills("2027-02").first { it.card.id == "card-a" }.dueAmount)
+        // 예진 12/5 결제 = 10/22~11/21 사용분
+        assertEquals("2026-12-05", dec.getValue("card-b").dueDate)
+        assertEquals(7_000, dec.getValue("card-b").dueAmount)
+        assertEquals(8_000, dec.getValue("card-b").usingAmount)
+        // 이용기간을 비우면 예전대로 지난 공동 달(11/1~11/30) 사용분
+        val legacy = data.copy(accounts = accounts + payCards.map { it.copy(usageStart = null) }).cardBills("2026-12").first { it.card.id == "card-a" }
+        assertEquals(10_000 + 20_000 + 30_000 + 55_000L, legacy.dueAmount)
+    }
 }
