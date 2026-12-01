@@ -49,6 +49,8 @@ export interface Task {
   payee?: { text: string; copy: string | null } | null;
   /** 보조 줄과 따로 끝까지 보여 줄 경고 (보조 줄은 한 줄에서 잘릴 수 있다) */
   warn?: string;
+  /** 이체: 체크한 뒤 금액이 바뀌었을 때 차액 안내 (끝낸 줄에도 보인다) */
+  drift?: string;
   done: boolean;
   doneBy: Person | null;
   person: Person | "joint";
@@ -151,6 +153,11 @@ function build(
       to: accName(t.to),
       sub: names(t.parts),
       warn: early ? `결제일 ${shortDate(pay!)}이 월급날보다 빨라요` : undefined,
+      // 남는 돈 비율이면 상대 개인 항목만 바뀌어도 금액이 바뀐다 — 체크할 때 옮긴 금액과 다르면 차액을 말한다
+      drift:
+        c && c.amount !== t.amount
+          ? `체크한 뒤 금액이 바뀌었어요: ${c.amount < t.amount ? `${num(t.amount - c.amount)}원 더 옮겨야 해요` : `${num(c.amount - t.amount)}원 덜 옮겨도 돼요`}`
+          : undefined,
       amount: t.amount,
       due: pay ?? payday,
       payday,
