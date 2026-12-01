@@ -7,7 +7,7 @@ import { Download, BellRing, CalendarDays, CalendarRange, ChevronLeft, ChevronRi
 import type { Account, AccountKind, Category, Person, Settings } from "@/lib/types";
 import { PAY_KIND_LABEL } from "@/lib/types";
 import { blankMonth, useData } from "@/lib/store";
-import { cycleOf, holidayShiftOf, itemsOf, monthRow, nameOf, paydayDate, paydayNextOf, paydayNominal, paydayOf, ratioA, salaryCycle } from "@/lib/calc";
+import { cycleOf, holidayShiftOf, itemsOf, monthRow, nameOf, paydayDate, paydayNextOf, paydayOf, ratioA, salaryCycle } from "@/lib/calc";
 import { dateWithDay, monthLabel, num, shortDate } from "@/lib/format";
 import { resetDemo, signOut } from "@/lib/repo";
 import { appCan, toApp, useInApp, useNotifyOn } from "@/lib/native";
@@ -693,19 +693,18 @@ export default function SettingsPage() {
 
 /**
  * 이 사람의 월급이 어느 달 플랜에 드는가 (migrations/023). 25일 월급으로 다음 달 카드값·고정비를 내면 '다음 달'.
- * 고르기 전(비어 있음)에는 예전처럼 공동 기간 안의 월급날이라, 그 날이 지난 달력 달에 있으면 '다음 달'로 미리 보여 준다.
+ * 고르기 전(비어 있음)에는 아무것도 고르지 않은 채로 두고(사람마다 따로 고른다) 예전 방식으로 센다고 알려 준다.
  * 고르면 용돈도 월급날부터 다음 월급 전날까지 센다.
  */
 function PayMonth({ draft, p, month, onChange }: { draft: Settings; p: Person; month: string; onChange: (next: boolean) => void }) {
   const chosen = paydayNextOf(draft, p);
-  const next = chosen ?? paydayNominal(month, draft, p).slice(0, 7) < month;
-  const win = salaryCycle({ ...draft, [p === "a" ? "payday_next_a" : "payday_next_b"]: next }, p).period(month);
+  const win = chosen === null ? null : salaryCycle(draft, p).period(month);
   return (
     <div className="field" style={{ marginTop: 12 }}>
       <label>월급으로 낼 달</label>
       <Seg
         label={`${nameOf(draft, p)} 월급이 드는 플랜`}
-        value={next ? "next" : "same"}
+        value={chosen === null ? "" : chosen ? "next" : "same"}
         onChange={(v) => onChange(v === "next")}
         options={[
           { value: "same", label: "받은 달 플랜" },
@@ -713,8 +712,9 @@ function PayMonth({ draft, p, month, onChange }: { draft: Settings; p: Person; m
         ]}
       />
       <p className="help">
-        {monthLabel(month)} 플랜 ← {shortDate(win.start)} 월급 · 용돈 {shortDate(win.start)} ~ {shortDate(win.last)}
-        {chosen === null ? " · 고르면 용돈도 이 기간으로 세요" : ""}
+        {win
+          ? `${monthLabel(month)} 플랜 ← ${shortDate(win.start)} 월급 · 용돈 ${shortDate(win.start)} ~ ${shortDate(win.last)}`
+          : `아직 고르지 않았어요 · 지금은 ${monthLabel(month)} 플랜 월급날을 ${shortDate(paydayDate(month, draft, p))}로 봐요. 이 월급으로 다음 달 카드값·고정비를 내면 '다음 달'`}
       </p>
     </div>
   );

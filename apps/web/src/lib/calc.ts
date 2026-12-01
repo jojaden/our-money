@@ -195,13 +195,24 @@ function ownCycle(s: Settings, p: Person): boolean {
  */
 export function personalMonth(s: Settings, month: string, p: Person, today = ymd(new Date())): string {
   if (!ownCycle(s, p)) return month;
-  return addMonths(month, monthsBetween(currentMonth(s.cycle_start, today), personCycle(s, p).monthOf(today)));
+  const cur = currentMonth(s.cycle_start, today);
+  const live = personCycle(s, p).monthOf(today);
+  // 월급 달을 정했으면(023) 달 이름이 곧 월급의 플랜 달이라 그대로 — 지금 달만 오늘이 든 월급 기간 (12/24 현빈: 12월·1월 화면 모두 1월 월급 기간)
+  if (paydayNextOf(s, p) !== null) return month === cur ? live : month;
+  return addMonths(month, monthsBetween(cur, live));
 }
 
-/** 이 사람의 그날(date)이 드는 개인 기간에 맞는 공동 달 — personalMonth 의 반대 (지출 한 건이 어느 달 용돈에서 빠지는지) */
+/**
+ * 이 사람의 그날(date)이 드는 개인 기간에 맞는 공동 달 — personalMonth 의 반대 (지출 한 건이 어느 달 용돈에서 빠지는지).
+ * 월급 달을 정했으면 그 월급의 플랜 달, 오늘이 든 기간이면 지금 달. 지금 달 이름이지만 지금 기간이 아닌 기간은 그 달 그대로 (드묾)
+ */
 export function sharedMonthOf(s: Settings, date: string, p: Person, today = ymd(new Date())): string {
   if (!ownCycle(s, p)) return monthOf(date, s.cycle_start);
-  return addMonths(personCycle(s, p).monthOf(date), -monthsBetween(currentMonth(s.cycle_start, today), personCycle(s, p).monthOf(today)));
+  const cur = currentMonth(s.cycle_start, today);
+  const live = personCycle(s, p).monthOf(today);
+  const key = personCycle(s, p).monthOf(date);
+  if (paydayNextOf(s, p) !== null) return key === live ? cur : key;
+  return addMonths(key, -monthsBetween(cur, live));
 }
 
 /** 이 사람의 월급날 (1~31). 사람별 월급날이 없으면(migrations/006 전) 예전 공통 월급날 */

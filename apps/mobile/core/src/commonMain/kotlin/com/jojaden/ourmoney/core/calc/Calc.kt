@@ -100,13 +100,21 @@ private fun Settings.ownCycle(p: Person): Boolean = paydayNextOf(p) != null || c
  */
 fun Settings.personalMonth(month: String, p: Person, today: String = todayString()): String {
     if (!ownCycle(p)) return month
-    return addMonths(month, monthsBetween(currentMonth(cycleStart, today), personCycle(p).monthOf(today)))
+    val cur = currentMonth(cycleStart, today)
+    val live = personCycle(p).monthOf(today)
+    // 월급 달을 정했으면(023) 달 이름이 곧 월급의 플랜 달 — 지금 달만 오늘이 든 월급 기간
+    if (paydayNextOf(p) != null) return if (month == cur) live else month
+    return addMonths(month, monthsBetween(cur, live))
 }
 
 /** 이 사람의 그날이 드는 개인 기간에 맞는 공동 달 — personalMonth 의 반대. 웹 sharedMonthOf 와 같다 */
 fun Settings.sharedMonthOf(date: String, p: Person, today: String = todayString()): String {
     if (!ownCycle(p)) return monthOf(date, cycleStart)
-    return addMonths(personCycle(p).monthOf(date), -monthsBetween(currentMonth(cycleStart, today), personCycle(p).monthOf(today)))
+    val cur = currentMonth(cycleStart, today)
+    val live = personCycle(p).monthOf(today)
+    val key = personCycle(p).monthOf(date)
+    if (paydayNextOf(p) != null) return if (key == live) cur else key
+    return addMonths(key, -monthsBetween(cur, live))
 }
 
 /** 이 사람의 월급이 공휴일이면 앞 영업일에 들어오는가 (018 전·비워 두면 그렇다고 본다). 주말은 늘 앞 금요일 */

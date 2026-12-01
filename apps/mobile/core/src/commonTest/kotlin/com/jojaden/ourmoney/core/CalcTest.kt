@@ -386,9 +386,16 @@ class CalcTest {
         val late = data.allowanceStatus("2026-12", Person.A, "2026-12-24")
         assertEquals(300_000, late.budget)
         assertEquals("2026-12-24" to "2027-01-24", late.periodStart to late.periodLast)
+        // 그날 홈 알림으로 1월 화면에 가도 같은 1월 월급 기간 (한 달 밀리지 않는다), 11월 화면은 11월 기간
+        val jan = data.allowanceStatus("2027-01", Person.A, "2026-12-24")
+        assertEquals("2026-12-24" to "2027-01-24", jan.periodStart to jan.periodLast)
+        val nov = data.allowanceStatus("2026-11", Person.A, "2026-12-24")
+        assertEquals("2026-10-23" to "2026-11-24", nov.periodStart to nov.periodLast)
+        assertEquals(0, nov.budget) // 11월 플랜엔 현빈 용돈이 없다 — 12월 예산을 끌어오지 않는다
         // 지출 한 건이 어느 화면 달의 용돈에서 빠지는지 (12/1 기준)
         assertEquals("2026-12", s.sharedMonthOf("2026-12-03", Person.B, "2026-12-01"))
-        assertEquals("2027-01", s.sharedMonthOf("2026-12-04", Person.B, "2026-12-01"))
+        assertEquals("2026-12", s.sharedMonthOf("2026-12-04", Person.B, "2026-12-01")) // 아직 시작 전 기간은 그 달 그대로
+        assertEquals("2026-11", s.sharedMonthOf("2026-11-10", Person.B, "2026-12-04")) // 지난 기간은 그 플랜 달
         // 공동 생활비는 그대로 달력 한 달
         assertEquals("2026-12-01", data.livingStatus("2026-12", "2026-12-01").periodStart)
     }

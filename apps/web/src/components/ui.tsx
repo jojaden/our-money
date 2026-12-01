@@ -179,7 +179,8 @@ export function Seg<T extends string>({ value, options, onChange, label }: { val
   const any = options.some((o) => o.value === value);
   return (
     <div className="seg" role="radiogroup" aria-label={label} onKeyDown={radioKeys}>
-      <span className="thumb" aria-hidden="true" style={{ width: `calc((100% - 6px) / ${n})`, transform: `translateX(${idx * 100}%)` }} />
+      {/* 아직 아무것도 고르지 않았으면(값이 선택지에 없음) 고른 것처럼 보이지 않게 손잡이를 그리지 않는다 */}
+      {any && <span className="thumb" aria-hidden="true" style={{ width: `calc((100% - 6px) / ${n})`, transform: `translateX(${idx * 100}%)` }} />}
       {options.map((o, i) => (
         <button key={o.value} type="button" role="radio" aria-checked={value === o.value} tabIndex={radioTab(value === o.value, i, any)} onClick={() => onChange(o.value)}>
           {o.label}
