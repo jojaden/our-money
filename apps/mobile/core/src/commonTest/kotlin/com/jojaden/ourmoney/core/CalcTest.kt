@@ -382,6 +382,10 @@ class CalcTest {
         // 12/4 부터 예진도 12월 용돈
         val b2 = data.allowanceStatus("2026-12", Person.B, "2026-12-04")
         assertEquals(listOf(250_000L, 40_000L), listOf(b2.budget, b2.spent))
+        // 12/24 현빈 월급은 1월 플랜 몫인데 1월은 아직 없다 → 12월 예산으로 12/24~1/24 를 센다
+        val late = data.allowanceStatus("2026-12", Person.A, "2026-12-24")
+        assertEquals(300_000, late.budget)
+        assertEquals("2026-12-24" to "2027-01-24", late.periodStart to late.periodLast)
         // 지출 한 건이 어느 화면 달의 용돈에서 빠지는지 (12/1 기준)
         assertEquals("2026-12", s.sharedMonthOf("2026-12-03", Person.B, "2026-12-01"))
         assertEquals("2027-01", s.sharedMonthOf("2026-12-04", Person.B, "2026-12-01"))

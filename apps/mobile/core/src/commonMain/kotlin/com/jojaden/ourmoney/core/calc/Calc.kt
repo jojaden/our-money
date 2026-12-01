@@ -309,14 +309,16 @@ data class BudgetStatus(
 
 /**
  * 예산 대비 사용. owner 가 JOINT 면 공동 생활비, 사람이면 그 사람의 용돈.
- * 월급 달을 정한 사람(migrations/023)의 용돈은 그 월급 기간의 플랜 달 예산이다. 웹 budgetStatus 와 같다.
+ * 월급 달을 정한 사람(migrations/023)의 용돈은 그 월급 기간의 플랜 달 예산이다(그 달이 아직 없으면 보는 달). 웹 budgetStatus 와 같다.
  */
 fun AppData.budgetStatus(month: String, owner: Owner, today: String = todayString()): BudgetStatus {
     // 예산은 그 공동 달의 플랜에서, 용돈의 쓴 돈은 그 사람의 한 달 기준 기간에서
     val person = Person.entries.firstOrNull { it.owner == owner }
     val cycle = if (person == null) dayCycle(settings.cycleStart) else settings.personCycle(person)
     val key = if (person == null) month else settings.personalMonth(month, person, today)
-    val items = itemsOf(if (person != null && settings.paydayNextOf(person) != null) key else month).filter {
+    // 다음 달 플랜에 드는 월급은 그 달이 열리기 전에 들어온다(12/24 월급 → 1월 플랜) — 아직 없으면 보는 달 예산으로
+    val planMonth = if (person != null && settings.paydayNextOf(person) != null && monthRow(key) != null) key else month
+    val items = itemsOf(planMonth).filter {
         if (owner == Owner.JOINT) it.group == Group.LIVING else it.group == Group.ALLOWANCE && it.payer == owner
     }
     val budget = items.sumOf { it.amount }

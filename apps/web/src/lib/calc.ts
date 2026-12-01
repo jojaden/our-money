@@ -474,14 +474,16 @@ export interface LivingStatus {
 /**
  * 예산 대비 사용. owner 가 joint 면 공동 생활비, 사람이면 그 사람의 용돈.
  * 지출의 비용귀속(owner)이 같은 기록을 더한다. 예산은 그 공동 달의 플랜에서, 용돈의 쓴 돈은 그 사람의 한 달 기준 기간에서 센다.
- * 월급 달을 정한 사람(migrations/023)의 용돈은 그 월급 기간의 플랜 달 예산이다 — 그 월급으로 보내는 한 달.
+ * 월급 달을 정한 사람(migrations/023)의 용돈은 그 월급 기간의 플랜 달 예산이다 — 그 월급으로 보내는 한 달 (그 달이 아직 없으면 보는 달).
  */
 export function budgetStatus(data: Data, month: string, owner: Owner, today = ymd(new Date())): LivingStatus {
   const s = data.settings;
   const person = owner === "joint" ? null : owner;
   const cy = person ? personCycle(s, person) : dayCycle(s.cycle_start);
   const key = person ? personalMonth(s, month, person, today) : month;
-  const items = itemsOf(data, person && paydayNextOf(s, person) !== null ? key : month).filter((i) =>
+  // 다음 달 플랜에 드는 월급은 그 달이 열리기 전에 들어온다(12/24 월급 → 1월 플랜) — 아직 없으면 보는 달 예산으로
+  const planMonth = person && paydayNextOf(s, person) !== null && monthRow(data, key) ? key : month;
+  const items = itemsOf(data, planMonth).filter((i) =>
     owner === "joint" ? i.group === "living" : i.group === "allowance" && i.payer === owner,
   );
   const budget = sum(items, (i) => i.amount);
