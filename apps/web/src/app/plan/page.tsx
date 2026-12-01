@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronRight, Plus, Pencil, Download } from "lucide-react";
+import { ChevronDown, ChevronRight, Pencil, Download } from "lucide-react";
 import { ImportSheet } from "@/components/ImportSheet";
 import type { Group, MonthItem, Owner, PlanItem } from "@/lib/types";
 import { GROUP_LABEL, METHOD_LABEL } from "@/lib/types";
@@ -155,7 +155,6 @@ export default function PlanPage() {
             )}
             {/* 추가는 카드마다 하나 — 목록 맨 아래 줄 (토스 ListFooter). 누구 것인지는 시트 맨 위에서 고른다. 접혀 있어도 보인다 */}
             <button type="button" className="more-row add" onClick={() => setSheet({ open: true, group: g })}>
-              <Plus aria-hidden="true" />
               {GROUP_LABEL[g]} 추가
             </button>
             </>
