@@ -373,16 +373,32 @@
 .share-note { margin: 8px 0 0; color: var(--faint); font: 400 13px/18px var(--font-text); }
 .share-note a { color: var(--accent-ink); font-weight: 600; }
 .share-note.warn { color: var(--text); font-weight: 500; }
+/* 나누는 방법 고르기 — 세 방식을 그달 금액으로 나란히 (고른 줄은 accent-soft 바탕 + 채운 점) */
+.share-q { margin: 0 0 10px; color: var(--muted); font: 500 14.5px/20px var(--font-text); }
+.share-q b { color: var(--text); font-weight: 700; }
+.share-modes { display: grid; gap: 4px; margin-bottom: 14px; }
+.share-mode { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 10px; min-height: 56px; padding: 8px 12px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text); text-align: left; font-family: var(--font-text); cursor: pointer; transition: background-color var(--dur-press) var(--ease-out); }
+.share-mode[aria-checked="true"] { background: var(--accent-soft); }
+.share-mode .dot { width: 18px; height: 18px; border: 2px solid var(--faint); border-radius: 50%; }
+.share-mode[aria-checked="true"] .dot { border: 5px solid var(--accent-ink); }
+.share-mode .t { min-width: 0; font: 600 15px/20px var(--font-text); }
+.share-mode .t .pct { margin-left: 4px; color: var(--muted); font-weight: 500; }
+.share-mode .t .s { display: block; color: var(--faint); font: 400 12.5px/17px var(--font-text); }
+.share-mode .each { display: grid; justify-items: end; color: var(--muted); font: 500 13px/18px var(--font-display); white-space: nowrap; }
+.share-mode[aria-checked="true"] .each { color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .share-mode { transition: none; } }
+.share-modes + .share-note { margin: -8px 0 12px 42px; }
+/* 공동 항목마다 — 비율대로/직접, 누르면 그 항목 시트 */
+.share-items { margin-top: 12px; border-top: 0.6px solid var(--rule); }
+.share-sub { margin: 0 0 2px; color: var(--faint); font: 400 13px/18px var(--font-text); }
+.share-item .r { display: inline-flex; align-items: center; gap: 4px; color: var(--text); font: 600 15px/20px var(--font-display); }
+.share-item .r svg { width: 16px; height: 16px; color: var(--faint); }
 /* 고정비를 누구 것인지로 나눈 칸: 칸 머리(사람 · 합계 · 그 사람 추가) 아래에 줄 */
 .owner-part + .owner-part { margin-top: 6px; border-top: 0.6px solid var(--rule); }
 .owner-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
 .owner-name { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font: 600 14px/20px var(--font-text); }
 .owner-name svg { width: 18px; height: 18px; }
 .owner-name .num { margin-left: 2px; color: var(--faint); font-weight: 500; }
-.owner-add { position: relative; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--accent-ink); transition: background-color var(--dur-press) var(--ease-out); }
-.owner-add::after { content: ""; position: absolute; inset: -8px; }
-.owner-add:active { background: var(--well); }
-.owner-add svg { width: 18px; height: 18px; stroke-width: 2.2; }
 @media (prefers-reduced-motion: reduce) {
   .split-track i, .split-row, .split-row .chev { transition: none; }
 }

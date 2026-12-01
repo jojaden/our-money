@@ -130,14 +130,11 @@ export function ItemSheet({
   onOpenChange,
   item,
   group: initialGroup,
-  payer: initialPayer,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   item?: MonthItem;
   group?: Group;
-  /** 새 항목의 처음 '누구 것' (플랜 고정비의 공동·사람 칸에서 연 경우) */
-  payer?: Owner;
 }) {
   const { data, month, batch, toast } = useData();
   const s = data.settings;
@@ -191,7 +188,7 @@ export function ItemSheet({
       setGroup(g);
       setAmount(paired ? ia!.amount + ib!.amount : item?.amount ?? 0);
       setTotalLed(Boolean(item));
-      setPayer(paired ? "joint" : item?.payer ?? initialPayer ?? "joint");
+      setPayer(paired ? "joint" : item?.payer ?? "joint");
       setSource(sourceOf(paired ? ia : item, dm));
       setSplit(paired);
       setParts({
@@ -469,16 +466,20 @@ export function ItemSheet({
       </div>
       {payer === "joint" && (
         <div className="field">
-          <div className="switchrow">
-            <div>
-              <div className="t">나눠 내기</div>
-              <div className="s">{splitLocked ? "켜고 끄는 건 ‘다음 달부터도 적용’을 켰을 때만 돼요." : "사람마다 금액과 나가는 곳을 따로 정해요."}</div>
+          {/* 새 공동 항목은 누구 것만 고른다 — 나누는 방법은 다 적은 뒤 플랜 '월급이 나뉘는 곳' 머리의 '공동비 ›'에서. 이 항목만 금액을 직접 나누는 건 적은 뒤 고칠 때 */}
+          {item && (
+            <div className="switchrow">
+              <div>
+                <div className="t">직접 나누기</div>
+                <div className="s">{splitLocked ? "켜고 끄는 건 ‘다음 달부터도 적용’을 켰을 때만 돼요." : "이 항목만 비율 대신 사람마다 금액과 나가는 곳을 정해요."}</div>
+              </div>
+              <Toggle on={split} onChange={toggleSplit} label="직접 나누기" disabled={splitLocked} />
             </div>
-            <Toggle on={split} onChange={toggleSplit} label="나눠 내기" disabled={splitLocked} />
-          </div>
+          )}
           {!splitOn && amount > 0 && (
             <p className="help">
               {s.split_mode === "residual" ? `남는 돈 비율(${pctA} : ${100 - pctA})` : "분담 비율"}대로 {nameOf(s, "a")} {num(even.a)}원 · {nameOf(s, "b")} {num(even.b)}원씩 각자 월급통장에서 옮겨요.
+              {!item && " 나누는 방법은 플랜 ‘월급이 나뉘는 곳’의 ‘공동비’를 눌러 바꿔요."}
             </p>
           )}
         </div>
