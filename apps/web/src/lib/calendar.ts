@@ -2,7 +2,7 @@
 // 달력은 가계부 기간(예: 10/25~11/24)이 아니라 보통 달력 달(11/1~11/30)로 그린다.
 
 import type { CalEvent, Check, Data, MonthItem, Owner, Person, Spending } from "./types";
-import { actualAmount, cardBills, checkId, dateInMonth, findCheck, itemsOf, monthOf, monthRow, nameOf, needsPayCheck, paydayDate, paydayOf } from "./calc";
+import { actualAmount, cardBills, checkId, dateInMonth, findCheck, itemsOf, monthOf, monthRow, nameOf, needsPayCheck, paydayDate, paydayNominal } from "./calc";
 import { dateWithDay, parseYmd, short, ymd } from "./format";
 
 /** 일정 한 번 (기간이면 start~end, 끝 날 포함) */
@@ -108,12 +108,13 @@ export function marksIn(data: Data, from: string, to: string): Map<string, Mark[
     if (m.date < from || m.date > to) return;
     out.set(m.date, [...(out.get(m.date) ?? []), m]);
   };
-  for (let key = monthOf(from, s.cycle_start); key <= monthOf(to, s.cycle_start); key = nextKey(key)) {
+  // 다음 달 플랜에 드는 월급(migrations/023)은 그 전 달력 달에 들어오니 한 달 더 본다 — 범위 밖 날짜는 add 가 거른다
+  for (let key = monthOf(from, s.cycle_start); key <= nextKey(monthOf(to, s.cycle_start)); key = nextKey(key)) {
     const row = monthRow(data, key);
     for (const p of ["a", "b"] as const) {
       const income = row ? (p === "a" ? row.income_a : row.income_b) : p === "a" ? s.salary_a : s.salary_b;
       const date = paydayDate(key, s, p);
-      const nominal = dateInMonth(key, paydayOf(s, p), s.cycle_start);
+      const nominal = paydayNominal(key, s, p);
       add({ kind: "payday", date, title: `${nameOf(s, p)} 월급날`, amount: income > 0 ? income : null, owner: p, nominal: nominal !== date ? nominal : undefined });
     }
     for (const b of cardBills(data, key)) {

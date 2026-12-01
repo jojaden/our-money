@@ -49,6 +49,7 @@ export function AddPass({
   const [last4, setLast4] = useState("");
   const [billing, setBilling] = useState<string | null>(null);
   const [payDay, setPayDay] = useState<number | null>(null);
+  const [usageStart, setUsageStart] = useState<number | null>(null);
   const [dropping, setDropping] = useState(false);
   const [color, setColor] = useState<PassColor | null>(null);
   const [instFocus, setInstFocus] = useState(false);
@@ -81,12 +82,15 @@ export function AddPass({
     setLast4(account?.last4 ?? "");
     setBilling(account?.billing_account_id ?? null);
     setPayDay(account?.pay_day ?? null);
+    setUsageStart(account?.usage_start ?? null);
     setColor(account?.color ?? null);
     setNote(account?.note ?? "");
     setDropping(false);
   }, [open, account, initialKind, initialOwner]);
 
   const banks = data.accounts.filter((a) => a.kind === "bank" && !a.archived && a.id !== account?.id);
+  // 023 전 DB 에는 이용기간 칸이 없다(보내면 저장이 거절된다) → 받아 온 계좌에 칸이 있을 때만 보여 준다
+  const hasUsage = data.accounts.some((a) => a.usage_start !== undefined);
   // 나눠 내는 공동 항목의 두 사람 몫이 같은 곳을 쓰면 한 항목으로 센다
   const usedBy = account ? new Set(data.plan_items.filter((p) => p.active && (p.account_id === account.id || p.card_id === account.id)).map((p) => p.pair_id ?? p.id)).size : 0;
   const card = kind === "card";
@@ -122,6 +126,8 @@ export function AddPass({
       note: note.trim(),
       // 색은 고르거나 지울 때만 보낸다: 한 건 저장은 PostgREST upsert 라, 008 전에는 없는 칸이면 저장이 실패한다
       ...(card && color ? { color } : account?.color ? { color: null } : {}),
+      // 이용기간도 같은 이유로 정하거나 지울 때만 (023 전 DB). 결제일이 없는 체크카드는 이용기간이 없다
+      ...(card && payDay && usageStart ? { usage_start: usageStart } : account?.usage_start ? { usage_start: null } : {}),
       sort: account?.sort ?? Math.max(0, ...data.accounts.map((a) => a.sort)) + 1,
       archived: false,
       rev: account?.rev,
@@ -422,6 +428,19 @@ export function AddPass({
                     ))}
                   </select>
                 </label>
+                {hasUsage && payDay !== null && (
+                  <label className="form-row">
+                    <span>이용기간</span>
+                    <select value={usageStart ?? ""} onChange={(e) => setUsageStart(e.target.value ? Number(e.target.value) : null)}>
+                      <option value="">모름 (지난달 쓴 돈으로)</option>
+                      {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+                        <option key={d} value={d}>
+                          {d === 1 ? "1일 ~ 말일" : `${d}일 ~ 다음 달 ${d - 1}일`}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <label className="form-row">
                   <span>결제 계좌</span>
                   <select value={billing ?? ""} onChange={(e) => setBilling(e.target.value || null)}>

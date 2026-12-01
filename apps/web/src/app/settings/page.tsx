@@ -7,8 +7,8 @@ import { Download, BellRing, CalendarDays, CalendarRange, ChevronLeft, ChevronRi
 import type { Account, AccountKind, Category, Person, Settings } from "@/lib/types";
 import { PAY_KIND_LABEL } from "@/lib/types";
 import { blankMonth, useData } from "@/lib/store";
-import { cycleOf, holidayShiftOf, itemsOf, monthRow, nameOf, paydayDate, paydayOf, ratioA } from "@/lib/calc";
-import { dateWithDay, monthLabel, num } from "@/lib/format";
+import { cycleOf, holidayShiftOf, itemsOf, monthRow, nameOf, paydayDate, paydayNextOf, paydayOf, ratioA, salaryCycle } from "@/lib/calc";
+import { dateWithDay, monthLabel, num, shortDate } from "@/lib/format";
 import { resetDemo, signOut } from "@/lib/repo";
 import { appCan, toApp, useInApp, useNotifyOn } from "@/lib/native";
 import { AmountInput, Money, Seg, Toggle, Who } from "@/components/ui";
@@ -356,6 +356,8 @@ export default function SettingsPage() {
                       <Toggle on={holidayShiftOf(draft, p)} onChange={(v) => void save({ [p === "a" ? "payday_holiday_a" : "payday_holiday_b"]: v })} label={`${nameOf(s, p)} 공휴일이면 앞 영업일에 받기`} />
                     </div>
                   )}
+                  {/* 023 전 DB 에는 칸이 없다(보내면 저장이 거절된다) → 숨기고 예전대로 공동 기간 안의 월급날로 본다 */}
+                  {s.payday_next_a !== undefined && <PayMonth draft={draft} p={p} month={month} onChange={(v) => void save({ [p === "a" ? "payday_next_a" : "payday_next_b"]: v })} />}
                 </div>
               );
             })}
@@ -437,6 +439,18 @@ export default function SettingsPage() {
             </p>
             {perCycle &&
               (["a", "b"] as Person[]).map((p) => {
+                // 월급 달을 정했으면(023) 용돈·내 지출은 월급 기간 — 시작일을 따로 고르지 않는다
+                if (paydayNextOf(draft, p) !== null) {
+                  const win = salaryCycle(draft, p).period(month);
+                  return (
+                    <div className="field cycle-own" key={p}>
+                      <label>{nameOf(s, p)} 용돈·내 지출</label>
+                      <p className="help">
+                        월급날부터 다음 월급 전날까지 ({monthLabel(month)} {shortDate(win.start)} ~ {shortDate(win.last)}) · 두 사람 › 월급으로 낼 달에서 바꿔요
+                      </p>
+                    </div>
+                  );
+                }
                 const key = p === "a" ? "cycle_start_a" : "cycle_start_b";
                 const own = draft[key] ?? null;
                 const pay = paydayOf(draft, p);
@@ -674,5 +688,34 @@ export default function SettingsPage() {
       <HistorySheet key={historyKey} open={historyOpen} onOpenChange={setHistoryOpen} />
       <IcsSheet key={`ics-${ics.key}`} open={ics.open} onOpenChange={(open) => setIcs((x) => ({ ...x, open }))} />
     </>
+  );
+}
+
+/**
+ * 이 사람의 월급이 어느 달 플랜에 드는가 (migrations/023). 25일 월급으로 다음 달 카드값·고정비를 내면 '다음 달'.
+ * 고르기 전(비어 있음)에는 아무것도 고르지 않은 채로 두고(사람마다 따로 고른다) 예전 방식으로 센다고 알려 준다.
+ * 고르면 용돈도 월급날부터 다음 월급 전날까지 센다.
+ */
+function PayMonth({ draft, p, month, onChange }: { draft: Settings; p: Person; month: string; onChange: (next: boolean) => void }) {
+  const chosen = paydayNextOf(draft, p);
+  const win = chosen === null ? null : salaryCycle(draft, p).period(month);
+  return (
+    <div className="field" style={{ marginTop: 12 }}>
+      <label>월급으로 낼 달</label>
+      <Seg
+        label={`${nameOf(draft, p)} 월급이 드는 플랜`}
+        value={chosen === null ? "" : chosen ? "next" : "same"}
+        onChange={(v) => onChange(v === "next")}
+        options={[
+          { value: "same", label: "받은 달 플랜" },
+          { value: "next", label: "다음 달 플랜" },
+        ]}
+      />
+      <p className="help">
+        {win
+          ? `${monthLabel(month)} 플랜 ← ${shortDate(win.start)} 월급 · 용돈 ${shortDate(win.start)} ~ ${shortDate(win.last)}`
+          : `아직 고르지 않았어요 · 지금은 ${monthLabel(month)} 플랜 월급날을 ${shortDate(paydayDate(month, draft, p))}로 봐요. 이 월급으로 다음 달 카드값·고정비를 내면 '다음 달'`}
+      </p>
+    </div>
   );
 }

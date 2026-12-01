@@ -268,7 +268,7 @@ function PassDetail({ p, from, onClose, onEdit }: { p: PassInfo; from: DOMRect; 
     tiles = (
       <>
         <div className="ptile">
-          <small>{isCheck ? "이번 달 쓴 돈" : "이번 달 카드값"}</small>
+          <small>{isCheck ? "이번 달 쓴 돈" : bill?.usage ? `카드값 · ${shortDate(bill.usage.start)}~${shortDate(bill.usage.last)} 사용분` : "이번 달 카드값"}</small>
           <b>{num(isCheck ? bill?.usingAmount ?? 0 : due)}원</b>
           <span>{isCheck ? "체크카드라 바로 빠져요" : `다음 달 예정 ${num(bill?.usingAmount ?? 0)}원`}</span>
         </div>

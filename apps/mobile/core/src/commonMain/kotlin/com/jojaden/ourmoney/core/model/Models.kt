@@ -89,6 +89,9 @@ data class Settings(
     /** 월급날이 공휴일이면 앞 영업일에 들어오는가 (migrations/018, 비우면 그렇다) — holidayShiftOf() 로 읽는다 */
     @SerialName("payday_holiday_a") val paydayHolidayA: Boolean? = null,
     @SerialName("payday_holiday_b") val paydayHolidayB: Boolean? = null,
+    /** 월급이 다음 달 플랜에 드는가 (migrations/023). 정하면 용돈도 월급날부터 다음 월급 전날까지, 비우면 예전대로 — paydayNextOf() 로 읽는다 */
+    @SerialName("payday_next_a") val paydayNextA: Boolean? = null,
+    @SerialName("payday_next_b") val paydayNextB: Boolean? = null,
     @SerialName("created_at") val createdAt: String? = null,
     /** 서버가 채우는 칸 (migrations/004). rev 는 읽은 그대로 돌려보낸다 — 다른 기기가 그사이 고쳤으면 저장 거절 */
     val rev: Int? = null,
@@ -108,6 +111,8 @@ data class Account(
     @SerialName("billing_account_id") val billingAccountId: String? = null,
     /** 카드: 결제일 */
     @SerialName("pay_day") val payDay: Int? = null,
+    /** 카드: 이용기간 시작일 (1~31, migrations/023, 그 날이 없는 달은 말일). 18 이면 18일 ~ 다음 달 17일 사용분을 그 뒤 첫 결제일에 낸다 */
+    @SerialName("usage_start") val usageStart: Int? = null,
     val sort: Int = 0,
     val archived: Boolean = false,
     /** 카드 번호 끝 4자리 — 카드 알림 자동 기록에서 카드를 찾을 때 */

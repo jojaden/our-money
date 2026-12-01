@@ -73,7 +73,12 @@ export function createMonthMotion() {
     });
     await Promise.all(animations.map((a) => a.finished.catch(() => {})));
     if (request !== generation) return;
-    if (!box.isConnected) { cancel(); return; }
+    // 그사이 화면이 바뀌었으면(알림을 눌러 다른 화면으로 가며 달도 바꿀 때) 움직임 없이 달만 바꾼다 — 고른 달은 이미 저장돼 있다
+    if (!box.isConnected) {
+      cancel();
+      swap(update);
+      return;
+    }
     swap(update);
     animations.forEach((a) => a.cancel());
     animations = monthTargets(document.querySelector(".page-enter")).map((el) =>

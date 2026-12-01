@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ArrangePage, CardOrder, Check, Data, HistoryRow, Month, MonthItem, Person, Row, Spending, TableName } from "./types";
 import { getRepo, hasSupabase, currentMember, supabase, LIST_TABLES, SNAPSHOT_KEY, ConflictError, RetryableError, upsertOp, deleteOp, type Change, type Op } from "./repo";
-import { addMonths, currentMonth, itemsFromMonth, latestMonthBefore, monthRow, periodOf, snapshotItems, withUserNames } from "./calc";
+import { addMonths, currentMonth, itemsFromMonth, latestMonthBefore, monthRow, nameOf, paydayDate, paydayNextOf, periodOf, snapshotItems, withUserNames } from "./calc";
 import { createMonthMotion } from "./monthMotion";
 import { haptic } from "./native";
 import { num } from "./format";
@@ -810,20 +810,29 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [data, batch],
   );
 
-  // 새 달이 시작되면 지난 플랜을 그대로 이어받아 자동으로 만든다 (앱을 열 때 한 번)
+  // 새 달이 시작되면 지난 플랜을 그대로 이어받아 자동으로 만든다 (앱을 열 때 한 번).
+  // 다음 달 플랜에 드는 월급(migrations/023)이 들어온 날에는 다음 달도 미리 — 12/24 월급으로 1월 이체를 하니 1/1 까지 기다릴 수 없다
   const autoStarted = useRef<string | null>(null);
   useEffect(() => {
     // 서버에서 전부 받은 뒤에만 — 달력 표만 왔거나 저장본이면 이미 있는 달을 또 만들 수 있다
     if (!data || loaded !== "full" || (auth.state !== "member" && auth.state !== "demo")) return;
-    const cur = currentMonth(data.settings.cycle_start, today);
-    if (autoStarted.current === cur || monthRow(data, cur)) return;
-    const from = latestMonthBefore(data, cur);
+    const s = data.settings;
+    const cur = currentMonth(s.cycle_start, today);
+    const next = addMonths(cur, 1);
+    const early = monthRow(data, cur) && !monthRow(data, next) ? (["a", "b"] as const).find((p) => paydayNextOf(s, p) === true && paydayDate(next, s, p) <= today) : undefined;
+    const target = monthRow(data, cur) ? (early ? next : null) : cur;
+    if (!target || autoStarted.current === target) return;
+    const from = latestMonthBefore(data, target);
     if (!from) return;
-    autoStarted.current = cur;
-    void startMonth(cur, { from }).then((ok) => {
+    autoStarted.current = target;
+    void startMonth(target, { from }).then((ok) => {
       if (!ok) return;
       const label = (k: string) => `${Number(k.slice(5))}월`;
-      toast(`${label(cur)}이 시작돼서 ${label(from)} 플랜을 그대로 이어받았어요`);
+      toast(
+        early
+          ? `${nameOf(s, early)} 월급이 들어와서 ${label(target)} 플랜을 ${label(from)} 플랜으로 미리 만들었어요`
+          : `${label(cur)}이 시작돼서 ${label(from)} 플랜을 그대로 이어받았어요`,
+      );
     });
   }, [data, loaded, auth.state, today, startMonth, toast]);
 

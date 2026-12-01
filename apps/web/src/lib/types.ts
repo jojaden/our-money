@@ -45,6 +45,12 @@ export interface Settings extends Meta {
   /** 월급날이 공휴일이면 앞 영업일에 들어오는가 (migrations/018, 비우면 그렇다) — holidayShiftOf() 로 읽는다 */
   payday_holiday_a?: boolean | null;
   payday_holiday_b?: boolean | null;
+  /**
+   * 그 사람의 월급이 어느 달 플랜에 드는가 (migrations/023): true 면 다음 달(25일 월급 → 다음 달 카드값·고정비를 낸다),
+   * false 면 받은 달. 정하면 용돈도 월급날부터 다음 월급 전날까지 센다. 비우면 예전대로 공동 기간 안의 월급날 — paydayNextOf() 로 읽는다
+   */
+  payday_next_a?: boolean | null;
+  payday_next_b?: boolean | null;
   /** 예전 공통 월급날 (v0.1). 사람별 월급날이 없을 때(migrations/006 전)만 쓴다 — paydayOf() 로 읽는다 */
   payday: number;
   /** 사람별 월급날 (1~31, 그달에 없는 날이면 말일) */
@@ -63,6 +69,8 @@ export interface Account extends Meta {
   billing_account_id: string | null;
   /** 카드: 결제일 */
   pay_day: number | null;
+  /** 카드: 이용기간 시작일 (1~31, migrations/023, 그 날이 없는 달은 말일). 18 이면 18일 ~ 다음 달 17일 사용분을 그 뒤 첫 결제일에 낸다. 비우면 지난 공동 달 사용분 */
+  usage_start?: number | null;
   sort: number;
   archived: boolean;
   /** 카드 번호 끝 4자리 — 카드 알림 자동 기록에서 카드를 찾을 때 */

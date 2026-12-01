@@ -14,6 +14,8 @@ export interface Nudge {
   tone: "negative" | "warning" | "positive" | "neutral";
   icon: LucideIcon;
   href: string;
+  /** 누를 때 더 할 일 (보는 달 바꾸기 등) */
+  onClick?: () => void;
   text: React.ReactNode;
 }
 
@@ -104,7 +106,15 @@ function NudgeCard({ n, grow, onOpen }: { n: Nudge; grow: boolean; onOpen?: () =
   }, []);
   const Icon = n.icon;
   return (
-    <Link ref={el} href={n.href} className={`card nudge ${n.tone}`} onClick={onOpen}>
+    <Link
+      ref={el}
+      href={n.href}
+      className={`card nudge ${n.tone}`}
+      onClick={() => {
+        onOpen?.();
+        n.onClick?.();
+      }}
+    >
       <span className="ic" aria-hidden="true">
         <Icon />
       </span>
