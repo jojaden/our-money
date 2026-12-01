@@ -43,6 +43,43 @@ class CalcTest {
         assertTrue(plain.withUserNames() === plain) // 바뀔 게 없으면 그대로
     }
 
+    @Test fun residual_ratio_subtracts_personal_fixed_and_saving() {
+        val s = settings.copy(splitMode = SplitMode.RESIDUAL)
+        val m = Month("2026-11", incomeA = 4_000_000, incomeB = 2_600_000)
+        val items = listOf(
+            item("joint", Group.FIXED, 1_200_000, Owner.JOINT, Method.ACCOUNT_AUTO, "acc-fixed"),
+            item("phone-a", Group.FIXED, 300_000, Owner.A, Method.ACCOUNT_AUTO, "acc-a"),
+            item("phone-b", Group.FIXED, 200_000, Owner.B, Method.ACCOUNT_AUTO, "acc-b"),
+            item("save-a", Group.SAVING, 1_500_000, Owner.A, Method.ACCOUNT_AUTO, "acc-a"),
+            item("save-b", Group.SAVING, 1_500_000, Owner.B, Method.ACCOUNT_AUTO, "acc-b"),
+            // 용돈과 나눠 낸 공동 항목은 개인 몫이 아니다
+            item("allow-a", Group.ALLOWANCE, 300_000, Owner.A, Method.MANUAL, "acc-a"),
+            item("pair-a", Group.FIXED, 100_000, Owner.A, Method.ACCOUNT_AUTO, "acc-a").copy(pairId = "p1"),
+        )
+        assertEquals(1_800_000, personalOf(items, Person.A))
+        assertEquals(1_700_000, personalOf(items, Person.B))
+        // 남는 돈 220만 : 90만
+        val rA = ratioA(s, m, items)
+        assertEquals(2_200_000.0 / 3_100_000, rA)
+        assertEquals(851_613L to 348_387L, split(1_200_000, rA))
+        // 다른 방식은 항목과 상관없다
+        assertEquals(4_000_000.0 / 6_600_000, ratioA(settings.copy(splitMode = SplitMode.INCOME), m, items))
+        assertEquals(0.5, ratioA(settings, m, items))
+    }
+
+    @Test fun residual_ratio_falls_back_when_nothing_left() {
+        val s = settings.copy(splitMode = SplitMode.RESIDUAL)
+        val m = Month("2026-11", incomeA = 4_000_000, incomeB = 2_600_000)
+        // 예진 개인 몫이 월급보다 크면 예진 남는 돈은 0 — 공동은 현빈이 모두
+        val over = listOf(item("save-b", Group.SAVING, 3_000_000, Owner.B, Method.ACCOUNT_AUTO, "acc-b"))
+        assertEquals(1.0, ratioA(s, m, over))
+        // 둘 다 남는 돈이 없으면 월급 비율, 월급도 없으면 정한 비율
+        val both = over + item("save-a", Group.SAVING, 5_000_000, Owner.A, Method.ACCOUNT_AUTO, "acc-a")
+        assertEquals(4_000_000.0 / 6_600_000, ratioA(s, m, both))
+        assertEquals(0.5, ratioA(s, Month("2026-11"), both))
+        assertEquals(0.5, ratioA(s, null, both))
+    }
+
     @Test fun period_with_cycle_25() {
         val p = periodOf("2026-11", 25)
         assertEquals("2026-10-25", p.start)

@@ -103,8 +103,28 @@ export function other(p: Person): Person {
   return p === "a" ? "b" : "a";
 }
 
-export function ratioA(s: Settings, m: Pick<Month, "income_a" | "income_b"> | null): number {
-  if (s.split_mode === "income" && m) {
+/** 이 사람 한 명의 고정비·저축 (나눠 낸 공동 항목은 빼고) — '남는 돈 비율'에서 월급에서 먼저 빼는 개인 몫 */
+export function personalOf(items: Pick<MonthItem, "group" | "payer" | "amount" | "pair_id">[], p: Person): number {
+  return sum(items.filter((i) => i.payer === p && !i.pair_id && (i.group === "fixed" || i.group === "saving")), (i) => i.amount);
+}
+
+/**
+ * A 가 공동비용을 부담하는 비율 (0~1).
+ * - fixed: 정한 비율 / income: 그달 월급 비율
+ * - residual: 그달 월급에서 개인 몫(personalOf)을 뺀 남는 돈의 비율. 항목을 바꾸면 바로 따라 바뀐다.
+ *   남는 돈이 0 아래면 0 으로 보고, 둘 다 0 이면 월급 비율로
+ */
+export function ratioA(
+  s: Settings,
+  m: Pick<Month, "income_a" | "income_b"> | null,
+  items: Pick<MonthItem, "group" | "payer" | "amount" | "pair_id">[],
+): number {
+  if (s.split_mode === "residual" && m) {
+    const a = Math.max(0, m.income_a - personalOf(items, "a"));
+    const b = Math.max(0, m.income_b - personalOf(items, "b"));
+    if (a + b > 0) return a / (a + b);
+  }
+  if ((s.split_mode === "income" || s.split_mode === "residual") && m) {
     const total = m.income_a + m.income_b;
     if (total > 0) return m.income_a / total;
   }
@@ -222,7 +242,7 @@ export interface Lane {
 
 /** 사람별로 월급이 어디에 쓰이는지 */
 export function lanes(s: Settings, m: Month | null, items: MonthItem[]): Lane[] {
-  const rA = ratioA(s, m);
+  const rA = ratioA(s, m, items);
   return (["a", "b"] as Person[]).map((p) => {
     const byGroup: Record<Group, number> = { fixed: 0, living: 0, allowance: 0, saving: 0 };
     let jointShare = 0;
@@ -271,7 +291,7 @@ export function transfersOf(
   items: MonthItem[],
   accounts: Account[],
 ): { transfers: Transfer[]; issues: TransferIssue[] } {
-  const rA = ratioA(s, m);
+  const rA = ratioA(s, m, items);
   const acc = accountMap(accounts);
   const map = new Map<string, Transfer>();
   const issues: TransferIssue[] = [];
@@ -505,7 +525,7 @@ export interface Settlement {
 export function settlementOf(data: Data, month: string): Settlement | null {
   const acc = accountMap(data.accounts);
   const m = monthRow(data, month);
-  const rA = ratioA(data.settings, m);
+  const rA = ratioA(data.settings, m, itemsOf(data, month));
   const advanced: Record<Person, number> = { a: 0, b: 0 };
   for (const x of spendingsIn(data, month)) {
     if (x.owner !== "joint") continue;

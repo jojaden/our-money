@@ -33,8 +33,8 @@ export interface Settings extends Meta {
   salary_b: number;
   salary_account_a: string | null;
   salary_account_b: string | null;
-  /** fixed: ratio_a 고정 / income: 그달 소득 비율 */
-  split_mode: "fixed" | "income";
+  /** fixed: ratio_a 고정 / income: 그달 소득 비율 / residual: 그달 소득에서 개인 고정비·저축을 뺀 남는 돈 비율 (migrations/022) */
+  split_mode: "fixed" | "income" | "residual";
   /** A가 공동비용을 부담하는 비율 (0~100) */
   ratio_a: number;
   /** 가계부 한 달의 시작일 (1~28). 25면 11월 = 10/25 ~ 11/24. 공동 생활비·정산·플랜 달은 이 기준 */

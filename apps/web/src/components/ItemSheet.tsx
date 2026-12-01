@@ -130,11 +130,14 @@ export function ItemSheet({
   onOpenChange,
   item,
   group: initialGroup,
+  payer: initialPayer,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   item?: MonthItem;
   group?: Group;
+  /** 새 항목의 처음 '누구 것' (플랜 고정비의 공동·사람 칸에서 연 경우) */
+  payer?: Owner;
 }) {
   const { data, month, batch, toast } = useData();
   const s = data.settings;
@@ -144,7 +147,10 @@ export function ItemSheet({
   const paired = Boolean(item?.pair_id && partner);
   const [ia, ib] = paired ? (item!.payer === "a" ? [item, partner] : [partner, item]) : [undefined, undefined];
   const wallet = useMemo(() => data.accounts.filter((a) => !a.archived), [data.accounts]);
-  const rA = ratioA(s, monthRow(data, month));
+  // 플랜 화면과 같은 달 값 (아직 시작하지 않은 달은 빈 플랜의 월급)
+  const monthNow = monthRow(data, month) ?? blankMonth(data, month);
+  // 이 항목(나눠 낸 상대 몫 포함)을 뺀 이번 달 항목 — 적는 중인 값을 더해 비율을 미리 본다
+  const others = data.month_items.filter((i) => i.month === month && i.id !== item?.id && i.id !== partner?.id);
 
   const [name, setName] = useState("");
   const [group, setGroup] = useState<Group>("fixed");
@@ -185,7 +191,7 @@ export function ItemSheet({
       setGroup(g);
       setAmount(paired ? ia!.amount + ib!.amount : item?.amount ?? 0);
       setTotalLed(Boolean(item));
-      setPayer(paired ? "joint" : item?.payer ?? "joint");
+      setPayer(paired ? "joint" : item?.payer ?? initialPayer ?? "joint");
       setSource(sourceOf(paired ? ia : item, dm));
       setSplit(paired);
       setParts({
@@ -389,6 +395,12 @@ export function ItemSheet({
     if (addTarget === "one") setSource(v);
     else setPartSource(addTarget, v);
   };
+  // 분담 비율: 남는 돈 비율이면 개인 고정비·저축에 따라 바뀌니 적는 중인 값으로 계산한다
+  const draft = { group, payer: splitOn ? ("joint" as Owner) : payer, amount, pair_id: null };
+  const rA = ratioA(s, monthNow, [...others, draft]);
+  const rBefore = ratioA(s, monthNow, item ? data.month_items.filter((i) => i.month === month) : others);
+  const pctA = Math.round(rA * 100);
+  const pctBefore = Math.round(rBefore * 100);
   const even = splitBy(amount, rA);
 
   // 입력 추천. 이름은 새로 넣을 때만 — 이번 달에 있거나 켜져 있는 플랜 항목 이름은 빼고(같은 항목이 둘 생긴다: 끈 항목·이번 달만 넣었던 항목을 권한다),
@@ -445,6 +457,32 @@ export function ItemSheet({
         />
       </div>
       <div className="field">
+        <span className="label">누구 것인가요</span>
+        <Seg label="누구 것" value={payer} onChange={setPayer} options={people} />
+        {/* 남는 돈 비율이면 개인 고정비·저축이 공동비 비율을 바꾼다 */}
+        {payer !== "joint" && s.split_mode === "residual" && (group === "fixed" || group === "saving") && pctA !== pctBefore && (
+          <p className="help">
+            {nameOf(s, payer)} 개인 몫이라 공동비 비율이 {pctBefore} : {100 - pctBefore} → {pctA} : {100 - pctA}로 바뀌어요.
+          </p>
+        )}
+      </div>
+      {payer === "joint" && (
+        <div className="field">
+          <div className="switchrow">
+            <div>
+              <div className="t">나눠 내기</div>
+              <div className="s">{splitLocked ? "켜고 끄는 건 ‘다음 달부터도 적용’을 켰을 때만 돼요." : "사람마다 금액과 나가는 곳을 따로 정해요."}</div>
+            </div>
+            <Toggle on={split} onChange={toggleSplit} label="나눠 내기" disabled={splitLocked} />
+          </div>
+          {!splitOn && amount > 0 && (
+            <p className="help">
+              {s.split_mode === "residual" ? `남는 돈 비율(${pctA} : ${100 - pctA})` : "분담 비율"}대로 {nameOf(s, "a")} {num(even.a)}원 · {nameOf(s, "b")} {num(even.b)}원씩 각자 월급통장에서 옮겨요.
+            </p>
+          )}
+        </div>
+      )}
+      <div className="field">
         <label htmlFor="it-name">이름</label>
         <Suggest items={nameIdeas} onPick={(x) => pickName(x.item)} label="이름 추천">
           <input
@@ -487,26 +525,6 @@ export function ItemSheet({
           </select>
         </div>
       </div>
-      <div className="field">
-        <span className="label">누구 돈에서 나가나요</span>
-        <Seg label="부담" value={payer} onChange={setPayer} options={people} />
-      </div>
-      {payer === "joint" && (
-        <div className="field">
-          <div className="switchrow">
-            <div>
-              <div className="t">나눠 내기</div>
-              <div className="s">{splitLocked ? "켜고 끄는 건 ‘다음 달부터도 적용’을 켰을 때만 돼요." : "사람마다 금액과 나가는 곳을 따로 정해요."}</div>
-            </div>
-            <Toggle on={split} onChange={toggleSplit} label="나눠 내기" disabled={splitLocked} />
-          </div>
-          {!splitOn && amount > 0 && (
-            <p className="help">
-              분담 비율대로 {nameOf(s, "a")} {num(even.a)}원 · {nameOf(s, "b")} {num(even.b)}원씩 각자 월급통장에서 옮겨요.
-            </p>
-          )}
-        </div>
-      )}
       {splitOn ? (
         (["a", "b"] as Person[]).map((p) => (
           <div className="split-part" key={p}>

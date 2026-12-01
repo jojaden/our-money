@@ -60,6 +60,8 @@ enum class AccountKind {
 enum class SplitMode {
     @SerialName("fixed") FIXED,
     @SerialName("income") INCOME,
+    /** 그달 월급에서 개인 고정비·저축을 뺀 남는 돈 비율 (migrations/022) */
+    @SerialName("residual") RESIDUAL,
 }
 
 @Serializable
