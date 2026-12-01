@@ -76,9 +76,23 @@ interface Cycle {
     fun monthOf(date: String): String
 }
 
-fun dayCycle(start: Int): Cycle = object : Cycle {
-    override fun period(key: String) = periodOf(key, start)
-    override fun monthOf(date: String) = com.jojaden.ourmoney.core.calc.monthOf(date, start)
+fun dayCycle(start: Int): Cycle = if (start <= 28) {
+    object : Cycle {
+        override fun period(key: String) = periodOf(key, start)
+        override fun monthOf(date: String) = com.jojaden.ourmoney.core.calc.monthOf(date, start)
+    }
+} else {
+    // 29~31일 시작(카드 이용기간): 그 날이 없는 달은 말일부터 — 31일 시작이면 12월 기간은 11/30 ~ 12/30. 웹 dayCycle 과 같다
+    object : Cycle {
+        override fun period(key: String): Period {
+            val end = onDay(key, start)
+            return Period(onDay(addMonths(key, -1), start), end, shiftDays(end, -1))
+        }
+        override fun monthOf(date: String): String {
+            val key = date.substring(0, 7)
+            return if (date >= onDay(key, start)) addMonths(key, 1) else key
+        }
+    }
 }
 
 enum class PeriodState { FUTURE, CURRENT, PAST }

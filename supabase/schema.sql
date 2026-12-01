@@ -187,8 +187,8 @@ create table public.accounts (
   institution text not null default '',
   billing_account_id text constraint accounts_billing_fk references public.accounts(id) on delete set null,
   pay_day int check (pay_day between 1 and 31),
-  -- 카드 이용기간 시작일: 18 이면 18일 ~ 다음 달 17일 사용분을 그 뒤 첫 결제일에 낸다 (비우면 지난 공동 달)
-  usage_start int check (usage_start between 1 and 28),
+  -- 카드 이용기간 시작일: 18 이면 18일 ~ 다음 달 17일 사용분을 그 뒤 첫 결제일에 낸다 (그 날이 없는 달은 말일, 비우면 지난 공동 달)
+  usage_start int check (usage_start between 1 and 31),
   last4 text check (last4 ~ '^[0-9]{4}$'),
   color text check (color in ('black', 'silver', 'gold', 'rose', 'red', 'green', 'blue', 'purple')),
   note text not null default '',

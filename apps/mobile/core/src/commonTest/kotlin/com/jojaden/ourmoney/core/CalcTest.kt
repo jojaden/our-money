@@ -422,6 +422,13 @@ class CalcTest {
         assertEquals("2026-12-05", dec.getValue("card-b").dueDate)
         assertEquals(7_000, dec.getValue("card-b").dueAmount)
         assertEquals(8_000, dec.getValue("card-b").usingAmount)
+        // 29~31일 시작 이용기간: 그 날이 없는 달은 말일부터 (31일 시작 → 12월 기간 11/30~12/30, 3월 기간 2/28~3/30)
+        assertEquals(Period("2026-11-30", "2026-12-31", "2026-12-30"), dayCycle(31).period("2026-12"))
+        assertEquals(Period("2027-02-28", "2027-03-31", "2027-03-30"), dayCycle(31).period("2027-03"))
+        assertEquals("2026-12", dayCycle(31).monthOf("2026-11-30"))
+        assertEquals("2026-11", dayCycle(31).monthOf("2026-11-29"))
+        assertEquals("2027-03", dayCycle(30).monthOf("2027-02-28"))
+        assertEquals(Period("2026-10-29", "2026-11-29", "2026-11-28"), dayCycle(29).period("2026-11"))
         // 이용기간을 비우면 예전대로 지난 공동 달(11/1~11/30) 사용분
         val legacy = data.copy(accounts = accounts + payCards.map { it.copy(usageStart = null) }).cardBills("2026-12").first { it.card.id == "card-a" }
         assertEquals(10_000 + 20_000 + 30_000 + 55_000L, legacy.dueAmount)

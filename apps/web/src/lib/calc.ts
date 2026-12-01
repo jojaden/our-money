@@ -65,7 +65,14 @@ export interface Cycle {
 }
 
 export function dayCycle(start: number): Cycle {
-  return { period: (key) => periodOf(key, start), monthOf: (date) => monthOf(date, start) };
+  if (start <= 28) return { period: (key) => periodOf(key, start), monthOf: (date) => monthOf(date, start) };
+  // 29~31일 시작(카드 이용기간): 그 날이 없는 달은 말일부터 — 31일 시작이면 12월 기간은 11/30 ~ 12/30
+  const period = (key: string) => {
+    const end = onDay(key, start);
+    const e = parseYmd(end);
+    return { start: onDay(addMonths(key, -1), start), end, last: ymd(new Date(e.getFullYear(), e.getMonth(), e.getDate() - 1)) };
+  };
+  return { period, monthOf: (date) => (date >= onDay(date.slice(0, 7), start) ? addMonths(date.slice(0, 7), 1) : date.slice(0, 7)) };
 }
 
 function cycleFrom(c: number | Cycle): Cycle {

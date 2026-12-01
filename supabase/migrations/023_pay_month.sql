@@ -13,8 +13,8 @@ comment on column public.settings.payday_next_a is 'A 의 월급이 다음 달 �
 comment on column public.settings.payday_next_b is 'B 의 월급이 다음 달 플랜에 드는가 (비우면 공동 기간 안의 월급날) (migrations/023)';
 
 -- 카드마다: 이용기간 시작일. 18 이면 18일 ~ 다음 달 17일 사용분을 그 뒤 첫 결제일(pay_day)에 낸다.
--- 1~28: 29~31일은 달마다 없는 날이 있어 기간의 시작으로 쓸 수 없다(cycle_start 와 같은 범위). 비우면 지난 공동 달 사용분.
+-- 1~31: 카드사마다 29~31일에 시작하는 기간도 있다. 그 날이 없는 달(2월 등)은 말일부터 센다. 비우면 지난 공동 달 사용분.
 alter table public.accounts
-  add column if not exists usage_start int check (usage_start between 1 and 28);
+  add column if not exists usage_start int check (usage_start between 1 and 31);
 
 comment on column public.accounts.usage_start is '카드 이용기간 시작일 — 18 이면 18일~다음 달 17일 사용분 (비우면 지난 공동 달) (migrations/023)';

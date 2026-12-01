@@ -111,7 +111,7 @@ data class Account(
     @SerialName("billing_account_id") val billingAccountId: String? = null,
     /** 카드: 결제일 */
     @SerialName("pay_day") val payDay: Int? = null,
-    /** 카드: 이용기간 시작일 (1~28, migrations/023). 18 이면 18일 ~ 다음 달 17일 사용분을 그 뒤 첫 결제일에 낸다 */
+    /** 카드: 이용기간 시작일 (1~31, migrations/023, 그 날이 없는 달은 말일). 18 이면 18일 ~ 다음 달 17일 사용분을 그 뒤 첫 결제일에 낸다 */
     @SerialName("usage_start") val usageStart: Int? = null,
     val sort: Int = 0,
     val archived: Boolean = false,
