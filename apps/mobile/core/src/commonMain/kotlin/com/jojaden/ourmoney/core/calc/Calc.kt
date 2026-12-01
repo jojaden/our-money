@@ -45,8 +45,22 @@ fun Settings.nameOf(o: Owner): String = when (o) {
 
 fun Settings.nameOf(p: Person): String = nameOf(p.owner)
 
-fun ratioA(s: Settings, m: Month?): Double {
-    if (s.splitMode == SplitMode.INCOME && m != null) {
+/** 이 사람 한 명의 고정비·저축 (나눠 낸 공동 항목은 빼고) — '남는 돈 비율'에서 월급에서 먼저 빼는 개인 몫 (웹 personalOf 와 같음) */
+fun personalOf(items: List<MonthItem>, p: Person): Long =
+    items.filter { it.payer == p.owner && it.pairId == null && (it.group == Group.FIXED || it.group == Group.SAVING) }.sumOf { it.amount }
+
+/**
+ * A 가 공동비용을 부담하는 비율 (0~1). (웹 ratioA 와 같음)
+ * - FIXED: 정한 비율 / INCOME: 그달 월급 비율
+ * - RESIDUAL: 그달 월급에서 개인 몫(personalOf)을 뺀 남는 돈의 비율. 남는 돈이 0 아래면 0 으로 보고, 둘 다 0 이면 월급 비율로
+ */
+fun ratioA(s: Settings, m: Month?, items: List<MonthItem>): Double {
+    if (s.splitMode == SplitMode.RESIDUAL && m != null) {
+        val a = maxOf(0L, m.incomeA - personalOf(items, Person.A))
+        val b = maxOf(0L, m.incomeB - personalOf(items, Person.B))
+        if (a + b > 0) return a.toDouble() / (a + b)
+    }
+    if ((s.splitMode == SplitMode.INCOME || s.splitMode == SplitMode.RESIDUAL) && m != null) {
         val total = m.incomeA + m.incomeB
         if (total > 0) return m.incomeA.toDouble() / total
     }
@@ -129,7 +143,7 @@ data class Lane(
 
 /** 사람별로 월급이 어디에 쓰이는지 */
 fun lanes(s: Settings, m: Month?, items: List<MonthItem>): List<Lane> {
-    val rA = ratioA(s, m)
+    val rA = ratioA(s, m, items)
     return Person.entries.map { p ->
         val byGroup = GROUP_ORDER.associateWith { g -> items.filter { it.group == g }.sumOf { shareOf(it, p, rA) } }
         // 나눠 낸 공동 항목의 내 몫도 공동 부담이다
@@ -166,7 +180,7 @@ data class TransferPlan(val transfers: List<Transfer>, val issues: List<Transfer
  * 같은 (출발, 도착) 쌍은 한 줄로 합친다.
  */
 fun transfersOf(s: Settings, m: Month?, items: List<MonthItem>, accounts: List<Account>): TransferPlan {
-    val rA = ratioA(s, m)
+    val rA = ratioA(s, m, items)
     val acc = accounts.associateBy { it.id }
     val map = linkedMapOf<String, Transfer>()
     val issues = mutableListOf<TransferIssue>()
@@ -355,7 +369,7 @@ data class Settlement(
 /** 공동 지출을 개인 카드·계좌·현금으로 먼저 낸 만큼 서로 정산한다. */
 fun AppData.settlementOf(month: String): Settlement? {
     val acc = accounts.associateBy { it.id }
-    val rA = ratioA(settings, monthRow(month))
+    val rA = ratioA(settings, monthRow(month), itemsOf(month))
     val advanced = mutableMapOf(Person.A to 0L, Person.B to 0L)
     for (x in spendingsIn(month)) {
         if (x.owner != Owner.JOINT) continue

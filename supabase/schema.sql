@@ -211,7 +211,8 @@ create table public.settings (
   salary_b bigint not null default 0,
   salary_account_a text constraint settings_salary_a_fk references public.accounts(id) on delete set null,
   salary_account_b text constraint settings_salary_b_fk references public.accounts(id) on delete set null,
-  split_mode text not null default 'fixed' check (split_mode in ('fixed', 'income')),
+  -- 공동비용 분담: 정한 비율 · 월급 비율 · 남는 돈 비율(월급 − 개인 고정비·저축, 앱이 그달 항목으로 계산)
+  split_mode text not null default 'fixed' constraint settings_split_mode_check check (split_mode in ('fixed', 'income', 'residual')),
   ratio_a int not null default 50 check (ratio_a between 0 and 100),
   -- 한 달 시작일: 공동 기준과 사람마다(용돈·내 지출, 비우면 공동 기준)
   cycle_start int not null default 1 check (cycle_start between 1 and 28),

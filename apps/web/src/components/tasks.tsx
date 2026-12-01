@@ -49,6 +49,8 @@ export interface Task {
   payee?: { text: string; copy: string | null } | null;
   /** 보조 줄과 따로 끝까지 보여 줄 경고 (보조 줄은 한 줄에서 잘릴 수 있다) */
   warn?: string;
+  /** 이체: 체크한 뒤 금액이 바뀌었을 때 차액 안내 (끝낸 줄에도 보인다) */
+  drift?: string;
   done: boolean;
   doneBy: Person | null;
   person: Person | "joint";
@@ -151,6 +153,11 @@ function build(
       to: accName(t.to),
       sub: names(t.parts),
       warn: early ? `결제일 ${shortDate(pay!)}이 월급날보다 빨라요` : undefined,
+      // 남는 돈 비율이면 상대 개인 항목만 바뀌어도 금액이 바뀐다 — 체크할 때 옮긴 금액과 다르면 차액을 말한다
+      drift:
+        c && c.amount !== t.amount
+          ? `체크한 뒤 금액이 바뀌었어요: ${c.amount < t.amount ? `${num(t.amount - c.amount)}원 더 옮겨야 해요` : `${num(c.amount - t.amount)}원 덜 옮겨도 돼요`}`
+          : undefined,
       amount: t.amount,
       due: pay ?? payday,
       payday,
@@ -162,6 +169,34 @@ function build(
       toggle: () => void toggleCheck({ id, month, kind: "transfer", amount: t.amount }, !c),
     };
   });
+
+  // 체크했는데 지금은 없는 이체 (남는 돈이 0 이 되었거나 항목을 지워 그 줄이 사라진 경우) — 체크만 남아 묻히지 않게
+  // 끝낸 줄로 보이고, 이미 옮긴 금액을 알려 준다. 체크를 풀면 기록도 지워져 줄이 사라진다
+  const live = new Set(transfers.map((t) => t.key));
+  const prefix = checkId("transfer", month, "");
+  for (const c of data.checks) {
+    if (c.kind !== "transfer" || c.month !== month || live.has(c.id) || !c.id.startsWith(prefix)) continue;
+    // id: t:{달}:{출발}>{도착}[:{사람}] — 사람은 같은 월급통장을 쓸 때만 붙는다
+    const [route, tail] = [c.id.slice(prefix.length).split(":")[0], c.id.slice(prefix.length).split(":")[1]];
+    const [from, to] = route.split(">");
+    const person: Person = tail === "a" || tail === "b" ? tail : from === s.salary_account_a ? "a" : from === s.salary_account_b ? "b" : c.done_by;
+    transfers.push({
+      key: c.id,
+      kind: "transfer",
+      title: `${accName(from)} → ${accName(to)}`,
+      from: accName(from),
+      to: accName(to),
+      sub: "이번 달엔 옮길 돈이 없어요",
+      drift: `체크한 뒤 옮길 돈이 없어졌어요: ${num(c.amount)}원 덜 옮겨도 돼요`,
+      amount: 0,
+      due: null,
+      payday: paydayDate(month, s, person),
+      done: true,
+      doneBy: c.done_by,
+      person,
+      toggle: () => void toggleCheck({ id: c.id, month, kind: "transfer", amount: c.amount }, false),
+    });
+  }
 
   const pays: Task[] = items.filter(needsPayCheck).map((i) => {
     const via = i.method === "card_auto" ? accName(i.card_id) : accName(i.account_id);
@@ -206,9 +241,11 @@ function build(
 
   const st = settlementOf(data, month);
   let settle: Task | null = null;
+  const settleId = checkId("settle", month);
+  const settled = findCheck(data.checks, settleId);
   if (st && st.amount > 0) {
-    const id = checkId("settle", month);
-    const c = findCheck(data.checks, id);
+    const id = settleId;
+    const c = settled;
     settle = {
       key: id,
       kind: "settle",
@@ -220,7 +257,24 @@ function build(
       doneBy: c?.done_by ?? null,
       person: st.from,
       settlement: st,
+      // 비율이나 지출이 바뀌어 정산 금액이 달라졌으면 차액을 말한다
+      drift: c && c.amount !== st.amount ? `체크한 뒤 금액이 바뀌었어요: ${c.amount < st.amount ? `${num(st.amount - c.amount)}원 더 보내야 해요` : `${num(c.amount - st.amount)}원 덜 보내도 돼요`}` : undefined,
       toggle: () => void toggleCheck({ id, month, kind: "settle", amount: st.amount }, !c),
+    };
+  } else if (settled) {
+    // 정산을 체크했는데 지금은 정산할 돈이 없다 — 체크만 남아 묻히지 않게 끝낸 줄로 남긴다
+    settle = {
+      key: settleId,
+      kind: "settle",
+      title: "두 사람 정산",
+      sub: "이번 달엔 정산할 돈이 없어요",
+      drift: `체크한 뒤 정산할 돈이 없어졌어요: 보낸 ${num(settled.amount)}원은 돌려받아도 돼요`,
+      amount: 0,
+      due: null,
+      done: true,
+      doneBy: settled.done_by,
+      person: settled.done_by,
+      toggle: () => void toggleCheck({ id: settleId, month, kind: "settle", amount: settled.amount }, false),
     };
   }
 

@@ -28,7 +28,7 @@ A household money plan built around the couple's real money flow: each partner r
 - Salaries land in each person's own account; a joint share moves to joint account(s). Fixed costs are paid by card auto-pay, account auto-debit, or manual transfer from various accounts.
 - Monthly ritual (the two paydays differ; each partner does this on their own payday): payday → open the month → move their share from their own salary account → tick it off → confirm fixed costs and savings went out → prepare card bills before each card's payment date.
 - Daily: log joint living spending with method (card / cash / transfer) and which card.
-- Joint costs are split between partners by a ratio (50:50 in the old sheet, may be income-proportional).
+- Joint costs are split between partners by a ratio: fixed (50:50 in the old sheet), income-proportional, or residual — each salary minus that person's own fixed costs and savings, recomputed from the month's plan so it follows amounts as they become known. Both partners may save the same amount on different salaries, so the higher earner can end up covering more of the joint costs.
 
 ## Capabilities and Constraints
 

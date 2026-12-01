@@ -6,9 +6,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Download, BellRing, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, FlaskConical, History, LogOut, RotateCcw, Receipt, Scale, Smartphone, SunMoon, Tags, UserRound, Users, Wallet as Wallet2, WalletCards } from "lucide-react";
 import type { Account, AccountKind, Category, Person, Settings } from "@/lib/types";
 import { PAY_KIND_LABEL } from "@/lib/types";
-import { useData } from "@/lib/store";
-import { cycleOf, holidayShiftOf, nameOf, paydayDate, paydayOf } from "@/lib/calc";
-import { dateWithDay, num } from "@/lib/format";
+import { blankMonth, useData } from "@/lib/store";
+import { cycleOf, holidayShiftOf, itemsOf, monthRow, nameOf, paydayDate, paydayOf, ratioA } from "@/lib/calc";
+import { dateWithDay, monthLabel, num } from "@/lib/format";
 import { resetDemo, signOut } from "@/lib/repo";
 import { appCan, toApp, useInApp, useNotifyOn } from "@/lib/native";
 import { AmountInput, Money, Seg, Toggle, Who } from "@/components/ui";
@@ -53,6 +53,8 @@ export default function SettingsPage() {
   const secIds = SEC_IDS.filter((id) => id !== "notify" || canRemind);
   const sec = secIds.find((id) => id === q) ?? null;
   const [draft, setDraft] = useState<Settings>(s);
+  // 남는 돈 비율이면 지금 보고 있는 달 플랜으로 얼마가 되는지
+  const residualPct = Math.round(ratioA({ ...draft, split_mode: "residual" }, monthRow(data, month) ?? blankMonth(data, month), itemsOf(data, month)) * 100);
   const myName = nameOf(s, me);
   const [nameDraft, setNameDraft] = useState(myName);
   useEffect(() => setNameDraft(myName), [myName]);
@@ -128,7 +130,7 @@ export default function SettingsPage() {
     split: {
       title: "공동비용 나누기",
       desc: "‘공동’ 항목을 두 사람이 어떤 비율로 낼지 정해요. 이체 금액과 정산이 이 비율을 따라요.",
-      summary: s.split_mode === "income" ? "월급 비율" : `${nameOf(s, "a")} ${s.ratio_a}% · ${nameOf(s, "b")} ${100 - s.ratio_a}%`,
+      summary: s.split_mode === "income" ? "월급 비율" : s.split_mode === "residual" ? "남는 돈 비율" : `${nameOf(s, "a")} ${s.ratio_a}% · ${nameOf(s, "b")} ${100 - s.ratio_a}%`,
       icon: Scale,
     },
     cycle: {
@@ -380,6 +382,7 @@ export default function SettingsPage() {
               options={[
                 { value: "fixed", label: "정한 비율" },
                 { value: "income", label: "월급 비율" },
+                { value: "residual", label: "남는 돈" },
               ]}
             />
             {draft.split_mode === "fixed" ? (
@@ -400,6 +403,10 @@ export default function SettingsPage() {
                   onKeyUp={() => commit("ratio_a")}
                 />
               </div>
+            ) : draft.split_mode === "residual" ? (
+              <p className="kpi-sub" style={{ marginTop: 14 }}>
+                그달 월급에서 각자 개인 고정비·저축을 빼고 남는 돈 비율로 나눠요. 항목 금액을 바꾸면 비율도 따라 바뀌어요. {monthLabel(month)} 플랜이면 {nameOf(draft, "a")} {residualPct}% · {nameOf(draft, "b")} {100 - residualPct}%.
+              </p>
             ) : (
               <p className="kpi-sub" style={{ marginTop: 14 }}>
                 그달 월급 기준으로 나눠요. 기본 월급이면 {nameOf(draft, "a")} {Math.round((draft.salary_a / Math.max(1, draft.salary_a + draft.salary_b)) * 100)}% · {nameOf(draft, "b")}{" "}

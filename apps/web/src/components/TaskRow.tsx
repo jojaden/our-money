@@ -103,6 +103,7 @@ export function TaskRow({ task, expandable = false, fromShown = false }: { task:
             </div>
           )}
           {task.warn && !task.done && <div className="s warn">{task.warn}</div>}
+          {task.drift && <div className="s warn">{task.drift}</div>}
         </div>
         <div className="r">
           {editable ? (
