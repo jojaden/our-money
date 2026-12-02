@@ -1,4 +1,4 @@
-# our-money (우리 집 가계부)
+# our-money (둘살림)
 
 Household budget app for a couple (person `a` = repo owner, `b` = partner). Korean UI. Two users only. **Public repo**: real names, emails, amounts and connection info never go in; examples use the fictional 현빈 (`a`) and 예진 (`b`).
 

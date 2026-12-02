@@ -40,7 +40,7 @@ A household money plan built around the couple's real money flow: each partner r
 
 ## Brand Commitments
 
-Name carried over from the sheet: "OUR MONEY · 우리 집". Korean UI throughout.
+Name: **둘살림** (Play title "둘살림 - 부부 가계부", launcher/PWA short name "둘살림"; package `com.jojaden.ourmoney`). Renamed from the sheet's "OUR MONEY · 우리 집" because Play already has a "우리집 가계부". Korean UI throughout.
 
 ## Evidence on Hand
 
