@@ -2,18 +2,20 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeftRight, Check, ChevronRight, Pencil, Plus, X } from "lucide-react";
-import type { Account, Data, Group, Spending } from "@/lib/types";
-import { BUCKET, InstMark, PERSON, cardMix, passArt } from "./pass";
+import { ArrowLeftRight, Check, ChevronRight, Pencil, Plus, Trash2, X } from "lucide-react";
+import type { Account, Data, Group, Owner, Spending } from "@/lib/types";
+import { BUCKET, InstMark, PERSON, cardMix, passArt, useRemovePass } from "./pass";
 import { useData } from "@/lib/store";
 import { cardBills, checkId, findCheck, monthRow, nameOf, paydayDate, salaryAccount, spendingsIn } from "@/lib/calc";
 import { dDay, monthLabel, num, parseYmd, shortDate, ymd } from "@/lib/format";
 import { haptic } from "@/lib/native";
 import { cssTimeMs } from "@/lib/motion";
 import { spendingVisual } from "@/lib/categories";
-import { CategoryIcon, useBackToClose, useLayer } from "./ui";
+import { CategoryIcon, PersonGlyph, useBackToClose, useLayer } from "./ui";
 import { useSheets } from "./Shell";
 import { useTasks } from "./tasks";
+import { HoldMenu } from "./HoldMenu";
+import { useFirstHint } from "./hints";
 
 /** 손가락·마우스를 따라 빛이 옮겨 가고, tilt 면 최대 5°까지 기운다 */
 function follow(tilt: boolean) {
@@ -60,17 +62,23 @@ function Face({ p }: { p: PassInfo }) {
       </span>
       <span className="bot">
         <span>{a.institution}</span>
-        <span className="num">{a.kind === "card" ? (a.last4 ? `•••• ${a.last4}` : "카드") : "통장"}</span>
+        <span className="num">{a.kind === "card" ? (a.last4 ? `•••• ${a.last4}` : "카드") : a.account_no || "통장"}</span>
       </span>
     </span>
   );
 }
 
+/** "카드 2장 · 통장 1개" — 없는 쪽은 뺀다 */
+function countText(cards: number, banks: number) {
+  return [cards ? `카드 ${cards}장` : "", banks ? `통장 ${banks}개` : ""].filter(Boolean).join(" · ");
+}
+
 /**
  * 지갑 — 계좌와 카드를 위 띠만 보이게 쌓은 실물 카드 묶음 (docs/design-system/components/Wallet).
- * 카드를 누르면 그 카드가 화면 맨 위로 날아가며 상세(카드값·결제일·이번 주 사용·최근 사용)가 펼쳐진다.
+ * 공동 · 사람마다 묶음을 따로 쌓는다. 카드를 누르면 그 카드가 화면 맨 위로 날아가며 상세(카드값·결제일·이번 주 사용·최근 사용)가 펼쳐지고,
+ * 꾹 누르면 수정 | 삭제 메뉴가 뜬다(HoldMenu).
  */
-export function Wallet({ onAdd, onEdit }: { onAdd: () => void; onEdit: (a: Account) => void }) {
+export function Wallet({ onAdd, onEdit, active = true }: { onAdd: () => void; onEdit: (a: Account) => void; /** 지갑 칸이 보일 때만 꾹 누르기를 알려 준다 */ active?: boolean }) {
   const { data, month } = useData();
   const s = data.settings;
   const bills = new Map(cardBills(data, month).map((b) => [b.card.id, b]));
@@ -89,8 +97,33 @@ export function Wallet({ onAdd, onEdit }: { onAdd: () => void; onEdit: (a: Accou
     ...banks.map((a) => ({ account: a, mix: [], right: role(a), amount: false })),
   ];
 
+  // 공동 → 현빈 → 예진, 카드·통장이 없는 묶음은 뺀다
+  const groups = (["joint", "a", "b"] as Owner[]).map((o) => ({ owner: o, passes: passes.filter((p) => p.account.owner === o) })).filter((g) => g.passes.length);
+
   const [open, setOpen] = useState<{ id: string; from: DOMRect } | null>(null);
   const shown = open ? passes.find((p) => p.account.id === open.id) : undefined;
+  const removePass = useRemovePass();
+  // 상세 위에 연 고치기 시트에서 지우면 상세가 그릴 카드가 없어져 닫는 길(close)을 타지 않는다 →
+  // 상세가 쌓은 뒤로 가기 기록을 여기서 뺀다. 시트 기록이 아직 위에 있으면 그게 빠진 다음에
+  useEffect(() => {
+    if (!open || shown) return;
+    let off = false;
+    const done = () => {
+      if (off) return;
+      setOpen(null);
+      if (window.history.state?.sheet) window.history.back();
+    };
+    const later = () => setTimeout(done);
+    let t = 0;
+    if ((window.history.state?.layers?.length ?? 0) > 1) window.addEventListener("popstate", later, { once: true });
+    else t = window.setTimeout(done);
+    return () => {
+      off = true;
+      window.clearTimeout(t);
+      window.removeEventListener("popstate", later);
+    };
+  }, [open, shown]);
+  useFirstHint("hold-pass", "카드·통장을 꾹 누르면 수정·삭제 메뉴가 나와요", active && passes.length > 0);
 
   return (
     <div className="wallet">
@@ -102,28 +135,47 @@ export function Wallet({ onAdd, onEdit }: { onAdd: () => void; onEdit: (a: Accou
           <Plus aria-hidden="true" />
         </button>
       </div>
-      <ul className="pass-stack" style={{ ["--n" as string]: passes.length }}>
-        {passes.map((p, i) => {
-          const art = passArt(p.account, p.mix);
-          return (
-            <li key={p.account.id} style={{ ["--i" as string]: i }}>
-              <button
-                type="button"
-                className={`pass ${art.className}`}
-                style={art.style}
-                data-pass={p.account.id}
-                // 주인은 그림(반쪽 동전)으로만 보이므로 이름에 늘 넣는다. 기관은 있으면
-                aria-label={`${p.account.name}, ${nameOf(s, p.account.owner)}${p.account.institution ? `, ${p.account.institution}` : ""}, ${p.amount ? `이번 달 ${p.right}` : p.right}`}
-                onClick={(e) => setOpen({ id: p.account.id, from: e.currentTarget.getBoundingClientRect() })}
-                {...follow(false)}
-              >
-                <Face p={p} />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      {shown && open && <PassDetail p={shown} from={open.from} onClose={() => setOpen(null)} onEdit={() => onEdit(shown.account)} />}
+      {groups.map((g) => (
+        <section key={g.owner} className="pass-group" aria-labelledby={`pass-g-${g.owner}`}>
+          <h3 id={`pass-g-${g.owner}`} className="pass-group-head">
+            <PersonGlyph owner={g.owner} />
+            <span>{nameOf(s, g.owner)}</span>
+            <small>{countText(g.passes.filter((p) => p.account.kind === "card").length, g.passes.filter((p) => p.account.kind === "bank").length)}</small>
+          </h3>
+          <ul className="pass-stack">
+            {g.passes.map((p, i) => {
+              const art = passArt(p.account, p.mix);
+              return (
+                <li key={p.account.id} style={{ ["--i" as string]: i }}>
+                  {/* 꾹 누르면 수정 | 삭제 (짧게 누르면 지금처럼 상세) */}
+                  <HoldMenu
+                    bare
+                    label={`${p.account.name} 메뉴`}
+                    actions={[
+                      { label: "수정", icon: Pencil, run: () => onEdit(p.account) },
+                      { label: "삭제", icon: Trash2, danger: true, run: () => void removePass(p.account) },
+                    ]}
+                  >
+                    <button
+                      type="button"
+                      className={`pass ${art.className}`}
+                      style={art.style}
+                      data-pass={p.account.id}
+                      // 주인은 그림(반쪽 동전)으로만 보이므로 이름에 늘 넣는다. 기관은 있으면
+                      aria-label={`${p.account.name}, ${nameOf(s, p.account.owner)}${p.account.institution ? `, ${p.account.institution}` : ""}, ${p.amount ? `이번 달 ${p.right}` : p.right}`}
+                      onClick={(e) => setOpen({ id: p.account.id, from: e.currentTarget.getBoundingClientRect() })}
+                      {...follow(false)}
+                    >
+                      <Face p={p} />
+                    </button>
+                  </HoldMenu>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+      {shown && open && <PassDetail p={shown} from={open.from} onClose={() => setOpen(null)} onEdit={() => onEdit(shown.account)} onRemove={() => void removePass(shown.account)} />}
     </div>
   );
 }
@@ -139,7 +191,7 @@ function weekDays(today: string): string[] {
   });
 }
 
-function PassDetail({ p, from, onClose, onEdit }: { p: PassInfo; from: DOMRect; onClose: () => void; onEdit: () => void }) {
+function PassDetail({ p, from, onClose, onEdit, onRemove }: { p: PassInfo; from: DOMRect; onClose: () => void; onEdit: () => void; onRemove: () => void }) {
   const { data, month, today, toggleCheck } = useData();
   const { openSpending } = useSheets();
   const { transfers } = useTasks(month);
@@ -169,13 +221,15 @@ function PassDetail({ p, from, onClose, onEdit }: { p: PassInfo; from: DOMRect; 
   // 닫으면 카드가 묶음의 제자리로 돌아가고 포커스도 그 카드로.
   // 뒤로 가기가 아닌 길(닫기·Esc)로 닫으면 열 때 넣은 기록 한 칸을 되돌린다
   const popped = useRef(false);
-  const close = () => {
+  // then: 닫힌 뒤에 할 일 (삭제 — 지우면 이 상세가 그릴 카드가 없어지므로 카드가 제자리로 돌아간 다음에)
+  const close = (then?: () => void) => {
     if (leaving) return;
     const back = document.querySelector<HTMLElement>(`[data-pass="${a.id}"]`);
     const done = () => {
       if (!popped.current && window.history.state?.sheet) window.history.back();
       onClose();
       back?.focus({ preventScroll: true });
+      then?.();
     };
     const el = card.current;
     if (!el || !back || reduce()) return done();
@@ -418,12 +472,17 @@ function PassDetail({ p, from, onClose, onEdit }: { p: PassInfo; from: DOMRect; 
       {/* 상태 막대 보호: 홈 화면 앱에서 굴린 내용이 상태 막대 글자 밑으로 지나갈 때 */}
       <div className="status-scrim" aria-hidden="true" />
       <div className="pass-bar">
-        <button ref={closeBtn} type="button" className="glass-btn" aria-label="지갑으로 돌아가기" onClick={close}>
+        <button ref={closeBtn} type="button" className="glass-btn" aria-label="지갑으로 돌아가기" onClick={() => close()}>
           <X aria-hidden="true" />
         </button>
-        <button type="button" className="glass-btn" aria-label={`${a.name} 고치기`} onClick={onEdit}>
-          <Pencil aria-hidden="true" />
-        </button>
+        <div className="pass-bar-end">
+          <button type="button" className="glass-btn" aria-label={`${a.name} 고치기`} onClick={onEdit}>
+            <Pencil aria-hidden="true" />
+          </button>
+          <button type="button" className="glass-btn danger" aria-label={`${a.name} 삭제`} onClick={() => close(onRemove)}>
+            <Trash2 aria-hidden="true" />
+          </button>
+        </div>
       </div>
       <div ref={body} className="pass-body">
         <button ref={card} type="button" className={`pass open ${art.className}`} style={art.style} tabIndex={-1} aria-hidden="true" {...follow(true)}>

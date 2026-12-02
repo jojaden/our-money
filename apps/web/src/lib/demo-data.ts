@@ -33,7 +33,7 @@ const users: User[] = [
 ];
 
 const bank = (id: string, name: string, owner: Account["owner"], institution: string, sort: number): Account => ({
-  id, name, kind: "bank", owner, institution, billing_account_id: null, pay_day: null, sort, archived: false,
+  id, name, kind: "bank", owner, institution, billing_account_id: null, pay_day: null, account_no: null, sort, archived: false,
 });
 const card = (id: string, name: string, owner: Account["owner"], institution: string, billing: string, payDay: number, sort: number): Account => ({
   id, name, kind: "card", owner, institution, billing_account_id: billing, pay_day: payDay, usage_start: null, sort, archived: false,

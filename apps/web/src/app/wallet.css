@@ -82,6 +82,11 @@ button.pass:focus-visible .face { outline: 2px solid var(--accent-ink); outline-
 .wallet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .wallet-head p { margin: 0; color: var(--faint); font: 500 14.5px/20px var(--font-text); }
 /* 모든 카드를 한 칸에 겹치고 위 띠(pass-peek)만큼씩 내린다. 뒤에 오는 카드가 위에 놓여 맨 아래 카드만 다 보인다 */
+/* 공동 · 사람마다 따로 쌓는다. 머리는 반쪽 동전 + 이름 + 장수 */
+.pass-group + .pass-group { margin-top: 22px; }
+.pass-group-head { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font: 600 16px/22px var(--font-text); }
+.pass-group-head svg { flex: none; width: 22px; height: 22px; }
+.pass-group-head small { margin-left: auto; color: var(--faint); font: 500 13.5px/18px var(--font-text); }
 .pass-stack { display: grid; margin: 0; padding: 0; list-style: none; }
 .pass-stack > li { grid-area: 1 / 1; margin-top: calc(var(--i) * var(--pass-peek)); }
 .hidden-passes { margin-top: 24px; }
@@ -98,6 +103,8 @@ button.pass:focus-visible .face { outline: 2px solid var(--accent-ink); outline-
 .pass-detail.leaving::before { animation: pd-fade var(--dur-tab) var(--ease-out) reverse both; }
 /* 가로 화면의 노치·둥근 모서리도 피한다 */
 .pass-bar { position: sticky; top: 0; z-index: 4; display: flex; justify-content: space-between; max-width: 512px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px)); }
+.pass-bar-end { display: flex; gap: 8px; }
+.glass-btn.danger { color: var(--negative); }
 .pass-body { max-width: 512px; margin: 0 auto; padding: 4px max(16px, env(safe-area-inset-right, 0px)) calc(40px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); transition: transform var(--dur-press) var(--ease-out); }
 .pass-more { display: grid; gap: 12px; margin-top: 16px; animation: pd-rise var(--dur-tab) var(--ease-out) 120ms both; }
 .pass-detail.leaving .pass-more { animation: pd-fade 160ms var(--ease-out) reverse both; }

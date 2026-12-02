@@ -117,6 +117,8 @@ data class Account(
     val archived: Boolean = false,
     /** 카드 번호 끝 4자리 — 카드 알림 자동 기록에서 카드를 찾을 때 */
     val last4: String? = null,
+    /** 통장 계좌번호 (선택, migrations/024) — 숫자·하이픈·빈칸 30자까지, 보여 주기만 한다 */
+    @SerialName("account_no") val accountNo: String? = null,
     val note: String = "",
     /** 지갑 카드 그림 색 (migrations/008, 카드만). 비면 이번 달 쓴 버킷 색 */
     val color: String? = null,

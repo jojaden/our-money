@@ -4,11 +4,25 @@ import type { Account, Data, Group, Owner } from "@/lib/types";
 import { useData } from "@/lib/store";
 import { spendingsIn } from "@/lib/calc";
 import { logoOf } from "@/lib/institutions";
+import { eul } from "@/lib/format";
 import { PersonGlyph } from "./ui";
 
 export const BUCKET: Partial<Record<Group, string>> = { living: "var(--g-living)", allowance: "var(--g-allowance)" };
 export const PERSON = { a: "var(--a)", b: "var(--b)", joint: "var(--joint)" } as const;
 const DARK = new Set<string>(["black", "red", "green", "blue", "purple"]);
+
+/**
+ * 카드·통장 삭제 — 지갑 꾹 누르기 메뉴, 상세, 고치기 시트가 같이 쓴다.
+ * 진짜로 지우면 지출·플랜·월급통장의 연결이 끊기고(FK set null) 되돌리기로도 돌아오지 않으므로, 지갑에서만 뺀다(archived).
+ * 지난 기록의 카드 이름은 남고, 토스트 "되돌리기"나 설정의 "지운 카드·통장 › 되살리기"로 살린다.
+ */
+export function useRemovePass() {
+  const { upsert, toast } = useData();
+  return async (a: Account) => {
+    if (!(await upsert("accounts", [{ ...a, archived: true }]))) return;
+    toast(`${eul(a.name)} 지웠어요`, () => void upsert("accounts", [a]));
+  };
+}
 
 /** 이번 달 이 카드로 쓴 돈의 버킷(많이 쓴 순). 공동 지출 = 생활비, 개인 지출 = 용돈 */
 export function cardMix(data: Data, month: string, id: string): Group[] {
