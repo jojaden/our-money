@@ -45,9 +45,19 @@ fun Settings.nameOf(o: Owner): String = when (o) {
 
 fun Settings.nameOf(p: Person): String = nameOf(p.owner)
 
-/** 이 사람 한 명의 고정비·저축 (나눠 낸 공동 항목은 빼고) — '남는 돈 비율'에서 월급에서 먼저 빼는 개인 몫 (웹 personalOf 와 같음) */
+/** 실제로 낼 사람: 정했으면 그 사람(fundedBy), 아니면 payer — 공동이면 비율로. 나눠 낸 줄은 줄마다 정해진 사람 (웹 fundOf 와 같음) */
+fun MonthItem.fundOf(): Owner = if (pairId != null) payer else fundedBy?.owner ?: payer
+
+/**
+ * 이 사람이 내는 개인 고정비·저축 — '남는 돈 비율'에서 월급에서 먼저 빼는 몫 (웹 personalOf 와 같음).
+ * 누구 것이 개인이고(공동·나눠 낸 항목은 빼고) 이 사람이 내는 것: 상대의 개인 항목을 대신 내면 내 몫이다.
+ */
 fun personalOf(items: List<MonthItem>, p: Person): Long =
-    items.filter { it.payer == p.owner && it.pairId == null && (it.group == Group.FIXED || it.group == Group.SAVING) }.sumOf { it.amount }
+    items.filter { it.payer != Owner.JOINT && it.pairId == null && it.fundOf() == p.owner && (it.group == Group.FIXED || it.group == Group.SAVING) }.sumOf { it.amount }
+
+/** 이 사람이 맡아 다 내는 공동 항목 (어느 종류든) — 남는 돈 비율에서 이것도 먼저 뺀다 (웹 assignedJointOf 와 같음) */
+fun assignedJointOf(items: List<MonthItem>, p: Person): Long =
+    items.filter { it.payer == Owner.JOINT && it.pairId == null && it.fundedBy == p }.sumOf { it.amount }
 
 /**
  * A 가 공동비용을 부담하는 비율 (0~1). (웹 ratioA 와 같음)
@@ -56,8 +66,8 @@ fun personalOf(items: List<MonthItem>, p: Person): Long =
  */
 fun ratioA(s: Settings, m: Month?, items: List<MonthItem>): Double {
     if (s.splitMode == SplitMode.RESIDUAL && m != null) {
-        val a = maxOf(0L, m.incomeA - personalOf(items, Person.A))
-        val b = maxOf(0L, m.incomeB - personalOf(items, Person.B))
+        val a = maxOf(0L, m.incomeA - personalOf(items, Person.A) - assignedJointOf(items, Person.A))
+        val b = maxOf(0L, m.incomeB - personalOf(items, Person.B) - assignedJointOf(items, Person.B))
         if (a + b > 0) return a.toDouble() / (a + b)
     }
     if ((s.splitMode == SplitMode.INCOME || s.splitMode == SplitMode.RESIDUAL) && m != null) {
@@ -67,15 +77,34 @@ fun ratioA(s: Settings, m: Month?, items: List<MonthItem>): Double {
     return s.ratioA.coerceIn(0, 100) / 100.0
 }
 
-/** 공동 금액을 두 사람 몫으로 나눈다. 원 단위로 반올림하고 나머지는 B 몫. */
+/** 공동 금액을 두 사람 몫으로 나눈다. 원 단위로 반올림하고 나머지는 B 몫. 정산처럼 정확해야 하는 곳 */
 fun split(amount: Long, rA: Double): Pair<Long, Long> {
     val a = (amount * rA).roundHalfUp()
     return a to (amount - a)
 }
 
-fun shareOf(item: MonthItem, person: Person, rA: Double): Long = when (item.payer) {
+/**
+ * 몫을 1천·5천 원 단위로 끊는 것은 이 달 플랜부터. 그 전 달은 원 단위 그대로 — 이미 체크한 이체 금액이 바뀌지 않게 (웹 ROUND_FROM 과 같다)
+ */
+const val ROUND_FROM = "2027-01"
+
+/**
+ * 누가 낼지 안 정한 공동 항목의 두 사람 몫 (웹 shareSplit 와 같음) — A 몫을 5만 원 이상 항목은 5천 원, 그 밖은 1천 원 단위로
+ * 반올림하고(항목 금액을 넘지 않게) 나머지는 B 몫.
+ */
+fun shareSplit(amount: Long, rA: Double): Pair<Long, Long> {
+    val unit = if (amount >= 50_000) 5_000L else 1_000L
+    val a = ((amount * rA / unit).roundHalfUp() * unit).coerceIn(0L, amount)
+    return a to (amount - a)
+}
+
+/** 그 달의 비율 나누기: ROUND_FROM 부터 단위로 끊고(shareSplit), 그 전 달은 원 단위(split) — 웹 partsOf 와 같다 */
+fun partsOf(month: String, amount: Long, rA: Double): Pair<Long, Long> =
+    if (month >= ROUND_FROM) shareSplit(amount, rA) else split(amount, rA)
+
+fun shareOf(item: MonthItem, person: Person, rA: Double): Long = when (item.fundOf()) {
     person.owner -> item.amount
-    Owner.JOINT -> split(item.amount, rA).let { if (person == Person.A) it.first else it.second }
+    Owner.JOINT -> partsOf(item.month, item.amount, rA).let { if (person == Person.A) it.first else it.second }
     else -> 0
 }
 
@@ -433,7 +462,13 @@ data class Settlement(
 /** 공동 지출을 개인 카드·계좌·현금으로 먼저 낸 만큼 서로 정산한다. */
 fun AppData.settlementOf(month: String): Settlement? {
     val acc = accounts.associateBy { it.id }
-    val rA = ratioA(settings, monthRow(month), itemsOf(month))
+    val items = itemsOf(month)
+    // 공동 생활비를 누가 얼마나 내는가의 비율로 나눈다 (공동 생활비가 없으면 공동비 비율) — 웹 settlementOf 와 같다
+    val living = items.filter { it.group == Group.LIVING && (it.payer == Owner.JOINT || it.pairId != null) }
+    val rA0 = ratioA(settings, monthRow(month), items)
+    val livingTotal = living.sumOf { it.amount }
+    // 생활비에 누가 낼지를 정하지 않았으면 예전과 똑같이 공동비 비율 (이미 체크한 정산 금액이 바뀌지 않게)
+    val rA = if (livingTotal > 0 && living.any { it.fundedBy != null }) living.sumOf { shareOf(it, Person.A, rA0) }.toDouble() / livingTotal else rA0
     val advanced = mutableMapOf(Person.A to 0L, Person.B to 0L)
     for (x in spendingsIn(month)) {
         if (x.owner != Owner.JOINT) continue
@@ -488,7 +523,7 @@ fun snapshotItems(month: String, plan: List<PlanItem>): List<MonthItem> = plan.f
     MonthItem(
         id = "$month:${p.id}", month = month, planItemId = p.id, group = p.group, name = p.name, amount = p.amount,
         payer = p.payer, accountId = p.accountId, method = p.method, cardId = p.cardId, dueDay = p.dueDay,
-        sort = p.sort, note = p.note, pairId = p.pairId, toAccountId = p.toAccountId, toName = p.toName,
+        sort = p.sort, note = p.note, pairId = p.pairId, fundedBy = p.fundedBy, toAccountId = p.toAccountId, toName = p.toName,
     )
 }
 

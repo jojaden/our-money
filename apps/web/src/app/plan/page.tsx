@@ -6,8 +6,8 @@ import { ImportSheet } from "@/components/ImportSheet";
 import type { Group, MonthItem, Owner, PlanItem } from "@/lib/types";
 import { GROUP_LABEL, METHOD_LABEL } from "@/lib/types";
 import { blankMonth, useData } from "@/lib/store";
-import { goalProgress, groupTotals, incomeOf, itemRows, itemsOf, lanes, monthRow, nameOf, ratioA } from "@/lib/calc";
-import { monthLabel, num } from "@/lib/format";
+import { goalProgress, groupTotals, incomeOf, itemRows, itemsOf, lanes, monthRow, nameOf, partsOf, ratioA } from "@/lib/calc";
+import { iga, monthLabel, num } from "@/lib/format";
 import { payeeOf } from "@/lib/payee";
 import { FirstRun, MonthHeader } from "@/components/MonthHeader";
 import { afterSheet, EmptyState, Money, PersonGlyph, Sheet, Who } from "@/components/ui";
@@ -42,6 +42,9 @@ export default function PlanPage() {
   const income = incomeOf(m);
   const ls = lanes(s, m, items);
   const rA = ratioA(s, m, items);
+  // 공동 몫의 실제 비율 — 누가 낼지 정한 항목까지 넣으면 정한 비율과 다르다 (모두 정했으면 비율은 쓰지 않는다)
+  const jointAll = ls[0].jointShare + ls[1].jointShare;
+  const jointPct = jointAll > 0 ? Math.round((ls[0].jointShare / jointAll) * 100) : Math.round(rA * 100);
   const accName = (id: string | null) => (id ? data.accounts.find((a) => a.id === id)?.name ?? "삭제된 계좌" : null);
 
   const pctOf = (v: number) => (income > 0 ? `${Math.round((v / income) * 100)}%` : "–");
@@ -80,7 +83,9 @@ export default function PlanPage() {
         </div>
         <div className="r">
           <Money value={p ? i.amount + p.amount : i.amount} />
-          {!p && i.payer === "joint" && <div className="s split-each">각자 {num(Math.round(i.amount * rA))} / {num(i.amount - Math.round(i.amount * rA))}</div>}
+          {/* 누가 낼지 정했으면 그 사람, 아니면 비율로 나눈 두 몫 (이체와 같은 단위로 끊은 금액) */}
+          {!p && i.funded_by && i.funded_by !== i.payer && <div className="s split-each">{iga(nameOf(s, i.funded_by))} 내요</div>}
+          {!p && !i.funded_by && i.payer === "joint" && <div className="s split-each">각자 {num(partsOf(month, i.amount, rA).a)} / {num(partsOf(month, i.amount, rA).b)}</div>}
         </div>
       </button>
     );
@@ -180,7 +185,7 @@ export default function PlanPage() {
               <h2 id="flow-h">월급이 나뉘는 곳</h2>
               {/* 공동비를 어떻게 나눌지는 따로 카드를 두지 않고 여기서 시트로 연다 (토스 ListHeader RightArrow: 글자 ›) */}
               <button type="button" className="aside" onClick={() => setShareOpen(true)}>
-                공동비 {Math.round(rA * 100)} : {100 - Math.round(rA * 100)}
+                공동비 {jointPct} : {100 - jointPct}
               </button>
             </div>
             <div className="card">
@@ -267,7 +272,8 @@ export default function PlanPage() {
         </div>
       </Arrange>
 
-      <Sheet open={shareOpen} onOpenChange={setShareOpen} title="공동비 나누기">
+      {/* 025 전 DB 에서는 누가 낼지를 고를 수 없어 예전처럼 비율만 고른다 */}
+      <Sheet open={shareOpen} onOpenChange={setShareOpen} title={items.some((i) => i.funded_by !== undefined) ? "누가 낼지" : "공동비 나누기"}>
         <ShareCalc
           s={s}
           m={m}

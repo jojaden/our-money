@@ -106,6 +106,12 @@ interface ItemFields extends Meta {
    */
   pair_id?: string | null;
   /**
+   * 누구 월급에서 내는가 (migrations/025). 비우면 payer 그대로 — 공동이면 비율로 나누고 개인이면 그 사람이 낸다.
+   * 정하면 그 사람이 다 낸다(공동 월세를 A 가, A 의 휴대폰 요금을 B 가). 나눠 낸 두 줄에는 쓰지 않는다 — fundOf().
+   * 025 전 DB 에서 받아 온 줄에는 칸이 없다(undefined)
+   */
+  funded_by?: Person | null;
+  /**
    * 받는 곳 (migrations/020): 지갑의 내 통장 또는 글(받는 사람·은행·계좌번호). 둘 중 하나만 쓴다.
    * 화면에만 보이고 이체 계산(account_id 기준)에는 쓰지 않는다 — payeeOf()
    */

@@ -38,6 +38,8 @@ const FIELD: Record<string, string> = {
   to_name: "받는 곳",
   owner: "누구 돈",
   payer: "누구 돈",
+  funded_by: "누가 낼지",
+  account_no: "계좌번호",
   pay_kind: "결제수단",
   method: "나가는 방식",
   group: "종류",
@@ -91,7 +93,7 @@ function value(data: Data, key: string, v: unknown): string {
   if (MONEY.has(key) && typeof v === "number") return `${num(v)}원`;
   if (key === "category_id") return data.categories.find((c) => c.id === v)?.name ?? "지운 분류";
   if (key === "account_id" || key === "card_id" || key === "billing_account_id" || key === "to_account_id") return data.accounts.find((a) => a.id === v)?.name ?? "지운 카드·통장";
-  if (key === "owner" || key === "payer") return nameOf(data.settings, v as Owner);
+  if (key === "owner" || key === "payer" || key === "funded_by") return nameOf(data.settings, v as Owner);
   if (key === "pay_kind") return PAY_KIND_LABEL[v as keyof typeof PAY_KIND_LABEL] ?? String(v);
   if (key === "method") return METHOD_LABEL[v as keyof typeof METHOD_LABEL] ?? String(v);
   if (key === "group") return GROUP_LABEL[v as keyof typeof GROUP_LABEL] ?? String(v);

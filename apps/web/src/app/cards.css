@@ -393,6 +393,24 @@
 .share-sub { margin: 0 0 2px; color: var(--faint); font: 400 13px/18px var(--font-text); }
 .share-item .r { display: inline-flex; align-items: center; gap: 4px; color: var(--text); font: 600 15px/20px var(--font-display); }
 .share-item .r svg { width: 16px; height: 16px; color: var(--faint); }
+/* 누가 낼지 (ShareCalc README) — 항목마다 이름·금액 한 줄, 종류·누구 것 한 줄, 그 아래 [나눠서 | 현빈 | 예진] */
+.share-h { margin: 20px 0 2px; font: 700 17px/24px var(--font-text); }
+/* 목록을 굴리는 동안 위에 붙는 두 사람의 쓸 수 있는 돈 (Astryx payment-form: 고르는 동안 보이는 요약) */
+.share-live { position: sticky; top: -12px; z-index: 2; display: flex; gap: 16px; margin: 8px -20px 0; padding: 10px 20px; background: var(--surface); box-shadow: 0 0.6px 0 var(--rule); color: var(--muted); font: 500 14px/20px var(--font-text); }
+.share-live span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.share-live svg { width: 18px; height: 18px; }
+.share-live b { color: var(--text); font: 600 15px/20px var(--font-display); }
+.share-live .neg b { color: var(--negative); }
+.share-assign { margin: 0 0 16px; padding: 0; list-style: none; }
+.share-assign li { display: grid; gap: 2px; padding: 12px 0; }
+.share-assign li + li { border-top: 0.6px solid var(--rule); }
+.share-assign-top { display: flex; justify-content: space-between; gap: 12px; font: 600 15.5px/22px var(--font-text); }
+.share-assign-top .t { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.share-assign-top .num { flex: none; font-family: var(--font-display); }
+.share-assign .s { color: var(--faint); font: 400 13px/18px var(--font-text); }
+.share-assign .seg { margin-top: 6px; }
+.share-pair { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; margin-top: 4px; padding: 0 12px; border: 0; border-radius: var(--radius-small); background: var(--well); color: var(--muted); font: 500 14px/20px var(--font-text); text-align: left; }
+.share-pair svg { flex: none; width: 16px; height: 16px; color: var(--faint); }
 /* 고정비를 누구 것인지로 나눈 칸: 칸 머리(사람 · 합계 · 그 사람 추가) 아래에 줄 */
 .owner-part + .owner-part { margin-top: 6px; border-top: 0.6px solid var(--rule); }
 .owner-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }

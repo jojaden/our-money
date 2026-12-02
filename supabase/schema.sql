@@ -260,6 +260,8 @@ create table public.plan_items (
   amount bigint not null default 0,
   payer text not null check (payer in ('a', 'b', 'joint')),
   pair_id text,
+  -- 누구 월급에서 내는가 (a·b). 비우면 payer — 공동이면 비율로 나눈다 (migrations/025)
+  funded_by text,
   account_id text constraint plan_items_account_fk references public.accounts(id) on delete set null,
   method text not null check (method in ('card_auto', 'account_auto', 'manual', 'cash')),
   card_id text constraint plan_items_card_fk references public.accounts(id) on delete set null,
@@ -283,10 +285,12 @@ create table public.plan_items (
   constraint plan_items_goal_range check (coalesce(goal_amount, 0) between 0 and 10000000000 and coalesce(goal_start, 0) between 0 and 10000000000),
   constraint plan_items_text_len check (char_length(btrim(name)) between 1 and 40 and char_length(note) <= 500),
   constraint plan_items_pair_shape check (pair_id is null or (char_length(pair_id) between 1 and 40 and payer in ('a', 'b'))),
+  constraint plan_items_funded_by_check check (funded_by is null or (funded_by in ('a', 'b') and pair_id is null)),
   constraint plan_items_to_name_len check (char_length(to_name) <= 60),
   constraint plan_items_rev_range check (rev between 1 and 1000000000)
 );
 comment on column public.plan_items.pair_id is '공동 항목을 나눠 낼 때 두 사람 몫(payer a·b) 두 줄을 묶는 값 (migrations/016)';
+comment on column public.plan_items.funded_by is '누구 월급에서 내는가 (a·b, 비우면 payer — 공동이면 비율로) (migrations/025)';
 comment on column public.plan_items.to_account_id is '받는 곳: 지갑의 내 통장 (migrations/020). 화면에만 보이고 이체 계산에는 쓰지 않는다';
 comment on column public.plan_items.to_name is '받는 곳: 받는 사람·은행·계좌번호 글 (migrations/020)';
 
@@ -320,6 +324,8 @@ create table public.month_items (
   amount bigint not null default 0,
   payer text not null check (payer in ('a', 'b', 'joint')),
   pair_id text,
+  -- 누구 월급에서 내는가 (a·b). 비우면 payer — 공동이면 비율로 나눈다 (migrations/025)
+  funded_by text,
   account_id text constraint month_items_account_fk references public.accounts(id) on delete set null,
   method text not null check (method in ('card_auto', 'account_auto', 'manual', 'cash')),
   card_id text constraint month_items_card_fk references public.accounts(id) on delete set null,
@@ -340,10 +346,12 @@ create table public.month_items (
   constraint month_items_amount_range check (amount between 0 and 1000000000 and coalesce(paid_amount, 0) <= 1000000000),
   constraint month_items_text_len check (char_length(btrim(name)) between 1 and 40 and char_length(note) <= 500),
   constraint month_items_pair_shape check (pair_id is null or (char_length(pair_id) between 1 and 40 and payer in ('a', 'b'))),
+  constraint month_items_funded_by_check check (funded_by is null or (funded_by in ('a', 'b') and pair_id is null)),
   constraint month_items_to_name_len check (char_length(to_name) <= 60),
   constraint month_items_rev_range check (rev between 1 and 1000000000)
 );
 comment on column public.month_items.pair_id is '공동 항목을 나눠 낼 때 두 사람 몫(payer a·b) 두 줄을 묶는 값 (migrations/016)';
+comment on column public.month_items.funded_by is '누구 월급에서 내는가 (a·b, 비우면 payer — 공동이면 비율로) (migrations/025)';
 comment on column public.month_items.to_account_id is '받는 곳: 지갑의 내 통장 (migrations/020). 화면에만 보이고 이체 계산에는 쓰지 않는다';
 comment on column public.month_items.to_name is '받는 곳: 받는 사람·은행·계좌번호 글 (migrations/020)';
 create index month_items_month on public.month_items (month);

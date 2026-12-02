@@ -130,9 +130,24 @@ export function other(p: Person): Person {
   return p === "a" ? "b" : "a";
 }
 
-/** 이 사람 한 명의 고정비·저축 (나눠 낸 공동 항목은 빼고) — '남는 돈 비율'에서 월급에서 먼저 빼는 개인 몫 */
-export function personalOf(items: Pick<MonthItem, "group" | "payer" | "amount" | "pair_id">[], p: Person): number {
-  return sum(items.filter((i) => i.payer === p && !i.pair_id && (i.group === "fixed" || i.group === "saving")), (i) => i.amount);
+type Funded = Pick<MonthItem, "payer" | "pair_id" | "funded_by">;
+
+/** 실제로 낼 사람: 정했으면 그 사람(funded_by), 아니면 payer — 공동이면 비율로 나눈다. 나눠 낸 줄은 줄마다 정해진 사람 */
+export function fundOf(i: Funded): Owner {
+  return i.pair_id ? i.payer : (i.funded_by ?? i.payer);
+}
+
+/**
+ * 이 사람이 내는 개인 고정비·저축 — '남는 돈 비율'에서 월급에서 먼저 빼는 몫.
+ * 누구 것이 개인이고(공동·나눠 낸 항목은 빼고) 이 사람이 내는 것: 상대의 개인 항목을 대신 내면 내 몫이다.
+ */
+export function personalOf(items: (Funded & Pick<MonthItem, "group" | "amount">)[], p: Person): number {
+  return sum(items.filter((i) => i.payer !== "joint" && !i.pair_id && fundOf(i) === p && (i.group === "fixed" || i.group === "saving")), (i) => i.amount);
+}
+
+/** 이 사람이 맡아 다 내는 공동 항목 (어느 종류든) — 남는 돈 비율에서 이것도 먼저 뺀다 */
+export function assignedJointOf(items: (Funded & Pick<MonthItem, "amount">)[], p: Person): number {
+  return sum(items.filter((i) => i.payer === "joint" && !i.pair_id && i.funded_by === p), (i) => i.amount);
 }
 
 /**
@@ -144,11 +159,11 @@ export function personalOf(items: Pick<MonthItem, "group" | "payer" | "amount" |
 export function ratioA(
   s: Settings,
   m: Pick<Month, "income_a" | "income_b"> | null,
-  items: Pick<MonthItem, "group" | "payer" | "amount" | "pair_id">[],
+  items: (Funded & Pick<MonthItem, "group" | "amount">)[],
 ): number {
   if (s.split_mode === "residual" && m) {
-    const a = Math.max(0, m.income_a - personalOf(items, "a"));
-    const b = Math.max(0, m.income_b - personalOf(items, "b"));
+    const a = Math.max(0, m.income_a - personalOf(items, "a") - assignedJointOf(items, "a"));
+    const b = Math.max(0, m.income_b - personalOf(items, "b") - assignedJointOf(items, "b"));
     if (a + b > 0) return a / (a + b);
   }
   if ((s.split_mode === "income" || s.split_mode === "residual") && m) {
@@ -158,15 +173,37 @@ export function ratioA(
   return Math.min(100, Math.max(0, s.ratio_a)) / 100;
 }
 
-/** 공동 금액을 두 사람 몫으로 나눈다. 원 단위로 반올림하고 나머지는 B 몫. */
+/** 공동 금액을 두 사람 몫으로 나눈다. 원 단위로 반올림하고 나머지는 B 몫. 정산처럼 정확해야 하는 곳 */
 export function split(amount: number, rA: number): { a: number; b: number } {
   const a = Math.round(amount * rA);
   return { a, b: amount - a };
 }
 
-export function shareOf(item: Pick<MonthItem, "amount" | "payer">, person: Person, rA: number): number {
-  if (item.payer === person) return item.amount;
-  if (item.payer === "joint") return split(item.amount, rA)[person];
+/**
+ * 몫을 1천·5천 원 단위로 끊는 것은 이 달 플랜부터. 그 전 달은 원 단위 그대로 — 이미 체크한 이체 금액이 바뀌어
+ * 체크 화면에 "체크한 뒤 금액이 바뀌었어요"가 뜨지 않게 (Calc.kt ROUND_FROM 과 같다)
+ */
+export const ROUND_FROM = "2027-01";
+
+/**
+ * 누가 낼지 안 정한 공동 항목의 두 사람 몫 — 이체가 깔끔하게 A 몫을 5만 원 이상 항목은 5천 원, 그 밖은 1천 원 단위로
+ * 반올림하고(항목 금액을 넘지 않게) 나머지는 B 몫. ROUND_FROM 전 달은 원 단위(split) — partsOf()
+ */
+export function shareSplit(amount: number, rA: number): { a: number; b: number } {
+  const unit = amount >= 50_000 ? 5_000 : 1_000;
+  const a = Math.min(amount, Math.max(0, Math.round((amount * rA) / unit) * unit));
+  return { a, b: amount - a };
+}
+
+/** 그 달의 비율 나누기: ROUND_FROM 부터 단위로 끊고(shareSplit), 그 전 달은 원 단위(split) */
+export function partsOf(month: string, amount: number, rA: number): { a: number; b: number } {
+  return month >= ROUND_FROM ? shareSplit(amount, rA) : split(amount, rA);
+}
+
+export function shareOf(item: Funded & Pick<MonthItem, "amount" | "month">, person: Person, rA: number): number {
+  const f = fundOf(item);
+  if (f === person) return item.amount;
+  if (f === "joint") return partsOf(item.month, item.amount, rA)[person];
   return 0;
 }
 
@@ -640,7 +677,13 @@ export interface Settlement {
 export function settlementOf(data: Data, month: string): Settlement | null {
   const acc = accountMap(data.accounts);
   const m = monthRow(data, month);
-  const rA = ratioA(data.settings, m, itemsOf(data, month));
+  const items = itemsOf(data, month);
+  // 공동 생활비를 누가 얼마나 내는가의 비율로 나눈다 (공동 생활비가 없으면 공동비 비율)
+  // 생활비에 누가 낼지를 정하지 않았으면 예전과 똑같이 공동비 비율 (이미 체크한 정산 금액이 바뀌지 않게)
+  const living = items.filter((i) => i.group === "living" && (i.payer === "joint" || i.pair_id));
+  const rA0 = ratioA(data.settings, m, items);
+  const livingTotal = sum(living, (i) => i.amount);
+  const rA = livingTotal > 0 && living.some((i) => i.funded_by) ? sum(living, (i) => shareOf(i, "a", rA0)) / livingTotal : rA0;
   const advanced: Record<Person, number> = { a: 0, b: 0 };
   for (const x of spendingsIn(data, month)) {
     if (x.owner !== "joint") continue;
@@ -733,6 +776,8 @@ export function snapshotItems(month: string, plan: PlanItem[]): MonthItem[] {
       sort: p.sort,
       note: p.note,
       pair_id: p.pair_id ?? null,
+      // 025 전 DB 의 플랜 항목에는 칸이 없다 — 없는 칸은 보내지 않는다
+      ...(p.funded_by !== undefined ? { funded_by: p.funded_by } : {}),
       to_account_id: p.to_account_id ?? null,
       to_name: p.to_name ?? "",
       paid: false,
