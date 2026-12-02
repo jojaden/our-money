@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, BellRing, Check, ChevronDown, ChevronRight, CircleCheck, Clock, Target } from "lucide-react";
 import { useData } from "@/lib/store";
-import { currentMonth, nameOf, other, periodOf } from "@/lib/calc";
+import { currentMonth, nameOf, other, periodOf, salaryAccount } from "@/lib/calc";
 import type { Person } from "@/lib/types";
 import { FirstRun, MonthHeader } from "@/components/MonthHeader";
 import { Money } from "@/components/ui";
@@ -326,6 +326,9 @@ export default function CheckPage() {
   const otherName = nameOf(data.settings, other(me));
   const s = data.settings;
   const { tasks, transfers, pays, bills, settle, issues, paydays, started } = useTasks(month);
+  // 안내: 월급통장이 없는 사람, 나가는 곳이 없는 항목
+  const noSalary = (["a", "b"] as const).filter((p) => !salaryAccount(data.settings, p) && issues.some((i) => i.reason === "no-salary-account"));
+  const noDest = [...new Set(issues.filter((i) => i.reason === "no-destination").map((i) => i.item.name))];
   // 달력에서 만든 할 일(재산세 내기 등) — 같은 가계부 달(예: 10/25~11/24). 이체·납부 진행률과 축하에는 넣지 않는다
   const p = periodOf(month, s.cycle_start);
   const todos = useMemo(() => eventTasks(data, p.start, p.last, toggleCheck), [data, p.start, p.last, toggleCheck]);
@@ -347,12 +350,29 @@ export default function CheckPage() {
     <>
       <MonthHeader name="체크" />
 
+      {/* 모자란 정보는 빼지 않고 '계좌 미지정' 이체로 넣었다 — 무엇이 빠졌는지에 따라 고칠 곳이 다르다
+          (월급통장은 설정, 나가는 곳은 플랜). 예전엔 늘 플랜으로 보내서 월급통장이 없으면 플랜을 고쳐도 남았다 */}
       {issues.length > 0 && (
         <div className="notice" role="note" style={{ marginBottom: 16 }}>
           <AlertTriangle aria-hidden="true" />
           <span>
-            {issues.length}개 항목은 계좌나 월급통장이 지정되지 않아 이체 목록에서 빠졌어요:{" "}
-            {[...new Set(issues.map((i) => i.item.name))].join(", ")}. <Link href="/plan" style={{ textDecoration: "underline" }}>플랜에서 지정하기</Link>
+            {noSalary.length > 0 && (
+              <>
+                {noSalary.map((p) => nameOf(data.settings, p)).join("·")} 월급통장을 정하지 않아 이체를 ‘계좌 미지정’으로 넣었어요.{" "}
+                <Link href="/settings/?s=people" style={{ textDecoration: "underline" }}>
+                  설정에서 월급통장 고르기
+                </Link>
+                {noDest.length > 0 ? " " : ""}
+              </>
+            )}
+            {noDest.length > 0 && (
+              <>
+                나가는 곳을 정하지 않은 항목: {noDest.join(", ")}.{" "}
+                <Link href="/plan" style={{ textDecoration: "underline" }}>
+                  플랜에서 지정하기
+                </Link>
+              </>
+            )}
           </span>
         </div>
       )}

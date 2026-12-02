@@ -86,7 +86,7 @@ fun split(amount: Long, rA: Double): Pair<Long, Long> {
 /**
  * 몫을 1천·5천 원 단위로 끊는 것은 이 달 플랜부터. 그 전 달은 원 단위 그대로 — 이미 체크한 이체 금액이 바뀌지 않게 (웹 ROUND_FROM 과 같다)
  */
-const val ROUND_FROM = "2027-01"
+const val ROUND_FROM = "2026-12"
 
 /**
  * 누가 낼지 안 정한 공동 항목의 두 사람 몫 (웹 shareSplit 와 같음) — A 몫을 5만 원 이상 항목은 5천 원, 그 밖은 1천 원 단위로
@@ -229,8 +229,10 @@ data class TransferPart(val item: MonthItem, val amount: Long)
 
 data class Transfer(
     val id: String,
-    val from: String,
-    val to: String,
+    /** 월급통장을 정하지 않았으면 null (체크에 '계좌 미지정'으로) */
+    val from: String?,
+    /** 나가는 곳을 정하지 않았으면 null */
+    val to: String?,
     val person: Person,
     val amount: Long,
     val parts: List<TransferPart>,
@@ -255,23 +257,18 @@ fun transfersOf(s: Settings, m: Month?, items: List<MonthItem>, accounts: List<A
     val issues = mutableListOf<TransferIssue>()
     val shared = s.salaryAccountA != null && s.salaryAccountA == s.salaryAccountB
 
+    // 나가는 곳이나 월급통장을 정하지 않은 항목도 빼지 않고 그쪽을 null('계좌 미지정')로 둔 이체에 넣는다 (웹 transfersOf 와 같다)
     for (item in items) {
         val to = destinationOf(item, acc)
-        if (to == null) {
-            issues += TransferIssue(item, IssueReason.NO_DESTINATION)
-            continue
-        }
+        if (to == null) issues += TransferIssue(item, IssueReason.NO_DESTINATION)
         for (p in Person.entries) {
             val amount = shareOf(item, p, rA)
             if (amount <= 0) continue
             val from = s.salaryAccount(p)
-            if (from == null) {
-                issues += TransferIssue(item, IssueReason.NO_SALARY_ACCOUNT)
-                continue
-            }
-            if (from == to) continue
-            // 두 사람이 같은 월급통장을 쓰면 월급날이 달라도 섞이지 않게 사람별로 나눈다
-            val id = if (shared) "$from>$to:${p.name.lowercase()}" else "$from>$to"
+            if (from == null) issues += TransferIssue(item, IssueReason.NO_SALARY_ACCOUNT)
+            if (from != null && from == to) continue
+            // 두 사람이 같은 월급통장을 쓰거나 월급통장을 몰라도 섞이지 않게 사람별로 나눈다
+            val id = if (shared || from == null) "${from ?: "none"}>${to ?: "none"}:${p.name.lowercase()}" else "$from>${to ?: "none"}"
             val t = map[id] ?: Transfer(id, from, to, p, 0, emptyList(), null)
             val due = item.dueDay
             map[id] = t.copy(

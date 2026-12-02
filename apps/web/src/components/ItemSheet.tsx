@@ -78,16 +78,22 @@ function SourcePicker({
         : { method: value.method === "card_auto" ? "account_auto" : value.method, card_id: null, account_id: a.id },
     );
   const pickedAcc = accounts.find((a) => a.id === picked);
+  // 모름: 고른 것을 푼다 (카드 자동결제였으면 카드 없이는 안 되니 자동이체로). 체크에는 '계좌 미지정' 이체로 남는다
+  const unpick = () => onChange({ method: value.method === "card_auto" ? "account_auto" : value.method, card_id: null, account_id: null });
   return (
     <div className="field">
       <span className="label" id={id}>
         {label}
       </span>
       <div className="chips src-chips" role="radiogroup" aria-labelledby={id} onKeyDown={radioKeys}>
-        {list.map((a, i) => {
+        {/* 처음 고른 뒤 다시 모르겠을 때 풀 수 있게 (라디오는 다시 눌러도 풀리지 않는다) */}
+        <button type="button" role="radio" aria-checked={!pickedAcc} tabIndex={!pickedAcc ? 0 : -1} className="chip" onClick={unpick}>
+          모름
+        </button>
+        {list.map((a) => {
           const logo = logoOf(a.institution);
           return (
-            <button key={a.id} type="button" role="radio" aria-checked={picked === a.id} tabIndex={radioTab(picked === a.id, i, list.some((x) => x.id === picked))} className="chip" onClick={() => pick(a)}>
+            <button key={a.id} type="button" role="radio" aria-checked={picked === a.id} tabIndex={pickedAcc?.id === a.id ? 0 : -1} className="chip" onClick={() => pick(a)}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {logo && <img className="chip-logo" src={logo} alt="" width={18} height={18} />}
               {a.name}
