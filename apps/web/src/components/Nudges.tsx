@@ -13,7 +13,8 @@ export interface Nudge {
   sticky?: boolean;
   tone: "negative" | "warning" | "positive" | "neutral";
   icon: LucideIcon;
-  href: string;
+  /** 누르면 갈 화면. 없으면 버튼으로 그리고 onClick 만 한다(같은 화면에서 시트를 여는 알림) */
+  href?: string;
   /** 누를 때 더 할 일 (보는 달 바꾸기 등) */
   onClick?: () => void;
   text: React.ReactNode;
@@ -89,7 +90,7 @@ export function Nudges({ items: all }: { items: Nudge[] }) {
 
 /** 작게 → 크게: 카드와 글이 한 덩어리로 작은 크기에서 커지며 나타난다(살짝 넘쳤다가 제자리). transform·opacity 만 움직여 합성만 한다 */
 function NudgeCard({ n, grow, onOpen }: { n: Nudge; grow: boolean; onOpen?: () => void }) {
-  const el = useRef<HTMLAnchorElement>(null);
+  const el = useRef<HTMLAnchorElement & HTMLButtonElement>(null);
   const once = useRef(grow);
   useLayoutEffect(() => {
     const card = el.current;
@@ -105,21 +106,26 @@ function NudgeCard({ n, grow, onOpen }: { n: Nudge; grow: boolean; onOpen?: () =
     );
   }, []);
   const Icon = n.icon;
-  return (
-    <Link
-      ref={el}
-      href={n.href}
-      className={`card nudge ${n.tone}`}
-      onClick={() => {
-        onOpen?.();
-        n.onClick?.();
-      }}
-    >
+  const open = () => {
+    onOpen?.();
+    n.onClick?.();
+  };
+  const inner = (
+    <>
       <span className="ic" aria-hidden="true">
         <Icon />
       </span>
       <span className="t">{n.text}</span>
       <ChevronRight className="chev" aria-hidden="true" />
+    </>
+  );
+  return n.href ? (
+    <Link ref={el} href={n.href} className={`card nudge ${n.tone}`} onClick={open}>
+      {inner}
     </Link>
+  ) : (
+    <button ref={el} type="button" className={`card nudge ${n.tone}`} onClick={open}>
+      {inner}
+    </button>
   );
 }

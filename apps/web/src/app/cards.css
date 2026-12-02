@@ -286,6 +286,10 @@
 .nudges > .nudge { margin-bottom: var(--gap); }
 .nudge { display: grid; grid-template-columns: 36px minmax(0, 1fr) 18px; align-items: center; gap: 12px; padding-block: 14px; color: var(--text); transition: transform var(--dur-press) var(--ease-press); }
 .nudge:active { transform: scale(0.98); }
+/* 같은 화면에서 시트를 여는 알림은 버튼 — 링크 알림과 같은 모양 */
+button.nudge { width: 100%; border: 0; font: inherit; text-align: left; cursor: pointer; }
+/* 플랜 "월급이 나뉘는 곳" 자리: 부모 격자 간격이 없어 .nudges 의 -gap 을 되돌린다 — 알림이 없으면 0, 있으면 홈처럼 gap 만큼 */
+.slot[data-card="flow"] .nudges + .group { margin-top: var(--gap); }
 .nudge .ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-chip); background: var(--pill-neutral-bg); color: var(--pill-neutral-ink); }
 .nudge .ic svg { width: 20px; height: 20px; stroke-width: 2.2; }
 .nudge.negative .ic { background: var(--pill-negative-bg); color: var(--pill-negative-ink); }
@@ -401,12 +405,6 @@
 .share-live svg { width: 18px; height: 18px; }
 .share-live b { color: var(--text); font: 600 15px/20px var(--font-display); }
 .share-live small { margin-left: auto; color: var(--faint); font: 500 12.5px/20px var(--font-text); }
-/* 플랜 '월급이 나뉘는 곳' 카드 맨 위: 누가 낼지 안 정한 공동 항목이 있으면 정하러 가는 줄 (ShareCalc README) */
-.who-cta { display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: 14px; padding: 12px 14px; border: 0; border-radius: var(--radius-control); background: var(--accent-soft); color: var(--accent-ink); text-align: left; cursor: pointer; transition: transform var(--dur-press) var(--ease-press); }
-.who-cta:active { transform: scale(0.98); }
-.who-cta .t { display: grid; flex: 1; gap: 2px; min-width: 0; font: 700 15.5px/22px var(--font-text); }
-.who-cta .s { color: var(--muted); font: 500 13px/18px var(--font-text); }
-.who-cta svg { flex: none; width: 18px; height: 18px; }
 .share-live .neg b { color: var(--negative); }
 .share-assign { margin: 0 0 16px; padding: 0; list-style: none; }
 .share-assign li { display: grid; gap: 2px; padding: 12px 0; }

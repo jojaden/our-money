@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronRight, Pencil, Download } from "lucide-react";
+import { ChevronDown, ChevronRight, Pencil, Download, Users } from "lucide-react";
 import { ImportSheet } from "@/components/ImportSheet";
 import type { Group, MonthItem, Owner, PlanItem } from "@/lib/types";
 import { GROUP_LABEL, METHOD_LABEL } from "@/lib/types";
@@ -22,6 +22,7 @@ import { Morph } from "@/components/Morph";
 import { useMatch } from "@/lib/media";
 import { IncomeSheet, ItemSheet } from "@/components/ItemSheet";
 import { usePrimaryAction } from "@/components/Shell";
+import { Nudges, type Nudge } from "@/components/Nudges";
 
 export default function PlanPage() {
   const { data, month, me } = useData();
@@ -45,8 +46,25 @@ export default function PlanPage() {
   const income = incomeOf(m);
   const ls = lanes(s, m, items);
   const rA = ratioA(s, m, items);
-  // 누가 낼지 안 정해 비율로 나뉘는 공동 항목 수 — 있으면 '월급이 나뉘는 곳' 카드 맨 위에 정하러 가는 줄을 크게 둔다
+  // 누가 낼지 안 정해 비율로 나뉘는 공동 항목 수 — 있으면 '월급이 나뉘는 곳' 위에 알림 카드 하나.
+  // 일부러 비율대로 둘 수도 있으니 한 번 눌러 들어가면 이 기기에서 다시 띄우지 않는다 (Nudges 일회성)
   const undecided = items.filter((i) => i.payer === "joint" && !i.pair_id && !i.funded_by && i.group !== "allowance").length;
+  const nudges: Nudge[] =
+    undecided > 0
+      ? [
+          {
+            key: "plan-who-pays",
+            tone: "neutral",
+            icon: Users,
+            onClick: () => setShareOpen(true),
+            text: (
+              <>
+                <b>누가 낼지</b> 정해 볼까요? 공동 항목 {undecided}개를 비율대로 나누고 있어요
+              </>
+            ),
+          },
+        ]
+      : [];
   const accName = (id: string | null) => (id ? data.accounts.find((a) => a.id === id)?.name ?? "삭제된 계좌" : null);
 
   const pctOf = (v: number) => (income > 0 ? `${Math.round((v / income) * 100)}%` : "–");
@@ -195,6 +213,7 @@ export default function PlanPage() {
       <Arrange page="plan" defaults={PLAN_CARDS}>
         <div className="col span-7">
         <Slot k="flow">
+          <Nudges items={nudges} />
           <section className="group" aria-labelledby="flow-h">
             <div className="group-head">
               <h2 id="flow-h">월급이 나뉘는 곳</h2>
@@ -204,17 +223,6 @@ export default function PlanPage() {
               </button>
             </div>
             <div className="card">
-              {undecided > 0 && (
-                <button type="button" className="who-cta" onClick={() => setShareOpen(true)}>
-                  <span className="t">
-                    누가 낼지 정하기
-                    <span className="s">
-                      공동 항목 {undecided}개를 아직 비율({Math.round(rA * 100)} : {100 - Math.round(rA * 100)})대로 나눠요 · 항목마다 한 사람이 내면 서로 돈이 오가지 않아요
-                    </span>
-                  </span>
-                  <ChevronRight aria-hidden="true" />
-                </button>
-              )}
               <SplitBar s={s} lanes={ls} items={items} rA={rA} me={me} month={month} onOpenItem={(item) => setSheet({ open: true, item })} />
             </div>
           </section>
