@@ -1,19 +1,20 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Plus, Trash2 } from "lucide-react";
 import type { Account, Group, Method, Month, MonthItem, Owner, Person, PlanItem } from "@/lib/types";
 import { GROUP_LABEL, METHOD_LABEL } from "@/lib/types";
 import { blankMonth, useData } from "@/lib/store";
 import { deleteOp, upsertOp, type Op } from "@/lib/repo";
-import { monthRow, nameOf, partnerOf, ratioA, split as splitBy } from "@/lib/calc";
+import { monthRow, nameOf, partnerOf, partsOf, ratioA, split as splitBy } from "@/lib/calc";
 import { monthLabel, num } from "@/lib/format";
 import { logoOf } from "@/lib/institutions";
 import { MAX_PAYEE } from "@/lib/payee";
 import { itemNames, itemNotes, itemPayees, suggest } from "@/lib/suggest";
 import { Suggest } from "./Suggest";
 import { AddPass } from "./AddPass";
-import { AmountInput, MAX_GOAL, PersonGlyph, radioKeys, radioTab, Seg, Sheet, Toggle } from "./ui";
+import { AmountInput, MAX_GOAL, PersonGlyph, radioKeys, radioTab, Seg, Sheet, Toggle, useBackToClose } from "./ui";
+import { StepTrack } from "./StepTrack";
 
 function newId(prefix: string) {
   return `${prefix}-${typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().slice(0, 8) : Date.now().toString(36)}`;
@@ -181,6 +182,11 @@ export function ItemSheet({
   const [addTarget, setAddTarget] = useState<"one" | Person>("one");
   // 저장을 눌러 봤는지 — 그 뒤로 틀린 칸 아래에 이유를 보여 준다 (저장 버튼은 끄지 않는다)
   const [tried, setTried] = useState(false);
+  // 새로 넣을 때는 한 화면에 한 가지씩 세 단계 (지갑 AddPass 와 같은 "1 thing for 1 page"):
+  // 1 이름·누구 것 → 2 금액·날짜 → 3 나가는 곳(+ 접힌 '더 정하기'). 고칠 때는 지금처럼 한 화면
+  const stepped = !item;
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [more, setMore] = useState(false);
 
   // 열 때만 채운다 — 그리는 도중에 바꿔, 위에 겹친 지갑 시트에서 카드를 넣어 data 가 바뀌어도 적던 내용이 그대로 남는다
   const [wasOpen, setWasOpen] = useState(false);
@@ -213,6 +219,8 @@ export function ItemSheet({
       setEndM(plan?.end_month ?? "");
       setAdding(false);
       setTried(false);
+      setStep(1);
+      setMore(false);
       setInitial(null);
     }
   }
@@ -220,6 +228,24 @@ export function ItemSheet({
   const form = JSON.stringify([name, group, amount, payer, source, split, parts, dueDay, toAcc, toName, note, goal, goalStart, forward, ranged, startM, endM]);
   if (open && wasOpen && initial === null) setInitial(form);
   const dirty = initial !== null && form !== initial;
+
+  // 단계마다 뒤로 가기 기록 한 칸 — 뒤로 가기는 한 단계씩 돌아간다
+  useBackToClose(open && stepped && step >= 2, (v) => !v && setStep(1));
+  useBackToClose(open && stepped && step === 3, (v) => !v && setStep(2));
+  // 두 단계 전으로는 한 칸씩 차례로 뺀다. go(-2) 한 번이면 두 처리기가 같은 popstate 를 받는데,
+  // 앞 처리기가 단계를 바꿔 다시 그리는 사이 뒤 처리기의 기록이 '닫힘'으로 보여 back() 이 한 번 더 불려 시트까지 닫혔다
+  const goBackTo = (n: 1 | 2) => {
+    if (step <= n) return;
+    if (step - n === 2) window.addEventListener("popstate", () => setTimeout(() => window.history.back()), { once: true });
+    window.history.back();
+  };
+  // 앞으로 넘어가면 그 단계의 첫 칸으로 초점 (키보드가 떠 있으면 이어 적게). 돌아올 때는 옮기지 않는다
+  const advanced = useRef(false);
+  useEffect(() => {
+    if (!advanced.current) return;
+    advanced.current = false;
+    if (step === 2) document.getElementById("it-amount")?.focus({ preventScroll: true });
+  }, [step]);
 
   const splitOn = payer === "joint" && split;
   // 받는 곳은 고정비가 통장에서 나갈 때만 (카드 자동결제는 카드사로 나간다. 생활비·용돈·저축은 나가는 통장이 곧 도착 계좌).
@@ -283,7 +309,11 @@ export function ItemSheet({
 
   const save = async () => {
     if (!valid) {
-      // 꺼 두지 않고, 누르면 틀린 칸 아래에 이유를 보이고 첫 칸으로 초점을 옮긴다
+      // 꺼 두지 않고, 누르면 틀린 칸 아래에 이유를 보이고 첫 칸으로 초점을 옮긴다.
+      // 단계로 넣는 중이면 틀린 칸이 있는 단계로 돌아가고, 기간처럼 접힌 칸이면 펼친다
+      if (stepped && nameError) goBackTo(1);
+      else if (stepped && amountError) goBackTo(2);
+      else if (stepped) setMore(true);
       setTried(true);
       requestAnimationFrame(() => {
         const el = sheetBody.current?.closest(".sheet")?.querySelector<HTMLElement>('[aria-invalid="true"], [role="alert"]');
@@ -409,7 +439,6 @@ export function ItemSheet({
   const rBefore = ratioA(s, monthNow, item ? data.month_items.filter((i) => i.month === month) : others);
   const pctA = Math.round(rA * 100);
   const pctBefore = Math.round(rBefore * 100);
-  const even = splitBy(amount, rA);
 
   // 입력 추천. 이름은 새로 넣을 때만 — 이번 달에 있거나 켜져 있는 플랜 항목 이름은 빼고(같은 항목이 둘 생긴다: 끈 항목·이번 달만 넣었던 항목을 권한다),
   // 고르면 그 항목의 종류·금액·누구·나가는 곳·날짜·받는 곳·메모까지
@@ -419,6 +448,7 @@ export function ItemSheet({
         keepExact: true,
         exclude: [...data.month_items.filter((i) => i.month === month).map((i) => i.name), ...data.plan_items.filter((p) => p.active).map((p) => p.name)],
       });
+  const ideas = stepped && initialGroup ? nameIdeas.filter((x) => x.item.group === initialGroup) : nameIdeas;
   const pickName = (x: MonthItem | PlanItem) => {
     const dm: Method = x.group === "living" || x.group === "allowance" ? "manual" : "account_auto";
     setName(x.name);
@@ -431,16 +461,292 @@ export function ItemSheet({
     setToAcc(x.to_account_id ?? null);
     setToName(x.to_name ?? "");
     if (!note.trim()) setNote(x.note);
+    // 금액·날짜·나가는 곳까지 채웠으니 그 값을 보여 주는 마지막 단계로 (맨 위 요약 줄에서 바로 고친다)
+    if (stepped && step === 1) {
+      setTried(false);
+      setStep(3);
+    }
   };
   const payeeIdeas = suggest(itemPayees(data), toName);
   const noteIdeas = suggest(itemNotes(data), note);
+
+  // 칸 조각 — 고칠 때는 예전 순서 그대로 한 화면, 새로 넣을 때는 단계마다 몇 개씩
+  // 남는 돈 비율이면 개인 고정비·저축이 공동비 비율을 바꾼다 (금액이 있어야 하니 단계 입력에서는 금액 단계에)
+  const residualHint = payer !== "joint" && s.split_mode === "residual" && (group === "fixed" || group === "saving") && pctA !== pctBefore && (
+    <p className="help">
+      {nameOf(s, payer)} 개인 몫이라 공동비 비율이 {pctBefore} : {100 - pctBefore} → {pctA} : {100 - pctA}로 바뀌어요.
+    </p>
+  );
+  const typeField = (
+    <div className="field">
+      <span className="label">종류</span>
+      <Seg
+        label="종류"
+        value={group}
+        onChange={setGroup}
+        options={(["fixed", "living", "allowance", "saving"] as Group[]).map((g) => ({ value: g, label: g === "living" ? "생활비" : GROUP_LABEL[g] }))}
+      />
+    </div>
+  );
+  const whoField = (
+    <div className="field">
+      <span className="label">누구 것인가요</span>
+      <Seg label="누구 것" value={payer} onChange={setPayer} options={people} />
+      {!stepped && residualHint}
+    </div>
+  );
+  const jointBlock = payer === "joint" && (
+    <div className="field">
+      {/* 새 공동 항목은 누구 것만 고른다 — 나누는 방법은 다 적은 뒤 플랜 '월급이 나뉘는 곳' 머리의 '공동비 ›'에서. 이 항목만 금액을 직접 나누는 건 적은 뒤 고칠 때 */}
+      {item && (
+        <div className="switchrow">
+          <div>
+            <div className="t">직접 나누기</div>
+            <div className="s">{splitLocked ? "켜고 끄는 건 ‘다음 달부터도 적용’을 켰을 때만 돼요." : "이 항목만 비율 대신 사람마다 금액과 나가는 곳을 정해요."}</div>
+          </div>
+          <Toggle on={split} onChange={toggleSplit} label="직접 나누기" disabled={splitLocked} />
+        </div>
+      )}
+      {!splitOn && amount > 0 && (
+        <p className="help">
+          {s.split_mode === "residual" ? `남는 돈 비율(${pctA} : ${100 - pctA})` : "분담 비율"}대로 {nameOf(s, "a")} {num(partsOf(month, amount, rA).a)}원 · {nameOf(s, "b")} {num(partsOf(month, amount, rA).b)}원씩 각자 월급통장에서 옮겨요.
+          {!item && " 나누는 방법은 플랜 ‘월급이 나뉘는 곳’의 ‘공동비’를 눌러 바꿔요."}
+        </p>
+      )}
+    </div>
+  );
+  const nameField = (
+    <div className="field">
+      <label htmlFor="it-name">이름</label>
+      <Suggest items={ideas} onPick={(x) => pickName(x.item)} label="이름 추천">
+        <input
+          id="it-name"
+          className="input"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="예: 월세, 실손보험, 적금"
+          maxLength={30}
+          autoComplete="off"
+          aria-invalid={shown(nameError) ? true : undefined}
+          aria-describedby={shown(nameError) ? "it-name-err" : undefined}
+        />
+      </Suggest>
+      {shown(nameError) && (
+        <p className="help error" id="it-name-err">
+          {nameError}
+        </p>
+      )}
+    </div>
+  );
+  const amountFields = (
+    <div className="inline-fields field">
+      <div className="field">
+        <label htmlFor="it-amount">{splitOn ? "매달 금액 (합계)" : "매달 금액"}</label>
+        <AmountInput id="it-amount" value={amount} onChange={setTotal} error={shown(amountError) ? "it-amount-err" : undefined} />
+        {shown(amountError) && (
+          <p className="help error" id="it-amount-err">
+            {amountError}
+          </p>
+        )}
+      </div>
+      <div className="field" style={{ marginTop: 0 }}>
+        <label htmlFor="it-due">{group === "living" || group === "allowance" ? "이체일 (선택)" : "결제·이체일"}</label>
+        <select id="it-due" className="select" value={dueDay ?? ""} onChange={(e) => setDueDay(e.target.value ? Number(e.target.value) : null)}>
+          <option value="">없음</option>
+          {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+            <option key={d} value={d}>
+              매달 {d}일
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+  );
+  const sourceBlock = splitOn ? (
+    (["a", "b"] as Person[]).map((p) => (
+      <div className="split-part" key={p}>
+        <div className="split-head">
+          <PersonGlyph owner={p} />
+          <label htmlFor={`it-amt-${p}`}>{nameOf(s, p)} 몫</label>
+          <AmountInput id={`it-amt-${p}`} value={parts[p].amount} onChange={(v) => setShare(p, v)} error={shown(partsError) ? "it-parts-err" : undefined} />
+        </div>
+        {p === "b" && shown(partsError) && (
+          <p className="help error" id="it-parts-err">
+            {partsError}
+          </p>
+        )}
+        <SourcePicker
+          id={`it-src-${p}`}
+          label={sourceLabel}
+          value={parts[p]}
+          onChange={(v) => setPartSource(p, v)}
+          accounts={wallet}
+          person={p}
+          saving={group === "saving"}
+          onAdd={() => openAdd(p)}
+        />
+        {shown(sourceError(parts[p])) && <p className="help error">{nameOf(s, p)} 몫: {sourceError(parts[p])}</p>}
+      </div>
+    ))
+      ) : (
+    <>
+      <SourcePicker id="it-src" label={sourceLabel} value={source} onChange={setSource} accounts={wallet} person={payer} saving={group === "saving"} onAdd={() => openAdd("one")} />
+      {shown(sourceError(source)) && <p className="help error">{sourceError(source)}</p>}
+    </>
+  );
+  const payeeField = payeeOn && (
+    <div className="field">
+      <span className="label" id="it-to">
+        어디로 보내요 (선택)
+      </span>
+      {toBanks.length > 0 && (
+        <div className="chips src-chips" role="radiogroup" aria-labelledby="it-to" onKeyDown={radioKeys}>
+          {toBanks.map((a, i) => {
+            const logo = logoOf(a.institution);
+            return (
+              <button
+                key={a.id}
+                type="button"
+                role="radio"
+                aria-checked={toAcc === a.id}
+                tabIndex={radioTab(toAcc === a.id, i, toBanks.some((x) => x.id === toAcc))}
+                className="chip"
+                // 한 번 더 누르면 고른 것을 푼다
+                onClick={() => {
+                  setToAcc(toAcc === a.id ? null : a.id);
+                  setToName("");
+                }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {logo && <img className="chip-logo" src={logo} alt="" width={18} height={18} />}
+                {a.name}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <Suggest
+        items={payeeIdeas}
+        onPick={(x) => {
+          setToName(x.text);
+          setToAcc(null);
+        }}
+        label="받는 곳 추천"
+      >
+      <input
+        className="input"
+        autoComplete="off"
+        style={{ marginTop: toBanks.length > 0 ? 8 : 0 }}
+        aria-label="받는 곳 직접 적기"
+        value={toName}
+        onChange={(e) => {
+          setToName(e.target.value);
+          if (e.target.value) setToAcc(null);
+        }}
+        placeholder={toBanks.length > 0 ? "또는 직접 적기 (예: 관리사무소 · 국민 123-45-678901)" : "예: 관리사무소 · 국민 123-45-678901"}
+        maxLength={MAX_PAYEE}
+      />
+      </Suggest>
+      <p className="help">계좌번호를 적어 두면 체크에서 눌러 복사할 수 있어요.</p>
+    </div>
+  );
+  const goalFields = group === "saving" && (
+    <div className="inline-fields field">
+      <div className="field">
+        <label htmlFor="it-goal">목표 금액 (선택)</label>
+        <AmountInput id="it-goal" value={goal} onChange={setGoal} max={MAX_GOAL} />
+      </div>
+      <div className="field" style={{ marginTop: 0 }}>
+        <label htmlFor="it-goal-start">지금까지 모은 돈</label>
+        <AmountInput id="it-goal-start" value={goalStart} onChange={setGoalStart} max={MAX_GOAL} />
+      </div>
+    </div>
+  );
+  const noteField = (
+    <div className="field">
+      <label htmlFor="it-note">메모</label>
+      <Suggest items={noteIdeas} onPick={(x) => setNote(x.text)} label="메모 추천">
+        <input id="it-note" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="예: 급여통장에서 연금저축으로 자동이체" maxLength={60} autoComplete="off" />
+      </Suggest>
+    </div>
+  );
+  const forwardField = (
+    <div className="field">
+      <div className="switchrow">
+        <div>
+          <div className="t">다음 달부터도 적용</div>
+          <div className="s">끄면 {item ? "이번 달만 바뀌어요" : "이번 달에만 들어가요"}.</div>
+        </div>
+        <Toggle on={forward} onChange={setForward} label="다음 달부터도 적용" />
+      </div>
+      {splitError && (
+        <p className="help" role="alert">
+          {splitError}
+        </p>
+      )}
+      {/* 목표는 플랜 항목에만 저장된다 — 이번 달만 바꾸면 적은 목표가 말없이 버려지지 않게 */}
+      {group === "saving" && !forward && (goal !== (plan?.goal_amount ?? 0) || goalStart !== (plan?.goal_start ?? 0)) && (
+        <p className="help" role="alert">
+          목표 금액은 ‘다음 달부터도 적용’을 켰을 때만 저장돼요
+        </p>
+      )}
+    </div>
+  );
+  const periodField = forward && (
+    <div className="field">
+      <div className="switchrow">
+        <div>
+          <div className="t">기간 정하기</div>
+          <div className="s">대출·보험처럼 끝이 있거나 몇 달만 내는 항목</div>
+        </div>
+        <Toggle on={ranged} onChange={setRanged} label="기간 정하기" />
+      </div>
+      {ranged && (
+        <div className="inline-fields" style={{ marginTop: 8 }}>
+          <div className="field" style={{ marginTop: 0 }}>
+            <label htmlFor="it-start">시작 달</label>
+            <input id="it-start" type="month" className="input" value={startM} onChange={(e) => setStartM(e.target.value)} />
+          </div>
+          <div className="field" style={{ marginTop: 0 }}>
+            <label htmlFor="it-end">끝 달 (선택)</label>
+            <input id="it-end" type="month" className="input" value={endM} min={startM || undefined} onChange={(e) => setEndM(e.target.value)} />
+          </div>
+        </div>
+      )}
+      {periodError ? (
+        <p className="help" role="alert">
+          {periodError}
+        </p>
+      ) : (
+        later && <p className="help">이번 달에는 넣지 않고 {monthLabel(startM)}부터 들어가요.</p>
+      )}
+    </div>
+  );
+
+  // 단계: 질문 제목, 다음으로 넘기기(그 단계 칸만 검사), 저장 버튼 글(범위를 버튼에도)
+  const question =
+    step === 1 ? (group === "fixed" ? "무엇을 낼까요?" : group === "saving" ? "무엇을 모을까요?" : "어떤 항목인가요?") : step === 2 ? "매달 얼마예요?" : group === "saving" ? "어디에 모아요?" : "어디서 나가요?";
+  const next = () => {
+    const err = step === 1 ? nameError : amountError;
+    if (err) {
+      setTried(true);
+      requestAnimationFrame(() => sheetBody.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+      return;
+    }
+    setTried(false);
+    advanced.current = true;
+    setStep(step === 1 ? 2 : 3);
+  };
+  const saveLabel = later ? `${monthLabel(startM)}부터 넣기` : forward ? "플랜에 넣기" : "이번 달에만 넣기";
+  // 접힌 '더 정하기'에 무엇이 정해져 있는지 한 줄로
+  const moreSummary = [forward ? (periodOn ? "기간 있음" : "매달 반복") : "이번 달만", payeeOn && (toAcc || toName.trim()) ? "받는 곳" : null, note.trim() ? "메모" : null].filter(Boolean).join(" · ");
 
   return (
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
       keep={dirty}
-      title={item ? item.name : `${GROUP_LABEL[group]} 추가`}
+      title={stepped ? question : item!.name}
       headerAction={
         item && (
           <button type="button" className="btn danger sm" onClick={() => void del()}>
@@ -450,249 +756,102 @@ export function ItemSheet({
         )
       }
       footer={
-        <button type="button" className="btn block" onClick={() => void save()}>
-          저장
-        </button>
+        stepped ? (
+          <>
+            {step > 1 && (
+              <button type="button" className="btn secondary" onClick={() => goBackTo(step === 3 ? 2 : 1)}>
+                이전
+              </button>
+            )}
+            <button type="button" className="btn block" onClick={step < 3 ? next : () => void save()}>
+              {step < 3 ? "다음" : saveLabel}
+            </button>
+          </>
+        ) : (
+          <button type="button" className="btn block" onClick={() => void save()}>
+            저장
+          </button>
+        )
       }
     >
-      <div className="field" ref={sheetBody}>
-        <span className="label">종류</span>
-        <Seg
-          label="종류"
-          value={group}
-          onChange={setGroup}
-          options={(["fixed", "living", "allowance", "saving"] as Group[]).map((g) => ({ value: g, label: g === "living" ? "생활비" : GROUP_LABEL[g] }))}
-        />
-      </div>
-      <div className="field">
-        <span className="label">누구 것인가요</span>
-        <Seg label="누구 것" value={payer} onChange={setPayer} options={people} />
-        {/* 남는 돈 비율이면 개인 고정비·저축이 공동비 비율을 바꾼다 */}
-        {payer !== "joint" && s.split_mode === "residual" && (group === "fixed" || group === "saving") && pctA !== pctBefore && (
-          <p className="help">
-            {nameOf(s, payer)} 개인 몫이라 공동비 비율이 {pctBefore} : {100 - pctBefore} → {pctA} : {100 - pctA}로 바뀌어요.
-          </p>
-        )}
-      </div>
-      {payer === "joint" && (
-        <div className="field">
-          {/* 새 공동 항목은 누구 것만 고른다 — 나누는 방법은 다 적은 뒤 플랜 '월급이 나뉘는 곳' 머리의 '공동비 ›'에서. 이 항목만 금액을 직접 나누는 건 적은 뒤 고칠 때 */}
-          {item && (
-            <div className="switchrow">
-              <div>
-                <div className="t">직접 나누기</div>
-                <div className="s">{splitLocked ? "켜고 끄는 건 ‘다음 달부터도 적용’을 켰을 때만 돼요." : "이 항목만 비율 대신 사람마다 금액과 나가는 곳을 정해요."}</div>
-              </div>
-              <Toggle on={split} onChange={toggleSplit} label="직접 나누기" disabled={splitLocked} />
+      {/* 입력 칸에서 Enter 면 다음 단계로 (추천 칩·버튼의 Enter 는 그대로) */}
+      <div
+        ref={sheetBody}
+        onKeyDown={(e) => {
+          if (!stepped || step === 3 || e.key !== "Enter" || !(e.target instanceof HTMLInputElement) || e.nativeEvent.isComposing) return;
+          e.preventDefault();
+          next();
+        }}
+      >
+        {stepped ? (
+          <>
+            <div className="it-progress">
+              <span>
+                {GROUP_LABEL[group]} 추가 · {step}/3
+              </span>
+              <StepTrack done={step} total={3} label={`3단계 중 ${step}단계`} />
             </div>
-          )}
-          {!splitOn && amount > 0 && (
-            <p className="help">
-              {s.split_mode === "residual" ? `남는 돈 비율(${pctA} : ${100 - pctA})` : "분담 비율"}대로 {nameOf(s, "a")} {num(even.a)}원 · {nameOf(s, "b")} {num(even.b)}원씩 각자 월급통장에서 옮겨요.
-              {!item && " 나누는 방법은 플랜 ‘월급이 나뉘는 곳’의 ‘공동비’를 눌러 바꿔요."}
-            </p>
-          )}
-        </div>
-      )}
-      <div className="field">
-        <label htmlFor="it-name">이름</label>
-        <Suggest items={nameIdeas} onPick={(x) => pickName(x.item)} label="이름 추천">
-          <input
-            id="it-name"
-            className="input"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="예: 월세, 실손보험, 적금"
-            maxLength={30}
-            autoComplete="off"
-            aria-invalid={shown(nameError) ? true : undefined}
-            aria-describedby={shown(nameError) ? "it-name-err" : undefined}
-          />
-        </Suggest>
-        {shown(nameError) && (
-          <p className="help error" id="it-name-err">
-            {nameError}
-          </p>
-        )}
-      </div>
-      <div className="inline-fields field">
-        <div className="field">
-          <label htmlFor="it-amount">{splitOn ? "매달 금액 (합계)" : "매달 금액"}</label>
-          <AmountInput id="it-amount" value={amount} onChange={setTotal} error={shown(amountError) ? "it-amount-err" : undefined} />
-          {shown(amountError) && (
-            <p className="help error" id="it-amount-err">
-              {amountError}
-            </p>
-          )}
-        </div>
-        <div className="field" style={{ marginTop: 0 }}>
-          <label htmlFor="it-due">{group === "living" || group === "allowance" ? "이체일 (선택)" : "결제·이체일"}</label>
-          <select id="it-due" className="select" value={dueDay ?? ""} onChange={(e) => setDueDay(e.target.value ? Number(e.target.value) : null)}>
-            <option value="">없음</option>
-            {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
-              <option key={d} value={d}>
-                매달 {d}일
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-      {splitOn ? (
-        (["a", "b"] as Person[]).map((p) => (
-          <div className="split-part" key={p}>
-            <div className="split-head">
-              <PersonGlyph owner={p} />
-              <label htmlFor={`it-amt-${p}`}>{nameOf(s, p)} 몫</label>
-              <AmountInput id={`it-amt-${p}`} value={parts[p].amount} onChange={(v) => setShare(p, v)} error={shown(partsError) ? "it-parts-err" : undefined} />
-            </div>
-            {p === "b" && shown(partsError) && (
-              <p className="help error" id="it-parts-err">
-                {partsError}
-              </p>
+            {step === 1 && (
+              <>
+                {!initialGroup && typeField}
+                {nameField}
+                {whoField}
+              </>
             )}
-            <SourcePicker
-              id={`it-src-${p}`}
-              label={sourceLabel}
-              value={parts[p]}
-              onChange={(v) => setPartSource(p, v)}
-              accounts={wallet}
-              person={p}
-              saving={group === "saving"}
-              onAdd={() => openAdd(p)}
-            />
-            {shown(sourceError(parts[p])) && <p className="help error">{nameOf(s, p)} 몫: {sourceError(parts[p])}</p>}
-          </div>
-        ))
-      ) : (
-        <>
-          <SourcePicker id="it-src" label={sourceLabel} value={source} onChange={setSource} accounts={wallet} person={payer} saving={group === "saving"} onAdd={() => openAdd("one")} />
-          {shown(sourceError(source)) && <p className="help error">{sourceError(source)}</p>}
-        </>
-      )}
-      {payeeOn && (
-        <div className="field">
-          <span className="label" id="it-to">
-            어디로 보내요 (선택)
-          </span>
-          {toBanks.length > 0 && (
-            <div className="chips src-chips" role="radiogroup" aria-labelledby="it-to" onKeyDown={radioKeys}>
-              {toBanks.map((a, i) => {
-                const logo = logoOf(a.institution);
-                return (
-                  <button
-                    key={a.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={toAcc === a.id}
-                    tabIndex={radioTab(toAcc === a.id, i, toBanks.some((x) => x.id === toAcc))}
-                    className="chip"
-                    // 한 번 더 누르면 고른 것을 푼다
-                    onClick={() => {
-                      setToAcc(toAcc === a.id ? null : a.id);
-                      setToName("");
-                    }}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {logo && <img className="chip-logo" src={logo} alt="" width={18} height={18} />}
-                    {a.name}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-          <Suggest
-            items={payeeIdeas}
-            onPick={(x) => {
-              setToName(x.text);
-              setToAcc(null);
-            }}
-            label="받는 곳 추천"
-          >
-          <input
-            className="input"
-            autoComplete="off"
-            style={{ marginTop: toBanks.length > 0 ? 8 : 0 }}
-            aria-label="받는 곳 직접 적기"
-            value={toName}
-            onChange={(e) => {
-              setToName(e.target.value);
-              if (e.target.value) setToAcc(null);
-            }}
-            placeholder={toBanks.length > 0 ? "또는 직접 적기 (예: 관리사무소 · 국민 123-45-678901)" : "예: 관리사무소 · 국민 123-45-678901"}
-            maxLength={MAX_PAYEE}
-          />
-          </Suggest>
-          <p className="help">계좌번호를 적어 두면 체크에서 눌러 복사할 수 있어요.</p>
-        </div>
-      )}
-      {group === "saving" && (
-        <div className="inline-fields field">
-          <div className="field">
-            <label htmlFor="it-goal">목표 금액 (선택)</label>
-            <AmountInput id="it-goal" value={goal} onChange={setGoal} max={MAX_GOAL} />
-          </div>
-          <div className="field" style={{ marginTop: 0 }}>
-            <label htmlFor="it-goal-start">지금까지 모은 돈</label>
-            <AmountInput id="it-goal-start" value={goalStart} onChange={setGoalStart} max={MAX_GOAL} />
-          </div>
-        </div>
-      )}
-      <div className="field">
-        <label htmlFor="it-note">메모</label>
-        <Suggest items={noteIdeas} onPick={(x) => setNote(x.text)} label="메모 추천">
-          <input id="it-note" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="예: 급여통장에서 연금저축으로 자동이체" maxLength={60} autoComplete="off" />
-        </Suggest>
-      </div>
-      <div className="field">
-        <div className="switchrow">
-          <div>
-            <div className="t">다음 달부터도 적용</div>
-            <div className="s">끄면 {item ? "이번 달만 바뀌어요" : "이번 달에만 들어가요"}.</div>
-          </div>
-          <Toggle on={forward} onChange={setForward} label="다음 달부터도 적용" />
-        </div>
-        {splitError && (
-          <p className="help" role="alert">
-            {splitError}
-          </p>
-        )}
-        {/* 목표는 플랜 항목에만 저장된다 — 이번 달만 바꾸면 적은 목표가 말없이 버려지지 않게 */}
-        {group === "saving" && !forward && (goal !== (plan?.goal_amount ?? 0) || goalStart !== (plan?.goal_start ?? 0)) && (
-          <p className="help" role="alert">
-            목표 금액은 ‘다음 달부터도 적용’을 켰을 때만 저장돼요
-          </p>
+            {step === 2 && (
+              <>
+                {amountFields}
+                {residualHint}
+                {jointBlock}
+              </>
+            )}
+            {step === 3 && (
+              <>
+                {/* 1·2단계에서 적은 것 — 누르면 처음 단계로 돌아가 고친다 */}
+                <button type="button" className="it-summary" onClick={() => goBackTo(1)}>
+                  <PersonGlyph owner={payer} />
+                  <span className="t">
+                    {name.trim()} · {num(amount)}원{dueDay ? ` · 매달 ${dueDay}일` : ""}
+                  </span>
+                  <span className="r">바꾸기</span>
+                </button>
+                {/* 제목이 이미 "어디서 나가요?"라 칸 이름은 화면 읽기에만 */}
+                <div className="it-src">{sourceBlock}</div>
+                {goalFields}
+                <button type="button" className="fold-row ruled" aria-expanded={more} onClick={() => setMore((v) => !v)}>
+                  <span className="fold-t">더 정하기 · {moreSummary}</span>
+                  <span className="fold-a">
+                    {more ? "접기" : "펼치기"}
+                    <ChevronDown aria-hidden="true" />
+                  </span>
+                </button>
+                {more && (
+                  <>
+                    {payeeField}
+                    {noteField}
+                    {forwardField}
+                    {periodField}
+                  </>
+                )}
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            {typeField}
+            {whoField}
+            {jointBlock}
+            {nameField}
+            {amountFields}
+            {sourceBlock}
+            {payeeField}
+            {goalFields}
+            {noteField}
+            {forwardField}
+            {periodField}
+          </>
         )}
       </div>
-      {forward && (
-        <div className="field">
-          <div className="switchrow">
-            <div>
-              <div className="t">기간 정하기</div>
-              <div className="s">대출·보험처럼 끝이 있거나 몇 달만 내는 항목</div>
-            </div>
-            <Toggle on={ranged} onChange={setRanged} label="기간 정하기" />
-          </div>
-          {ranged && (
-            <div className="inline-fields" style={{ marginTop: 8 }}>
-              <div className="field" style={{ marginTop: 0 }}>
-                <label htmlFor="it-start">시작 달</label>
-                <input id="it-start" type="month" className="input" value={startM} onChange={(e) => setStartM(e.target.value)} />
-              </div>
-              <div className="field" style={{ marginTop: 0 }}>
-                <label htmlFor="it-end">끝 달 (선택)</label>
-                <input id="it-end" type="month" className="input" value={endM} min={startM || undefined} onChange={(e) => setEndM(e.target.value)} />
-              </div>
-            </div>
-          )}
-          {periodError ? (
-            <p className="help" role="alert">
-              {periodError}
-            </p>
-          ) : (
-            later && <p className="help">이번 달에는 넣지 않고 {monthLabel(startM)}부터 들어가요.</p>
-          )}
-        </div>
-      )}
       <AddPass open={adding} onOpenChange={setAdding} owner={addTarget === "one" ? payer : addTarget} onSaved={added} />
     </Sheet>
   );
