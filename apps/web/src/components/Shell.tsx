@@ -222,7 +222,7 @@ function Gate({ path, children }: { path: string; children: React.ReactNode }) {
       <StageScreen
         login
         title="반가워요!"
-        body="둘살림에서 두 사람의 한 달 돈을 함께 챙겨요"
+        body="한지붕에서 두 사람의 한 달 돈을 함께 챙겨요"
         action="구글 계정으로 로그인"
         onAction={() => void signInWithGoogle()}
         fine="등록된 두 사람의 구글 계정만 들어올 수 있어요"

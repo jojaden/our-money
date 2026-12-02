@@ -2,7 +2,7 @@
 
 <img src="apps/web/public/icon-192.png" width="72" alt="앱 아이콘: 한 지붕 아래 두 동전">
 
-# 둘살림 · OUR MONEY
+# 한지붕 · OUR MONEY
 
 **부부 두 사람의 월급 배분 → 이체 체크 → 지출 기록 → 일정까지, 한 달을 한 앱으로**
 

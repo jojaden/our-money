@@ -207,7 +207,7 @@ function NudgeFoot({ g, name, month, count, amount }: { g: PaydayGroup; name: st
     const again = sentRecently(data.nudges, me, g.person, month, Date.now());
     // 저장은 시작만 하고 공유 창을 먼저 연다 — 공유·복사는 누른 순간(사용자 제스처) 안에 불러야 막히지 않는다
     const saving = again ? Promise.resolve(true) : upsert("nudges", [{ id: nudgeId(), to_person: g.person, month, title }]);
-    const r = await shareText(`[둘살림] ${title}`);
+    const r = await shareText(`[한지붕] ${title}`);
     const ok = await saving;
     setBusy(false);
     // 저장이 거절되면(019 전 DB 등) 스토어가 이미 "저장하지 못했어요"를 띄운다 — 알렸다고 하지 않는다

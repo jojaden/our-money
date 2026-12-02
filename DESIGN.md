@@ -1,9 +1,9 @@
 ---
-name: 둘살림 (OUR MONEY)
+name: 한지붕 (OUR MONEY)
 description: 두 사람의 한 달 돈 흐름을 다정하고 차분하게 보여 주는 가계부. Pantone 2021의 두 색으로 짠다: Ultimate Gray를 옅게 푼 중성 회색 바탕에 흰 카드를 옅은 그림자로 띄우고, 누를 곳과 고른 곳은 Illuminating 노랑으로 밝히며, 금액은 Alan Sans로 쓴다.
 ---
 
-# 디자인 — 둘살림
+# 디자인 — 한지붕
 
 디자인 기준은 [`docs/design-system/`](docs/design-system/README.md)입니다. 이 문서는 길잡이만 둡니다. 값과 규칙은 그 폴더에만 적고 여기에 다시 옮기지 않습니다. 두 곳에 적으면 언젠가 서로 어긋나기 때문입니다.
 

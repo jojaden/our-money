@@ -11,10 +11,10 @@ import "./shell.css";
 
 
 export const metadata: Metadata = {
-  title: "둘살림",
+  title: "한지붕",
   description: "두 사람의 월급 배분, 이체 체크, 카드·현금 지출 기록",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "둘살림", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "한지붕", statusBarStyle: "default" },
   icons: {
     icon: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
     apple: "/apple-touch-icon.png",

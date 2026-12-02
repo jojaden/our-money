@@ -1,8 +1,8 @@
 <resources>
-    <string name="app_name">둘살림</string>
+    <string name="app_name">한지붕</string>
     <string name="notice_listener">카드 결제 알림 기록</string>
     <string name="match_channel">결제 알림 맞춤</string>
-    <string name="widget_calendar">둘살림 달력</string>
+    <string name="widget_calendar">한지붕 달력</string>
     <string name="widget_calendar_desc">이번 달 달력과 다가오는 일정 · 월급날 · 카드값</string>
     <string name="remind_event">일정 미리 알림</string>
     <string name="remind_payday">월급날</string>

@@ -106,10 +106,10 @@ export function toIcs(events: CalEvent[], s: Settings, now = new Date()): string
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//our-money//둘살림//KO",
+    "PRODID:-//our-money//한지붕//KO",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
-    "X-WR-CALNAME:둘살림",
+    "X-WR-CALNAME:한지붕",
     ...events.flatMap((e) => vevent(e, s, stamp)),
     "END:VCALENDAR",
   ];
