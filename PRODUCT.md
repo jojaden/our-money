@@ -40,7 +40,7 @@ A household money plan built around the couple's real money flow: each partner r
 
 ## Brand Commitments
 
-Name carried over from the sheet: "OUR MONEY · 우리 집". Korean UI throughout.
+Name: **한지붕** (Play title "한지붕 - 둘이 함께 쓰는 돈 관리", launcher/PWA name "한지붕"; the name covers the whole shared household so it still fits as features grow past budgeting, and matches the icon of two coins under one roof; package `com.jojaden.ourmoney`). Renamed from the sheet's "OUR MONEY · 우리 집" because Play already has a "우리집 가계부". Korean UI throughout.
 
 ## Evidence on Hand
 

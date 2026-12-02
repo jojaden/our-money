@@ -24,7 +24,7 @@ fun App() {
     MaterialTheme {
         Surface(Modifier.fillMaxSize(), color = Color(0xFFF2F2F7)) {
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("우리 집 가계부", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1C1C1E))
+                Text("한지붕", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1C1C1E))
                 Text("${month.substring(5).trimStart('0')}월 · ${p.start} – ${p.last}", fontSize = 15.sp, color = Color(0xFF6E6E73))
             }
         }

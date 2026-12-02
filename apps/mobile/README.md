@@ -1,4 +1,4 @@
-# 우리 집 가계부 — 모바일 (Kotlin Multiplatform)
+# 한지붕 — 모바일 (Kotlin Multiplatform)
 
 안드로이드 앱이고, 나중에 iOS 를 붙일 수 있게 공통 코드와 플랫폼 코드를 나눴어요.
 데이터는 웹과 같은 Supabase(`../../supabase/schema.sql`)를 써요.

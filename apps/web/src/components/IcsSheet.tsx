@@ -80,7 +80,7 @@ export function IcsSheet({ open, onOpenChange }: { open: boolean; onOpenChange: 
         <h3 className="sum-h">옮기는 법</h3>
         <ul className="howto">
           <li>
-            <b>구글 캘린더</b> 컴퓨터에서 calendar.google.com → 설정 → 가져오기/내보내기 → 파일을 고르고 넣을 캘린더 선택. 새 캘린더(예: 우리 집)를 만들어 넣으면 나중에 한 번에 지울 수 있어요.
+            <b>구글 캘린더</b> 컴퓨터에서 calendar.google.com → 설정 → 가져오기/내보내기 → 파일을 고르고 넣을 캘린더 선택. 새 캘린더(예: 한지붕)를 만들어 넣으면 나중에 한 번에 지울 수 있어요.
           </li>
           <li>
             <b>애플 캘린더</b> 아이폰·맥에서 파일을 열고 &quot;모두 추가&quot;.
