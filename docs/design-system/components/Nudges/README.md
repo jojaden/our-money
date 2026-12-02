@@ -36,5 +36,8 @@
 - 카드를 아래에서 올라오게 하거나, 카드 바탕을 먼저 펴고 글을 나중에 띄우지 않습니다. 도착 순간 알림 색을 번쩍이지 않습니다.
 - 같은 알림을 탭을 열 때마다 다시 도착시키지 않습니다.
 
+## 다른 화면에서
+- **플랜:** "월급이 나뉘는 곳" 위에 "누가 낼지 정해 볼까요?" 하나([ShareCalc](../ShareCalc/README.md)). 다른 화면으로 가지 않고 시트를 여는 알림이라 `href` 없이 버튼으로 그립니다(링크로 같은 화면을 열면 뒤로 가기 기록이 쌓임). 일회성 규칙은 같습니다(`plan-who-pays`).
+
 ## 앱
-- `components/Nudges.tsx`(목록·도착 순서), 고르는 규칙은 `app/page.tsx`, 스타일은 `app/cards.css`의 `.nudges`·`.nudge`.
+- `components/Nudges.tsx`(목록·도착 순서, `href` 가 없으면 버튼), 고르는 규칙은 `app/page.tsx`(홈)·`app/plan/page.tsx`(플랜), 스타일은 `app/cards.css`의 `.nudges`·`.nudge`.
