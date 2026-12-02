@@ -42,6 +42,9 @@ export function SplitBar({
   const [open, setOpen] = useState<Bucket | null>(null);
 
   const lane = scope === "both" ? null : lanes.find((l) => l.person === scope)!;
+  // 공동 몫의 실제 비율 — 누가 낼지 정한 항목까지 넣는다 (플랜 머리 '공동비 55 : 45' 와 같은 값)
+  const jointAll = lanes.reduce((x, l) => x + l.jointShare, 0);
+  const jointPct = jointAll > 0 ? Math.round(((lanes.find((l) => l.person === "a")?.jointShare ?? 0) / jointAll) * 100) : Math.round(rA * 100);
   const income = lane ? lane.income : lanes.reduce((a, l) => a + l.income, 0);
   const amountOf = (g: Group) => (lane ? lane.byGroup[g] : lanes.reduce((a, l) => a + l.byGroup[g], 0));
   const allocated = GROUP_ORDER.reduce((a, g) => a + amountOf(g), 0);
@@ -149,7 +152,7 @@ export function SplitBar({
       </ul>
       </Morph>
       <p className="split-note">
-        {lane ? `${nameOf(s, lane.person)} 공동 부담 ${num(lane.jointShare)}원` : `공동비용은 ${Math.round(rA * 100)} : ${100 - Math.round(rA * 100)}로 나눠요`}
+        {lane ? `${nameOf(s, lane.person)} 공동 부담 ${num(lane.jointShare)}원` : `공동비용은 ${jointPct} : ${100 - jointPct}로 나눠 내요`}
       </p>
     </div>
   );

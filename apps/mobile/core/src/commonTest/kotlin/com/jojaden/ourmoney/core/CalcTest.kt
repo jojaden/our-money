@@ -80,6 +80,86 @@ class CalcTest {
         assertEquals(0.5, ratioA(s, null, both))
     }
 
+    @Test fun share_split_rounds_to_round_units() {
+        // 5만 원 이상은 A 몫을 5천 원 단위, 그 밖은 1천 원 단위로 끊고 나머지는 B
+        assertEquals(50_000L to 48_001L, shareSplit(98_001, 0.5))
+        assertEquals(645_000L to 455_000L, shareSplit(1_100_000, 0.5868))
+        assertEquals(16_000L to 14_000L, shareSplit(30_000, 0.53))
+        // 항목 금액을 넘지 않는다
+        assertEquals(0L to 800L, shareSplit(800, 0.4))
+        assertEquals(800L to 0L, shareSplit(800, 0.9))
+        assertEquals(98_001L to 0L, shareSplit(98_001, 1.0))
+        // 비율로 나눈 공동 항목은 두 몫을 더하면 늘 항목 금액
+        for (x in nov) assertEquals(x.amount, shareOf(x, Person.A, 0.537) + shareOf(x, Person.B, 0.537))
+        // 끊는 것은 ROUND_FROM 달부터 — 그 전 달은 이미 체크한 이체가 바뀌지 않게 원 단위
+        assertEquals(49_001L to 49_000L, partsOf("2026-12", 98_001, 0.5))
+        assertEquals(50_000L to 48_001L, partsOf("2027-01", 98_001, 0.5))
+        val jan = nov[1].copy(month = "2027-01")
+        assertEquals(50_000L, shareOf(jan, Person.A, 0.5))
+    }
+
+    @Test fun funded_by_pays_whole_item() {
+        // 월세는 현빈, 생활비·휴대폰은 예진이 다 낸다 → 비율로 쪼개지 않아 서로 돈이 오가지 않는다
+        val items = listOf(
+            nov[0].copy(fundedBy = Person.A),
+            nov[1].copy(fundedBy = Person.B),
+            nov[2].copy(fundedBy = Person.B),
+            nov[3],
+        )
+        val plan = transfersOf(settings, month, items, accounts)
+        val byId = plan.transfers.associateBy { it.id }
+        assertEquals(1_100_000, byId.getValue("acc-a>acc-fixed").amount)
+        assertEquals(98_001 + 1_400_000, byId.getValue("acc-b>acc-joint").amount)
+        assertEquals(setOf("acc-a>acc-fixed", "acc-b>acc-joint"), byId.keys)
+        // 모두 정했으면 나누는 방식과 상관없다
+        for (mode in SplitMode.entries) {
+            val l = lanes(settings.copy(splitMode = mode), month, items).associateBy { it.person }
+            assertEquals(1_100_000 + 42_000L, l.getValue(Person.A).allocated)
+            assertEquals(98_001 + 1_400_000L, l.getValue(Person.B).allocated)
+            // 맡아 내는 공동 항목도 공동 부담이다
+            assertEquals(1_100_000L, l.getValue(Person.A).jointShare)
+        }
+        for (x in items) assertEquals(x.amount, shareOf(x, Person.A, 0.5) + shareOf(x, Person.B, 0.5))
+    }
+
+    @Test fun partner_can_pay_my_personal_item() {
+        // 현빈 보험을 예진이 낸다: 예진 월급통장 → 현빈 통장(보험이 나가는 곳)으로 옮긴다
+        val items = listOf(nov[3].copy(fundedBy = Person.B))
+        assertEquals(0L, shareOf(items[0], Person.A, 0.5))
+        assertEquals(42_000L, shareOf(items[0], Person.B, 0.5))
+        assertEquals(0L, personalOf(items, Person.A))
+        assertEquals(42_000L, personalOf(items, Person.B))
+        val t = transfersOf(settings, month, items, accounts).transfers.single()
+        assertEquals("acc-b>acc-a", t.id)
+        assertEquals(42_000L, t.amount)
+        // 누구 것은 그대로 현빈 것: 공동 부담이 아니다
+        assertEquals(0L, lanes(settings, month, items).single { it.person == Person.B }.jointShare)
+    }
+
+    @Test fun residual_ratio_subtracts_assigned_joint() {
+        val s = settings.copy(splitMode = SplitMode.RESIDUAL)
+        val m = Month("2026-11", incomeA = 4_000_000, incomeB = 2_600_000)
+        val items = listOf(
+            item("rent", Group.FIXED, 1_000_000, Owner.JOINT, Method.ACCOUNT_AUTO, "acc-fixed").copy(fundedBy = Person.A),
+            item("living", Group.LIVING, 600_000, Owner.JOINT, Method.MANUAL, "acc-joint"),
+        )
+        // 현빈이 맡은 월세를 먼저 빼고 남는 돈 300만 : 260만 으로 생활비를 나눈다
+        assertEquals(3_000_000.0 / 5_600_000, ratioA(s, m, items))
+        assertEquals(0L, assignedJointOf(items, Person.B))
+    }
+
+    @Test fun settlement_follows_who_funds_living() {
+        // 생활비를 예진이 다 내면, 현빈이 개인 카드로 먼저 낸 공동 지출은 예진이 전부 돌려준다
+        val items = nov.map { if (it.group == Group.LIVING) it.copy(fundedBy = Person.B) else it }
+        val data = AppData(
+            settings = settings, accounts = accounts, months = listOf(month), monthItems = items,
+            spendings = listOf(Spending("s2", "2026-10-28", 64_000, null, PayKind.CARD, null, Owner.JOINT, Person.A, "저녁")),
+        )
+        val st = data.settlementOf("2026-11")!!
+        assertEquals(Person.B, st.from)
+        assertEquals(64_000L, st.amount)
+    }
+
     @Test fun period_with_cycle_25() {
         val p = periodOf("2026-11", 25)
         assertEquals("2026-10-25", p.start)
@@ -147,7 +227,7 @@ class CalcTest {
         val plan = transfersOf(settings, month, nov, accounts)
         val byId = plan.transfers.associateBy { it.id }
         assertEquals(550_000, byId.getValue("acc-a>acc-fixed").amount)
-        // 카드 자동결제는 카드의 결제계좌(공동 생활비통장)로 + 생활비
+        // 카드 자동결제는 카드의 결제계좌(공동 생활비통장)로 + 생활비. ROUND_FROM 전 달이라 원 단위로 나눈다
         assertEquals(49_001 + 700_000, byId.getValue("acc-a>acc-joint").amount)
         assertEquals(49_000 + 700_000, byId.getValue("acc-b>acc-joint").amount)
         // 본인 월급통장에서 나가는 보험은 옮길 필요 없음

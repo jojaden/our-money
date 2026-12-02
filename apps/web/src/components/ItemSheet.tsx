@@ -319,6 +319,8 @@ export function ItemSheet({
           goal_start: group === "saving" && goal > 0 ? goalStart : null,
           start_month: periodOn && startM ? startM : null,
           end_month: periodOn && endM ? endM : null,
+          // 직접 나눈 두 줄에는 누가 낼지를 두지 않는다 (DB CHECK, migrations/025)
+          ...(splitOn && base.funded_by ? { funded_by: null } : {}),
         });
       }
       const prev = line.prev;
@@ -332,6 +334,8 @@ export function ItemSheet({
         paid_at: prev?.paid_at ?? null,
         paid_by: prev?.paid_by ?? null,
         paid_amount: prev?.paid_amount ?? null,
+        // 누가 낼지는 그대로 이어 간다 (025 전 DB 의 줄에는 칸이 없어 보내지 않는다). 직접 나누면 비운다
+        ...(prev && prev.funded_by !== undefined ? { funded_by: splitOn ? null : prev.funded_by } : {}),
         ...fields,
         rev: prev?.rev,
       });
@@ -393,7 +397,7 @@ export function ItemSheet({
     else setPartSource(addTarget, v);
   };
   // 분담 비율: 남는 돈 비율이면 개인 고정비·저축에 따라 바뀌니 적는 중인 값으로 계산한다
-  const draft = { group, payer: splitOn ? ("joint" as Owner) : payer, amount, pair_id: null };
+  const draft = { group, payer: splitOn ? ("joint" as Owner) : payer, amount, pair_id: null, funded_by: splitOn ? null : (item?.funded_by ?? null) };
   // 나중 달부터 시작하는 새 항목은 이번 달에 들어가지 않으니 비율에도 넣지 않는다
   const rA = ratioA(s, monthNow, later ? others : [...others, draft]);
   const rBefore = ratioA(s, monthNow, item ? data.month_items.filter((i) => i.month === month) : others);

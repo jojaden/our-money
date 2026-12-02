@@ -59,6 +59,7 @@ const item = (id: string, p: Partial<PlanItem> & Pick<PlanItem, "group" | "name"
   card_id: null,
   due_day: null,
   note: "",
+  funded_by: null,
   active: true,
   goal_amount: null,
   goal_start: null,
