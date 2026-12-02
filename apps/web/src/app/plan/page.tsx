@@ -21,6 +21,7 @@ const PLAN_CARDS = ["flow", "income", "fixed", "living", "allowance", "saving", 
 import { Morph } from "@/components/Morph";
 import { useMatch } from "@/lib/media";
 import { IncomeSheet, ItemSheet } from "@/components/ItemSheet";
+import { usePrimaryAction } from "@/components/Shell";
 
 export default function PlanPage() {
   const { data, month, me } = useData();
@@ -29,6 +30,8 @@ export default function PlanPage() {
   const saved = monthRow(data, month);
   const m = saved ?? blankMonth(data, month);
   const [sheet, setSheet] = useState<{ open: boolean; item?: MonthItem; group?: Group }>({ open: false });
+  // 추가는 화면에 하나 — 폰은 아래 원형 버튼, 데스크톱은 머리줄 버튼. 종류는 시트 첫 단계에서 고른다 (TabBar: 같은 일을 하는 버튼을 또 두지 않는다)
+  usePrimaryAction("항목 추가", "add", () => setSheet({ open: true }));
   const [incomeOpen, setIncomeOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -118,7 +121,7 @@ export default function PlanPage() {
         <Morph className="card" track=":scope > *, .rows > *" follow>
           {/* 고정비는 비어 있어도 공동·사람마다 칸을 보여 준다 */}
           {rows.length === 0 && g !== "fixed" ? (
-            <EmptyState title="아직 항목이 없어요" action={`${GROUP_LABEL[g]} 추가`} onAction={() => setSheet({ open: true, group: g })} />
+            <EmptyState title="아직 항목이 없어요" />
           ) : (
             <>
             {/* 고정비가 접혀 있으면 용돈처럼 누구 것인지별 합계 세 줄 — 누르면 펼쳐 항목을 본다 */}
@@ -176,10 +179,6 @@ export default function PlanPage() {
                 : rows.map(renderRow)}
             </div>
             )}
-            {/* 추가는 카드마다 하나 — 목록 맨 아래 줄 (토스 ListFooter). 누구 것인지는 시트 맨 위에서 고른다. 접혀 있어도 보인다 */}
-            <button type="button" className="more-row add" onClick={() => setSheet({ open: true, group: g })}>
-              {GROUP_LABEL[g]} 추가
-            </button>
             </>
           )}
         </Morph>

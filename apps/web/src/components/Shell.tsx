@@ -47,10 +47,10 @@ interface SheetCtx {
 const SheetContext = createContext<SheetCtx>({ openSpending: () => {}, openMonths: () => {} });
 export const useSheets = () => useContext(SheetContext);
 
-/** 화면마다 주된 버튼 하나 — 폰은 아래 원형 버튼, 데스크톱은 머리줄 버튼. 없는 화면(플랜·체크·설정)은 원형 버튼이 빠지고 캡슐이 넓어진다 */
+/** 화면마다 주된 버튼 하나 — 폰은 아래 원형 버튼, 데스크톱은 머리줄 버튼. 없는 화면(체크·설정)은 원형 버튼이 빠지고 캡슐이 넓어진다 */
 export interface Primary {
   label: string;
-  icon: "spending" | "event";
+  icon: "spending" | "event" | "add";
   /** 주된 일 — 바로 쓰기에 쓰던 것이 있으면 그것으로 시작한다 */
   run: (draft?: QuickDraft) => void;
   /** 바로 쓰기: 달력 첫 화면(폰)에서 버튼이 긴 막대가 되고, 펼쳐 쓰고 추가하면 시트 없이 바로 더한다(QuickAdd) */
@@ -64,7 +64,7 @@ export interface Quick {
 const PrimarySet = createContext<(p: Primary | null) => void>(() => {});
 const PrimaryNow = createContext<Primary | null>(null);
 export const usePrimary = () => useContext(PrimaryNow);
-const ICON = { spending: Plus, event: CalendarPlus };
+const ICON = { spending: Plus, event: CalendarPlus, add: Plus };
 export function PrimaryIcon({ icon }: { icon: Primary["icon"] }) {
   const Icon = ICON[icon];
   return <Icon aria-hidden="true" />;
