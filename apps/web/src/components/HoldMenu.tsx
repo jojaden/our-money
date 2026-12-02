@@ -36,6 +36,8 @@ interface Place {
   from: number;
   /** 손가락으로 열었으면 그 손가락 — 떼지 않고 메뉴로 끌어 놓으면 그 줄을 고른다 */
   pointer: number | null;
+  /** 들린 줄을 카드 틀 없이 그대로 띄운다 (지갑 카드처럼 줄이 스스로 카드일 때) */
+  bare: boolean;
 }
 
 /**
@@ -48,7 +50,7 @@ interface Place {
  * 시트(vaul) 안에서는 그 시트에 그린다 — 시트가 바깥 누르기로 닫히거나 포커스를 끌어가지 않게. 시트는 will-change 로
  * fixed 의 기준이 되므로 시트 위치만큼 거꾸로 옮겨 화면 전체를 덮는다.
  */
-export function HoldMenu({ actions, label, children }: { actions: HoldAction[]; /** 메뉴 이름 (화면 읽기) */ label: string; children: React.ReactNode }) {
+export function HoldMenu({ actions, label, bare = false, children }: { actions: HoldAction[]; /** 메뉴 이름 (화면 읽기) */ label: string; /** 줄이 스스로 카드면 틀(바탕·여백) 없이 띄운다 */ bare?: boolean; children: React.ReactNode }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<Place | null>(null);
   const [open, setOpen] = useState(false);
@@ -60,7 +62,7 @@ export function HoldMenu({ actions, label, children }: { actions: HoldAction[]; 
     const row = wrap.current;
     if (!row || place) return;
     haptic(8);
-    setPlace({ row, host: row.closest(".sheet") ?? document.body, from, pointer });
+    setPlace({ row, host: row.closest(".sheet") ?? document.body, from, pointer, bare });
     setOpen(true);
   };
 
@@ -187,8 +189,9 @@ function HoldLayer({ place, open, actions, label, onClose, onGone }: { place: Pl
     // 줄을 그대로 베껴 같은 자리에 둔다 (눌리지 않게 inert)
     const r = place.row.getBoundingClientRect();
     pv.replaceChildren(place.row.firstElementChild!.cloneNode(true));
-    // 들린 카드는 양옆 12px 넓혀 안쪽 여백(.hold-preview 12px)을 두고, 글자는 원래 자리에 그대로 둔다
-    Object.assign(pv.style, { left: `${r.left - 12}px`, top: `${r.top}px`, width: `${r.width + 24}px`, height: `${r.height}px` });
+    // 들린 카드는 양옆 12px 넓혀 안쪽 여백(.hold-preview 12px)을 두고, 글자는 원래 자리에 그대로 둔다. bare 는 줄 크기 그대로
+    const pad = place.bare ? 0 : 12;
+    Object.assign(pv.style, { left: `${r.left - pad}px`, top: `${r.top}px`, width: `${r.width + pad * 2}px`, height: `${r.height}px` });
     const mh = mn.offsetHeight;
     const mw = mn.offsetWidth;
     // 아래에 메뉴 자리가 모자라면 줄을 위로 올리고, 그래도 안 되면 메뉴를 위에
@@ -316,7 +319,7 @@ function HoldLayer({ place, open, actions, label, onClose, onGone }: { place: Pl
       }}
     >
       <div className="hold-dim" onClick={() => cb.current.onClose()} />
-      <div ref={preview} className="hold-preview" aria-hidden="true" inert />
+      <div ref={preview} className={`hold-preview${place.bare ? " bare" : ""}`} aria-hidden="true" inert />
       <div ref={menu} className="hold-menu" role="menu" aria-label={label} onKeyDown={onMenuKey}>
         {items.map((a, i) => (
           <button

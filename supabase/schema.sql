@@ -190,6 +190,8 @@ create table public.accounts (
   -- 카드 이용기간 시작일: 18 이면 18일 ~ 다음 달 17일 사용분을 그 뒤 첫 결제일에 낸다 (그 날이 없는 달은 말일, 비우면 지난 공동 달)
   usage_start int check (usage_start between 1 and 31),
   last4 text check (last4 ~ '^[0-9]{4}$'),
+  -- 통장 계좌번호 (선택): 숫자·하이픈·빈칸 30자까지, 통장만. 보여 주기만 한다
+  account_no text constraint accounts_account_no_check check (account_no is null or (kind = 'bank' and account_no ~ '^[0-9][0-9 -]{0,28}[0-9]$')),
   color text check (color in ('black', 'silver', 'gold', 'rose', 'red', 'green', 'blue', 'purple')),
   note text not null default '',
   sort int not null default 0,
@@ -204,6 +206,7 @@ create table public.accounts (
 );
 comment on column public.accounts.color is '지갑 카드 그림 색(카드만). 비면 이번 달 쓴 버킷 색';
 comment on column public.accounts.usage_start is '카드 이용기간 시작일 — 18 이면 18일~다음 달 17일 사용분 (비우면 지난 공동 달) (migrations/023)';
+comment on column public.accounts.account_no is '통장 계좌번호 (선택, 숫자·하이픈·빈칸 30자까지, 통장만) (migrations/024)';
 
 -- ---------- 설정 (한 줄) ----------
 create table public.settings (

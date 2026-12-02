@@ -7,7 +7,7 @@ import { useData } from "@/lib/store";
  * 숨은 몸짓(꾹 누르기)을 처음 한 번만 알려 준다 — 그 화면을 처음 쓸 때 토스트 하나, 기기에 본 것을 남긴다.
  * 꾹 누르기가 그 일의 유일한 길은 아니지만(HoldMenu·Arrange README), 모르면 쓰지 못한다.
  */
-export function useFirstHint(key: "hold" | "arrange", text: string, when = true) {
+export function useFirstHint(key: "hold" | "hold-pass" | "arrange", text: string, when = true) {
   const { toast } = useData();
   useEffect(() => {
     if (!when) return;

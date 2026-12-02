@@ -486,11 +486,11 @@ export default function SettingsPage() {
             <p>{SECS.wallet.desc}</p>
           </div>
           <div>
-            <Wallet onAdd={() => setAcc({ open: true })} onEdit={(a) => setAcc({ open: true, account: a })} />
+            <Wallet active={sec === "wallet"} onAdd={() => setAcc({ open: true })} onEdit={(a) => setAcc({ open: true, account: a })} />
             {hidden.length > 0 && (
               <section className="group hidden-passes" aria-labelledby="hidden-h">
                 <div className="group-head">
-                  <h3 id="hidden-h">숨긴 카드·통장</h3>
+                  <h3 id="hidden-h">지운 카드·통장</h3>
                 </div>
                 <div className="card">
                   <div className="rows">

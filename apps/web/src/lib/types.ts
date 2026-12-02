@@ -75,6 +75,8 @@ export interface Account extends Meta {
   archived: boolean;
   /** 카드 번호 끝 4자리 — 카드 알림 자동 기록에서 카드를 찾을 때 */
   last4?: string | null;
+  /** 통장 계좌번호 (선택, migrations/024) — 숫자·하이픈·빈칸 30자까지, 적힌 그대로 보여 준다. 024 전 DB 에서 받아 온 통장에는 칸이 없다 */
+  account_no?: string | null;
   note?: string;
   /** 지갑 카드 그림 색 (migrations/008, 카드만). 비면 이번 달 쓴 버킷 색 */
   color?: PassColor | null;

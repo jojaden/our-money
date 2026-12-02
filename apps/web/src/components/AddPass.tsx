@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronRight, CreditCard, EyeOff, Landmark, Search } from "lucide-react";
+import { ChevronRight, CreditCard, Landmark, Search, Trash2 } from "lucide-react";
 import type { Account, AccountKind, Owner, PassColor } from "@/lib/types";
 import { PASS_COLORS, PASS_COLOR_LABEL } from "@/lib/types";
 import { useData } from "@/lib/store";
@@ -9,7 +9,7 @@ import { nameOf } from "@/lib/calc";
 import { eul } from "@/lib/format";
 import { haptic } from "@/lib/native";
 import { BANKS, CARD_ISSUERS, canonicalInstitution, logoOf, suggestInstitutions } from "@/lib/institutions";
-import { InstLogo, InstMark, passArt } from "./pass";
+import { InstLogo, InstMark, passArt, useRemovePass } from "./pass";
 import { PersonGlyph, radioKeys, radioTab, Sheet, useBackToClose } from "./ui";
 
 function newId(prefix: string) {
@@ -47,6 +47,7 @@ export function AddPass({
   const [owner, setOwner] = useState<Owner>("joint");
   const [institution, setInstitution] = useState("");
   const [last4, setLast4] = useState("");
+  const [accountNo, setAccountNo] = useState("");
   const [billing, setBilling] = useState<string | null>(null);
   const [payDay, setPayDay] = useState<number | null>(null);
   const [usageStart, setUsageStart] = useState<number | null>(null);
@@ -80,6 +81,7 @@ export function AddPass({
     setOwner(account?.owner ?? initialOwner ?? "joint");
     setInstitution(account?.institution ?? "");
     setLast4(account?.last4 ?? "");
+    setAccountNo(account?.account_no ?? "");
     setBilling(account?.billing_account_id ?? null);
     setPayDay(account?.pay_day ?? null);
     setUsageStart(account?.usage_start ?? null);
@@ -91,6 +93,10 @@ export function AddPass({
   const banks = data.accounts.filter((a) => a.kind === "bank" && !a.archived && a.id !== account?.id);
   // 023 전 DB 에는 이용기간 칸이 없다(보내면 저장이 거절된다) → 받아 온 계좌에 칸이 있을 때만 보여 준다
   const hasUsage = data.accounts.some((a) => a.usage_start !== undefined);
+  // 계좌번호도 같은 이유로 024 전 DB 에서는 칸을 숨긴다
+  const hasAccountNo = data.accounts.some((a) => a.account_no !== undefined);
+  // DB CHECK(024)에 맞게: 앞뒤의 하이픈·빈칸을 떼고, 숫자가 없으면 비운다
+  const finalAccountNo = /\d/.test(accountNo) ? accountNo.replace(/^[\s-]+|[\s-]+$/g, "") : "";
   // 나눠 내는 공동 항목의 두 사람 몫이 같은 곳을 쓰면 한 항목으로 센다
   const usedBy = account ? new Set(data.plan_items.filter((p) => p.active && (p.account_id === account.id || p.card_id === account.id)).map((p) => p.pair_id ?? p.id)).size : 0;
   const card = kind === "card";
@@ -128,6 +134,8 @@ export function AddPass({
       ...(card && color ? { color } : account?.color ? { color: null } : {}),
       // 이용기간도 같은 이유로 정하거나 지울 때만 (023 전 DB). 결제일이 없는 체크카드는 이용기간이 없다
       ...(card && payDay && usageStart ? { usage_start: usageStart } : account?.usage_start ? { usage_start: null } : {}),
+      // 계좌번호도 적거나 지울 때만 (024 전 DB). 통장만
+      ...(!card && finalAccountNo ? { account_no: finalAccountNo } : account?.account_no ? { account_no: null } : {}),
       sort: account?.sort ?? Math.max(0, ...data.accounts.map((a) => a.sort)) + 1,
       archived: false,
       rev: account?.rev,
@@ -148,11 +156,11 @@ export function AddPass({
     onSaved?.(row);
   };
 
-  const archive = async () => {
+  const removePass = useRemovePass();
+  const archive = () => {
     if (!account) return;
     onOpenChange(false);
-    if (!(await upsert("accounts", [{ ...account, archived: true }]))) return;
-    toast(`${eul(account.name)} 숨겼어요`, () => void upsert("accounts", [account]));
+    void removePass(account);
   };
 
   const suggestions = instFocus ? suggestInstitutions(kind, institution) : [];
@@ -192,8 +200,8 @@ export function AddPass({
       title={title}
       headerAction={
         account && (
-          <button type="button" className="btn ghost sm" onClick={() => void archive()}>
-            <EyeOff aria-hidden="true" /> 숨기기
+          <button type="button" className="btn ghost sm" onClick={archive}>
+            <Trash2 aria-hidden="true" /> 삭제
           </button>
         )
       }
@@ -235,7 +243,7 @@ export function AddPass({
               <ChevronRight className="ap-chev" aria-hidden="true" />
             </button>
           ))}
-          <p className="help">잔액은 관리하지 않아요. 계좌번호·카드번호 전체도 받지 않아요.</p>
+          <p className="help">잔액은 관리하지 않아요. 카드번호 전체도 받지 않아요(통장 계좌번호는 원하면 적어 둘 수 있어요).</p>
         </div>
       )}
 
@@ -309,7 +317,7 @@ export function AddPass({
                     </span>
                     <span className="bot">
                       <span className={institution ? "" : "ph"}>{institution || (side === "card" ? "카드사" : "은행")}</span>
-                      <span className={`num ${side === "card" && last4.length !== 4 ? "ph" : ""}`}>{side === "card" ? `•••• ${last4.padEnd(4, "·")}` : "통장"}</span>
+                      <span className={`num ${side === "card" && last4.length !== 4 ? "ph" : ""}`}>{side === "card" ? `•••• ${last4.padEnd(4, "·")}` : finalAccountNo || "통장"}</span>
                     </span>
                   </span>
                 </span>
@@ -467,6 +475,19 @@ export function AddPass({
                     ))}
                   </div>
                 </div>
+              </div>
+            </>
+          )}
+          {/* 통장: 계좌번호 — 몰라도 넣을 수 있다. 적으면 지갑 통장 앞면 오른쪽 아래에 보인다 */}
+          {!card && hasAccountNo && (
+            <>
+              <p className="ap-group">계좌 정보 (선택)</p>
+              <div className="form-group ap-tight">
+                <label className="form-row">
+                  <span>계좌번호</span>
+                  {/* 숫자 자판으로 적고, 붙여 넣은 하이픈·빈칸은 그대로 둔다. 30자 = DB CHECK(024) */}
+                  <input value={accountNo} onChange={(e) => setAccountNo(e.target.value.replace(/[^\d -]/g, ""))} inputMode="numeric" autoComplete="off" maxLength={30} placeholder="예: 123-456-789012" />
+                </label>
               </div>
             </>
           )}
