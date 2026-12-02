@@ -96,12 +96,12 @@ export default function PlanPage() {
     const rows = itemRows(items.filter((i) => i.group === g));
     // 두 줄 이하는 접어도 줄어들지 않으니 그대로 둔다
     const open = rows.length <= 2 || unfolded.includes(g) || !narrow;
-    // 고정비는 접혀 있어도 누구 것인지별 합계가 보이게 ("공동 1,200,000 · 현빈 300,000 · 예진 200,000")
-    const ownerTotal = (o: Owner) => rows.filter((r) => (r.partner ? "joint" : r.item.payer) === o).reduce((a, r) => a + r.item.amount + (r.partner?.amount ?? 0), 0);
-    const preview =
-      g === "fixed"
-        ? (["joint", "a", "b"] as Owner[]).map((o) => `${nameOf(s, o)} ${num(ownerTotal(o))}`).join(" · ")
-        : rows.slice(0, 3).map((r) => r.item.name).join(" · ") + (rows.length > 3 ? ` 외 ${rows.length - 3}개` : "");
+    // 고정비는 누구 것인지별로 (공동 · 현빈 개인 · 예진 개인). 나눠 내는 공동 항목은 공동
+    const ownerRows = (o: Owner) => rows.filter((r) => (r.partner ? "joint" : r.item.payer) === o);
+    const ownerTotal = (o: Owner) => ownerRows(o).reduce((a, r) => a + r.item.amount + (r.partner?.amount ?? 0), 0);
+    const ownerLabel = (o: Owner) => `${nameOf(s, o)}${o === "joint" ? "" : " 개인"}`;
+    const preview = rows.slice(0, 3).map((r) => r.item.name).join(" · ") + (rows.length > 3 ? ` 외 ${rows.length - 3}개` : "");
+    const unfold = () => setUnfolded((u) => (u.includes(g) ? u : [...u, g]));
     return (
       <section className="group" aria-labelledby={`g-${g}`}>
         <div className="group-head">
@@ -121,7 +121,24 @@ export default function PlanPage() {
             <EmptyState title="아직 항목이 없어요" action={`${GROUP_LABEL[g]} 추가`} onAction={() => setSheet({ open: true, group: g })} />
           ) : (
             <>
-            {rows.length > 2 && (
+            {/* 고정비가 접혀 있으면 용돈처럼 누구 것인지별 합계 세 줄 — 누르면 펼쳐 항목을 본다 */}
+            {g === "fixed" && !open && (
+              <div className="rows">
+                {(["joint", "a", "b"] as Owner[]).map((o) => (
+                  <button type="button" className="row owner-sum" key={o} aria-expanded={false} onClick={unfold}>
+                    <Who owner={o} s={s} size="sm" />
+                    <div style={{ minWidth: 0 }}>
+                      <div className="t">{ownerLabel(o)}</div>
+                      <div className="s">{ownerRows(o).length ? `항목 ${ownerRows(o).length}개` : "없음"}</div>
+                    </div>
+                    <div className="r">
+                      <Money value={ownerTotal(o)} />
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+            {rows.length > 2 && !(g === "fixed" && !open) && (
             <button
               type="button"
               className="fold-row plan-fold"
@@ -140,9 +157,9 @@ export default function PlanPage() {
               {g === "fixed"
                 ? // 고정비는 누구 것인지로 나눠 본다: 공동(나눠 내기 포함) · 사람마다. 칸마다 합계
                   (["joint", "a", "b"] as Owner[]).map((o) => {
-                    const part = rows.filter((r) => (r.partner ? "joint" : r.item.payer) === o);
+                    const part = ownerRows(o);
                     const total = ownerTotal(o);
-                    const label = `${nameOf(s, o)}${o === "joint" ? "" : " 개인"}`;
+                    const label = ownerLabel(o);
                     return (
                       <div className="owner-part" key={o}>
                         <div className="owner-head">

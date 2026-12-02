@@ -92,10 +92,10 @@ class CalcTest {
         // 비율로 나눈 공동 항목은 두 몫을 더하면 늘 항목 금액
         for (x in nov) assertEquals(x.amount, shareOf(x, Person.A, 0.537) + shareOf(x, Person.B, 0.537))
         // 끊는 것은 ROUND_FROM 달부터 — 그 전 달은 이미 체크한 이체가 바뀌지 않게 원 단위
-        assertEquals(49_001L to 49_000L, partsOf("2026-12", 98_001, 0.5))
-        assertEquals(50_000L to 48_001L, partsOf("2027-01", 98_001, 0.5))
-        val jan = nov[1].copy(month = "2027-01")
-        assertEquals(50_000L, shareOf(jan, Person.A, 0.5))
+        assertEquals(49_001L to 49_000L, partsOf("2026-11", 98_001, 0.5))
+        assertEquals(50_000L to 48_001L, partsOf("2026-12", 98_001, 0.5))
+        val dec = nov[1].copy(month = "2026-12")
+        assertEquals(50_000L, shareOf(dec, Person.A, 0.5))
     }
 
     @Test fun funded_by_pays_whole_item() {
@@ -158,6 +158,20 @@ class CalcTest {
         val st = data.settlementOf("2026-11")!!
         assertEquals(Person.B, st.from)
         assertEquals(64_000L, st.amount)
+    }
+
+    @Test fun missing_accounts_still_listed() {
+        // 나가는 곳을 정하지 않은 항목도 이체에서 빼지 않는다: 도착을 모르는 이체(to = null)로 남고 issues 로 알린다
+        val rent = item("rent", Group.FIXED, 1_000_000, Owner.JOINT, Method.ACCOUNT_AUTO)
+        val none = transfersOf(settings, month, listOf(rent), accounts)
+        assertEquals(setOf("acc-a>none", "acc-b>none"), none.transfers.map { it.id }.toSet())
+        assertEquals(listOf(IssueReason.NO_DESTINATION), none.issues.map { it.reason })
+        // 월급통장을 정하지 않았으면 플랜에서 나가는 곳을 지정해도 '월급통장 없음'이 남는다 — 체크 안내는 설정으로 보낸다
+        val noSalary = settings.copy(salaryAccountA = null, salaryAccountB = null)
+        val plan = transfersOf(noSalary, month, listOf(rent.copy(accountId = "acc-fixed")), accounts)
+        assertEquals(setOf("none>acc-fixed:a", "none>acc-fixed:b"), plan.transfers.map { it.id }.toSet())
+        assertTrue(plan.transfers.all { it.from == null && it.amount == 500_000L })
+        assertTrue(plan.issues.all { it.reason == IssueReason.NO_SALARY_ACCOUNT })
     }
 
     @Test fun period_with_cycle_25() {

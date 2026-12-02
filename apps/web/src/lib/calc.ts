@@ -183,7 +183,7 @@ export function split(amount: number, rA: number): { a: number; b: number } {
  * 몫을 1천·5천 원 단위로 끊는 것은 이 달 플랜부터. 그 전 달은 원 단위 그대로 — 이미 체크한 이체 금액이 바뀌어
  * 체크 화면에 "체크한 뒤 금액이 바뀌었어요"가 뜨지 않게 (Calc.kt ROUND_FROM 과 같다)
  */
-export const ROUND_FROM = "2027-01";
+export const ROUND_FROM = "2026-12";
 
 /**
  * 누가 낼지 안 정한 공동 항목의 두 사람 몫 — 이체가 깔끔하게 A 몫을 5만 원 이상 항목은 5천 원, 그 밖은 1천 원 단위로
@@ -384,8 +384,10 @@ export interface TransferPart {
 
 export interface Transfer {
   id: string;
-  from: string;
-  to: string;
+  /** 월급통장을 정하지 않았으면 null (체크에 '계좌 미지정'으로) */
+  from: string | null;
+  /** 나가는 곳을 정하지 않았으면 null */
+  to: string | null;
   person: Person;
   amount: number;
   parts: TransferPart[];
@@ -401,6 +403,8 @@ export interface TransferIssue {
 /**
  * 월급 통장에서 각 항목의 돈이 있어야 하는 계좌로 옮길 금액을 모은다.
  * 같은 (출발, 도착) 쌍은 한 줄로 합친다.
+ * 나가는 곳이나 월급통장을 정하지 않은 항목도 빼지 않고 그쪽을 null('계좌 미지정')로 둔 이체에 넣는다 —
+ * 체크에 남아 손으로 표시할 수 있게. 무엇이 빠졌는지는 issues 로 따로 알린다(어디서 고칠지 다르다).
  */
 export function transfersOf(
   s: Settings,
@@ -416,21 +420,15 @@ export function transfersOf(
 
   for (const item of items) {
     const to = destinationOf(item, acc);
-    if (!to) {
-      issues.push({ item, reason: "no-destination" });
-      continue;
-    }
+    if (!to) issues.push({ item, reason: "no-destination" });
     for (const p of ["a", "b"] as Person[]) {
       const amount = shareOf(item, p, rA);
       if (amount <= 0) continue;
       const from = salaryAccount(s, p);
-      if (!from) {
-        issues.push({ item, reason: "no-salary-account" });
-        continue;
-      }
-      if (from === to) continue;
-      // 두 사람이 같은 월급통장을 쓰면 월급날이 달라도 섞이지 않게 사람별로 나눈다
-      const id = shared ? `${from}>${to}:${p}` : `${from}>${to}`;
+      if (!from) issues.push({ item, reason: "no-salary-account" });
+      if (from && from === to) continue;
+      // 두 사람이 같은 월급통장을 쓰거나 월급통장을 몰라도 섞이지 않게 사람별로 나눈다
+      const id = shared || !from ? `${from ?? "none"}>${to ?? "none"}:${p}` : `${from}>${to ?? "none"}`;
       const t = map.get(id) ?? { id, from, to, person: p, amount: 0, parts: [], dueDay: null };
       t.amount += amount;
       t.parts.push({ item, amount });
