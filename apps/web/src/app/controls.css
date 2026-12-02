@@ -38,12 +38,6 @@
 /* 카드 맨 아래 "모든 기록 21건 보기 ›" — 목록 일부만 보여 준 카드에서 전체 화면으로 */
 .more-row { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 48px; margin-top: 8px; border-top: 0.6px solid var(--rule); color: var(--muted); font: 600 15px/20px var(--font-text); }
 .more-row b { color: var(--text); font-weight: 700; }
-/* 카드 맨 아래 추가 줄 (플랜 묶음마다 하나) — 더 보기 줄과 같은 자리·모양, 글자는 행동 색 */
-.more-row.add { width: 100%; padding: 0; border: 0; border-top: 0.6px solid var(--rule); background: none; color: var(--accent-ink); cursor: pointer; }
-/* 카드 맨 아래 줄이라 카드 아래 여백(pad)과 겹쳐 글자 아래가 비어 보이지 않게 그 여백 쪽으로 내린다 (누르는 높이 48px 는 그대로) */
-.card > .more-row.add:last-child { margin-bottom: calc(4px - var(--pad)); }
-/* 다른 화면으로 가지 않으니 화살표(›)는 없다 */
-.more-row.add::after { content: none; }
 .more-row::after { content: ""; width: 7px; height: 7px; margin-left: 2px; border-top: 1.6px solid currentColor; border-right: 1.6px solid currentColor; transform: rotate(45deg); }
 .more-row:active { opacity: 0.6; }
 

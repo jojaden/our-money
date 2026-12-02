@@ -295,7 +295,7 @@ export function Sheet({
   footer,
   headerAction,
   className = "",
-  keep = false,
+  keep,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -353,8 +353,9 @@ export function Sheet({
               <h2>{title}</h2>
             </Drawer.Title>
             {headerAction}
-            {keep && (
-              <button type="button" className="cal-close sheet-close" aria-label="닫기 (적던 내용은 지워져요)" onClick={() => onOpenChange(false)}>
+            {/* 입력 시트(keep 을 넘김)는 닫기를 늘 둔다 — 적던 내용이 생길 때만 나타나면 "공동"처럼 기본값을 고른 동안엔 안 보여 들쭉날쭉했다 */}
+            {keep !== undefined && (
+              <button type="button" className="cal-close sheet-close" aria-label={keep ? "닫기 (적던 내용은 지워져요)" : "닫기"} onClick={() => onOpenChange(false)}>
                 <X aria-hidden="true" />
               </button>
             )}

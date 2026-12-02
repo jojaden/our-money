@@ -448,7 +448,13 @@ export function ItemSheet({
         keepExact: true,
         exclude: [...data.month_items.filter((i) => i.month === month).map((i) => i.name), ...data.plan_items.filter((p) => p.active).map((p) => p.name)],
       });
-  const ideas = stepped && initialGroup ? nameIdeas.filter((x) => x.item.group === initialGroup) : nameIdeas;
+  // 단계로 넣을 때 추천은 고른 종류만 (다른 종류 항목을 골라 종류가 말없이 바뀌지 않게)
+  const ideas = stepped ? nameIdeas.filter((x) => x.item.group === group) : nameIdeas;
+  // 종류를 바꾸면, 아직 나가는 곳을 고르지 않았을 때 그 종류의 기본 방식으로 (생활비·용돈은 직접 이체, 나머지는 자동이체)
+  const pickGroup = (g: Group) => {
+    setGroup(g);
+    if (!source.account_id && !source.card_id) setSource({ method: g === "living" || g === "allowance" ? "manual" : "account_auto", card_id: null, account_id: null });
+  };
   const pickName = (x: MonthItem | PlanItem) => {
     const dm: Method = x.group === "living" || x.group === "allowance" ? "manual" : "account_auto";
     setName(x.name);
@@ -483,7 +489,7 @@ export function ItemSheet({
       <Seg
         label="종류"
         value={group}
-        onChange={setGroup}
+        onChange={pickGroup}
         options={(["fixed", "living", "allowance", "saving"] as Group[]).map((g) => ({ value: g, label: g === "living" ? "생활비" : GROUP_LABEL[g] }))}
       />
     </div>
@@ -725,7 +731,7 @@ export function ItemSheet({
 
   // 단계: 질문 제목, 다음으로 넘기기(그 단계 칸만 검사), 저장 버튼 글(범위를 버튼에도)
   const question =
-    step === 1 ? (group === "fixed" ? "무엇을 낼까요?" : group === "saving" ? "무엇을 모을까요?" : "어떤 항목인가요?") : step === 2 ? "매달 얼마예요?" : group === "saving" ? "어디에 모아요?" : "어디서 나가요?";
+    step === 1 ? "무엇을 넣을까요?" : step === 2 ? "매달 얼마예요?" : group === "saving" ? "어디에 모아요?" : "어디서 나가요?";
   const next = () => {
     const err = step === 1 ? nameError : amountError;
     if (err) {
@@ -793,7 +799,8 @@ export function ItemSheet({
             </div>
             {step === 1 && (
               <>
-                {!initialGroup && typeField}
+                {/* 추가 버튼은 화면에 하나라 종류도 여기서 고른다 */}
+                {typeField}
                 {nameField}
                 {whoField}
               </>
