@@ -9,11 +9,12 @@ import { deleteOp, upsertOp, type Op } from "@/lib/repo";
 import { monthRow, nameOf, partnerOf, partsOf, ratioA, split as splitBy } from "@/lib/calc";
 import { monthLabel, num } from "@/lib/format";
 import { logoOf } from "@/lib/institutions";
-import { MAX_PAYEE } from "@/lib/payee";
-import { itemNames, itemNotes, itemPayees, suggest } from "@/lib/suggest";
+import { itemNames, itemNotes, suggest } from "@/lib/suggest";
 import { Suggest } from "./Suggest";
 import { AddPass } from "./AddPass";
-import { AmountInput, MAX_GOAL, PersonGlyph, radioKeys, radioTab, Seg, Sheet, Toggle, useBackToClose } from "./ui";
+import { PayeePicker } from "./PayeePicker";
+import { InstLogo } from "./pass";
+import { AmountInput, MAX_GOAL, PersonGlyph, radioKeys, Seg, Sheet, Toggle, useBackToClose } from "./ui";
 import { StepTrack } from "./StepTrack";
 
 function newId(prefix: string) {
@@ -179,6 +180,8 @@ export function ItemSheet({
   const [endM, setEndM] = useState("");
   // 나가는 곳 목록의 "카드·통장 넣기": 어느 칸(한 곳·사람 몫)에서 열었는지 — 넣고 나면 그 칸에 골라 둔다
   const [adding, setAdding] = useState(false);
+  // 받는 곳 고르기 화면
+  const [payeeOpen, setPayeeOpen] = useState(false);
   const [addTarget, setAddTarget] = useState<"one" | Person>("one");
   // 저장을 눌러 봤는지 — 그 뒤로 틀린 칸 아래에 이유를 보여 준다 (저장 버튼은 끄지 않는다)
   const [tried, setTried] = useState(false);
@@ -218,6 +221,7 @@ export function ItemSheet({
       setStartM(plan?.start_month ?? month);
       setEndM(plan?.end_month ?? "");
       setAdding(false);
+      setPayeeOpen(false);
       setTried(false);
       setStep(1);
       setMore(false);
@@ -421,7 +425,6 @@ export function ItemSheet({
   const sourceLabel = group === "saving" ? "어디에 모아요" : "어디서 나가요";
   // 받는 곳으로 고를 수 있는 내 통장: 나가는 통장은 뺀다
   const fromIds = new Set((splitOn ? [parts.a.account_id, parts.b.account_id] : [source.account_id]).filter(Boolean));
-  const toBanks = wallet.filter((a) => a.kind === "bank" && (!fromIds.has(a.id) || a.id === toAcc));
   const openAdd = (target: "one" | Person) => {
     setAddTarget(target);
     setAdding(true);
@@ -473,7 +476,6 @@ export function ItemSheet({
       setStep(3);
     }
   };
-  const payeeIdeas = suggest(itemPayees(data), toName);
   const noteIdeas = suggest(itemNotes(data), note);
 
   // 칸 조각 — 고칠 때는 예전 순서 그대로 한 화면, 새로 넣을 때는 단계마다 몇 개씩
@@ -600,59 +602,35 @@ export function ItemSheet({
       {shown(sourceError(source)) && <p className="help error">{sourceError(source)}</p>}
     </>
   );
+  // 받는 곳: 칸을 누르면 위에 고르기 화면(PayeePicker) — 내 카드·통장, 최근 적은 곳, 은행·증권을 고르고 계좌번호
+  const payeeAcc = toAcc ? wallet.find((a) => a.id === toAcc) ?? data.accounts.find((a) => a.id === toAcc) : undefined;
+  const payeeText = payeeAcc?.name ?? toName.trim();
   const payeeField = payeeOn && (
     <div className="field">
       <span className="label" id="it-to">
         어디로 보내요 (선택)
       </span>
-      {toBanks.length > 0 && (
-        <div className="chips src-chips" role="radiogroup" aria-labelledby="it-to" onKeyDown={radioKeys}>
-          {toBanks.map((a, i) => {
-            const logo = logoOf(a.institution);
-            return (
-              <button
-                key={a.id}
-                type="button"
-                role="radio"
-                aria-checked={toAcc === a.id}
-                tabIndex={radioTab(toAcc === a.id, i, toBanks.some((x) => x.id === toAcc))}
-                className="chip"
-                // 한 번 더 누르면 고른 것을 푼다
-                onClick={() => {
-                  setToAcc(toAcc === a.id ? null : a.id);
-                  setToName("");
-                }}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {logo && <img className="chip-logo" src={logo} alt="" width={18} height={18} />}
-                {a.name}
-              </button>
-            );
-          })}
-        </div>
-      )}
-      <Suggest
-        items={payeeIdeas}
-        onPick={(x) => {
-          setToName(x.text);
-          setToAcc(null);
-        }}
-        label="받는 곳 추천"
-      >
-      <input
-        className="input"
-        autoComplete="off"
-        style={{ marginTop: toBanks.length > 0 ? 8 : 0 }}
-        aria-label="받는 곳 직접 적기"
-        value={toName}
-        onChange={(e) => {
-          setToName(e.target.value);
-          if (e.target.value) setToAcc(null);
-        }}
-        placeholder={toBanks.length > 0 ? "또는 직접 적기 (예: 관리사무소 · 국민 123-45-678901)" : "예: 관리사무소 · 국민 123-45-678901"}
-        maxLength={MAX_PAYEE}
-      />
-      </Suggest>
+      <div className="payee-row">
+        <button type="button" className="input payee-btn" aria-labelledby="it-to" aria-describedby="it-to-v" onClick={() => setPayeeOpen(true)}>
+          {payeeAcc && <InstLogo name={payeeAcc.institution || payeeAcc.name} />}
+          <span id="it-to-v" className={payeeText ? "" : "ph"}>
+            {payeeText || "받는 곳·계좌번호 고르기"}
+          </span>
+        </button>
+        {payeeText && (
+          <button
+            type="button"
+            className="btn ghost sm"
+            aria-label="받는 곳 지우기"
+            onClick={() => {
+              setToAcc(null);
+              setToName("");
+            }}
+          >
+            지우기
+          </button>
+        )}
+      </div>
       <p className="help">계좌번호를 적어 두면 체크에서 눌러 복사할 수 있어요.</p>
     </div>
   );
@@ -745,7 +723,7 @@ export function ItemSheet({
   };
   const saveLabel = later ? `${monthLabel(startM)}부터 넣기` : forward ? "플랜에 넣기" : "이번 달에만 넣기";
   // 접힌 '더 정하기'에 무엇이 정해져 있는지 한 줄로
-  const moreSummary = [forward ? (periodOn ? "기간 있음" : "매달 반복") : "이번 달만", payeeOn && (toAcc || toName.trim()) ? "받는 곳" : null, note.trim() ? "메모" : null].filter(Boolean).join(" · ");
+  const moreSummary = [forward ? (periodOn ? "기간 있음" : "매달 반복") : "이번 달만", note.trim() ? "메모" : null].filter(Boolean).join(" · ");
 
   return (
     <Sheet
@@ -824,6 +802,7 @@ export function ItemSheet({
                 </button>
                 {/* 제목이 이미 "어디서 나가요?"라 칸 이름은 화면 읽기에만 */}
                 <div className="it-src">{sourceBlock}</div>
+                {payeeField}
                 {goalFields}
                 <button type="button" className="fold-row ruled" aria-expanded={more} onClick={() => setMore((v) => !v)}>
                   <span className="fold-t">더 정하기 · {moreSummary}</span>
@@ -834,7 +813,6 @@ export function ItemSheet({
                 </button>
                 {more && (
                   <>
-                    {payeeField}
                     {noteField}
                     {forwardField}
                     {periodField}
@@ -859,6 +837,15 @@ export function ItemSheet({
           </>
         )}
       </div>
+      <PayeePicker
+        open={payeeOpen}
+        onOpenChange={setPayeeOpen}
+        exclude={new Set(fromIds as Set<string>)}
+        onPick={(v) => {
+          setToAcc(v.toAcc);
+          setToName(v.toName);
+        }}
+      />
       <AddPass open={adding} onOpenChange={setAdding} owner={addTarget === "one" ? payer : addTarget} onSaved={added} />
     </Sheet>
   );
