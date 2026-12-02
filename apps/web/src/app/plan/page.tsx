@@ -45,9 +45,8 @@ export default function PlanPage() {
   const income = incomeOf(m);
   const ls = lanes(s, m, items);
   const rA = ratioA(s, m, items);
-  // 공동 몫의 실제 비율 — 누가 낼지 정한 항목까지 넣으면 정한 비율과 다르다 (모두 정했으면 비율은 쓰지 않는다)
-  const jointAll = ls[0].jointShare + ls[1].jointShare;
-  const jointPct = jointAll > 0 ? Math.round((ls[0].jointShare / jointAll) * 100) : Math.round(rA * 100);
+  // 누가 낼지 안 정해 비율로 나뉘는 공동 항목 수 — 있으면 '월급이 나뉘는 곳' 카드 맨 위에 정하러 가는 줄을 크게 둔다
+  const undecided = items.filter((i) => i.payer === "joint" && !i.pair_id && !i.funded_by && i.group !== "allowance").length;
   const accName = (id: string | null) => (id ? data.accounts.find((a) => a.id === id)?.name ?? "삭제된 계좌" : null);
 
   const pctOf = (v: number) => (income > 0 ? `${Math.round((v / income) * 100)}%` : "–");
@@ -199,12 +198,23 @@ export default function PlanPage() {
           <section className="group" aria-labelledby="flow-h">
             <div className="group-head">
               <h2 id="flow-h">월급이 나뉘는 곳</h2>
-              {/* 공동비를 어떻게 나눌지는 따로 카드를 두지 않고 여기서 시트로 연다 (토스 ListHeader RightArrow: 글자 ›) */}
+              {/* 누가 낼지는 따로 카드를 두지 않고 여기서 시트로 연다 (토스 ListHeader RightArrow: 글자 ›) */}
               <button type="button" className="aside" onClick={() => setShareOpen(true)}>
-                공동비 {jointPct} : {100 - jointPct}
+                누가 낼지
               </button>
             </div>
             <div className="card">
+              {undecided > 0 && (
+                <button type="button" className="who-cta" onClick={() => setShareOpen(true)}>
+                  <span className="t">
+                    누가 낼지 정하기
+                    <span className="s">
+                      공동 항목 {undecided}개를 아직 비율({Math.round(rA * 100)} : {100 - Math.round(rA * 100)})대로 나눠요 · 항목마다 한 사람이 내면 서로 돈이 오가지 않아요
+                    </span>
+                  </span>
+                  <ChevronRight aria-hidden="true" />
+                </button>
+              )}
               <SplitBar s={s} lanes={ls} items={items} rA={rA} me={me} month={month} onOpenItem={(item) => setSheet({ open: true, item })} />
             </div>
           </section>
@@ -288,8 +298,7 @@ export default function PlanPage() {
         </div>
       </Arrange>
 
-      {/* 025 전 DB 에서는 누가 낼지를 고를 수 없어 예전처럼 비율만 고른다 */}
-      <Sheet open={shareOpen} onOpenChange={setShareOpen} title={items.some((i) => i.funded_by !== undefined) ? "누가 낼지" : "공동비 나누기"}>
+      <Sheet open={shareOpen} onOpenChange={setShareOpen} title="누가 낼지">
         <ShareCalc
           s={s}
           m={m}

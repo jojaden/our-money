@@ -17,19 +17,17 @@ type Mode = Settings["split_mode"];
 type Who = Person | "ratio";
 
 /**
- * 누가 낼지 시트 (docs/design-system/components/ShareCalc) — 플랜 '월급이 나뉘는 곳' 머리의 '공동비 55 : 45 ›'로 연다.
+ * 누가 낼지 시트 (docs/design-system/components/ShareCalc) — 플랜 '월급이 나뉘는 곳'의 '누가 낼지 ›'로 연다.
  * 비율로 쪼개면 두 사람 사이로 돈이 쓸데없이 오가므로, 항목마다 누구 월급에서 다 낼지 고른다(funded_by, migrations/025).
- * 1) 두 사람을 나란히: 월급 − 내는 개인 고정비·저축 = 남는 돈 − 공동 몫 − 용돈 = 쓸 수 있는 돈 (lanes()·personalOf() 를 더하면 맞는다)
- * 2) 고정비·생활비·저축마다 [비율 | 현빈 | 예진] — 고르면 바로 저장되고 위 표와 붙어 있는 남는 돈이 따라 바뀐다.
- *    상대의 개인 항목도 대신 낼 수 있다. 직접 나눈 항목은 누르면 항목 시트에서 고친다
- * 3) 누가 낼지 안 정한 공동 항목만 세 방식(정한 비율 · 월급 비율 · 남는 돈)으로 나눈다 — 몫은 5천·1천 원 단위로 끊는다(shareSplit)
- * 025 전 DB(받아 온 항목에 칸이 없음)에서는 고르지 않고 예전처럼 비율만 고른다 — 보내도 칸이 버려진다.
+ * 1) 맨 위: 두 사람의 쓸 수 있는 돈 — 목록을 굴려도 붙어 있고 고를 때마다 바뀐다
+ * 2) 고정비·생활비·저축마다 [나눠서 | 현빈 | 예진] — 고르면 바로 저장. 상대의 개인 항목도 대신 낼 수 있다. 직접 나눈 항목은 항목 시트에서
+ * 3) '나눠서'로 둔 공동 항목이 있을 때만 세 방식(정한 비율 · 월급 비율 · 남는 돈)으로 나눈다 — 몫은 5천·1천 원 단위로 끊는다(shareSplit)
+ * 4) 맨 아래 접힌 '자세히 보기': 월급 − 내는 개인 고정비·저축 = 남는 돈 − 공동 몫 − 용돈 = 쓸 수 있는 돈 (lanes()·personalOf() 를 더하면 맞는다)
  */
 export function ShareCalc({ s, m, items, onOpenItem }: { s: Settings; m: Month; items: MonthItem[]; onOpenItem: (item: MonthItem) => void }) {
   const { data, upsert, batch, toast } = useData();
-  // 025 전 DB 의 옛 화면: 공동 항목 목록은 길어서 접어 둔다 (한 항목만 직접 나눌 때만 펼친다)
-  const [listOpen, setListOpen] = useState(false);
-  const canAssign = items.some((i) => i.funded_by !== undefined);
+  // 월급에서 무엇이 빠지는지 표는 접어 둔다 — 고르는 동안 볼 것은 맨 위 쓸 수 있는 돈
+  const [tableOpen, setTableOpen] = useState(false);
   const ls = lanes(s, m, items);
   const people: Person[] = ["a", "b"];
   const col = (p: Person) => {
@@ -55,7 +53,7 @@ export function ShareCalc({ s, m, items, onOpenItem }: { s: Settings; m: Month; 
   const other = short ? (short === "a" ? "b" : "a") : null;
 
   // 누가 낼지 고를 항목: 고정비·생활비·저축 (용돈은 그 사람 몫). 나눠 낸 두 줄은 한 줄
-  const rows = itemRows(items).filter((r) => (canAssign ? r.item.group !== "allowance" : r.partner || r.item.payer === "joint"));
+  const rows = itemRows(items).filter((r) => r.item.group !== "allowance");
   // 비율로 나누는 공동 항목(직접 나누지 않았고 누가 낼지 안 정한 것) — 세 방식을 이 합계로 견준다
   const ratioRows = rows.filter((r) => !r.partner && fundOf(r.item) === "joint");
   const byRatio = ratioRows.reduce((a, r) => a + r.item.amount, 0);
@@ -90,7 +88,7 @@ export function ShareCalc({ s, m, items, onOpenItem }: { s: Settings; m: Month; 
   const ratioPart = (
     <>
       <p className="share-q">
-        {canAssign ? "누가 낼지 안 정한 공동 항목 " : "공동 항목 "}
+        누가 낼지 안 정한 공동 항목{" "}
         <b className="num">{num(byRatio)}원</b>을 어떻게 나눌까요?
       </p>
       <div className="share-modes" role="radiogroup" aria-label="공동비 나누는 방법" onKeyDown={radioKeys}>
@@ -119,7 +117,7 @@ export function ShareCalc({ s, m, items, onOpenItem }: { s: Settings; m: Month; 
         })}
       </div>
       <p className="share-note">
-        {canAssign && m.id >= ROUND_FROM ? `${nameOf(s, "a")} 몫을 5천 원(5만 원 미만 항목은 1천 원) 단위로 끊고 나머지가 ${nameOf(s, "b")} 몫이에요. ` : ""}
+        {m.id >= ROUND_FROM ? `${nameOf(s, "a")} 몫을 5천 원(5만 원 미만 항목은 1천 원) 단위로 끊고 나머지가 ${nameOf(s, "b")} 몫이에요. ` : ""}
         {s.split_mode === "fixed" && <Link href="/settings/?s=split">비율 바꾸기</Link>}
       </p>
     </>
@@ -148,7 +146,7 @@ export function ShareCalc({ s, m, items, onOpenItem }: { s: Settings; m: Month; 
           {(
             [
               { key: "income", label: "월급" },
-              { key: "personal", label: canAssign ? "내는 개인 고정비·저축" : "개인 고정비·저축", sign: "−" },
+              { key: "personal", label: "내는 개인 고정비·저축", sign: "−" },
               { key: "base", label: "남는 돈", sign: "=", strong: true },
               { key: "joint", label: "공동 몫", sign: "−" },
               { key: "other", label: "용돈", sign: "−" },
@@ -173,68 +171,12 @@ export function ShareCalc({ s, m, items, onOpenItem }: { s: Settings; m: Month; 
           ))}
         </tbody>
       </table>
-      {short && other && (
-        <p className="share-note warn">
-          {c[other].left >= -c[short].left
-            ? canAssign
-              ? `${nameOf(s, short)} 쪽이 ${num(-c[short].left)}원 모자라요. 아래에서 항목 몇 개를 ${iga(nameOf(s, other))} 내도록 바꿔 보세요.`
-              : `${nameOf(s, short)} 쪽이 ${num(-c[short].left)}원 모자라요. ${nameOf(s, other)} → ${nameOf(s, short)} ${num(-c[short].left)}원을 보내면 둘 다 모자라지 않아요.`
-            : `두 사람 합쳐 ${num(-(c.a.left + c.b.left))}원 모자라요. 항목 금액을 줄여야 해요.`}
-        </p>
-      )}
     </>
   );
 
-  // 025 전 DB: 예전 화면 그대로 (비율 고르기 → 표 → 접힌 공동 항목 목록)
-  if (!canAssign) {
-    return (
-      <div className="share">
-        {ratioPart}
-        {table}
-        {rows.length > 0 && (
-          <div className="share-items">
-            <button type="button" className="fold-row" aria-expanded={listOpen} onClick={() => setListOpen((v) => !v)}>
-              <span className="fold-t">항목마다 보기 · {rows.length}개{rows.length > ratioRows.length ? ` (직접 ${rows.length - ratioRows.length}개)` : ""}</span>
-              <span className="fold-a">
-                {listOpen ? "접기" : "펼치기"}
-                <ChevronDown aria-hidden="true" />
-              </span>
-            </button>
-            {listOpen && <p className="share-sub">누르면 이 항목만 직접 나눠요</p>}
-            {listOpen && (
-              <div className="rows">
-                {rows.map(({ item, partner }) => {
-                  const each = partner ? { a: item.amount, b: partner.amount } : partsOf(m.id, item.amount, rA);
-                  return (
-                    <button type="button" className="row no-lead share-item" key={item.id} onClick={() => onOpenItem(item)}>
-                      <div style={{ minWidth: 0 }}>
-                        <div className="t">{item.name}</div>
-                        <div className="s num">
-                          {partner ? "직접 · " : ""}
-                          {nameOf(s, "a")} {num(each.a)} · {nameOf(s, "b")} {num(each.b)}
-                        </div>
-                      </div>
-                      <div className="r">
-                        <span className="num">{num(partner ? item.amount + partner.amount : item.amount)}원</span>
-                        <ChevronRight aria-hidden="true" />
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    );
-  }
-
   return (
     <div className="share">
-      {table}
-
-      <h3 className="share-h">누가 낼지</h3>
-      <p className="share-sub">정하면 그 사람 월급에서 다 내요. 상대의 개인 항목도 대신 낼 수 있어요.</p>
+      <p className="share-sub">항목마다 누구 월급에서 낼지 고르세요. 상대의 개인 항목도 대신 낼 수 있어요.</p>
       {/* 목록을 굴리는 동안 두 사람의 쓸 수 있는 돈이 위에 붙어 있다 (고를 때마다 바뀐다) */}
       <div className="share-live" aria-live="polite">
         {people.map((p) => (
@@ -243,7 +185,15 @@ export function ShareCalc({ s, m, items, onOpenItem }: { s: Settings; m: Month; 
             {nameOf(s, p)} <b className="num">{num(c[p].left)}</b>
           </span>
         ))}
+        <small>쓸 수 있는 돈</small>
       </div>
+      {short && other && (
+        <p className="share-note warn">
+          {c[other].left >= -c[short].left
+            ? `${nameOf(s, short)} 쪽이 ${num(-c[short].left)}원 모자라요. 아래에서 항목 몇 개를 ${iga(nameOf(s, other))} 내도록 바꿔 보세요.`
+            : `두 사람 합쳐 ${num(-(c.a.left + c.b.left))}원 모자라요. 항목 금액을 줄여야 해요.`}
+        </p>
+      )}
       <ul className="share-assign">
         {rows.map(({ item, partner }) => {
           const total = partner ? item.amount + partner.amount : item.amount;
@@ -280,8 +230,18 @@ export function ShareCalc({ s, m, items, onOpenItem }: { s: Settings; m: Month; 
           );
         })}
       </ul>
+      {rows.length === 0 && <p className="share-note">플랜에 고정비·생활비·저축을 넣으면 여기서 누가 낼지 골라요.</p>}
 
       {ratioRows.length > 0 && ratioPart}
+
+      <button type="button" className="fold-row ruled" aria-expanded={tableOpen} onClick={() => setTableOpen((v) => !v)}>
+        <span className="fold-t">자세히 보기 · 월급에서 무엇이 빠지나</span>
+        <span className="fold-a">
+          {tableOpen ? "접기" : "펼치기"}
+          <ChevronDown aria-hidden="true" />
+        </span>
+      </button>
+      {tableOpen && table}
     </div>
   );
 }

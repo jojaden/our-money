@@ -400,6 +400,13 @@
 .share-live span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .share-live svg { width: 18px; height: 18px; }
 .share-live b { color: var(--text); font: 600 15px/20px var(--font-display); }
+.share-live small { margin-left: auto; color: var(--faint); font: 500 12.5px/20px var(--font-text); }
+/* 플랜 '월급이 나뉘는 곳' 카드 맨 위: 누가 낼지 안 정한 공동 항목이 있으면 정하러 가는 줄 (ShareCalc README) */
+.who-cta { display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: 14px; padding: 12px 14px; border: 0; border-radius: var(--radius-control); background: var(--accent-soft); color: var(--accent-ink); text-align: left; cursor: pointer; transition: transform var(--dur-press) var(--ease-press); }
+.who-cta:active { transform: scale(0.98); }
+.who-cta .t { display: grid; flex: 1; gap: 2px; min-width: 0; font: 700 15.5px/22px var(--font-text); }
+.who-cta .s { color: var(--muted); font: 500 13px/18px var(--font-text); }
+.who-cta svg { flex: none; width: 18px; height: 18px; }
 .share-live .neg b { color: var(--negative); }
 .share-assign { margin: 0 0 16px; padding: 0; list-style: none; }
 .share-assign li { display: grid; gap: 2px; padding: 12px 0; }
