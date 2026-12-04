@@ -2,6 +2,7 @@ package com.jojaden.ourmoney.widget
 
 import android.content.Context
 import android.os.Build
+import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import com.jojaden.ourmoney.MainActivity
@@ -17,7 +18,9 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 
-// 위젯 목록(고르는 화면)의 예시 그림. 실제 위젯과 같은 그림을 지어낸 일정으로 그려 시스템에 올려 둔다 (Android 15 이상 — 더 낮은 버전은 시스템이 아이콘을 보여 준다).
+// 위젯 목록(고르는 화면)의 예시 그림. 삼성 One UI 런처는 이렇게 올린 예시를 읽지 않아서(서드파티 위젯은 previewImage·초기 레이아웃만 쓴다)
+// res/drawable-nodpi/widget_preview_*.png 정적 이미지를 위젯 설정(previewImage)에도 둔다 — 실제 위젯 그림을 지어낸 일정으로 렌더해 뽑은 것이라 디자인을 바꾸면 다시 뽑는다.
+// 아래는 그 외 런처(Pixel 등)가 읽는 시스템 예시. 실제 위젯과 같은 그림을 지어낸 일정으로 그려 시스템에 올려 둔다 (Android 15 이상 — 더 낮은 버전은 시스템이 아이콘을 보여 준다).
 // 시스템이 올리는 횟수를 제한하므로 앱 버전이 바뀐 뒤 한 번만 올리고, 제한에 걸리면 다음에 앱을 열 때 다시 한다.
 
 object WidgetPreviews {
@@ -36,7 +39,7 @@ object WidgetPreviews {
         scope.launch {
             runCatching {
                 if (upload(app)) prefs.edit().putLong(KEY, version).apply()
-            }
+            }.onFailure { Log.w("WidgetPreviews", "예시 올리기 실패", it) }
         }
     }
 
@@ -45,7 +48,11 @@ object WidgetPreviews {
         val manager = GlanceAppWidgetManager(context)
         var all = true
         for (receiver in listOf(CalendarWidgetReceiver::class, CalendarTodayWidgetReceiver::class, CalendarWideWidgetReceiver::class, CalendarLargeWidgetReceiver::class)) {
-            if (manager.setWidgetPreviews(receiver) != GlanceAppWidgetManager.SET_WIDGET_PREVIEWS_RESULT_SUCCESS) all = false
+            val result = manager.setWidgetPreviews(receiver)
+            if (result != GlanceAppWidgetManager.SET_WIDGET_PREVIEWS_RESULT_SUCCESS) {
+                Log.w("WidgetPreviews", "${receiver.simpleName} 예시 올리기 결과 $result")
+                all = false
+            }
         }
         return all
     }
