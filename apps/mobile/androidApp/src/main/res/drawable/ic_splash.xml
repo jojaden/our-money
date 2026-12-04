@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 시작 화면(스플래시)의 브랜드 그림 — 웹 로딩 화면(Loading)의 지붕과 두 동전. 앱 아이콘의 둥근 파란 바탕 없이 앱 바탕 위에 바로 놓는다.
+     그림은 288dp 칸의 가운데 지름 192dp 원 안에 둔다(시스템이 그 밖을 자른다). 색은 tokens 의 primary · a · b -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <!-- 지붕 -->
+    <path
+        android:pathData="M96,116 L144,82 L192,116"
+        android:strokeColor="#F5DF4D"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="12" />
+    <!-- 현빈(a) · 예진(b) 동전 -->
+    <path
+        android:fillColor="#FF9359"
+        android:pathData="M84,164 A36,36 0 1 0 156,164 A36,36 0 1 0 84,164 Z" />
+    <path
+        android:fillColor="#FF709B"
+        android:pathData="M132,164 A36,36 0 1 0 204,164 A36,36 0 1 0 132,164 Z" />
+    <!-- 겹친 자리: 흰 렌즈 (두 동전이 겹친 곳) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M144,137.17 A36,36 0 0 1 144,190.83 A36,36 0 0 1 144,137.17 Z" />
+</vector>

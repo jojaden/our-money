@@ -5,4 +5,12 @@
         <item name="android:windowBackground">@color/page</item>
         <item name="android:colorBackground">@color/page</item>
     </style>
+
+    <!-- 시작 화면: 어두운 바탕이라 상태 막대 글자는 밝게 (밝은 모드 정의는 values/themes.xml) -->
+    <style name="Theme.OurMoney.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/page</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="postSplashScreenTheme">@style/Theme.OurMoney</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
 </resources>
