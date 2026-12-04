@@ -7,6 +7,7 @@ import { findCheck } from "@/lib/calc";
 import { useData } from "@/lib/store";
 import { dateWithDay, num } from "@/lib/format";
 import { holidayName, specialDayName } from "@/lib/holidays";
+import type { CalLayer } from "@/lib/calendarLayer";
 
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -92,7 +93,9 @@ function fitCells(grid: HTMLElement | null) {
  * - 7일 이상 이어지는 일정(한 달짜리 신고 기간 등)은 막대 대신 걸친 칸 아래 여백에 2px 선, 끝나는 날에 "마감 이름"
  * - 기간 일정(이틀~6일)은 걸친 칸을 잇는 칠한 막대에 이름 (날짜 바로 아래 맨 위, 칸 위에 겹친 그리드 아이템)
  * - 하루 종일 일정은 칠한 칸, 시간이 있는 일정은 왼쪽 막대 + 옅은 바탕 — 색은 공동·현빈·예진(일정의 owner)
- * - 체크(카드값·이체·납부, 할 일 일정)는 앞에 동그라미, 끝내면 채운 동그라미와 옅은 글자
+ * - 체크(카드값·이체·납부, 할 일 일정)는 앞에 동그라미, 끝내면 채운 동그라미와 옅은 글자.
+ *   보기가 "전체"면 체크는 이름 대신 칸 아래 **고리 띠**(고리 최대 3개 + "+N", 끝낸 것은 채움)로 일정과 따로 둔다 — 일정 줄과 자리를 다투지 않아서 먼저 접히지 않는다.
+ *   "체크만"이면 칸에 체크 이름을 쓰고 일정은 점으로 줄이며, "일정만"이면 체크를 뺀다 (lib/calendarLayer)
  * - 공휴일은 날짜를 빨갛게(일요일처럼), 칸 첫 줄에 빨간 칸 이름("크리스마스")
  * - 쉬는 날은 아닌 기념일(크리스마스 이브·빼빼로데이·화이트데이…)은 같은 자리에 초록 (일요일이면 날짜는 빨강 그대로)
  * - 들어올 돈(월급날)은 +금액(금액이 없으면 "월급"), 쓴 돈은 금액으로 칸 아래에
@@ -105,6 +108,7 @@ export function CalendarCard({
   spent,
   day,
   today,
+  layer,
   onPick,
 }: {
   month: string;
@@ -113,6 +117,8 @@ export function CalendarCard({
   spent: Map<string, number>;
   day: string;
   today: string;
+  /** 일정과 체크를 어떻게 보이나 */
+  layer: CalLayer;
   /** 그 달 밖이면 그 달로 넘어간다 */
   onPick: (d: string, openDay: boolean) => void;
 }) {
@@ -129,6 +135,8 @@ export function CalendarCard({
   }, []);
   const inMonth = (d: string) => d.slice(0, 7) === month;
   const weekCells = Array.from({ length: Math.ceil(cells.length / 7) }, (_, w) => cells.slice(w * 7, w * 7 + 7));
+  const showChecks = layer === "check";
+  const showEvents = !showChecks;
   const weeks = weekCells.map((week) => weekSpans(week, marks, false));
   const threads = weekCells.map((week) => weekSpans(week, marks, true));
   /** 끝낸 체크인가 — 이체·납부는 낸 표시, 카드값은 체크 기록, 할 일 일정은 그 회차의 체크 */
@@ -146,15 +154,23 @@ export function CalendarCard({
         {cells.map((d, i) => {
           const ms = marks.get(d) ?? [];
           // 이 칸을 지나는 기간 막대만큼 빈자리(맨 위), 그 아래 하루 일정 → 체크
-          const spans = weeks[Math.floor(i / 7)].filter((s) => s.c0 <= i % 7 && i % 7 <= s.c1);
+          const spans = showChecks ? [] : weeks[Math.floor(i / 7)].filter((s) => s.c0 <= i % 7 && i % 7 <= s.c1);
           const used = Math.min(LINES, spans.reduce((n, s) => Math.max(n, s.lane + 1), 0));
           // 하루 종일이 먼저, 그다음 시작 시각 순
-          const singles = ms
+          const allSingles = ms
             .filter((m) => m.event && !(m.occ && m.occ.start !== m.occ.end))
             .sort((a, b) => (a.event!.start_time ?? "").localeCompare(b.event!.start_time ?? ""));
+          // 체크만 볼 때는 일정 중 할 일만 남기고, 나머지 일정은 아래 점으로
+          const singles = showChecks ? allSingles.filter((m) => m.event!.todo) : allSingles;
+          const plainCount = showChecks ? ms.filter((m) => m.event && !m.event.todo && !(ranged(m) && m.occ!.end !== d)).length : 0;
+          const plainOwners = showChecks ? [...new Set(ms.filter((m) => m.event && !m.event.todo).map((m) => m.event!.owner))].slice(0, 3) : [];
+          // 체크: 카드값·이체·납부, 그리고 그날 끝낼 할 일 일정(기간이면 끝나는 날)
+          const todoHere = (m: Mark) => Boolean(m.event?.todo) && (!ranged(m) || m.occ!.end === d);
           const checks = ms.filter((m) => m.kind === "card" || m.kind === "item");
+          const checkMarks = [...checks, ...ms.filter(todoHere)];
+          const doneCount = checkMarks.filter(done).length;
           // 긴 기간 일정이 끝나는 날: 칸에 "마감 이름" (선만으로는 무엇인지 모르니 끝날에만 이름을 적는다)
-          const dues = ms.filter((m) => isLong(m) && m.occ!.end === d);
+          const dues = ms.filter((m) => isLong(m) && m.occ!.end === d && (showEvents || m.event!.todo));
           const amount = spent.get(d) ?? 0;
           const income = ms.reduce((a, m) => a + (m.kind === "payday" ? (m.amount ?? 0) : 0), 0);
           // 월급 금액을 아직 안 적은 월급날도 표시는 남긴다
@@ -163,7 +179,7 @@ export function CalendarCard({
           const hol = holidayName(d);
           // 쉬는 날은 아니지만 챙기는 날(크리스마스 이브·빼빼로데이…): 초록으로
           const sp = hol ? null : specialDayName(d);
-          const label = [dateWithDay(d), hol ?? sp ?? "", income ? `들어올 돈 ${num(income)}원` : "", amount ? `쓴 돈 ${num(amount)}원` : "", ...ms.map((m) => m.title)].filter(Boolean).join(", ");
+          const label = [dateWithDay(d), hol ?? sp ?? "", income ? `들어올 돈 ${num(income)}원` : "", amount ? `쓴 돈 ${num(amount)}원` : "", ...ms.map((m) => m.title), checkMarks.length ? `체크 ${checkMarks.length}개 중 ${doneCount}개 끝냄` : ""].filter(Boolean).join(", ");
           return (
             <button
               key={d}
@@ -194,21 +210,39 @@ export function CalendarCard({
                     </span>
                   );
                 })}
-                {checks.map((m, k) => (
-                  <span key={`${m.kind}:${k}`} className={`cal-item chk ${done(m) ? "done" : ""}`}>
-                    <i className="ring" />
-                    {m.title}
-                  </span>
-                ))}
+                {showChecks &&
+                  checks.map((m, k) => (
+                    <span key={`${m.kind}:${k}`} className={`cal-item chk ${done(m) ? "done" : ""}`}>
+                      <i className="ring" />
+                      {m.title}
+                    </span>
+                  ))}
                 <span className="cal-over" hidden />
               </span>
+              {/* 체크 고리 띠 (전체) / 일정 점 (체크만) — 이름 줄과 자리를 다투지 않는 고정 한 줄 */}
+              {layer === "all" && checkMarks.length > 0 && (
+                <span className="cal-chk" aria-hidden="true">
+                  {checkMarks.slice(0, 3).map((m, k) => (
+                    <i key={k} className={`r ${done(m) ? "on" : ""}`} />
+                  ))}
+                  {checkMarks.length > 3 && <b>+{checkMarks.length - 3}</b>}
+                </span>
+              )}
+              {showChecks && plainCount > 0 && (
+                <span className="cal-chk" aria-hidden="true">
+                  {plainOwners.map((o) => (
+                    <i key={o} className={`dot o-${o}`} />
+                  ))}
+                  {plainCount > 1 && <b>{plainCount}</b>}
+                </span>
+              )}
               {payday && <span className="amt in">{income > 0 ? `+${short(income)}` : "월급"}</span>}
               {amount > 0 && <span className="amt">{short(amount)}</span>}
             </button>
           );
         })}
         {/* 기간 일정: 걸친 칸을 잇는 칠한 막대에 이름. 칸 위에 겹치고 누르기는 아래 칸이 받는다 */}
-        {weeks.flatMap((spans, w) =>
+        {(showChecks ? [] : weeks).flatMap((spans, w) =>
           spans
             .filter((s) => s.lane < LINES)
             .map((s) => (
@@ -223,7 +257,7 @@ export function CalendarCard({
             )),
         )}
         {/* 긴 기간 일정(7일 이상): 걸친 칸 아래 여백에 2px 선만 (두 줄까지). 칸의 자리는 쓰지 않는다 */}
-        {threads.flatMap((spans, w) =>
+        {(showChecks ? [] : threads).flatMap((spans, w) =>
           spans
             .filter((s) => s.lane < 2)
             .map((s) => (

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarPlus, ChevronDown, ChevronLeft, X } from "lucide-react";
+import { CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, Layers, ListChecks, X } from "lucide-react";
 import type { CalEvent, Spending } from "@/lib/types";
 import { HoldMenu } from "@/components/HoldMenu";
 import { useHoldActions, type HoldActions } from "@/components/holdActions";
@@ -19,6 +19,7 @@ import { EventSheet, quickEvent } from "@/components/EventSheet";
 import type { QuickDraft } from "@/components/QuickAdd";
 import { MonthTodo } from "@/components/MonthTodo";
 import { CalendarCard } from "@/components/CalendarCard";
+import { CAL_LAYER_NAME, CAL_LAYER_NEXT, setCalLayer, useCalLayer } from "@/lib/calendarLayer";
 import { useCalendarStage } from "@/components/calendarStage";
 import { Morph, slideIn } from "@/components/Morph";
 import { PeriodSummary } from "@/components/PeriodSummary";
@@ -305,8 +306,14 @@ function CalendarMonth() {
   };
   // 위쪽 막대(Shell TopBar)의 자리 — 막대가 그리는 자리에 이 화면의 요약 알약을 포털로 넣는다(그린 뒤에야 생기므로 읽는 쪽이 다시 확인한다)
   const barSlot = useSyncExternalStore(noopSubscribe, barSummarySlot, () => null);
-  const barSummary = (monthEvents > 0 || monthSpent > 0) && (
+  const layer = useCalLayer();
+  const LayerIcon = layer === "all" ? Layers : layer === "check" ? ListChecks : CalendarDays;
+  const barSummary = (
     <>
+      {/* 보기 바꾸기: 일정과 체크 → 체크만 → 일정만 → …  (달력 칸이 일정과 체크로 빽빽할 때 한쪽만 이름까지 읽는다) */}
+      <button type="button" className="sum-chip icon" aria-label={`달력 보기: ${CAL_LAYER_NAME[layer]}. 누르면 ${CAL_LAYER_NAME[CAL_LAYER_NEXT[layer]]}`} onClick={() => setCalLayer(CAL_LAYER_NEXT[layer])}>
+        <LayerIcon aria-hidden="true" />
+      </button>
       {monthEvents > 0 && (
         <button type="button" className="sum-chip" aria-haspopup="dialog" onClick={(e) => openPop("events", e.currentTarget)}>
           일정 {monthEvents}개
@@ -327,9 +334,9 @@ function CalendarMonth() {
         <div className="cal-stage">
           {/* 1일~말일은 달력이 보여 주니 기간 줄은 빼고, 일정·쓴 돈 요약은 위쪽 막대의 알약으로 옮겼다(날짜 칸이 그만큼 길어진다) */}
           <MonthHeader name="달력" sub="" />
-          {barSlot && barSummary && createPortal(barSummary, barSlot)}
+          {barSlot && createPortal(barSummary, barSlot)}
           <section className="calendar-month" aria-label="월 달력">
-            <CalendarCard month={month} cells={cells} marks={marks} spent={spent} day={day} today={today} onPick={pick} />
+            <CalendarCard month={month} cells={cells} marks={marks} spent={spent} day={day} today={today} layer={layer} onPick={pick} />
           </section>
         </div>
         <section className="cal-more" ref={more} aria-labelledby="cal-more-h" data-month-slide="">
