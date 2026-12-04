@@ -34,11 +34,13 @@ import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
+import androidx.glance.text.TextDecoration
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.jojaden.ourmoney.MainActivity
 import com.jojaden.ourmoney.R
+import com.jojaden.ourmoney.core.calendar.CheckCount
 import com.jojaden.ourmoney.core.calendar.DayTone
 import com.jojaden.ourmoney.core.calendar.Dot
 import com.jojaden.ourmoney.core.calendar.UpItem
@@ -102,8 +104,13 @@ private fun Dot.color() = when (this) {
 private val WEEK = listOf("일", "월", "화", "수", "목", "금", "토")
 private val WEEKDAY = listOf("월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일")
 
-private fun style(size: TextUnit, color: ColorProvider, bold: Boolean = false) =
-    TextStyle(color = color, fontSize = size, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
+private fun style(size: TextUnit, color: ColorProvider, bold: Boolean = false, strike: Boolean = false) =
+    TextStyle(
+        color = color,
+        fontSize = size,
+        fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+        textDecoration = if (strike) TextDecoration.LineThrough else null,
+    )
 
 /** 위젯 한 장 — 어디를 눌러도 앱의 달력 화면. theme 은 light · dark · system. kind 가 null 이면 놓인 크기를 따른다 */
 @Composable
@@ -158,7 +165,7 @@ private fun Medium(cal: WidgetCalendar?, today: LocalDate) {
             Text(WEEKDAY[today.dayOfWeek.isoDayNumber - 1], style = style(12.sp, pal.accentInk, bold = true))
             Text("${today.day}", style = style(34.sp, pal.text, bold = true))
             Spacer(GlanceModifier.height(4.dp))
-            UpList(cal, today, 2)
+            UpList(cal, today, 2, mixed = true)
         }
         Spacer(GlanceModifier.width(14.dp))
         Box(GlanceModifier.width(LocalSize.current.width * 0.46f).fillMaxHeight()) {
@@ -177,8 +184,25 @@ private fun Large(cal: WidgetCalendar?, today: LocalDate) {
         Spacer(GlanceModifier.height(8.dp))
         Box(GlanceModifier.fillMaxWidth().height(1.dp).background(ImageProvider(LocalPal.current.rule))) {}
         Spacer(GlanceModifier.height(8.dp))
-        UpList(cal, today, 3)
+        Row(GlanceModifier.fillMaxWidth()) {
+            Column(GlanceModifier.defaultWeight()) {
+                SectionLabel("일정")
+                UpList(cal, today, 2, kind = ListKind.EVENT)
+            }
+            Spacer(GlanceModifier.width(12.dp))
+            Column(GlanceModifier.defaultWeight()) {
+                SectionLabel("체크")
+                UpList(cal, today, 2, kind = ListKind.CHECK)
+            }
+        }
     }
+}
+
+/** 목록 위의 작은 이름 — 일정과 체크를 두 열로 나눌 때 */
+@Composable
+private fun SectionLabel(text: String) {
+    Text(text, style = style(10.sp, LocalPal.current.faint, bold = true))
+    Spacer(GlanceModifier.height(3.dp))
 }
 
 /** 이번 달 칸 — 오늘은 노란 동그라미, 일요일·공휴일 빨강·기념일 초록·토요일 파랑, 그 달이 아닌 칸은 비운다 */
@@ -205,7 +229,7 @@ private fun MonthGrid(cal: WidgetCalendar?, today: LocalDate, dots: Boolean, hea
             Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
                 week.forEach { d ->
                     Box(GlanceModifier.defaultWeight().fillMaxHeight(), contentAlignment = Alignment.Center) {
-                        if (d != null) Day(d, d == today, num, circle, if (dots) cal?.dots?.get(d).orEmpty() else emptyList())
+                        if (d != null) Day(d, d == today, num, circle, marksOf(cal, d), small)
                     }
                 }
             }
@@ -219,8 +243,19 @@ private fun dayColor(index: Int, base: ColorProvider, pal: Pal) = when (index) {
     else -> base
 }
 
+/** 날짜 아래 표시: 일정은 사람 색 점(최대 둘), 체크는 색 없는 고리(안 끝낸 게 있으면 빈 고리, 모두 끝냈으면 노랗게 채움) */
+private class Marks(val events: List<Dot>, val check: CheckCount?)
+
+private fun marksOf(cal: WidgetCalendar?, d: LocalDate): Marks? {
+    val raw = cal?.dots?.get(d).orEmpty()
+    val events = raw.filter { it != Dot.OUT }.take(2)
+    // 옛 요약(체크 수가 없는)은 나갈 돈 점이 체크였다
+    val check = cal?.checks?.get(d) ?: if (Dot.OUT in raw) CheckCount(0, 1) else null
+    return if (events.isEmpty() && check == null) null else Marks(events, check)
+}
+
 @Composable
-private fun Day(d: LocalDate, isToday: Boolean, num: TextUnit, circle: Dp, dots: List<Dot>) {
+private fun Day(d: LocalDate, isToday: Boolean, num: TextUnit, circle: Dp, marks: Marks?, small: Boolean) {
     val pal = LocalPal.current
     val color = when (dayTone(d)) {
         DayTone.RED -> pal.sunday
@@ -228,6 +263,8 @@ private fun Day(d: LocalDate, isToday: Boolean, num: TextUnit, circle: Dp, dots:
         DayTone.BLUE -> pal.saturday
         DayTone.PLAIN -> pal.text
     }
+    val dot = if (small) 3.dp else 4.dp
+    val ring = if (small) 5.dp else 6.dp
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             (if (isToday) GlanceModifier.background(ImageProvider(R.drawable.widget_today)) else GlanceModifier).size(circle),
@@ -235,24 +272,46 @@ private fun Day(d: LocalDate, isToday: Boolean, num: TextUnit, circle: Dp, dots:
         ) {
             Text("${d.day}", style = style(num, if (isToday) C.onPrimary else color, bold = isToday))
         }
-        if (dots.isNotEmpty()) {
-            Row {
-                dots.forEachIndexed { i, dot ->
+        if (marks != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                marks.events.forEachIndexed { i, e ->
                     if (i > 0) Spacer(GlanceModifier.width(2.dp))
-                    Image(ImageProvider(R.drawable.widget_dot), null, GlanceModifier.size(4.dp), colorFilter = ColorFilter.tint(ColorProvider(dot.color())))
+                    Image(ImageProvider(R.drawable.widget_dot), null, GlanceModifier.size(dot), colorFilter = ColorFilter.tint(ColorProvider(e.color())))
+                }
+                if (marks.check != null) {
+                    if (marks.events.isNotEmpty()) Spacer(GlanceModifier.width(3.dp))
+                    if (marks.check.all) {
+                        Image(ImageProvider(R.drawable.widget_dot), null, GlanceModifier.size(ring), colorFilter = ColorFilter.tint(ColorProvider(C.joint)))
+                    } else {
+                        Image(ImageProvider(R.drawable.widget_ring), null, GlanceModifier.size(ring), colorFilter = ColorFilter.tint(pal.muted))
+                    }
                 }
             }
         }
     }
 }
 
-/** 다가오는 것 — 왼쪽 색 막대(누구), 이름, 언제 · 금액/시간 */
+/** 다가오는 목록의 종류: 전부 · 일정만 · 체크만 */
+private enum class ListKind { ALL, EVENT, CHECK }
+
+/** 다가오는 것 — 일정은 왼쪽 색 막대(누구), 체크는 앞의 고리(끝낸 것은 채우고 줄을 그어 흐리게). 이름, 언제 · 금액/시간 */
 @Composable
-private fun UpList(cal: WidgetCalendar?, today: LocalDate, n: Int, compact: Boolean = false) {
+private fun UpList(cal: WidgetCalendar?, today: LocalDate, n: Int, compact: Boolean = false, kind: ListKind = ListKind.ALL, mixed: Boolean = false) {
     val pal = LocalPal.current
-    val items = cal?.upcoming(today, n).orEmpty()
+    val items = when {
+        cal == null -> emptyList()
+        mixed -> cal.mix(today, n)
+        kind == ListKind.EVENT -> cal.upcomingEvents(today, n)
+        kind == ListKind.CHECK -> cal.upcomingChecks(today, n)
+        else -> cal.upcoming(today, n)
+    }
     if (items.isEmpty()) {
-        Text(if (cal == null) "앱을 열면 일정이 보여요" else "다가오는 일정이 없어요", style = style(12.sp, pal.faint), maxLines = 2)
+        val none = when (kind) {
+            ListKind.CHECK -> "남은 체크가 없어요"
+            ListKind.EVENT -> "다가오는 일정이 없어요"
+            ListKind.ALL -> "다가오는 일정이 없어요"
+        }
+        Text(if (cal == null) "앱을 열면 일정이 보여요" else none, style = style(12.sp, pal.faint), maxLines = 2)
         return
     }
     Column(GlanceModifier.fillMaxWidth()) {
@@ -267,11 +326,22 @@ private fun UpList(cal: WidgetCalendar?, today: LocalDate, n: Int, compact: Bool
 @Composable
 private fun UpRow(item: UpItem, today: LocalDate, compact: Boolean = false) {
     val pal = LocalPal.current
+    val gone = item.check && item.done
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(GlanceModifier.width(3.dp).height(30.dp).background(item.dot.color())) {}
+        if (item.check) {
+            Box(GlanceModifier.width(10.dp).height(30.dp), contentAlignment = Alignment.Center) {
+                if (item.done) {
+                    Image(ImageProvider(R.drawable.widget_dot), null, GlanceModifier.size(8.dp), colorFilter = ColorFilter.tint(ColorProvider(C.joint)))
+                } else {
+                    Image(ImageProvider(R.drawable.widget_ring), null, GlanceModifier.size(8.dp), colorFilter = ColorFilter.tint(pal.muted))
+                }
+            }
+        } else {
+            Box(GlanceModifier.width(3.dp).height(30.dp).background(item.dot.color())) {}
+        }
         Spacer(GlanceModifier.width(8.dp))
         Column(GlanceModifier.defaultWeight()) {
-            Text(item.title, style = style(13.sp, pal.text, bold = true), maxLines = 1)
+            Text(item.title, style = style(13.sp, if (gone) pal.faint else pal.text, bold = !gone, strike = gone), maxLines = 1)
             val sub = if (compact && item.note.isNotEmpty()) "${whenText(item, today)} · ${item.note}" else whenText(item, today)
             Text(sub, style = style(11.sp, pal.faint), maxLines = 1)
         }
