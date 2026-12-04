@@ -283,7 +283,11 @@
 /* ---------- 홈 맨 위 알림 (Nudges): 화면 머리 문장 대신. 아이콘 원 · 한 줄 · ›, 토스 알림처럼 하나씩 도착 ----------
    빈 자리는 칸 간격까지 0 (close-slot 과 같은 방식): 알림이 오면 그만큼 아래 카드가 내려간다 */
 .nudges { display: flow-root; margin-bottom: calc(var(--gap) * -1); }
-.nudges > .nudge { margin-bottom: var(--gap); }
+.nudges > .nudge-wrap { margin-bottom: var(--gap); }
+/* 옆으로 밀어 닫기: 세로 스크롤은 브라우저에, 가로만 가로챈다. 닫기 버튼은 평소 숨기고 초점이 오면 카드 오른쪽 위에 */
+.nudge-wrap { position: relative; touch-action: pan-y; }
+.nudge-x:not(:focus) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.nudge-x { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); z-index: 1; min-height: 28px; padding: 0 10px; border: 0; border-radius: var(--radius-chip); background: var(--pill-neutral-bg); color: var(--pill-neutral-ink); font: 600 13px/28px var(--font-text); cursor: pointer; }
 .nudge { display: grid; grid-template-columns: 36px minmax(0, 1fr) 18px; align-items: center; gap: 12px; padding-block: 14px; color: var(--text); transition: transform var(--dur-press) var(--ease-press); }
 .nudge:active { transform: scale(0.98); }
 /* 같은 화면에서 시트를 여는 알림은 버튼 — 링크 알림과 같은 모양 */

@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronRight, type LucideIcon } from "lucide-react";
+import { useData } from "@/lib/store";
 import { Morph, still, tokens } from "./Morph";
+import { useSwipeDismiss } from "./swipeDismiss";
 
 /** 홈 맨 위 알림 하나 — 색은 상태 알약과 같은 네 가지 (docs/design-system/components/Nudges) */
 export interface Nudge {
@@ -46,6 +48,18 @@ function markSeen(key: string) {
   }
 }
 
+/** 밀어서 닫은 알림 — 끝낼 때까지 남는 알림(sticky)은 기기에 남기지 않고 이번 실행 동안만 숨긴다(앱을 다시 열면 다시 뜬다) */
+const hidden = new Set<string>();
+function unmarkSeen(key: string) {
+  const next = seenList().filter((k) => k !== key);
+  seen = next;
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify(next));
+  } catch {
+    // 저장이 막혀도 이번 실행 동안은 되돌린다
+  }
+}
+
 /** 알림이 하나씩 도착하는 간격과 첫 알림까지의 기다림 (ms) */
 const FIRST = 250;
 const NEXT = 700;
@@ -55,11 +69,14 @@ const NEXT = 700;
  * items 는 중요한 순(맨 위가 가장 중요). 덜 중요한 것부터 차례로 도착해, 새 알림은 맨 위에 작은 크기에서 커지며 나타나고
  * 먼저 와 있던 알림은 그만큼 아래로 내려간다(Morph 의 FLIP). 그래서 다 도착하면 가장 중요한 알림이 맨 위에 있다.
  * 눌러 본 알림은 이 기기에서 다시 띄우지 않는다(sticky 는 빼고). 같은 일이 다시 생기면 키가 달라 다시 뜬다.
- * 움직임 줄이기면 모두 바로 보인다.
+ * 눌러 보지 않아도 옆으로 밀면(또는 초점이 오면 보이는 닫기 버튼) 같은 상태로 닫힌다 — 토스트의 되돌리기로 다시 띄운다.
+ * sticky 는 밀어도 이번 실행 동안만 숨는다. 움직임 줄이기면 모두 바로 보인다.
  */
 export function Nudges({ items: all }: { items: Nudge[] }) {
+  const { toast } = useData();
   const [fresh, setFresh] = useState<string[]>([]);
-  const items = all.filter((n) => n.sticky || !seenList().includes(n.key));
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const items = all.filter((n) => (n.sticky ? !hidden.has(n.key) : !seenList().includes(n.key)));
   const sig = items.map((n) => n.key).join("|");
 
   useEffect(() => {
@@ -78,18 +95,30 @@ export function Nudges({ items: all }: { items: Nudge[] }) {
     return () => timers.forEach((t) => window.clearTimeout(t));
   }, [sig]);
 
+  const close = (n: Nudge) => {
+    if (n.sticky) hidden.add(n.key);
+    else markSeen(n.key);
+    redraw();
+    toast("알림을 닫았어요", () => {
+      if (n.sticky) hidden.delete(n.key);
+      else unmarkSeen(n.key);
+      redraw();
+    });
+  };
+
   const shown = items.filter((n) => played.has(n.key) || fresh.includes(n.key));
   return (
     <Morph className="nudges" track=":scope > *" enter={false}>
       {shown.map((n) => (
-        <NudgeCard key={n.key} n={n} grow={fresh.includes(n.key)} onOpen={n.sticky ? undefined : () => markSeen(n.key)} />
+        <NudgeCard key={n.key} n={n} grow={fresh.includes(n.key)} onOpen={n.sticky ? undefined : () => markSeen(n.key)} onClose={() => close(n)} />
       ))}
     </Morph>
   );
 }
 
 /** 작게 → 크게: 카드와 글이 한 덩어리로 작은 크기에서 커지며 나타난다(살짝 넘쳤다가 제자리). transform·opacity 만 움직여 합성만 한다 */
-function NudgeCard({ n, grow, onOpen }: { n: Nudge; grow: boolean; onOpen?: () => void }) {
+function NudgeCard({ n, grow, onOpen, onClose }: { n: Nudge; grow: boolean; onOpen?: () => void; onClose: () => void }) {
+  const [box, dismiss, bind] = useSwipeDismiss<HTMLDivElement>(onClose);
   const el = useRef<HTMLAnchorElement & HTMLButtonElement>(null);
   const once = useRef(grow);
   useLayoutEffect(() => {
@@ -119,13 +148,21 @@ function NudgeCard({ n, grow, onOpen }: { n: Nudge; grow: boolean; onOpen?: () =
       <ChevronRight className="chev" aria-hidden="true" />
     </>
   );
-  return n.href ? (
-    <Link ref={el} href={n.href} className={`card nudge ${n.tone}`} onClick={open}>
-      {inner}
-    </Link>
-  ) : (
-    <button ref={el} type="button" className={`card nudge ${n.tone}`} onClick={open}>
-      {inner}
-    </button>
+  // 닫기 버튼은 링크·버튼 안에 둘 수 없어 옆에 둔다 — 평소엔 숨기고 초점이 오면 보인다. 밀기는 상자(wrap)가 받는다
+  return (
+    <div ref={box} className="nudge-wrap" data-no-swipe {...bind}>
+      {n.href ? (
+        <Link ref={el} href={n.href} draggable={false} className={`card nudge ${n.tone}`} onClick={open}>
+          {inner}
+        </Link>
+      ) : (
+        <button ref={el} type="button" className={`card nudge ${n.tone}`} onClick={open}>
+          {inner}
+        </button>
+      )}
+      <button type="button" className="nudge-x" onClick={() => dismiss()}>
+        닫기
+      </button>
+    </div>
   );
 }
