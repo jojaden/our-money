@@ -2,8 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
 import type { Mark } from "@/lib/calendar";
-import { eventTodo } from "@/lib/calendar";
-import { findCheck } from "@/lib/calc";
+import { isCheckOn, markDone } from "@/lib/calendar";
 import { useData } from "@/lib/store";
 import { dateWithDay, num } from "@/lib/format";
 import { holidayName, specialDayName } from "@/lib/holidays";
@@ -140,7 +139,7 @@ export function CalendarCard({
   const weeks = weekCells.map((week) => weekSpans(week, marks, false));
   const threads = weekCells.map((week) => weekSpans(week, marks, true));
   /** 끝낸 체크인가 — 이체·납부는 낸 표시, 카드값은 체크 기록, 할 일 일정은 그 회차의 체크 */
-  const done = (m: Mark) => (m.item ? m.item.paid : m.bill ? Boolean(findCheck(data.checks, m.bill.id)) : m.event?.todo && m.occ ? Boolean(eventTodo(data, m.occ).check) : false);
+  const done = (m: Mark) => markDone(data, m);
   return (
     <div className="cal">
       <div className="cal-week" aria-hidden="true">
@@ -164,10 +163,9 @@ export function CalendarCard({
           const singles = showChecks ? allSingles.filter((m) => m.event!.todo) : allSingles;
           const plainCount = showChecks ? ms.filter((m) => m.event && !m.event.todo && !(ranged(m) && m.occ!.end !== d)).length : 0;
           const plainOwners = showChecks ? [...new Set(ms.filter((m) => m.event && !m.event.todo).map((m) => m.event!.owner))].slice(0, 3) : [];
-          // 체크: 카드값·이체·납부, 그리고 그날 끝낼 할 일 일정(기간이면 끝나는 날)
-          const todoHere = (m: Mark) => Boolean(m.event?.todo) && (!ranged(m) || m.occ!.end === d);
+          // 체크: 카드값·이체·납부, 그리고 그날 끝낼 할 일 일정(기간이면 끝나는 날) — 위젯과 같은 기준
           const checks = ms.filter((m) => m.kind === "card" || m.kind === "item");
-          const checkMarks = [...checks, ...ms.filter(todoHere)];
+          const checkMarks = ms.filter((m) => isCheckOn(m, d));
           const doneCount = checkMarks.filter(done).length;
           // 긴 기간 일정이 끝나는 날: 칸에 "마감 이름" (선만으로는 무엇인지 모르니 끝날에만 이름을 적는다)
           const dues = ms.filter((m) => isLong(m) && m.occ!.end === d && (showEvents || m.event!.todo));

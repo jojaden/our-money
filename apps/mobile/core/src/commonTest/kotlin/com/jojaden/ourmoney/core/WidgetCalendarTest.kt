@@ -1,5 +1,6 @@
 package com.jojaden.ourmoney.core
 
+import com.jojaden.ourmoney.core.calendar.CheckCount
 import com.jojaden.ourmoney.core.calendar.Dot
 import com.jojaden.ourmoney.core.calendar.DayTone
 import com.jojaden.ourmoney.core.calendar.dayTone
@@ -83,5 +84,61 @@ class WidgetCalendarTest {
         assertEquals(DayTone.RED, dayTone(LocalDate(2027, 2, 14))) // 밸런타인데이가 일요일이면 빨강
         assertEquals(DayTone.BLUE, dayTone(LocalDate(2026, 11, 21))) // 토요일
         assertEquals(DayTone.PLAIN, dayTone(LocalDate(2026, 11, 18)))
+    }
+
+    // 체크 — 날짜별 [끝낸 수, 전체 수]와 다가오는 것의 k(체크)·d(끝냄)
+    private val checkJson = """
+        {"from":"2026-11-01","to":"2026-12-31",
+         "days":{},
+         "chk":{"2026-11-12":[1,3],"2026-11-13":[0,0],"2026-11-14":[4,3],"2026-11-15":["x",2],"2027-01-02":[1,1]},
+         "up":[
+           {"s":"2026-11-12","e":"2026-11-12","t":"치과","c":"b","n":"오후 3시"},
+           {"s":"2026-11-12","e":"2026-11-12","t":"카드값","c":"out","n":"-85만","k":1,"d":1},
+           {"s":"2026-11-13","e":"2026-11-13","t":"월세","c":"out","n":"-50만","k":1},
+           {"s":"2026-11-14","e":"2026-11-14","t":"공과금","c":"out","n":"","k":true},
+           {"s":"2026-11-14","e":"2026-11-14","t":"모임","c":"joint","n":"","d":1}
+         ]}
+    """.trimIndent()
+
+    @Test
+    fun 체크_수는_맞는_것만_범위_안_날짜만() {
+        val cal = parseWidgetCalendar(checkJson)!!
+        assertEquals(mapOf(LocalDate(2026, 11, 12) to CheckCount(1, 3)), cal.checks)
+        assertFalse(cal.checks.getValue(LocalDate(2026, 11, 12)).all)
+        assertTrue(CheckCount(3, 3).all)
+    }
+
+    @Test
+    fun 끝냄은_체크일_때만_뜻이_있다() {
+        val cal = parseWidgetCalendar(checkJson)!!
+        val byTitle = cal.up.associateBy { it.title }
+        assertTrue(byTitle.getValue("카드값").check && byTitle.getValue("카드값").done)
+        assertTrue(byTitle.getValue("공과금").check && !byTitle.getValue("공과금").done)
+        assertFalse(byTitle.getValue("모임").check)
+        assertFalse(byTitle.getValue("모임").done)
+    }
+
+    @Test
+    fun 체크는_안_끝낸_것이_앞에_일정과_따로_센다() {
+        val cal = parseWidgetCalendar(checkJson)!!
+        val today = LocalDate(2026, 11, 12)
+        assertEquals(listOf("치과", "모임"), cal.upcomingEvents(today, 5).map { it.title })
+        assertEquals(listOf("월세", "공과금", "카드값"), cal.upcomingChecks(today, 5).map { it.title })
+    }
+
+    @Test
+    fun 섞어_보일_때는_일정_먼저_절반_모자라면_다른_쪽으로() {
+        val cal = parseWidgetCalendar(checkJson)!!
+        val today = LocalDate(2026, 11, 12)
+        assertEquals(listOf("치과", "월세"), cal.mix(today, 2).map { it.title })
+        assertEquals(listOf("치과", "모임", "월세"), cal.mix(today, 3).map { it.title })
+        assertEquals(listOf("치과", "모임", "월세", "공과금", "카드값"), cal.mix(today, 9).map { it.title })
+    }
+
+    @Test
+    fun 옛_요약에는_체크가_없어도_읽힌다() {
+        val cal = parseWidgetCalendar(json)!!
+        assertTrue(cal.checks.isEmpty())
+        assertTrue(cal.up.none { it.check })
     }
 }
