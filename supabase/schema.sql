@@ -224,7 +224,7 @@ create table public.settings (
   cycle_start int not null default 1 check (cycle_start between 1 and 28),
   cycle_start_a int check (cycle_start_a between 1 and 28),
   cycle_start_b int check (cycle_start_b between 1 and 28),
-  -- 월급날: 사람마다, 공휴일이면 앞 영업일로 당길지 (주말은 늘 앞 금요일)
+  -- 월급날: 사람마다, 쉬는 날(주말·공휴일)이면 앞 영업일로 당길지 (끄면 정한 날짜 그대로)
   payday int not null default 25 check (payday between 1 and 31),
   payday_a int not null default 25 check (payday_a between 1 and 31),
   payday_b int not null default 25 check (payday_b between 1 and 31),
@@ -245,8 +245,8 @@ create table public.settings (
 comment on column public.settings.payday is '예전 공통 월급날 (v0.1 앱용). 새 앱은 payday_a / payday_b 를 쓴다';
 comment on column public.settings.cycle_start_a is 'A 의 한 달 시작일 — 용돈·내 지출 기준 (비우면 cycle_start) (migrations/017)';
 comment on column public.settings.cycle_start_b is 'B 의 한 달 시작일 — 용돈·내 지출 기준 (비우면 cycle_start) (migrations/017)';
-comment on column public.settings.payday_holiday_a is 'A 의 월급날이 공휴일이면 앞 영업일에 들어오는가 (migrations/018)';
-comment on column public.settings.payday_holiday_b is 'B 의 월급날이 공휴일이면 앞 영업일에 들어오는가 (migrations/018)';
+comment on column public.settings.payday_holiday_a is 'A 의 월급날이 쉬는 날(주말·공휴일)이면 앞 영업일에 들어오는가, 끄면 정한 날짜 그대로 (migrations/018, 026)';
+comment on column public.settings.payday_holiday_b is 'B 의 월급날이 쉬는 날(주말·공휴일)이면 앞 영업일에 들어오는가, 끄면 정한 날짜 그대로 (migrations/018, 026)';
 comment on column public.settings.payday_next_a is 'A 의 월급이 다음 달 플랜에 드는가 (비우면 공동 기간 안의 월급날) (migrations/023)';
 comment on column public.settings.payday_next_b is 'B 의 월급이 다음 달 플랜에 드는가 (비우면 공동 기간 안의 월급날) (migrations/023)';
 insert into public.settings (id) values (1);

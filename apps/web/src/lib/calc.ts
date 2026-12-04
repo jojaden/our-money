@@ -268,7 +268,7 @@ export function businessDayOnOrBefore(date: string, holidays: boolean): string {
   }
 }
 
-/** 이 사람의 월급이 공휴일이면 앞 영업일에 들어오는가 (018 전·비워 두면 그렇다고 본다). 주말은 늘 앞 금요일 */
+/** 이 사람의 월급이 쉬는 날(주말·공휴일)이면 앞 영업일에 들어오는가 (018 전·비워 두면 그렇다고 본다). 끄면 정한 날짜 그대로 */
 export function holidayShiftOf(s: Settings, p: Person): boolean {
   return (p === "a" ? s.payday_holiday_a : s.payday_holiday_b) ?? true;
 }
@@ -288,9 +288,10 @@ export function paydayNominal(month: string, s: Settings, p: Person): string {
   return onDay(next ? addMonths(month, -1) : month, paydayOf(s, p));
 }
 
-/** 플랜 달 month 에 드는 이 사람의 월급날 (YYYY-MM-DD). 주말(그리고 holidayShiftOf 면 공휴일)이면 월급이 실제로 들어오는 앞 영업일 */
+/** 플랜 달 month 에 드는 이 사람의 월급날 (YYYY-MM-DD). holidayShiftOf 면 주말·공휴일일 때 월급이 실제로 들어오는 앞 영업일, 아니면 정한 날짜 그대로. Calc.kt 와 같다 */
 export function paydayDate(month: string, s: Settings, p: Person): string {
-  return businessDayOnOrBefore(paydayNominal(month, s, p), holidayShiftOf(s, p));
+  const nominal = paydayNominal(month, s, p);
+  return holidayShiftOf(s, p) ? businessDayOnOrBefore(nominal, true) : nominal;
 }
 
 /** 이 사람의 월급 기간: 그 플랜 달 월급날부터 다음 달 월급날 전날까지. 그 월급으로 한 달을 보낸다 */

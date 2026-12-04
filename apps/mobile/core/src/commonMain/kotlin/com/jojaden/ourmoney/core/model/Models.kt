@@ -86,7 +86,7 @@ data class Settings(
     /** 사람별 한 달 시작일 (1~28, migrations/017). 용돈·내 지출은 이 기준, 비우면 cycleStart — cycleOf() 로 읽는다 */
     @SerialName("cycle_start_a") val cycleStartA: Int? = null,
     @SerialName("cycle_start_b") val cycleStartB: Int? = null,
-    /** 월급날이 공휴일이면 앞 영업일에 들어오는가 (migrations/018, 비우면 그렇다) — holidayShiftOf() 로 읽는다 */
+    /** 월급날이 쉬는 날(주말·공휴일)이면 앞 영업일에 들어오는가 (migrations/018, 비우면 그렇다. 끄면 정한 날짜 그대로) — holidayShiftOf() 로 읽는다 */
     @SerialName("payday_holiday_a") val paydayHolidayA: Boolean? = null,
     @SerialName("payday_holiday_b") val paydayHolidayB: Boolean? = null,
     /** 월급이 다음 달 플랜에 드는가 (migrations/023). 정하면 용돈도 월급날부터 다음 월급 전날까지, 비우면 예전대로 — paydayNextOf() 로 읽는다 */
