@@ -2,7 +2,6 @@
 
 import { Children, cloneElement, createContext, isValidElement, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, ChevronUp } from "lucide-react";
 import type { ArrangePage } from "@/lib/types";
 import { useData } from "@/lib/store";
 import { useMatch } from "@/lib/media";
@@ -13,7 +12,7 @@ import { useBackToClose } from "./ui";
 /** 폰·태블릿(한 줄로 쌓인 화면)에서만 옮긴다 — 데스크톱 두 열은 그대로 */
 const PHONE = "(max-width: 1023px)";
 /** 처음 꾹 누르기 / 흔들리는 동안 다시 집기 (ms) */
-const HOLD = 480;
+const HOLD = 650;
 const HOLD_AGAIN = 140;
 /** 이만큼 움직이면 누르기가 아니라 굴리기 */
 const SLOP = 8;
@@ -43,29 +42,19 @@ function hash(k: string): number {
   return h;
 }
 
-/** 흔드는 동안 보이는 카드(보이는 순서)와 그 이름 — 위로·아래로 버튼이 쓴다 */
-interface Shown {
-  k: string;
-  title: string;
-}
-const OrderCtx = createContext<{ order: string[]; editing: boolean; shown: Shown[]; move: (k: string, dir: -1 | 1) => void }>({
+const OrderCtx = createContext<{ order: string[]; editing: boolean }>({
   order: [],
   editing: false,
-  shown: [],
-  move: () => {},
 });
 
 /**
  * 옮길 수 있는 카드 하나. 폰에서는 order 로 자리를 잡고(--o), 흔들리는 동안은 안쪽을 누를 수도 Tab 으로 갈 수도 없다(inert).
- * 흔드는 동안 오른쪽 위에 위로·아래로 버튼을 둔다 — 끌기 대신 누르기·키보드로 옮기는 길.
  * 내용이 없으면 Slot 도 두지 않는다(빈 칸이 간격을 차지하지 않게).
  */
 export function Slot({ k, children }: { k: string; children: React.ReactNode }) {
-  const { order, editing, shown, move } = useContext(OrderCtx);
+  const { order, editing } = useContext(OrderCtx);
   const i = order.indexOf(k);
   const h = hash(k);
-  const at = shown.findIndex((c) => c.k === k);
-  const title = shown[at]?.title ?? "카드";
   const style = {
     // 애플 홈 화면처럼 카드마다 0.24~0.33초 박자, 시작점은 음수 지연으로 흩뜨린다
     "--jd": `${(0.24 + (h % 10) * 0.01).toFixed(2)}s`,
@@ -73,17 +62,6 @@ export function Slot({ k, children }: { k: string; children: React.ReactNode }) 
   } as React.CSSProperties;
   return (
     <div className="slot" data-card={k} data-j={i % 2} style={style}>
-      {editing && at >= 0 && (
-        // 꾹 누르기로 집히지 않게(data-no-arrange). 끝에서는 disabled 대신 aria-disabled — 초점이 그대로 남는다
-        <div className="slot-move" data-no-arrange="">
-          <button type="button" aria-label={`${title} 위로`} aria-disabled={at === 0} onClick={() => move(k, -1)}>
-            <ChevronUp aria-hidden="true" />
-          </button>
-          <button type="button" aria-label={`${title} 아래로`} aria-disabled={at === shown.length - 1} onClick={() => move(k, 1)}>
-            <ChevronDown aria-hidden="true" />
-          </button>
-        </div>
-      )}
       {/* 늘 같은 감싸개(display: contents)에 inert 만 바꾼다 — 조건부로 감싸면 카드가 다시 마운트된다 */}
       <div className="slot-body" inert={editing}>
         {children}
@@ -144,7 +122,7 @@ interface Drag {
 
 /**
  * 꾹 눌러 카드를 옮기는 화면 틀(.grid 자리). 애플 홈 화면의 앱 옮기기처럼:
- * 1. 카드를 꾹 누르면(0.48초) 모든 카드가 제각각 흔들리고, 누른 카드는 누른 곳으로 모이며 작아져(높이 200px 쯤) 떠서 손가락을 따라온다.
+ * 1. 카드를 꾹 누르면(0.65초) 모든 카드가 제각각 흔들리고, 누른 카드는 누른 곳으로 모이며 작아져(높이 200px 쯤) 떠서 손가락을 따라온다.
  * 2. 든 카드의 원래 자리는 닫히고, 들어갈 곳(손가락 위치)에 대면 그 사이만 조금 벌어진다. 화면 끝에 가면 저절로 굴러간다.
  *    놓으면 다른 카드는 새 제자리로 미끄러지고, 든 카드는 새 자리로 내려앉으며 원래 크기로 커진다.
  * 3. 흔들리는 동안 카드를 잠깐(0.14초) 누르면 다시 집는다. 위 "완료"·뒤로 가기로 끝낸다.
@@ -169,15 +147,6 @@ export function Arrange({ page, defaults, children }: { page: ArrangePage; defau
     latest.current = { editing, order, save: setCardOrder };
   });
   useBackToClose(editing, setEditing);
-  /** 흔드는 동안 보이는 카드와 이름(보이는 순서) */
-  const [shown, setShown] = useState<Shown[]>([]);
-  /** 옮겼다는 알림(화면 읽기) */
-  const [said, setSaid] = useState("");
-  /** 위로·아래로로 옮긴 카드 — 새 자리가 화면 밖이면 굴려 보인다 */
-  const stepped = useRef<{ k: string; dir: -1 | 1 } | null>(null);
-  /** "카드 순서 바꾸기"(키보드)로 들어왔으면 첫 카드 버튼으로 초점을 옮기고, 끝내면 그 버튼으로 돌려준다 */
-  const enterBtn = useRef<HTMLButtonElement>(null);
-  const viaKey = useRef<"in" | "out" | null>(null);
 
   // 흔드는 동안: 달 넘기기 쓸기·하단 메뉴를 멈춘다(shell.css)
   useEffect(() => {
@@ -226,55 +195,7 @@ export function Arrange({ page, defaults, children }: { page: ArrangePage; defau
     }
   }, [editing]);
 
-  // 흔드는 동안 보이는 카드를 보이는 순서로 잰다(없는 카드는 order 에 있어도 빠진다). 이름은 카드 제목에서
   const key = order.join("|");
-  useLayoutEffect(() => {
-    const g = grid.current;
-    if (!editing || !g) return;
-    const list = [...g.querySelectorAll<HTMLElement>("[data-card]")]
-      .map((s) => ({ k: s.dataset.card!, title: s.querySelector("h2, h3")?.textContent?.trim() || "카드" }))
-      .sort((a, b) => order.indexOf(a.k) - order.indexOf(b.k));
-    setShown(list);
-    const st = stepped.current;
-    stepped.current = null;
-    if (st) {
-      const slot = g.querySelector(`[data-card="${st.k}"]`);
-      slot?.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" });
-      // 폰에서는 카드가 DOM 에서 실제로 자리를 옮기므로(옮긴 노드는 초점을 잃을 수 있다) 누른 버튼으로 초점을 다시 둔다
-      slot?.querySelector<HTMLElement>(`.slot-move button:${st.dir < 0 ? "first" : "last"}-child`)?.focus({ preventScroll: true });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- order 는 key 로 바뀜을 본다
-  }, [editing, key]);
-
-  // 키보드로 들어왔으면 버튼이 그려진 뒤 첫 카드의 "아래로"에 초점을 둔다
-  useLayoutEffect(() => {
-    if (viaKey.current !== "in" || !shown[0]) return;
-    viaKey.current = "out";
-    grid.current?.querySelector<HTMLElement>(`[data-card="${shown[0].k}"] .slot-move button:last-child`)?.focus();
-  }, [shown]);
-
-  // 키보드로 들어왔으면 끝낼 때 "카드 순서 바꾸기"로 초점을 돌려준다
-  useLayoutEffect(() => {
-    if (editing || viaKey.current !== "out") return;
-    viaKey.current = null;
-    enterBtn.current?.focus();
-  }, [editing]);
-
-  /** 위로·아래로: 보이는 카드끼리 자리를 바꿔 전체 순서(지금 없는 카드 포함)에 끼워 넣는다 */
-  const move = (k: string, dir: -1 | 1) => {
-    const seen = shown.map((c) => c.k);
-    const i = seen.indexOf(k);
-    const j = i + dir;
-    if (i < 0 || j < 0 || j >= seen.length) return;
-    const moved = [...seen];
-    [moved[i], moved[j]] = [moved[j], moved[i]];
-    let n = 0;
-    const next = order.map((x) => (seen.includes(x) ? moved[n++] : x));
-    haptic(6);
-    stepped.current = { k, dir };
-    setSaid(`${shown[i].title} — ${seen.length}개 중 ${j + 1}번째로 옮겼어요`);
-    void setCardOrder(page, next);
-  };
 
   // 새 순서가 그려진 뒤: 비켜 있던 카드는 놓기 직전 자리에서 새 제자리로 미끄러지고, 든 카드는 놓은 곳에서 새 자리로 내려앉는다
   useLayoutEffect(() => {
@@ -457,7 +378,7 @@ export function Arrange({ page, defaults, children }: { page: ArrangePage; defau
   };
 
   return (
-    <OrderCtx.Provider value={{ order, editing, shown, move }}>
+    <OrderCtx.Provider value={{ order, editing }}>
       <div
         ref={grid}
         className={`grid ${editing ? "arranging" : ""}`}
@@ -467,22 +388,6 @@ export function Arrange({ page, defaults, children }: { page: ArrangePage; defau
           if (press.current || editing) e.preventDefault();
         }}
       >
-        {/* 끌기 대신 옮기는 길: 키보드·화면 읽기로 초점이 오면 보인다 (폰·태블릿만) */}
-        {!editing && (
-          <button
-            ref={enterBtn}
-            type="button"
-            className="btn ghost sm arrange-enter"
-            onClick={() => {
-              if (!matchMedia(PHONE).matches) return;
-              viaKey.current = "in";
-              setSaid("");
-              setEditing(true);
-            }}
-          >
-            카드 순서 바꾸기
-          </button>
-        )}
         {phone ? flatten(children, order) : children}
       </div>
       {editing &&
@@ -491,10 +396,7 @@ export function Arrange({ page, defaults, children }: { page: ArrangePage; defau
             <button type="button" className="btn ghost" onClick={() => void setCardOrder(page, null)} disabled={!cardOrder[page]}>
               처음 순서
             </button>
-            <span className="arrange-hint">끌거나 화살표로 옮겨요</span>
-            <span className="sr-only" role="status">
-              {said}
-            </span>
+            <span className="arrange-hint">끌어서 옮겨요</span>
             <button type="button" className="btn sm" onClick={() => setEditing(false)}>
               완료
             </button>

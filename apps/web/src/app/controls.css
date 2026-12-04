@@ -607,7 +607,18 @@ button.prop-row:focus-visible { outline: 2px solid var(--accent-ink); outline-of
 .morph { position: relative; }
 .morph.morphing { overflow: clip; overflow-clip-margin: 4px; }
 
-/* ---------- 달 고르기 시트 (MonthSheet): 해 넘기기 + 열두 달. 보고 있는 달은 인디고, 이번 달은 안쪽 링 ---------- */
+/* ---------- 가운데 팝업 (CenterPop, 달 고르기): 시트(z 40·41)와 같은 층. 폭 min(92vw, 360px), 높이는 내용만큼, 화면 80%를 넘으면 안에서 스크롤 ---------- */
+
+.center-pop { position: fixed; inset: 0; z-index: 41; display: grid; place-items: center; padding: calc(16px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px)); background: var(--scrim); }
+.center-panel { display: flex; flex-direction: column; width: min(92vw, 360px); max-height: min(80dvh, 100%); overflow: hidden; border-radius: var(--radius-sheet); background: var(--surface); box-shadow: var(--shadow-float); outline: none; }
+.center-head { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 20px 0; }
+.center-head h2 { font: 700 20px/28px var(--font-text); letter-spacing: -0.02em; }
+.center-head .cal-close { margin-right: -10px; }
+.center-body { padding: 8px 20px 20px; overflow-y: auto; overscroll-behavior: contain; }
+.center-foot { display: flex; flex: none; padding: 12px 20px 20px; box-shadow: inset 0 0.6px 0 var(--rule); }
+.center-foot .btn.block { flex: 1; }
+
+/* ---------- 달 고르기 (MonthSheet): 해 넘기기 + 열두 달. 보고 있는 달은 인디고, 이번 달은 안쪽 링 ---------- */
 
 .year-step { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 14px; }
 .year-step .y { min-width: 96px; font: 700 20px/28px var(--font-display); text-align: center; }
