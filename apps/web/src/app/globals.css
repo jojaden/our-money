@@ -364,6 +364,15 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 /* 그 일정이 끝나는 날: 옅은 바탕 + 왼쪽 막대(시간 일정과 같은 모양)에 굵은 "마감" */
 .cal-item.due { padding-left: 4px; background: var(--who-soft); box-shadow: inset 2px 0 0 var(--who); }
 .cal-item.due b { font-weight: 800; }
+/* 체크 고리 띠(보기가 "전체"): 칸 아래 고정 한 줄 — 고리 최대 3개 + "+N", 끝낸 것은 primary 로 채운다(완료 체크 원과 같다). 이름 줄(.cal-events)과 자리를 다투지 않는다.
+   "체크만"에서는 같은 자리에 일정 점(owner 색)과 개수 */
+.cal-chk { display: flex; flex: none; align-items: center; justify-content: center; gap: 3px; height: 10px; margin-top: 2px; color: var(--muted); font: 600 9.5px/10px var(--font-display); font-variant-numeric: tabular-nums; }
+.cal-chk i { display: block; flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.cal-chk i.r { box-shadow: inset 0 0 0 1.5px var(--control); }
+.cal-chk i.r.on { background: var(--primary); box-shadow: inset 0 0 0 1.5px var(--accent-ink); }
+.cal-chk i.dot { width: 6px; height: 6px; background: var(--who, var(--joint)); }
+.cal-chk b { font-weight: 600; }
+.cal-day.out .cal-chk { opacity: 0.7; }
 .cal-day .amt { flex: none; margin-top: 2px; }
 .cal-day .amt.in + .amt { margin-top: 0; }
 .cal-day .amt.in { color: var(--positive); }
@@ -375,9 +384,11 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 .mark-dot.k-card, .mark-dot.k-item { background: var(--g-fixed); }
 /* 달력의 "일정 5개" · "쓴 돈 29만" 알약 — 위쪽 막대 달 이름 옆(Shell TopBar #bar-summary). 누르면 그 알약에서 가운데로 커지는 창(ZoomPop).
    칸이 모자라면 줄바꿈으로 뒤의 알약이 높이 32px 밖으로 밀려 가려진다(잘린 글자가 보이지 않게) */
-.bar-summary { display: flex; flex: 1 1 0; flex-wrap: wrap; align-content: flex-start; gap: 0 6px; min-width: 0; height: 32px; overflow: hidden; }
-.sum-chip { flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: var(--radius-chip); background: var(--tab-active-bg); color: var(--text); font: 600 13.5px/1 var(--font-text); font-variant-numeric: tabular-nums; transition: transform var(--dur-press) var(--ease-press); }
+.bar-summary { display: flex; flex: 1 1 0; flex-wrap: wrap; align-content: flex-start; gap: 0 4px; min-width: 0; height: 32px; overflow: hidden; }
+.sum-chip { flex: none; height: 32px; padding: 0 10px; border: 0; border-radius: var(--radius-chip); background: var(--tab-active-bg); color: var(--text); font: 600 13.5px/1 var(--font-text); font-variant-numeric: tabular-nums; transition: transform var(--dur-press) var(--ease-press); }
 .sum-chip:active { transform: scale(0.96); }
+.sum-chip.icon { display: grid; place-items: center; width: 32px; padding: 0; }
+.sum-chip.icon svg { width: 18px; height: 18px; stroke-width: 2; }
 /* 가운데로 커지는 창: 시트(z 40)보다 아래라 안에서 연 일정·지출 시트가 위에 겹친다 */
 .zoom-pop { position: fixed; inset: 0; z-index: 35; display: grid; place-items: center; padding: calc(env(safe-area-inset-top, 0px) + 56px) 16px calc(env(safe-area-inset-bottom, 0px) + 24px); background: var(--scrim); }
 .zoom-panel { display: flex; flex-direction: column; width: min(480px, 100%); max-height: 100%; overflow: hidden; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-float); outline: none; }
