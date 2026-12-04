@@ -146,7 +146,7 @@ fun Settings.sharedMonthOf(date: String, p: Person, today: String = todayString(
     return addMonths(key, -monthsBetween(cur, live))
 }
 
-/** 이 사람의 월급이 공휴일이면 앞 영업일에 들어오는가 (018 전·비워 두면 그렇다고 본다). 주말은 늘 앞 금요일 */
+/** 이 사람의 월급이 쉬는 날(주말·공휴일)이면 앞 영업일에 들어오는가 (018 전·비워 두면 그렇다고 본다). 끄면 정한 날짜 그대로 */
 fun Settings.holidayShiftOf(p: Person): Boolean = (if (p == Person.A) paydayHolidayA else paydayHolidayB) ?: true
 
 /** 이 사람의 월급이 다음 달 플랜에 드는가 (migrations/023). null 이면 정하지 않음 — 예전대로 공동 기간 안의 월급날 */
@@ -158,8 +158,8 @@ fun Settings.paydayNominal(month: String, p: Person): String = when (val next = 
     else -> onDay(if (next) addMonths(month, -1) else month, paydayOf(p))
 }
 
-/** 플랜 달 month 에 드는 이 사람의 월급날. 주말(그리고 holidayShiftOf 면 공휴일)이면 실제로 들어오는 앞 영업일 */
-fun Settings.paydayDate(month: String, p: Person): String = businessDayOnOrBefore(paydayNominal(month, p), holidayShiftOf(p))
+/** 플랜 달 month 에 드는 이 사람의 월급날. holidayShiftOf 면 주말·공휴일일 때 실제로 들어오는 앞 영업일, 아니면 정한 날짜 그대로. 웹 paydayDate 와 같다 */
+fun Settings.paydayDate(month: String, p: Person): String = paydayNominal(month, p).let { if (holidayShiftOf(p)) businessDayOnOrBefore(it, true) else it }
 
 /** 이 사람의 월급 기간: 그 플랜 달 월급날부터 다음 달 월급날 전날까지. 웹 salaryCycle 과 같다 */
 fun Settings.salaryCycle(p: Person): Cycle {

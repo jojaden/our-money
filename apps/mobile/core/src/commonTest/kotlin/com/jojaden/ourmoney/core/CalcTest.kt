@@ -214,6 +214,17 @@ class CalcTest {
         assertEquals("2026-12-25", s.paydayDate("2027-01", Person.B))
     }
 
+    @Test fun payday_stays_on_the_date_when_shift_is_off() {
+        // 스위치를 끄면 주말·공휴일이어도 정한 날짜 그대로: 2026-10-24 토, 10-25 일
+        val off = settings.copy(paydayA = 24, paydayB = 25, paydayHolidayA = false, paydayHolidayB = false)
+        assertEquals("2026-10-24", off.paydayDate("2026-10", Person.A)) // 토 (10월 플랜 = 9/25~10/24)
+        assertEquals("2026-10-25", off.paydayDate("2026-11", Person.B)) // 일
+        // 켜 두면(기본) 앞 금요일
+        val on = settings.copy(paydayA = 24, paydayB = 25)
+        assertEquals("2026-10-23", on.paydayDate("2026-10", Person.A))
+        assertEquals("2026-10-23", on.paydayDate("2026-11", Person.B))
+    }
+
     @Test fun paydays_per_person() {
         val s = settings.copy(paydayA = 25, paydayB = 10)
         // 2026-10-25 는 일요일 → 월급은 앞 금요일(10-23)에 들어온다

@@ -348,12 +348,12 @@ export default function SettingsPage() {
                   {s.payday_holiday_a !== undefined && (
                     <div className="switchrow" style={{ marginTop: 12 }}>
                       <div>
-                        <div className="t">공휴일이면 앞 영업일에 받아요</div>
+                        <div className="t">쉬는 날이면 앞 영업일에 받아요</div>
                         <div className="s">
-                          {holidayShiftOf(draft, p) ? "주말·공휴일이면 그 전 영업일에 들어와요" : "공휴일엔 그날, 주말이면 앞 금요일에 들어와요"} · 이번 달 {dateWithDay(paydayDate(month, draft, p))}
+                          {holidayShiftOf(draft, p) ? "주말·공휴일이면 그 전 영업일에 들어와요" : "주말·공휴일이어도 정한 날에 그대로 들어와요"} · 이번 달 {dateWithDay(paydayDate(month, draft, p))}
                         </div>
                       </div>
-                      <Toggle on={holidayShiftOf(draft, p)} onChange={(v) => void save({ [p === "a" ? "payday_holiday_a" : "payday_holiday_b"]: v })} label={`${nameOf(s, p)} 공휴일이면 앞 영업일에 받기`} />
+                      <Toggle on={holidayShiftOf(draft, p)} onChange={(v) => void save({ [p === "a" ? "payday_holiday_a" : "payday_holiday_b"]: v })} label={`${nameOf(s, p)} 주말·공휴일이면 앞 영업일에 받기`} />
                     </div>
                   )}
                   {/* 023 전 DB 에는 칸이 없다(보내면 저장이 거절된다) → 숨기고 예전대로 공동 기간 안의 월급날로 본다 */}
