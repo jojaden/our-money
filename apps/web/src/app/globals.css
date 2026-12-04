@@ -373,14 +373,11 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 .mark-dot.k-payday.a, .mark-dot.k-event.a { background: var(--a); }
 .mark-dot.k-payday.b, .mark-dot.k-event.b { background: var(--b); }
 .mark-dot.k-card, .mark-dot.k-item { background: var(--g-fixed); }
-.cal-summary { color: var(--muted); font: 400 13px/20px var(--font-text); }
-.cal-summary { margin-top: 8px; }
-.cal-summary > span[aria-hidden] { margin: 0 4px; }
-/* 요약 줄의 "일정 5개 ›" · "이번 달 쓴 돈 627,700원 ›" — 누르면 그 글자에서 가운데로 커지는 창(ZoomPop) */
-.sum-link { display: inline-flex; align-items: center; gap: 1px; margin: -6px -4px; padding: 6px 4px; border: 0; border-radius: var(--radius-control); background: none; color: inherit; font: inherit; transition: transform var(--dur-press) var(--ease-press), background-color var(--dur-press) ease; }
-.sum-link svg { width: 15px; height: 15px; stroke-width: 2.25; color: var(--faint); }
-.sum-link:active { transform: scale(0.96); background: var(--tab-active-bg); }
-@media (hover: hover) and (pointer: fine) { .sum-link:hover { background: var(--tab-active-bg); } }
+/* 달력의 "일정 5개" · "쓴 돈 29만" 알약 — 위쪽 막대 달 이름 옆(Shell TopBar #bar-summary). 누르면 그 알약에서 가운데로 커지는 창(ZoomPop).
+   칸이 모자라면 줄바꿈으로 뒤의 알약이 높이 32px 밖으로 밀려 가려진다(잘린 글자가 보이지 않게) */
+.bar-summary { display: flex; flex: 1 1 0; flex-wrap: wrap; align-content: flex-start; gap: 0 6px; min-width: 0; height: 32px; overflow: hidden; }
+.sum-chip { flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: var(--radius-chip); background: var(--tab-active-bg); color: var(--text); font: 600 13.5px/1 var(--font-text); font-variant-numeric: tabular-nums; transition: transform var(--dur-press) var(--ease-press); }
+.sum-chip:active { transform: scale(0.96); }
 /* 가운데로 커지는 창: 시트(z 40)보다 아래라 안에서 연 일정·지출 시트가 위에 겹친다 */
 .zoom-pop { position: fixed; inset: 0; z-index: 35; display: grid; place-items: center; padding: calc(env(safe-area-inset-top, 0px) + 56px) 16px calc(env(safe-area-inset-bottom, 0px) + 24px); background: var(--scrim); }
 .zoom-panel { display: flex; flex-direction: column; width: min(480px, 100%); max-height: 100%; overflow: hidden; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-float); outline: none; }
@@ -544,7 +541,7 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
     padding-bottom: calc(var(--fab-wide-h) + var(--fab-clear) * 2 + env(safe-area-inset-bottom, 0px));
     scroll-snap-align: start;
   }
-  .cal-stage .page-head { margin-bottom: 8px; }
+  .cal-stage .page-head { margin-bottom: 0; } /* 머리는 읽는 제목뿐 — 요약은 위쪽 막대로 올라갔다 */
   /* 막대 위아래를 줄인 만큼(16px) 요일 줄을 키우고 굵게 */
   .cal-stage .cal-week span { padding: 6px 0 14px; color: var(--muted); font: 700 15px/22px var(--font-text); }
   .cal-stage .calendar-month, .cal-stage .cal { display: flex; flex: 1; flex-direction: column; min-height: 0; }

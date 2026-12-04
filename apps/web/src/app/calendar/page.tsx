@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { CalendarPlus, ChevronDown, ChevronLeft, X } from "lucide-react";
 import type { CalEvent, Spending } from "@/lib/types";
 import { HoldMenu } from "@/components/HoldMenu";
 import { useHoldActions, type HoldActions } from "@/components/holdActions";
@@ -11,7 +12,7 @@ import { useData } from "@/lib/store";
 import { actualAmount, findCheck, nameOf } from "@/lib/calc";
 import { ddayText, eventTodo, marksIn, monthGrid, nextOccurrence, rangeDays, rangeOf, rangeText, spentByDay, type Mark, type Range } from "@/lib/calendar";
 import { leaveSummary, resetSummary } from "@/lib/summaryNav";
-import { dateWithDay, dayLabel, monthLabel, parseYmd, shortDate } from "@/lib/format";
+import { dateWithDay, dayLabel, monthLabel, parseYmd, short, shortDate } from "@/lib/format";
 import { MonthHeader } from "@/components/MonthHeader";
 import { afterSheet, CategoryIcon, CheckButton, Money, Seg, Sheet } from "@/components/ui";
 import { EventSheet, quickEvent } from "@/components/EventSheet";
@@ -25,6 +26,9 @@ import { SpendingDays } from "@/components/SpendingDays";
 import { ZoomPop } from "@/components/ZoomPop";
 import { usePrimaryAction, useSheets } from "@/components/Shell";
 import { spendingVisual } from "@/lib/categories";
+
+const noopSubscribe = () => () => {};
+const barSummarySlot = () => document.getElementById("bar-summary");
 import { holidayName, specialDayName } from "@/lib/holidays";
 import { useFirstHint } from "@/components/hints";
 
@@ -299,34 +303,31 @@ function CalendarMonth() {
     setPopFrom(el);
     setPop(true);
   };
+  // 위쪽 막대(Shell TopBar)의 자리 — 막대가 그리는 자리에 이 화면의 요약 알약을 포털로 넣는다(그린 뒤에야 생기므로 읽는 쪽이 다시 확인한다)
+  const barSlot = useSyncExternalStore(noopSubscribe, barSummarySlot, () => null);
+  const barSummary = (monthEvents > 0 || monthSpent > 0) && (
+    <>
+      {monthEvents > 0 && (
+        <button type="button" className="sum-chip" aria-haspopup="dialog" onClick={(e) => openPop("events", e.currentTarget)}>
+          일정 {monthEvents}개
+        </button>
+      )}
+      {monthSpent > 0 && (
+        <button type="button" className="sum-chip" aria-haspopup="dialog" aria-label={`이번 달 쓴 돈 ${monthSpent.toLocaleString("ko-KR")}원`} onClick={(e) => openPop("spent", e.currentTarget)}>
+          쓴 돈 {short(monthSpent)}
+        </button>
+      )}
+    </>
+  );
 
   return (
     <>
       {/* 폰: 처음엔 달력만 화면에 꽉 차고(하단 메뉴는 숨고 일정 추가 버튼이 가운데로), 아래로 내리면 모아 보기와 메뉴가 나온다 */}
       <div className="cal-page" ref={page}>
         <div className="cal-stage">
-          {/* 1일~말일은 달력이 보여 주니 기간 줄은 빼고, 요약 줄만 */}
-          <MonthHeader name="달력" sub="">
-            {/* 없는 것은 빼고, 있으면 눌러서 모아 본다 */}
-            {(monthEvents > 0 || monthSpent > 0) && (
-              <p className="cal-summary">
-                {monthEvents > 0 && (
-                  <button type="button" className="sum-link" aria-haspopup="dialog" onClick={(e) => openPop("events", e.currentTarget)}>
-                    일정 {monthEvents}개<ChevronRight aria-hidden="true" />
-                  </button>
-                )}
-                {monthEvents > 0 && monthSpent > 0 && <span aria-hidden="true">·</span>}
-                {monthSpent > 0 && (
-                  <button type="button" className="sum-link" aria-haspopup="dialog" onClick={(e) => openPop("spent", e.currentTarget)}>
-                    <span>
-                      이번 달 쓴 돈 <Money value={monthSpent} />
-                    </span>
-                    <ChevronRight aria-hidden="true" />
-                  </button>
-                )}
-              </p>
-            )}
-          </MonthHeader>
+          {/* 1일~말일은 달력이 보여 주니 기간 줄은 빼고, 일정·쓴 돈 요약은 위쪽 막대의 알약으로 옮겼다(날짜 칸이 그만큼 길어진다) */}
+          <MonthHeader name="달력" sub="" />
+          {barSlot && barSummary && createPortal(barSummary, barSlot)}
           <section className="calendar-month" aria-label="월 달력">
             <CalendarCard month={month} cells={cells} marks={marks} spent={spent} day={day} today={today} onPick={pick} />
           </section>
