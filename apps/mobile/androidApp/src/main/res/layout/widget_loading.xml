@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 달력 위젯의 처음 화면(initialLayout) — 시스템 기본 로딩 대신 위젯 바탕 위에 달력 뼈대를 둔다.
+     RemoteViews 로 그려져서 움직임은 못 쓰고, 쓸 수 있는 뷰만 쓴다 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_auto"
+    android:padding="16dp">
+
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/widget_loading"
+        android:scaleType="fitCenter"
+        android:src="@drawable/widget_loading_grid" />
+</FrameLayout>

@@ -105,13 +105,15 @@ private val WEEKDAY = listOf("월요일", "화요일", "수요일", "목요일",
 private fun style(size: TextUnit, color: ColorProvider, bold: Boolean = false) =
     TextStyle(color = color, fontSize = size, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
 
-/** 위젯 한 장 — 어디를 눌러도 앱의 달력 화면. theme 은 light · dark · system */
+/** 위젯 한 장 — 어디를 눌러도 앱의 달력 화면. theme 은 light · dark · system. kind 가 null 이면 놓인 크기를 따른다 */
 @Composable
-fun CalendarContent(cal: WidgetCalendar?, today: LocalDate, theme: String) {
+fun CalendarContent(cal: WidgetCalendar?, today: LocalDate, theme: String, kind: WidgetKind? = null) {
     val pal = Pal(theme)
     val size = LocalSize.current
-    val wide = size.width >= 250.dp
-    val tall = size.height >= 260.dp
+    val wide = kind == WidgetKind.WIDE || kind == WidgetKind.LARGE || (kind == null && size.width >= 250.dp)
+    val tall = kind == WidgetKind.LARGE || (kind == null && size.height >= 260.dp)
+    // 2×1 은 높이가 낮은 런처가 많아 안쪽 여백과 날짜 글자를 줄인다
+    val low = kind == WidgetKind.TODAY && size.height < 90.dp
     val open = actionStartActivity<MainActivity>(actionParametersOf(ActionParameters.Key<String>(MainActivity.OPEN) to MainActivity.OPEN_CALENDAR))
     val rounded = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         GlanceModifier.cornerRadius(android.R.dimen.system_app_widget_background_radius)
@@ -121,14 +123,29 @@ fun CalendarContent(cal: WidgetCalendar?, today: LocalDate, theme: String) {
     CompositionLocalProvider(LocalPal provides pal) {
         Box(
             GlanceModifier.fillMaxSize().appWidgetBackground().background(ImageProvider(pal.bg)).then(rounded)
-                .clickable(open).padding(if (wide) 16.dp else 12.dp),
+                .clickable(open).padding(if (wide) 16.dp else if (low) 10.dp else 12.dp),
         ) {
             when {
+                kind == WidgetKind.TODAY -> Today(cal, today, low)
                 wide && tall -> Large(cal, today)
                 wide -> Medium(cal, today)
                 else -> MonthGrid(cal, today, dots = false, header = true)
             }
         }
+    }
+}
+
+/** 오늘(2×1): 왼쪽 요일·날짜, 오른쪽 가장 가까운 일정 하나 */
+@Composable
+private fun Today(cal: WidgetCalendar?, today: LocalDate, low: Boolean) {
+    val pal = LocalPal.current
+    Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        Column {
+            Text(WEEKDAY[today.dayOfWeek.isoDayNumber - 1], style = style(if (low) 11.sp else 12.sp, pal.accentInk, bold = true))
+            Text("${today.day}", style = style(if (low) 26.sp else 34.sp, pal.text, bold = true))
+        }
+        Spacer(GlanceModifier.width(12.dp))
+        Box(GlanceModifier.defaultWeight()) { UpList(cal, today, 1, compact = true) }
     }
 }
 
@@ -231,7 +248,7 @@ private fun Day(d: LocalDate, isToday: Boolean, num: TextUnit, circle: Dp, dots:
 
 /** 다가오는 것 — 왼쪽 색 막대(누구), 이름, 언제 · 금액/시간 */
 @Composable
-private fun UpList(cal: WidgetCalendar?, today: LocalDate, n: Int) {
+private fun UpList(cal: WidgetCalendar?, today: LocalDate, n: Int, compact: Boolean = false) {
     val pal = LocalPal.current
     val items = cal?.upcoming(today, n).orEmpty()
     if (items.isEmpty()) {
@@ -241,22 +258,24 @@ private fun UpList(cal: WidgetCalendar?, today: LocalDate, n: Int) {
     Column(GlanceModifier.fillMaxWidth()) {
         items.forEachIndexed { i, item ->
             if (i > 0) Spacer(GlanceModifier.height(6.dp))
-            UpRow(item, today)
+            UpRow(item, today, compact)
         }
     }
 }
 
+/** compact(좁은 칸)는 시간·금액을 제목 옆이 아니라 아래 줄에 붙여 제목이 잘리지 않게 한다 */
 @Composable
-private fun UpRow(item: UpItem, today: LocalDate) {
+private fun UpRow(item: UpItem, today: LocalDate, compact: Boolean = false) {
     val pal = LocalPal.current
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(GlanceModifier.width(3.dp).height(30.dp).background(item.dot.color())) {}
         Spacer(GlanceModifier.width(8.dp))
         Column(GlanceModifier.defaultWeight()) {
             Text(item.title, style = style(13.sp, pal.text, bold = true), maxLines = 1)
-            Text(whenText(item, today), style = style(11.sp, pal.faint), maxLines = 1)
+            val sub = if (compact && item.note.isNotEmpty()) "${whenText(item, today)} · ${item.note}" else whenText(item, today)
+            Text(sub, style = style(11.sp, pal.faint), maxLines = 1)
         }
-        if (item.note.isNotEmpty()) {
+        if (!compact && item.note.isNotEmpty()) {
             Spacer(GlanceModifier.width(6.dp))
             Text(item.note, style = style(12.sp, if (item.income) pal.positive else pal.muted, bold = item.income), maxLines = 1)
         }

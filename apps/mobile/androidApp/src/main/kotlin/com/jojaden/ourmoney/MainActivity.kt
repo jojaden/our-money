@@ -38,6 +38,7 @@ import com.jojaden.ourmoney.notice.NoticeActivity
 import com.jojaden.ourmoney.notice.SpendQueue
 import com.jojaden.ourmoney.remind.Reminders
 import com.jojaden.ourmoney.widget.CalendarStore
+import com.jojaden.ourmoney.widget.WidgetPreviews
 import com.jojaden.ourmoney.widget.CalendarWidget
 import org.json.JSONObject
 import java.io.File
@@ -76,6 +77,8 @@ class MainActivity : ComponentActivity() {
             if (p.contains(DARK)) p.getBoolean(DARK, false) else (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         }
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
+        // 위젯 목록의 예시 그림을 시스템에 올린다 (앱 버전이 바뀐 뒤 한 번)
+        WidgetPreviews.syncAsync(this)
 
         web = WebView(this).apply {
             settings.javaScriptEnabled = true

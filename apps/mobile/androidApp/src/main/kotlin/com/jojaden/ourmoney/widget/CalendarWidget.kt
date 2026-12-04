@@ -3,15 +3,19 @@ package com.jojaden.ourmoney.widget
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.PreviewSizeMode
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.state.updateAppWidgetState
@@ -30,7 +34,7 @@ import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 
-// 홈 화면 달력 위젯 (애플 달력 위젯처럼: 작게 = 이번 달, 넓게 = 오늘 + 다가오는 것 + 이번 달, 크게 = 이번 달 + 다가오는 것).
+// 홈 화면 달력 위젯 (오늘 2×1, 이번 달 2×2, 오늘 + 다가오는 것 + 이번 달 4×2, 이번 달 + 다가오는 것 4×4 — 위젯 목록에 크기별로 따로 보인다).
 // 로그인은 웹에만 있어서 위젯은 서버를 부르지 않는다 — 웹이 앱을 열어 둔 동안 넘긴 달력 요약(CalendarStore)과 폰의 오늘 날짜로 그린다.
 // 누르면 앱의 달력 화면이 열린다(MainActivity EXTRA_OPEN). 자정에 한 번 다시 그려 오늘 표시를 옮긴다.
 
@@ -57,10 +61,27 @@ object CalendarStore {
     }
 }
 
-class CalendarWidget : GlanceAppWidget() {
-    // 놓인 크기 그대로 그린다 (작게·넓게·크게를 LocalSize 로 고른다)
+private val REV = intPreferencesKey("rev")
+
+/** 위젯 종류 — 목록에서 고를 때 크기가 정해진다. 처음부터 있던 위젯은 종류가 없고(null) 놓인 크기를 따른다 */
+enum class WidgetKind { TODAY, WIDE, LARGE }
+
+/** 달력 위젯의 공통 뼈대 — 크기마다 위젯을 따로 두어 위젯 목록에 크기별로 보이게 한다. 그림은 CalendarContent 하나를 쓴다 */
+abstract class BaseCalendarWidget(private val kind: WidgetKind?, previewSize: DpSize) : GlanceAppWidget() {
+    // 놓인 크기 그대로 그린다 (종류가 없는 위젯은 작게·넓게·크게를 LocalSize 로 고른다)
     override val sizeMode: SizeMode = SizeMode.Exact
     override val stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
+
+    // 위젯 목록의 예시 화면 — 폰에서 보통 놓이는 크기로 그린다 (WidgetPreviews 가 시스템에 올린다)
+    override val previewSizeMode: PreviewSizeMode = SizeMode.Responsive(setOf(previewSize))
+
+    /** 위젯 목록에서 고를 때 보이는 예시: 실제 위젯과 같은 그림에 지어낸 일정을 채운다 (사용자 데이터는 쓰지 않는다) */
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        provideContent {
+            val today = remember { LocalDate.now().toKotlinLocalDate() }
+            CalendarContent(sampleCalendar(today), today, "system", kind)
+        }
+    }
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
@@ -70,20 +91,25 @@ class CalendarWidget : GlanceAppWidget() {
             val today = remember(rev) { LocalDate.now().toKotlinLocalDate() }
             // 웹 설정 › 화면의 테마 (앱이 웹에서 받아 둔다) — 바뀌면 앱이 판을 올린다
             val theme = remember(rev) { context.getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE).getString(MainActivity.THEME, null) ?: "system" }
-            CalendarContent(cal, today, theme)
+            CalendarContent(cal, today, theme, kind)
         }
     }
+}
 
+/** 이번 달(2×2) — 처음부터 있던 위젯이라 이름을 그대로 두고, 이미 늘려 둔 것은 그 크기대로 그린다 */
+class CalendarWidget : BaseCalendarWidget(null, DpSize(187.dp, 218.dp)) {
     companion object {
-        private val REV = intPreferencesKey("rev")
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-        /** 놓인 위젯마다 판을 올리고 다시 그린 뒤 다음 자정을 예약한다 */
+        /** 놓인 모든 종류의 위젯마다 판을 올리고 다시 그린 뒤 다음 자정을 예약한다 */
         suspend fun refresh(context: Context) {
-            val widget = CalendarWidget()
-            for (id in GlanceAppWidgetManager(context).getGlanceIds(CalendarWidget::class.java)) {
-                updateAppWidgetState(context, id) { it[REV] = (it[REV] ?: 0) + 1 }
-                widget.update(context, id)
+            val manager = GlanceAppWidgetManager(context)
+            val widgets = listOf(CalendarWidget(), CalendarTodayWidget(), CalendarWideWidget(), CalendarLargeWidget())
+            for (widget in widgets) {
+                for (id in manager.getGlanceIds(widget::class.java)) {
+                    updateAppWidgetState(context, id) { it[REV] = (it[REV] ?: 0) + 1 }
+                    widget.update(context, id)
+                }
             }
             Midnight.schedule(context)
         }
@@ -95,7 +121,41 @@ class CalendarWidget : GlanceAppWidget() {
     }
 }
 
-class CalendarWidgetReceiver : GlanceAppWidgetReceiver() {
+/** 오늘(2×1) */
+class CalendarTodayWidget : BaseCalendarWidget(WidgetKind.TODAY, DpSize(187.dp, 109.dp))
+
+/** 오늘 + 다가오는 것 + 이번 달(4×2) */
+class CalendarWideWidget : BaseCalendarWidget(WidgetKind.WIDE, DpSize(374.dp, 218.dp))
+
+/** 이번 달(점 포함) + 다가오는 것(4×4) */
+class CalendarLargeWidget : BaseCalendarWidget(WidgetKind.LARGE, DpSize(374.dp, 436.dp))
+
+/** 종류마다 받는 곳은 따로 두지만 하는 일은 같다: 놓이면 자정을 예약하고, 모두 치워지면 예약을 거둔다 */
+abstract class CalendarReceiver : GlanceAppWidgetReceiver() {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        super.onUpdate(context, appWidgetManager, appWidgetIds)
+        Midnight.schedule(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        Midnight.cancelIfNoWidgets(context)
+    }
+}
+
+class CalendarTodayWidgetReceiver : CalendarReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = CalendarTodayWidget()
+}
+
+class CalendarWideWidgetReceiver : CalendarReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = CalendarWideWidget()
+}
+
+class CalendarLargeWidgetReceiver : CalendarReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = CalendarLargeWidget()
+}
+
+class CalendarWidgetReceiver : CalendarReceiver() {
     override val glanceAppWidget: GlanceAppWidget = CalendarWidget()
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -111,16 +171,6 @@ class CalendarWidgetReceiver : GlanceAppWidgetReceiver() {
                 }
             }
         }
-    }
-
-    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        super.onUpdate(context, appWidgetManager, appWidgetIds)
-        Midnight.schedule(context)
-    }
-
-    override fun onDisabled(context: Context) {
-        super.onDisabled(context)
-        Midnight.cancel(context)
     }
 
     companion object {
@@ -144,7 +194,17 @@ private object Midnight {
         context.getSystemService(AlarmManager::class.java)?.set(AlarmManager.RTC, at, intent(context))
     }
 
-    fun cancel(context: Context) {
-        context.getSystemService(AlarmManager::class.java)?.cancel(intent(context))
+    /** 종류 하나가 모두 치워져도 다른 종류가 남아 있으면 자정 예약은 둔다 */
+    fun cancelIfNoWidgets(context: Context) {
+        val manager = AppWidgetManager.getInstance(context)
+        val receivers = listOf(
+            CalendarWidgetReceiver::class.java,
+            CalendarTodayWidgetReceiver::class.java,
+            CalendarWideWidgetReceiver::class.java,
+            CalendarLargeWidgetReceiver::class.java,
+        )
+        if (receivers.sumOf { manager.getAppWidgetIds(ComponentName(context, it)).size } == 0) {
+            context.getSystemService(AlarmManager::class.java)?.cancel(intent(context))
+        }
     }
 }
