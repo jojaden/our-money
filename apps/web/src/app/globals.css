@@ -559,7 +559,11 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
   .cal-stage .cal-grid { flex: 1; min-height: 0; grid-auto-rows: minmax(0, 1fr); }
   .cal-stage .cal-day { min-height: 0; overflow: hidden; }
   /* 모아 보기가 짧아도(다 끝낸 달·D-day 몇 개) 위쪽이 위 막대 밑까지 올라올 수 있게 한 화면 높이는 둔다 — 그래야 메뉴가 돌아온다 */
-  .cal-more { min-height: calc(100svh - var(--topbar-btn) - 12px - env(safe-area-inset-top, 0px)); margin-top: 0; padding-top: 8px; scroll-snap-align: start; }
+  /* 맨 아래(모두 보기·접기 줄)가 하단 메뉴에 가리지 않게: ① 아래 메뉴만큼의 여백을 이 칸 안에 두고(.canvas 의 아래 여백은 칸 밖이라 스냅이 그 아래까지 못 내려간다)
+     ② 문서 맨 끝에 맞춤 자리(.cal-page::after)를 둔다 — 없으면 mandatory 스냅이 "칸 위쪽 맞춤"으로 되돌려, 마지막 줄이 메뉴 밑에 숨은 채 더 내려가지 않는다 */
+  .cal-more { min-height: calc(100svh - var(--topbar-btn) - 12px - env(safe-area-inset-top, 0px)); margin-top: 0; padding-top: 8px; padding-bottom: calc(var(--nav-h) + var(--nav-inset) * 2 + env(safe-area-inset-bottom, 0px)); scroll-snap-align: start; }
+  .cal-page::after { content: ""; display: block; height: 0; scroll-snap-align: end; }
+  .canvas:has(.cal-page) { padding-bottom: 0; }
   /* 달력만 보일 때 세로 끌기는 브라우저 대신 calendarStage 가 받는다(고무줄 저항). 옆으로 넘기기는 그대로 */
   /* 메뉴만 펼친 peek 도 같다 — 누르는 순간 focus 로 접히지만 touch-action 은 누르기 전 모습으로 정해진다 */
   :root:is([data-cal="focus"], [data-cal="peek"]) .cal-page { touch-action: pan-x pinch-zoom; }
