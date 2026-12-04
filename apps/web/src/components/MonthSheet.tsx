@@ -8,7 +8,8 @@ import { addMonths, currentMonth } from "@/lib/calc";
 import { calendarMonth, monthGrid, rangeDays, rangeText, summaryHref, weekOf, type Range } from "@/lib/calendar";
 import { monthLabel } from "@/lib/format";
 import { enterSummary, leaveSummary } from "@/lib/summaryNav";
-import { afterSheet, Seg, Sheet, TextTabs } from "./ui";
+import { afterSheet, Seg, TextTabs } from "./ui";
+import { CenterPop } from "./CenterPop";
 
 type Tab = "month" | "period";
 type Preset = "week" | "month" | "three" | "year" | "custom";
@@ -16,7 +17,7 @@ type Preset = "week" | "month" | "three" | "year" | "custom";
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 
 /**
- * 달 고르기 — 큰 제목·위쪽 막대의 "11월"을 누르면 열린다. 해를 넘기고 열두 달 중 하나를 누르면 그 달로 간다.
+ * 달 고르기 — 위쪽 막대의 "11월"을 누르면 화면 가운데에 팝업으로 열린다. 해를 넘기고 열두 달 중 하나를 누르면 그 달로 간다.
  * 보고 있는 달은 인디고로 채우고, 이번 달에는 "이번 달", 플랜을 시작한 달에는 작은 점을 단다. 해를 넘기면 열두 칸이 겹쳐 바뀐다(Morph).
  * 달력에서는 맨 위에서 [달 | 기간]을 고른다. 기간은 이번 주·그 달·석 달·그 해 중에 고르거나, "직접"에서 시작 날과 끝 날을 차례로 누른다.
  * "모아 보기"를 누르면 달력 자리가 그 기간 모아 보기로 바뀐다(주소 ?from=…&to=…, 뒤로가기로 돌아온다).
@@ -57,7 +58,7 @@ export function MonthSheet({ open, onOpenChange, range }: { open: boolean; onOpe
   const show = (r: Range) => go(() => enterSummary(router, summaryHref(r), Boolean(range)));
 
   return (
-    <Sheet
+    <CenterPop
       open={open}
       onOpenChange={onOpenChange}
       title={tab === "month" ? "달 고르기" : "기간 모아 보기"}
@@ -117,7 +118,7 @@ export function MonthSheet({ open, onOpenChange, range }: { open: boolean; onOpe
           {preset === "custom" && <RangeCalendar pick={pick} onPick={setPick} today={today} />}
         </div>
       )}
-    </Sheet>
+    </CenterPop>
   );
 }
 
