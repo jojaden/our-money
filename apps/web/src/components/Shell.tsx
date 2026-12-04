@@ -428,6 +428,8 @@ function TopBar({ path }: { path: string }) {
             </button>
           )}
           {demo}
+          {/* 달력 화면이 일정·쓴 돈 요약 알약을 넣는 자리. 자리가 모자라면 뒤의 알약부터 줄 밖으로 밀려 안 보인다 */}
+          {path === "/calendar" && <span id="bar-summary" className="bar-summary" />}
         </div>
       ) : (
         <>
