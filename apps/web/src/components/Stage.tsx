@@ -93,7 +93,7 @@ export function LoadingScreen() {
     <main className="stage-screen loading" role="status" aria-live="polite">
       <Scene motion="meet" />
       <div className="copy">
-        <h1>우리 집 기록을 불러오고 있어요</h1>
+        <h1>한지붕 기록을 불러오고 있어요</h1>
         {slow && <p>연결이 느려요. 조금만 기다려 주세요</p>}
       </div>
     </main>

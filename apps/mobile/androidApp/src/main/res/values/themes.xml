@@ -4,4 +4,13 @@
         <item name="android:windowBackground">@color/page</item>
         <item name="android:colorBackground">@color/page</item>
     </style>
+
+    <!-- 앱을 켤 때의 시작 화면(Android 12+ 시스템 스플래시, 낮은 버전은 호환 라이브러리): 앱 바탕 위에 웹 로딩과 같은 지붕·두 동전.
+         웹이 첫 화면을 그리면(MainActivity) 걷히고, 이어서 웹 로딩 화면의 같은 동전이 숨 쉬기 시작한다 -->
+    <style name="Theme.OurMoney.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/page</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="postSplashScreenTheme">@style/Theme.OurMoney</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
 </resources>

@@ -7,6 +7,8 @@ import android.content.res.Configuration
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -27,6 +29,7 @@ import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.FileProvider
 import androidx.core.graphics.toColorInt
 import androidx.core.net.toUri
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.JavaScriptReplyProxy
@@ -65,13 +68,19 @@ import java.util.UUID
  */
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
+    /** 웹이 첫 화면을 그렸나 — 시작 화면(스플래시)을 걷는 때 */
+    private var webShown = false
     private lateinit var root: FrameLayout
     private val home: Uri by lazy { BuildConfig.WEB_URL.toUri() }
     private val origin: String by lazy { "${home.scheme}://${home.authority}" }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 시작 화면은 웹이 첫 화면을 그릴 때까지 둔다(이어서 웹 로딩 화면이 같은 모습으로 이어진다). 연결이 느려도 오래 붙잡지 않는다
+        val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        splash.setKeepOnScreenCondition { !webShown }
+        Handler(Looper.getMainLooper()).postDelayed({ webShown = true }, SPLASH_MAX_MS)
         // 웹이 마지막으로 알린 테마(없으면 기기 다크 모드)로 시작해 웹이 뜨기 전에도 막대·바탕이 맞게
         val dark = getSharedPreferences(PREFS, MODE_PRIVATE).let { p ->
             if (p.contains(DARK)) p.getBoolean(DARK, false) else (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
@@ -283,6 +292,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private inner class ShellClient : WebViewClient() {
+        override fun onPageCommitVisible(view: WebView, url: String) {
+            webShown = true
+        }
+
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val url = request.url
             if ("${url.scheme}://${url.authority}" == origin) return false
@@ -298,6 +311,8 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        /** 시작 화면을 붙잡아 두는 가장 긴 시간(ms) — 연결이 안 돼도 이 뒤에는 걷는다 */
+        private const val SPLASH_MAX_MS = 2500L
         /** 위젯이 앱을 열 때 넘기는 값 — 어느 화면으로 */
         const val OPEN = "open"
         const val OPEN_CALENDAR = "calendar"
