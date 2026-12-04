@@ -97,6 +97,19 @@ export interface Mark {
   nominal?: string;
 }
 
+/** 그 날짜에 끝낼 체크인가 — 카드값·이체·납부, 그리고 할 일 일정(기간이면 끝나는 날). 달력 칸의 고리 띠와 위젯이 같은 기준을 쓴다 */
+export function isCheckOn(m: Mark, date: string): boolean {
+  if (m.kind === "card" || m.kind === "item") return true;
+  return Boolean(m.event?.todo) && (!m.occ || m.occ.start === m.occ.end || m.occ.end === date);
+}
+
+/** 끝낸 체크인가 — 이체·납부는 낸 표시, 카드값은 체크 기록, 할 일 일정은 그 회차의 체크 */
+export function markDone(data: Data, m: Mark): boolean {
+  if (m.item) return m.item.paid;
+  if (m.bill) return Boolean(findCheck(data.checks, m.bill.id));
+  return m.event?.todo && m.occ ? Boolean(eventTodo(data, m.occ).check) : false;
+}
+
 /**
  * [from, to] 의 날짜별 표시. 월급날·카드 결제일·고정비/저축 이체일은 가계부 달(기간)마다 계산해서 날짜로 놓는다.
  * 기간 일정은 걸친 날마다 넣는다.
@@ -166,7 +179,7 @@ export function monthGrid(key: string): string[] {
 /** 위젯 점 색: 일정은 입력한 사람, 월급날은 그 사람, 카드값·이체는 나갈 돈 (apps/mobile core calendar/WidgetCalendar.kt 의 Dot) */
 type WidgetDot = "a" | "b" | "joint" | "out";
 
-/** 위젯의 다가오는 것 하나 — s~e(포함), t 이름, c 색, n 시간·금액 글, in 들어올 돈 */
+/** 위젯의 다가오는 것 하나 — s~e(포함), t 이름, c 색, n 시간·금액 글, in 들어올 돈, k 체크(1), d 끝낸 체크(1) */
 interface WidgetUp {
   s: string;
   e: string;
@@ -174,6 +187,8 @@ interface WidgetUp {
   c: WidgetDot;
   n: string;
   in: boolean;
+  k?: 1;
+  d?: 1;
 }
 
 /** 위젯에 넘기는 달력 요약 — 이번 달 1일부터 다음 달 말일까지 (앱을 며칠 안 열어도 다가오는 것이 남게) */
@@ -181,6 +196,8 @@ export interface WidgetCalendar {
   from: string;
   to: string;
   days: Record<string, WidgetDot[]>;
+  /** 날짜별 체크 [끝낸 수, 전체 수] — 체크가 있는 날만 */
+  chk: Record<string, [number, number]>;
   up: WidgetUp[];
 }
 
@@ -193,23 +210,37 @@ export function widgetCalendar(data: Data, today: string): WidgetCalendar {
   const to = ymd(new Date(y, m + 1, 0));
   const marks = marksIn(data, from, to);
   const days: Record<string, WidgetDot[]> = {};
+  const chk: Record<string, [number, number]> = {};
   const up = new Map<string, { u: WidgetUp; order: number }>();
   for (const [date, ms] of [...marks.entries()].sort(([a], [b]) => a.localeCompare(b))) {
     const sorted = [...ms].sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
     days[date] = [...new Set(sorted.map(dotOf))].slice(0, 3);
+    const checks = sorted.filter((x) => isCheckOn(x, date));
+    if (checks.length) chk[date] = [checks.filter((x) => markDone(data, x)).length, checks.length];
     for (const x of sorted) {
       // 기간 일정은 걸친 날마다 들어 있어서 한 번만
       const key = x.occ ? `${x.event!.id}:${x.occ.start}` : `${x.kind}:${date}:${x.title}`;
       const end = x.occ?.end ?? date;
       if (end < today || up.has(key)) continue;
+      // 체크(카드값·이체·납부·할 일)는 끝낸 것도 담는다 — 위젯이 줄을 긋고 흐리게 보인다
+      const isCheck = x.kind === "card" || x.kind === "item" || Boolean(x.event?.todo);
       // 들어올 돈은 +, 나갈 돈은 − (웹 금액 표기와 같다). 일정은 시간이 있으면 시간
       const money = x.amount ? `${x.kind === "payday" ? "+" : "−"}${short(x.amount)}` : "";
       const note = (x.kind === "event" && timeText(x.event!)) || money;
-      up.set(key, { u: { s: x.occ?.start ?? date, e: end, t: x.title, c: dotOf(x), n: note, in: x.kind === "payday" }, order: ORDER[x.kind] });
+      const u: WidgetUp = { s: x.occ?.start ?? date, e: end, t: x.title, c: dotOf(x), n: note, in: x.kind === "payday" };
+      if (isCheck) {
+        u.k = 1;
+        if (markDone(data, x)) u.d = 1;
+      }
+      up.set(key, { u, order: ORDER[x.kind] });
     }
   }
-  const list = [...up.values()].sort((a, b) => a.u.s.localeCompare(b.u.s) || a.order - b.order).slice(0, 12);
-  return { from, to, days, up: list.map((x) => x.u) };
+  // 일정과 체크를 따로 열 개씩 — 체크가 많아도 일정이 밀려나지 않게
+  const sorted = [...up.values()].sort((a, b) => a.u.s.localeCompare(b.u.s) || a.order - b.order);
+  const events = sorted.filter((x) => !x.u.k).slice(0, 10);
+  const todos = sorted.filter((x) => x.u.k).slice(0, 10);
+  const list = [...events, ...todos].sort((a, b) => a.u.s.localeCompare(b.u.s) || a.order - b.order);
+  return { from, to, days, chk, up: list.map((x) => x.u) };
 }
 
 /** 같은 날 안에서 일정 → 월급날 → 카드값 → 이체 순서 (달력 화면의 날짜 패널과 같다) */

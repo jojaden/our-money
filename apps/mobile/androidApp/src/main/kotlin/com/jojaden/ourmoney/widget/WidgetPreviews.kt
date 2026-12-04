@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import com.jojaden.ourmoney.MainActivity
+import com.jojaden.ourmoney.core.calendar.CheckCount
 import com.jojaden.ourmoney.core.calendar.Dot
 import com.jojaden.ourmoney.core.calendar.UpItem
 import com.jojaden.ourmoney.core.calendar.WidgetCalendar
@@ -21,13 +22,16 @@ import kotlinx.datetime.plus
 
 object WidgetPreviews {
     private const val KEY = "widget-preview-version"
+
+    /** 예시 그림을 바꾸면 올린다(앱 버전이 같아도 다시 올리게) */
+    private const val DESIGN = 2L
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     fun syncAsync(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
         val app = context.applicationContext
         val prefs = app.getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE)
-        val version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).longVersionCode }.getOrNull() ?: return
+        val version = (runCatching { app.packageManager.getPackageInfo(app.packageName, 0).longVersionCode }.getOrNull() ?: return) * 100 + DESIGN
         if (prefs.getLong(KEY, -1L) == version) return
         scope.launch {
             runCatching {
@@ -59,17 +63,24 @@ internal fun sampleCalendar(today: LocalDate): WidgetCalendar {
     val d5 = at(13)
     val up = listOf(
         UpItem(d1, d1, "저녁 약속", Dot.JOINT, "오후 7시", false),
-        UpItem(d2, d2, "카드값", Dot.OUT, "−85만", false),
+        UpItem(d1, d1, "관리비", Dot.OUT, "−35만", false, check = true, done = true),
+        UpItem(d2, d2, "카드값", Dot.OUT, "−85만", false, check = true),
         UpItem(d3, d3, "월급날", Dot.A, "+320만", true),
         UpItem(d4, d4, "병원 예약", Dot.B, "오전 10시", false),
+        UpItem(d4, d4, "통신비", Dot.OUT, "−6만", false, check = true),
     )
     val dots = mapOf(
-        d1 to listOf(Dot.JOINT),
+        d1 to listOf(Dot.JOINT, Dot.OUT),
         d2 to listOf(Dot.OUT),
         d3 to listOf(Dot.A),
-        d4 to listOf(Dot.B),
-        d5 to listOf(Dot.JOINT, Dot.OUT),
+        d4 to listOf(Dot.B, Dot.OUT),
+        d5 to listOf(Dot.JOINT),
         at(-3) to listOf(Dot.B),
     ).filterKeys { it >= first && it <= last }
-    return WidgetCalendar(first, last, dots, up)
+    val checks = mapOf(
+        d1 to CheckCount(1, 1),
+        d2 to CheckCount(0, 1),
+        d4 to CheckCount(0, 1),
+    ).filterKeys { it >= first && it <= last }
+    return WidgetCalendar(first, last, dots, up, checks)
 }
