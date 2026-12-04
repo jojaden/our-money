@@ -39,7 +39,7 @@
       drag = { c, cs, from: cs.indexOf(c), to: cs.indexOf(c), y0: press.y, tops: cs.map((x) => x.offsetTop), hs: cs.map((x) => x.offsetHeight), gap, oy, s, top0: l.getBoundingClientRect().top };
       c.style.transformOrigin = `${press.x - r.left}px ${oy}px`; c.style.setProperty("--lift", s);
       c.classList.add("lifted"); press = null;
-    }, l.classList.contains("on") ? 140 : 480) };
+    }, l.classList.contains("on") ? 140 : 650) };
   });
   addEventListener("pointermove", (e) => {
     if (press && Math.abs(e.clientY - press.y) > 8) { clearTimeout(press.timer); press = null; }
