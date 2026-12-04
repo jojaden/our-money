@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 위젯이 처음 놓이거나 다시 그려지는 동안 보이는 달력 뼈대 (진행 표시 없이 정적, 색은 낮밤 자동) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="140dp" android:height="124dp" android:viewportWidth="140" android:viewportHeight="124">
+  <path android:fillColor="@color/widget_rule" android:pathData="M4.0,0 h18 a4.0,4.0 0 0 1 0,8 h-18 a4.0,4.0 0 0 1 0,-8 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M7.0,22 h6 a2.0,2.0 0 0 1 0,4 h-6 a2.0,2.0 0 0 1 0,-4 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M27.0,22 h6 a2.0,2.0 0 0 1 0,4 h-6 a2.0,2.0 0 0 1 0,-4 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M47.0,22 h6 a2.0,2.0 0 0 1 0,4 h-6 a2.0,2.0 0 0 1 0,-4 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M67.0,22 h6 a2.0,2.0 0 0 1 0,4 h-6 a2.0,2.0 0 0 1 0,-4 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M87.0,22 h6 a2.0,2.0 0 0 1 0,4 h-6 a2.0,2.0 0 0 1 0,-4 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M107.0,22 h6 a2.0,2.0 0 0 1 0,4 h-6 a2.0,2.0 0 0 1 0,-4 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M127.0,22 h6 a2.0,2.0 0 0 1 0,4 h-6 a2.0,2.0 0 0 1 0,-4 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M5,46 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M25,46 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M45,46 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M65,46 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M85,46 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M105,46 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M125,46 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M5,65 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M25,65 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M45,65 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M65,65 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M85,65 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M105,65 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M125,65 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M5,84 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M25,84 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M45,84 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M65,84 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M85,84 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M105,84 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M125,84 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M5,103 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M25,103 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M45,103 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M65,103 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M85,103 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M105,103 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M125,103 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M5,122 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M25,122 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M45,122 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M65,122 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M85,122 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M105,122 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+  <path android:fillColor="@color/widget_rule" android:pathData="M125,122 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 z"/>
+</vector>

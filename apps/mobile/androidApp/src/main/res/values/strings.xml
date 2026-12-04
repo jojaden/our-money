@@ -2,8 +2,15 @@
     <string name="app_name">한지붕</string>
     <string name="notice_listener">카드 결제 알림 기록</string>
     <string name="match_channel">결제 알림 맞춤</string>
-    <string name="widget_calendar">한지붕 달력</string>
-    <string name="widget_calendar_desc">이번 달 달력과 다가오는 일정 · 월급날 · 카드값</string>
+    <string name="widget_calendar">한지붕 이번 달</string>
+    <string name="widget_calendar_desc">이번 달 달력 (2×2)</string>
+    <string name="widget_today">한지붕 오늘</string>
+    <string name="widget_today_desc">오늘 날짜와 가장 가까운 일정 하나 (2×1)</string>
+    <string name="widget_wide">한지붕 일정과 달력</string>
+    <string name="widget_wide_desc">오늘, 다가오는 일정 · 월급날 · 카드값, 이번 달 달력 (4×2)</string>
+    <string name="widget_large">한지붕 큰 달력</string>
+    <string name="widget_large_desc">날짜별 표시가 있는 이번 달 달력과 다가오는 것 (4×4)</string>
+    <string name="widget_loading">달력을 불러오는 중</string>
     <string name="remind_event">일정 미리 알림</string>
     <string name="remind_payday">월급날</string>
     <string name="remind_due">내일 나갈 돈</string>

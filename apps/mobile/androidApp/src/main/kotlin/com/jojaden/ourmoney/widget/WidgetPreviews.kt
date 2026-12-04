@@ -1,0 +1,75 @@
+package com.jojaden.ourmoney.widget
+
+import android.content.Context
+import android.os.Build
+import androidx.annotation.RequiresApi
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import com.jojaden.ourmoney.MainActivity
+import com.jojaden.ourmoney.core.calendar.Dot
+import com.jojaden.ourmoney.core.calendar.UpItem
+import com.jojaden.ourmoney.core.calendar.WidgetCalendar
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
+
+// 위젯 목록(고르는 화면)의 예시 그림. 실제 위젯과 같은 그림을 지어낸 일정으로 그려 시스템에 올려 둔다 (Android 15 이상 — 더 낮은 버전은 시스템이 아이콘을 보여 준다).
+// 시스템이 올리는 횟수를 제한하므로 앱 버전이 바뀐 뒤 한 번만 올리고, 제한에 걸리면 다음에 앱을 열 때 다시 한다.
+
+object WidgetPreviews {
+    private const val KEY = "widget-preview-version"
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    fun syncAsync(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
+        val app = context.applicationContext
+        val prefs = app.getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE)
+        val version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).longVersionCode }.getOrNull() ?: return
+        if (prefs.getLong(KEY, -1L) == version) return
+        scope.launch {
+            runCatching {
+                if (upload(app)) prefs.edit().putLong(KEY, version).apply()
+            }
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    private suspend fun upload(context: Context): Boolean {
+        val manager = GlanceAppWidgetManager(context)
+        var all = true
+        for (receiver in listOf(CalendarWidgetReceiver::class, CalendarTodayWidgetReceiver::class, CalendarWideWidgetReceiver::class, CalendarLargeWidgetReceiver::class)) {
+            if (manager.setWidgetPreviews(receiver) != GlanceAppWidgetManager.SET_WIDGET_PREVIEWS_RESULT_SUCCESS) all = false
+        }
+        return all
+    }
+}
+
+/** 예시 화면에 쓰는 지어낸 달력 — 이번 달 안에서 오늘을 기준으로 일정·월급날·카드값을 몇 개 둔다 */
+internal fun sampleCalendar(today: LocalDate): WidgetCalendar {
+    val first = LocalDate(today.year, today.month, 1)
+    val last = first.plus(DatePeriod(months = 1)).plus(DatePeriod(days = -1))
+    fun at(offset: Int): LocalDate = today.plus(DatePeriod(days = offset)).let { if (it < first) first else if (it > last) last else it }
+    val d1 = at(0)
+    val d2 = at(2)
+    val d3 = at(5)
+    val d4 = at(9)
+    val d5 = at(13)
+    val up = listOf(
+        UpItem(d1, d1, "저녁 약속", Dot.JOINT, "오후 7시", false),
+        UpItem(d2, d2, "카드값", Dot.OUT, "−85만", false),
+        UpItem(d3, d3, "월급날", Dot.A, "+320만", true),
+        UpItem(d4, d4, "병원 예약", Dot.B, "오전 10시", false),
+    )
+    val dots = mapOf(
+        d1 to listOf(Dot.JOINT),
+        d2 to listOf(Dot.OUT),
+        d3 to listOf(Dot.A),
+        d4 to listOf(Dot.B),
+        d5 to listOf(Dot.JOINT, Dot.OUT),
+        at(-3) to listOf(Dot.B),
+    ).filterKeys { it >= first && it <= last }
+    return WidgetCalendar(first, last, dots, up)
+}

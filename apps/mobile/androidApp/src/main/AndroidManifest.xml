@@ -79,6 +79,42 @@
                 android:resource="@xml/calendar_widget_info" />
         </receiver>
 
+        <!-- 크기별 위젯(오늘 2×1 · 일정과 달력 4×2 · 큰 달력 4×4): 위젯 목록에 크기별로 따로 보이려면 받는 곳이 따로 있어야 한다.
+             자정·시간 바뀜 알림은 위 받는 곳이 맡고(모든 종류를 다시 그린다), 여기는 갱신만 받는다 -->
+        <receiver
+            android:name=".widget.CalendarTodayWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_today">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/calendar_today_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.CalendarWideWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_wide">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/calendar_wide_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.CalendarLargeWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_large">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/calendar_large_widget_info" />
+        </receiver>
+
         <!-- 폰 알림 알람이 울릴 때: 이 앱의 PendingIntent 만 부른다 -->
         <receiver
             android:name=".remind.ReminderReceiver"
