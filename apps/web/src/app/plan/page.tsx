@@ -126,7 +126,6 @@ export default function PlanPage() {
       <section className="group" aria-labelledby={`g-${g}`}>
         <div className="group-head">
           <h2 id={`g-${g}`}>
-            <span className={`dot ${g}`} aria-hidden="true" />
             {GROUP_LABEL[g]}
           </h2>
           {/* 머리 오른쪽은 글자만 (토스 ListHeader RightText) — 추가는 카드 맨 아래 한 줄 */}

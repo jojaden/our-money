@@ -54,8 +54,7 @@
 .canvas .group:has(> .group-head + :is([class="card"], [class="morph card"], [class="morph card morphing"], [class="card month-close"], [class="morph card month-close"], [class="morph card month-close morphing"]):last-child) > .group-head h2 { color: var(--text); font: 700 19px/26px var(--font-text); letter-spacing: -0.02em; }
 .canvas .group:has(> .group-head + :is([class="card"], [class="morph card"], [class="morph card morphing"], [class="card month-close"], [class="morph card month-close"], [class="morph card month-close morphing"]):last-child) > :is([class="card"], [class="morph card"], [class="morph card morphing"], [class="card month-close"], [class="morph card month-close"], [class="morph card month-close morphing"]) { padding: 0; border-radius: 0; background: none; box-shadow: none; }
 .group-head .aside { color: var(--faint); font: 500 14.5px/20px var(--font-text); white-space: nowrap; }
-/* 이름표 앞 버킷 색 점, 이름표 오른쪽의 작은 글자 버튼(수정 등) */
-.group-head h2 .dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; vertical-align: 1px; }
+/* 이름표 오른쪽의 작은 글자 버튼(수정 등) */
 .group-head .head-btn { display: inline-flex; align-items: center; gap: 4px; height: 28px; margin: -4px -8px; padding: 0 8px; border: 0; border-radius: var(--radius-chip); background: none; color: var(--accent-ink); font-weight: 600; transition: background-color var(--dur-press) var(--ease-out); }
 .group-head .head-btn:active { background: var(--well); }
 .group-head .head-btn svg { width: 15px; height: 15px; stroke-width: 2; }

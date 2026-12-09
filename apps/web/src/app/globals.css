@@ -140,10 +140,6 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 /* ---------- 버킷 점·범례 ---------- */
 
 .dot { border-radius: 999px; }
-.dot.fixed { background: var(--g-fixed); }
-.dot.living { background: var(--g-living); }
-.dot.allowance { background: var(--g-allowance); }
-.dot.saving { background: var(--g-saving); }
 .dot.left { background: var(--g-left); box-shadow: inset 0 0 0 1px var(--control); }
 .keytick { display: inline-flex; align-items: center; gap: 6px; }
 .keytick::before { content: ""; width: 2px; height: 12px; border-radius: 2px; background: var(--text); }
