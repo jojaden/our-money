@@ -100,6 +100,7 @@ export function PayeePicker({
   return (
     <Sheet
       open={open}
+      page
       onOpenChange={onOpenChange}
       className="payee-picker"
       // 입력 시트 공통: 닫기(×)는 늘, 번호·받는 분을 적었으면 끌어내리기로는 닫지 않는다

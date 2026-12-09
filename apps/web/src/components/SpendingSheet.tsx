@@ -325,6 +325,7 @@ export function SpendingSheet({ open, onOpenChange, editing }: { open: boolean; 
   return (
     <Sheet
       open={open}
+      page
       onOpenChange={onOpenChange}
       keep={dirty}
       title={editing ? "기록 수정" : "얼마 썼나요?"}

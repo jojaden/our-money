@@ -728,6 +728,7 @@ export function ItemSheet({
   return (
     <Sheet
       open={open}
+      page
       onOpenChange={onOpenChange}
       keep={dirty}
       title={stepped ? question : item!.name}
@@ -884,6 +885,7 @@ export function IncomeSheet({ open, onOpenChange }: { open: boolean; onOpenChang
   return (
     <Sheet
       open={open}
+      page
       onOpenChange={onOpenChange}
       keep={dirty}
       title="이번 달 수입"

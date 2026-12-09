@@ -195,6 +195,7 @@ export function AddPass({
   return (
     <Sheet
       open={open}
+      page
       onOpenChange={onOpenChange}
       className="add-pass"
       title={title}
