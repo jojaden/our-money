@@ -289,12 +289,10 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
         )
       }
       footer={
-        <>
-          <button type="button" className="btn secondary" onClick={() => onOpenChange(false)}>취소</button>
-          <button type="button" className="btn block" disabled={!valid} onClick={() => void save()}>
-            저장
-          </button>
-        </>
+        // 닫기는 위 막대 ×·‹ 가 맡는다 — 버튼 줄에는 저장 하나
+        <button type="button" className="btn block" disabled={!valid} onClick={() => void save()}>
+          저장
+        </button>
       }
     >
       <div className="field">
