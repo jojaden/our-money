@@ -22,7 +22,7 @@ function newId(prefix: string) {
 }
 
 /** 돈이 나가는 곳: 카드(카드 자동결제)거나 통장(자동이체·직접 이체·현금) */
-interface Source {
+export interface Source {
   method: Method;
   card_id: string | null;
   account_id: string | null;
@@ -30,13 +30,13 @@ interface Source {
 /** 나눠 낼 때 한 사람 몫 */
 type Part = Source & { amount: number };
 
-const sourceOf = (i: Pick<MonthItem, "method" | "card_id" | "account_id"> | undefined, method: Method): Source => ({
+export const sourceOf = (i: Pick<MonthItem, "method" | "card_id" | "account_id"> | undefined, method: Method): Source => ({
   method: i?.method ?? method,
   card_id: i?.card_id ?? null,
   account_id: i?.account_id ?? null,
 });
 /** 저장할 칸: 카드면 계좌를 비우고, 통장이면 카드를 비운다 */
-const sourceFields = (x: Source) => ({ method: x.method, card_id: x.method === "card_auto" ? x.card_id : null, account_id: x.method === "card_auto" ? null : x.account_id });
+export const sourceFields = (x: Source) => ({ method: x.method, card_id: x.method === "card_auto" ? x.card_id : null, account_id: x.method === "card_auto" ? null : x.account_id });
 /** 카드 자동결제는 카드를 골라야 한다 (통장은 비워 둘 수 있다 — 체크에 "계좌 미지정"으로 남는다) */
 const sourceOk = (x: Source) => x.method !== "card_auto" || Boolean(x.card_id);
 const BANK_METHODS: Method[] = ["account_auto", "manual", "cash"];
@@ -45,7 +45,7 @@ const BANK_METHODS: Method[] = ["account_auto", "manual", "cash"];
  * 나가는 곳 고르기 — 지갑의 카드·통장을 로고와 함께 한 줄 목록으로. 카드를 고르면 카드 자동결제,
  * 통장을 고르면 아래에서 자동이체·직접 이체·현금을 고른다. 끝의 "카드·통장 넣기"는 지갑에 넣는 시트를 위에 연다.
  */
-function SourcePicker({
+export function SourcePicker({
   id,
   label,
   value,
@@ -127,7 +127,7 @@ function SourcePicker({
             ? "월급통장이 아닌 계좌면 이번 달 ‘옮길 돈’에 올라가요."
             : pickedAcc
               ? "월급통장이 아닌 계좌면 이번 달 ‘옮길 돈’에 올라가요."
-              : "고르지 않으면 체크에 ‘계좌 미지정’으로 남아요."}
+              : "고르지 않으면 체크에 ‘계좌 미지정’으로 남고, 체크에서 바로 정할 수 있어요."}
       </p>
     </div>
   );
