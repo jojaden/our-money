@@ -21,7 +21,6 @@ import {
   type CardBill,
   type Settlement,
   type Transfer,
-  type TransferIssue,
 } from "@/lib/calc";
 import { num, parseYmd, shortDate } from "@/lib/format";
 import { eventTodos, timeText, type EventTodo } from "@/lib/calendar";
@@ -61,6 +60,13 @@ export interface Task {
   /** 일정 할 일 (그 회차) */
   todo?: EventTodo;
   toggle: () => void;
+}
+
+/** 체크 화면이 이체 줄에 건네는 '어디서 나가는지 정하기' — 시트는 체크 화면이 열어 줄이 바뀌어도 닫히는 동안 남는다 */
+export interface RouteFix {
+  open: (items: MonthItem[]) => void;
+  /** 정하면 이미 체크한 다른 줄(상대 월급날 포함)의 이체가 바뀌는지 */
+  locked: (items: MonthItem[]) => boolean;
 }
 
 export function dueState(due: string | null, today: string, done: boolean): "done" | "overdue" | "soon" | "later" | "none" {
@@ -114,7 +120,6 @@ export function useTasks(month: string): {
   pays: Task[];
   bills: Task[];
   settle: Task | null;
-  issues: TransferIssue[];
   /** 두 사람의 월급날과 그날 옮길 돈 — 이번 달에 먼저 오는 월급날부터 */
   paydays: PaydayGroup[];
   started: boolean;
@@ -132,11 +137,11 @@ function build(
 ) {
   const s = data.settings;
   const m = monthRow(data, month);
-  if (!m) return { tasks: [], transfers: [], pays: [], bills: [], settle: null, issues: [], paydays: [], started: false };
+  if (!m) return { tasks: [], transfers: [], pays: [], bills: [], settle: null, paydays: [], started: false };
   const items = itemsOf(data, month);
   const acc = accountMap(data.accounts);
   const accName = (id: string | null) => (id ? acc.get(id)?.name ?? "삭제된 계좌" : "계좌 미지정");
-  const { transfers: tr, issues } = transfersOf(s, m, items, data.accounts);
+  const { transfers: tr } = transfersOf(s, m, items, data.accounts);
   const transfers: Task[] = tr.map((t) => {
     const id = checkId("transfer", month, t.id);
     const c = findCheck(data.checks, id);
@@ -288,7 +293,7 @@ function build(
     .sort((x, y) => x.date.localeCompare(y.date) || x.person.localeCompare(y.person));
 
   const tasks = [...transfers, ...pays, ...bills, ...(settle ? [settle] : [])];
-  return { tasks, transfers, pays, bills, settle, issues, paydays, started: true };
+  return { tasks, transfers, pays, bills, settle, paydays, started: true };
 }
 
 /** [from, to] 의 일정 할 일 — 기간 일정은 끝 날이 기한 */

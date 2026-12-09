@@ -1,19 +1,23 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { ArrowRight, ChevronDown, Copy } from "lucide-react";
 import { useData } from "@/lib/store";
 import { nameOf } from "@/lib/calc";
 import { CheckButton, Money } from "./ui";
 import { MiniCard } from "./pass";
 import { PaidAmountSheet } from "./PaidAmountSheet";
-import { asking, dueState, dueText, waiting, type Task } from "./tasks";
+import { asking, dueState, dueText, waiting, type RouteFix, type Task } from "./tasks";
 import { useMorphFlip } from "./Morph";
 import { shortDate } from "@/lib/format";
 import { accountNumberRun } from "@/lib/payee";
 
-/** fromShown: 카드 머리가 이미 "OO 급여통장에서"를 말할 때 이체 줄은 도착 계좌만 쓴다 */
-export function TaskRow({ task, expandable = false, fromShown = false }: { task: Task; expandable?: boolean; fromShown?: boolean }) {
+/**
+ * fromShown: 카드 머리가 이미 "OO 급여통장에서"를 말할 때 이체 줄은 도착 계좌만 쓴다
+ * fix: 옮길 곳을 모르는('계좌 미지정') 이체 줄에 그 자리에서 정하는 버튼을 둔다 (체크 화면만 — 시트는 체크 화면이 연다)
+ */
+export function TaskRow({ task, expandable = false, fromShown = false, fix }: { task: Task; expandable?: boolean; fromShown?: boolean; fix?: RouteFix }) {
   const { data, today, toast } = useData();
   const s = data.settings;
   const [open, setOpen] = useState(false);
@@ -34,6 +38,8 @@ export function TaskRow({ task, expandable = false, fromShown = false }: { task:
   const editable = task.kind === "pay" && task.done && task.item;
   const state = dueState(task.due, today, task.done);
   const label = `${task.title} ${task.done ? "완료 취소" : "완료로 표시"}`;
+  // 옮길 곳을 모르는 항목들 — 끝낸 줄은 두지 않는다(정하면 이체 id 가 바뀌어 체크가 '옮길 돈이 없어졌어요' 줄로 떨어진다)
+  const fixItems = fix && !task.done && task.transfer && task.transfer.to === null ? [...new Map(task.transfer.parts.map((p) => [p.item.id, p.item])).values()] : null;
 
   const meta = task.done ? (
     <span className="s">{task.doneBy ? `${nameOf(s, task.doneBy)} 완료` : "완료"}</span>
@@ -58,7 +64,9 @@ export function TaskRow({ task, expandable = false, fromShown = false }: { task:
       <div className={`row ${task.done ? "done" : ""}`}>
         <CheckButton on={task.done} onToggle={task.toggle} label={label} />
         <div style={{ minWidth: 0 }}>
-          {task.kind === "transfer" && fromShown ? (
+          {fixItems ? (
+            <div className="t fix-t">옮길 통장을 정해 주세요</div>
+          ) : task.kind === "transfer" && fromShown ? (
             <div className="t">{task.to}</div>
           ) : task.kind === "transfer" ? (
             <div className="t flow">
@@ -103,6 +111,22 @@ export function TaskRow({ task, expandable = false, fromShown = false }: { task:
             </div>
           )}
           {task.warn && !task.done && <div className="s warn">{task.warn}</div>}
+          {fixItems &&
+            // 같은 항목·카드가 다른 체크한 줄에도 있으면 그 줄이 흐트러지니 플랜에서 고치게 둔다
+            (fix!.locked(fixItems) ? (
+              <Link href="/plan/" className="btn sm secondary fix-btn">
+                플랜에서 정하기
+              </Link>
+            ) : (
+              <button
+                type="button"
+                className="btn sm secondary fix-btn"
+                aria-label={`${fixItems.map((i) => i.name).join(", ")} 어디서 나가는지 정하기`}
+                onClick={() => fix!.open(fixItems)}
+              >
+                통장 정하기
+              </button>
+            ))}
           {task.drift && <div className="s warn">{task.drift}</div>}
         </div>
         <div className="r">

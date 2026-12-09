@@ -90,6 +90,17 @@
 .step-meta b { color: var(--muted); font-family: var(--font-display); font-weight: 600; }
 .step-meta strong { color: var(--muted); font-weight: 600; }
 .step-meta .money { color: var(--muted); }
+/* 모르는 곳을 그 자리에서 정하기: 월급날 카드 머리의 월급통장 줄, 옮길 통장을 모르는 이체 줄의 버튼 */
+.fix-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0 4px; padding: 10px 12px; border-radius: var(--radius-control); background: var(--well); color: var(--muted); font: 500 13.5px/19px var(--font-text); }
+.fix-line .btn { flex: none; }
+.row .fix-btn { margin-top: 8px; max-width: 100%; }
+/* 좁은 폰(320px)에서도 끝까지 읽히게 */
+.row .t.fix-t { white-space: normal; }
+.fix-sec + .fix-sec { margin-top: 28px; }
+.sheet-lead + .fix-sec { margin-top: 16px; }
+/* 칸(.field) 밖에 홀로 둔 도움말·오류 — 칸 안 도움말과 같은 모양 */
+.help.field-alone { margin: 12px 0 0; color: var(--faint); font-size: 12.5px; }
+.help.field-alone.error { color: var(--negative); }
 /* 칸 나눈 진행 막대: 칸마다 Meter 와 같은 트랙(well)·채움(accent). 채움은 칸 폭만 한 띠를 translateX 로 밀어 넣는다 */
 .step-track { display: flex; gap: 4px; height: 8px; margin: 10px 0; }
 .step-track i { position: relative; flex: 1; overflow: hidden; border-radius: var(--radius-chip); background: var(--well); }

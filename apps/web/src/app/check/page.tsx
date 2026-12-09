@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, BellRing, Check, ChevronDown, ChevronRight, CircleCheck, Clock, Target } from "lucide-react";
+import { BellRing, Check, ChevronDown, ChevronRight, CircleCheck, Clock, Target } from "lucide-react";
 import { useData } from "@/lib/store";
-import { currentMonth, nameOf, other, periodOf, salaryAccount } from "@/lib/calc";
-import type { Person } from "@/lib/types";
+import { currentMonth, nameOf, other, periodOf } from "@/lib/calc";
+import type { MonthItem, Person } from "@/lib/types";
 import { FirstRun, MonthHeader } from "@/components/MonthHeader";
 import { Money } from "@/components/ui";
-import { byUrgency, eventTasks, useTasks, type PaydayGroup, type Task } from "@/components/tasks";
+import { byUrgency, eventTasks, useTasks, type PaydayGroup, type RouteFix, type Task } from "@/components/tasks";
 import { dDay, dateWithDay, monthLabel, num, shortDate } from "@/lib/format";
 import { haptic, shareText } from "@/lib/native";
 import { nudgeId, sentRecently } from "@/lib/partner";
 import { TaskRow } from "@/components/TaskRow";
+import { RouteFixSheet, SalaryFixSheet } from "@/components/RouteFixSheet";
 import { MAX_STEPS, StepTrack } from "@/components/StepTrack";
 import { MonthClose } from "@/components/MonthClose";
 import { Morph, still, tokens, useMorphFlip } from "@/components/Morph";
@@ -23,7 +24,7 @@ const CHECK_CARDS = ["summary", "payday", "fixed", "saving", "cards", "settle", 
 import { TaskMeter } from "@/components/BudgetCard";
 
 /** 할 일 줄 — 끝낸 줄은 아래 "✓ 끝낸 N건 · 보기" 한 줄로 접어 남은 일만 보이게 한다 */
-function Rows({ tasks, expandable, fromShown }: { tasks: Task[]; expandable?: boolean; fromShown?: boolean }) {
+function Rows({ tasks, expandable, fromShown, fix }: { tasks: Task[]; expandable?: boolean; fromShown?: boolean; fix?: RouteFix }) {
   const [open, setOpen] = useState(false);
   // 보기·접기는 이 컴포넌트만 다시 그리므로 바깥 Morph 에 바뀐다고 알린다
   const flip = useMorphFlip();
@@ -56,7 +57,7 @@ function Rows({ tasks, expandable, fromShown }: { tasks: Task[]; expandable?: bo
           }}
         >
           {shown.map((t) => (
-            <TaskRow key={t.key} task={t} expandable={expandable} fromShown={fromShown} />
+            <TaskRow key={t.key} task={t} expandable={expandable} fromShown={fromShown} fix={fix} />
           ))}
         </div>
       )}
@@ -224,7 +225,23 @@ function NudgeFoot({ g, name, month, count, amount }: { g: PaydayGroup; name: st
   );
 }
 
-function PaydaySection({ g, today, name, month, quiet = false }: { g: PaydayGroup; today: string; name: string; month: string; quiet?: boolean }) {
+function PaydaySection({
+  g,
+  today,
+  name,
+  month,
+  quiet = false,
+  fix,
+  onSalary,
+}: {
+  g: PaydayGroup;
+  today: string;
+  name: string;
+  month: string;
+  quiet?: boolean;
+  fix: RouteFix;
+  onSalary: () => void;
+}) {
   const { data, doneSeq, toast } = useData();
   // 콕 찌르기는 이번 달에만 — 받는 쪽 종은 이번 달 옮길 돈이 남았을 때만 보여 준다
   const current = month === currentMonth(data.settings.cycle_start, today);
@@ -238,6 +255,12 @@ function PaydaySection({ g, today, name, month, quiet = false }: { g: PaydayGrou
   const arrived = g.date <= today;
   const early = left.filter((t) => t.early);
   const sum = (l: Task[]) => l.reduce((a, t) => a + t.amount, 0);
+  // 월급통장을 안 정했으면 이 사람의 옮길 돈이 모두 '계좌 미지정'에서 나간다 — 머리에서 한 번 고른다.
+  // 이미 손으로 체크한 줄이 있으면 두지 않는다(정하면 이체 id 가 바뀌어 체크가 '옮길 돈이 없어졌어요' 줄로 떨어진다)
+  const noSalary = g.transfers.some((t) => t.transfer && t.transfer.from === null);
+  const salaryFix = noSalary && !g.transfers.some((t) => t.done && t.transfer?.from === null);
+  // 옮길 곳을 정해야 하는 줄 (접혀 있어도 보이게 접힌 줄 글에 센다)
+  const toFix = left.filter((t) => t.transfer && t.transfer.to === null).length;
   // 내 월급날 옮길 돈을 이 기기에서 마지막 하나까지 체크한 순간: 카드가 살짝 부풀고 진동·토스트 (월급날 의식의 끝)
   const card = useRef<HTMLElement>(null);
   const seen = useRef({ left: left.length, seq: doneSeq });
@@ -292,9 +315,24 @@ function PaydaySection({ g, today, name, month, quiet = false }: { g: PaydayGrou
               <b className="num">
                 {done} / {g.transfers.length}
               </b>
-              건 옮김 · {g.transfers[0].from}에서
+              건 옮김{noSalary ? "" : ` · ${g.transfers[0].from}에서`}
             </span>
           </p>
+          {noSalary && (
+            <div className="fix-line">
+              <span>{name} 월급통장을 정하면 어디서 옮길지 나와요</span>
+              {/* 손으로 체크한 '계좌 미지정' 줄이 있으면 정할 때 그 체크가 흐트러진다 — 설정에서 고르게 둔다 */}
+              {salaryFix ? (
+                <button type="button" className="btn sm secondary" onClick={onSalary}>
+                  월급통장 정하기
+                </button>
+              ) : (
+                <Link href="/settings/?s=people" className="btn sm secondary">
+                  설정에서 정하기
+                </Link>
+              )}
+            </div>
+          )}
           {open && g.transfers.length <= MAX_STEPS && <StepTrack done={done} total={g.transfers.length} />}
           <p className="step-meta">
             <Clock aria-hidden="true" />
@@ -303,10 +341,12 @@ function PaydaySection({ g, today, name, month, quiet = false }: { g: PaydayGrou
           {/* 끝낸 건 보기·접기, 나눠 낸 몫 펼치기: 줄이 차례로 떠오르고 상자 높이가 따라간다 */}
           <Morph track=":scope > *, .rows > *" follow quick>
             {open ? (
-              <Rows tasks={g.transfers} expandable fromShown />
+              <Rows tasks={g.transfers} expandable fromShown fix={fix} />
             ) : (
               <button type="button" className="fold-row ruled" aria-expanded={false} onClick={() => flip(() => setOpen(true))}>
-                <span className="fold-t">옮길 돈 {g.transfers.length}건</span>
+                <span className="fold-t">
+                  옮길 돈 {g.transfers.length}건{toFix > 0 ? ` · 정할 곳 ${toFix}건` : ""}
+                </span>
                 <span className="fold-a">
                   보기
                   <ChevronDown aria-hidden="true" />
@@ -325,13 +365,22 @@ export default function CheckPage() {
   const { data, month, today, toggleCheck, me } = useData();
   const otherName = nameOf(data.settings, other(me));
   const s = data.settings;
-  const { tasks, transfers, pays, bills, settle, issues, paydays, started } = useTasks(month);
-  // 안내: 월급통장이 없는 사람, 나가는 곳이 없는 항목
-  const noSalary = (["a", "b"] as const).filter((p) => !salaryAccount(data.settings, p) && issues.some((i) => i.reason === "no-salary-account"));
-  const noDest = [...new Set(issues.filter((i) => i.reason === "no-destination").map((i) => i.item.name))];
+  const { tasks, transfers, pays, bills, settle, paydays, started } = useTasks(month);
   // 달력에서 만든 할 일(재산세 내기 등) — 같은 가계부 달(예: 10/25~11/24). 이체·납부 진행률과 축하에는 넣지 않는다
   const p = periodOf(month, s.cycle_start);
   const todos = useMemo(() => eventTasks(data, p.start, p.last, toggleCheck), [data, p.start, p.last, toggleCheck]);
+  // '어디서 나가는지 정하기'·'월급통장 정하기' 시트 — 줄·카드가 저장으로 바뀌거나 사라져도 닫히는 동안 남게 여기서 연다.
+  // 열 때의 항목을 붙잡아 두고, 열 때마다 새 key 로 그려 그때 값에서 시작한다
+  const [routeFix, setRouteFix] = useState<{ items: MonthItem[]; open: boolean; n: number }>({ items: [], open: false, n: 0 });
+  const [salaryFix, setSalaryFix] = useState<{ person: Person; open: boolean; n: number }>({ person: "a", open: false, n: 0 });
+  // 이미 체크한 '계좌 미지정' 줄(두 사람 모두)에 든 항목·카드 — 이걸 바꾸면 그 체크가 '옮길 돈이 없어졌어요' 줄로 떨어진다
+  const doneNone = transfers.flatMap((t) => (t.done && t.transfer && t.transfer.to === null ? t.transfer.parts.map((x) => x.item) : []));
+  const lockedItems = new Set(doneNone.map((i) => i.id));
+  const lockedCards = new Set(doneNone.flatMap((i) => (i.method === "card_auto" && i.card_id ? [i.card_id] : [])));
+  const fix: RouteFix = {
+    open: (items) => setRouteFix((f) => ({ items, open: true, n: f.n + 1 })),
+    locked: (items) => items.some((i) => lockedItems.has(i.id) || (i.method === "card_auto" && i.card_id !== null && lockedCards.has(i.card_id))),
+  };
 
   if (!started) {
     return (
@@ -350,33 +399,9 @@ export default function CheckPage() {
     <>
       <MonthHeader name="체크" />
 
-      {/* 모자란 정보는 빼지 않고 '계좌 미지정' 이체로 넣었다 — 무엇이 빠졌는지에 따라 고칠 곳이 다르다
-          (월급통장은 설정, 나가는 곳은 플랜). 예전엔 늘 플랜으로 보내서 월급통장이 없으면 플랜을 고쳐도 남았다 */}
-      {issues.length > 0 && (
-        <div className="notice" role="note" style={{ marginBottom: 16 }}>
-          <AlertTriangle aria-hidden="true" />
-          <span>
-            {noSalary.length > 0 && (
-              <>
-                {noSalary.map((p) => nameOf(data.settings, p)).join("·")} 월급통장을 정하지 않아 이체를 ‘계좌 미지정’으로 넣었어요.{" "}
-                <Link href="/settings/?s=people" style={{ textDecoration: "underline" }}>
-                  설정에서 월급통장 고르기
-                </Link>
-                {noDest.length > 0 ? " " : ""}
-              </>
-            )}
-            {noDest.length > 0 && (
-              <>
-                나가는 곳을 정하지 않은 항목: {noDest.join(", ")}.{" "}
-                <Link href="/plan" style={{ textDecoration: "underline" }}>
-                  플랜에서 지정하기
-                </Link>
-              </>
-            )}
-          </span>
-        </div>
-      )}
-
+      {/* 모자란 정보(월급통장·나가는 곳)는 빼지 않고 '계좌 미지정' 이체로 넣었다 — 맨 위 안내 대신 그 줄·월급날 카드에서 바로 정한다 */}
+      <RouteFixSheet key={`route-${routeFix.n}`} open={routeFix.open} onOpenChange={(v) => setRouteFix((f) => ({ ...f, open: v }))} items={routeFix.items} />
+      <SalaryFixSheet key={`salary-${salaryFix.n}`} open={salaryFix.open} onOpenChange={(v) => setSalaryFix((f) => ({ ...f, open: v }))} person={salaryFix.person} />
       {/* 폰에서는 카드를 꾹 눌러 옮긴다 */}
       <Arrange page="check" defaults={CHECK_CARDS}>
         <div className="col span-7">
@@ -404,7 +429,16 @@ export default function CheckPage() {
                 {[...paydays]
                   .sort((x, y) => Number(x.person !== me) - Number(y.person !== me))
                   .map((g) => (
-                    <PaydaySection key={g.person} g={g} today={today} name={nameOf(s, g.person)} month={month} quiet={g.person !== me} />
+                    <PaydaySection
+                      key={g.person}
+                      g={g}
+                      today={today}
+                      name={nameOf(s, g.person)}
+                      month={month}
+                      quiet={g.person !== me}
+                      fix={fix}
+                      onSalary={() => setSalaryFix((f) => ({ person: g.person, open: true, n: f.n + 1 }))}
+                    />
                   ))}
               </div>
             </section>
