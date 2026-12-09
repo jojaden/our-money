@@ -29,6 +29,7 @@ export function PaidAmountSheet({ open, onOpenChange, item }: { open: boolean; o
   return (
     <Sheet
       open={open}
+      page
       onOpenChange={onOpenChange}
       title="실제로 낸 금액"
       footer={

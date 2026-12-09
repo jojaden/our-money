@@ -445,6 +445,51 @@ button.row:active, a.row:active { background: var(--well); transform: scale(0.98
   .sheet-foot { padding-bottom: 20px; }
 }
 
+/* ---------- 입력 화면 (Sheet page): 키보드를 띄우는 입력은 폰에서 꽉 찬 화면 (토스 입력 화면) ---------- */
+
+/* 보이는 영역(키보드 위)에 딱 맞춘다 — 값은 usePageViewport 가 쓰고, 없으면 100dvh */
+.sheet.page {
+  inset: var(--vv-top, 0px) 0 auto 0;
+  height: var(--vv-h, 100dvh);
+  max-width: none;
+  max-height: none;
+  padding-top: env(safe-area-inset-top, 0px);
+  border-radius: 0;
+  animation-duration: var(--dur-tab);
+  animation-timing-function: var(--ease-drawer);
+}
+.sheet.page::after { display: none; }
+.page-bar { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 8px; height: 56px; padding: 0 12px 0 6px; }
+.page-back { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: var(--radius-chip); background: transparent; color: var(--text); }
+.page-back svg { width: 28px; height: 28px; stroke-width: 2; }
+.page-actions { display: flex; align-items: center; gap: 4px; }
+.page-back:active { background: var(--well); }
+.page-back:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+/* 질문은 크게 왼쪽에 — 화면이 하는 일을 제목 한 줄로 */
+.sheet.page .sheet-head { padding: 4px 20px 4px; }
+.sheet.page .sheet-head h2 { font: 700 26px/34px var(--font-text); letter-spacing: -0.02em; }
+.sheet.page .sheet-body { flex: 1; padding-top: 20px; scroll-padding-block: 16px; }
+.sheet.page .sheet-foot { box-shadow: none; }
+/* 키보드가 떠 있으면 버튼을 키보드 바로 위에 모서리 없이 꽉 차게 붙인다 (TDS BottomCTA) */
+@media (max-width: 1023px) {
+  .sheet.page[data-kb] .sheet-foot { gap: 0; padding: 0; }
+  .sheet.page[data-kb] .sheet-foot .btn { flex: 1; width: auto; height: 56px; border-radius: 0; transform: none; }
+}
+/* 태블릿 폭: 화면은 꽉 차되 내용은 가운데 560px */
+@media (min-width: 600px) and (max-width: 1023px) {
+  .sheet.page { padding-inline: calc((100% - 560px) / 2); }
+}
+/* 데스크톱: 꽉 찬 화면 대신 가운데 카드 (adaptive — 넓은 창에서는 전체 화면을 풀어 준다) */
+@media (min-width: 1024px) {
+  .sheet.page { inset: 24px 0; width: min(560px, 100% - 48px); height: fit-content; max-height: calc(100dvh - 48px); margin: auto; padding-top: 0; border-radius: var(--radius-sheet); }
+  .sheet.page[data-vaul-drawer][data-vaul-drawer-direction="right"][data-state="open"] { animation-name: fadeIn; }
+  .sheet.page[data-vaul-drawer][data-vaul-drawer-direction="right"][data-state="closed"] { animation-name: fadeOut; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet.page[data-vaul-drawer][data-vaul-drawer-direction="right"][data-state="open"] { animation-name: fadeIn; }
+  .sheet.page[data-vaul-drawer][data-vaul-drawer-direction="right"][data-state="closed"] { animation-name: fadeOut; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .row.fresh, .check[aria-pressed="true"] .ring { animation: none !important; }
 }

@@ -24,6 +24,7 @@ export function CategorySheet({ open, onOpenChange, category }: { open: boolean;
   return (
     <Sheet
       open={open}
+      page
       onOpenChange={onOpenChange}
       title={category ? category.name : "분류 추가"}
       headerAction={

@@ -277,6 +277,7 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
   return (
     <Sheet
       open={open}
+      page
       onOpenChange={onOpenChange}
       keep={dirty}
       title={event ? event.title : `새 ${k.label}`}
