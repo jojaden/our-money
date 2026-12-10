@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BellRing, Check, ChevronDown, ChevronRight, CircleCheck, Clock, Target } from "lucide-react";
 import { useData } from "@/lib/store";
-import { currentMonth, nameOf, other, periodOf } from "@/lib/calc";
+import { currentMonth, nameOf, other, periodOf, sourceFor } from "@/lib/calc";
 import type { MonthItem, Person } from "@/lib/types";
 import { FirstRun, MonthHeader } from "@/components/MonthHeader";
 import { Money } from "@/components/ui";
@@ -20,7 +20,7 @@ import { Morph, still, tokens, useMorphFlip } from "@/components/Morph";
 import { Arrange, Slot } from "@/components/Arrange";
 
 /** 체크에서 옮길 수 있는 카드와 처음 순서 (폰) */
-const CHECK_CARDS = ["summary", "payday", "fixed", "saving", "cards", "settle", "todos", "close"];
+const CHECK_CARDS = ["summary", "payday", "saving", "cards", "settle", "todos", "close"];
 import { TaskMeter } from "@/components/BudgetCard";
 
 /** 할 일 줄 — 끝낸 줄은 아래 "✓ 끝낸 N건 · 보기" 한 줄로 접어 남은 일만 보이게 한다 */
@@ -371,15 +371,18 @@ export default function CheckPage() {
   const todos = useMemo(() => eventTasks(data, p.start, p.last, toggleCheck), [data, p.start, p.last, toggleCheck]);
   // '어디서 나가는지 정하기'·'월급통장 정하기' 시트 — 줄·카드가 저장으로 바뀌거나 사라져도 닫히는 동안 남게 여기서 연다.
   // 열 때의 항목을 붙잡아 두고, 열 때마다 새 key 로 그려 그때 값에서 시작한다
-  const [routeFix, setRouteFix] = useState<{ items: MonthItem[]; open: boolean; n: number }>({ items: [], open: false, n: 0 });
+  const [routeFix, setRouteFix] = useState<{ items: MonthItem[]; person: Person; open: boolean; n: number }>({ items: [], person: "a", open: false, n: 0 });
   const [salaryFix, setSalaryFix] = useState<{ person: Person; open: boolean; n: number }>({ person: "a", open: false, n: 0 });
   // 이미 체크한 '계좌 미지정' 줄(두 사람 모두)에 든 항목·카드 — 이걸 바꾸면 그 체크가 '옮길 돈이 없어졌어요' 줄로 떨어진다
   const doneNone = transfers.flatMap((t) => (t.done && t.transfer && t.transfer.to === null ? t.transfer.parts.map((x) => x.item) : []));
   const lockedItems = new Set(doneNone.map((i) => i.id));
-  const lockedCards = new Set(doneNone.flatMap((i) => (i.method === "card_auto" && i.card_id ? [i.card_id] : [])));
+  // 항목의 두 사람 몫이 나가는 카드 (B 몫을 따로 정했으면 두 장)
+  const cardsOf = (i: MonthItem) => [sourceFor(i, "a"), sourceFor(i, "b")].flatMap((x) => (x.method === "card_auto" && x.card_id ? [x.card_id] : []));
+  const lockedCards = new Set(doneNone.flatMap(cardsOf));
   const fix: RouteFix = {
-    open: (items) => setRouteFix((f) => ({ items, open: true, n: f.n + 1 })),
-    locked: (items) => items.some((i) => lockedItems.has(i.id) || (i.method === "card_auto" && i.card_id !== null && lockedCards.has(i.card_id))),
+    open: (items, person) => setRouteFix((f) => ({ items, person, open: true, n: f.n + 1 })),
+    salary: (person) => setSalaryFix((f) => ({ person, open: true, n: f.n + 1 })),
+    locked: (items) => items.some((i) => lockedItems.has(i.id) || cardsOf(i).some((c) => lockedCards.has(c))),
   };
 
   if (!started) {
@@ -392,7 +395,6 @@ export default function CheckPage() {
   }
 
   const done = tasks.filter((t) => t.done).length;
-  const fixed = pays.filter((t) => t.item?.group === "fixed");
   const saving = pays.filter((t) => t.item?.group === "saving");
 
   return (
@@ -400,7 +402,7 @@ export default function CheckPage() {
       <MonthHeader name="체크" />
 
       {/* 모자란 정보(월급통장·나가는 곳)는 빼지 않고 '계좌 미지정' 이체로 넣었다 — 맨 위 안내 대신 그 줄·월급날 카드에서 바로 정한다 */}
-      <RouteFixSheet key={`route-${routeFix.n}`} open={routeFix.open} onOpenChange={(v) => setRouteFix((f) => ({ ...f, open: v }))} items={routeFix.items} />
+      <RouteFixSheet key={`route-${routeFix.n}`} open={routeFix.open} onOpenChange={(v) => setRouteFix((f) => ({ ...f, open: v }))} items={routeFix.items} person={routeFix.person} />
       <SalaryFixSheet key={`salary-${salaryFix.n}`} open={salaryFix.open} onOpenChange={(v) => setSalaryFix((f) => ({ ...f, open: v }))} person={salaryFix.person} />
       {/* 폰에서는 카드를 꾹 눌러 옮긴다 */}
       <Arrange page="check" defaults={CHECK_CARDS}>
@@ -412,7 +414,6 @@ export default function CheckPage() {
               total={tasks.length}
               parts={[
                 { id: "payday-h", name: "옮길 돈", tasks: transfers },
-                { id: "fixed", name: "고정비", tasks: fixed },
                 { id: "saving", name: "저축·투자", tasks: saving },
                 { id: "cards", name: "카드값", tasks: bills },
                 { id: "settle", name: "두 사람 정산", tasks: settle ? [settle] : [] },
@@ -445,9 +446,6 @@ export default function CheckPage() {
           </Slot>
         </div>
         <div className="col span-5">
-          <Slot k="fixed">
-            <Section id="fixed" title="고정비 납부 확인" tasks={fixed} empty="이번 달 고정비가 없어요." me={me} otherName={otherName} />
-          </Slot>
           <Slot k="saving">
             <Section id="saving" title="저축·투자 납입" tasks={saving} empty="이번 달 저축 항목이 없어요." me={me} otherName={otherName} />
           </Slot>

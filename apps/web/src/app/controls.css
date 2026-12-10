@@ -355,7 +355,8 @@ button.row:active, a.row:active { background: var(--well); transform: scale(0.98
 .split-part > .field + .field { margin-top: 0; }
 .split-head { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 8px; }
 .split-head > svg { width: 22px; height: 22px; }
-.split-head label { color: var(--text); font: 600 15px/20px var(--font-text); white-space: nowrap; }
+.split-head label, .split-head .split-name { color: var(--text); font: 600 15px/20px var(--font-text); white-space: nowrap; }
+.split-head .split-amt { justify-self: end; color: var(--muted); font: 500 14px/20px var(--font-text); }
 .toggle:disabled { opacity: 0.4; }
 /* 설정 › 한 달의 기준: 사람마다 시작일 (고르기 + "월급날로" 칩) */
 .cycle-own { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }

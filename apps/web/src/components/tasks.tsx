@@ -15,8 +15,8 @@ import {
   itemsOf,
   monthRow,
   nameOf,
-  needsPayCheck,
   paydayDate,
+  paysOnCheck,
   settlementOf,
   transfersOf,
   type CardBill,
@@ -65,7 +65,10 @@ export interface Task {
 
 /** 체크 화면이 이체 줄에 건네는 '어디서 나가는지 정하기' — 시트는 체크 화면이 열어 줄이 바뀌어도 닫히는 동안 남는다 */
 export interface RouteFix {
-  open: (items: MonthItem[]) => void;
+  /** person: 그 이체를 하는 사람 (B 몫의 나가는 곳을 따로 정한 공동 항목은 B 몫의 곳을 고친다) */
+  open: (items: MonthItem[], person: Person) => void;
+  /** 월급통장을 정하는 시트 (남의 항목을 대신 낼 때 도착인 주인의 월급통장이 없을 때) */
+  salary: (person: Person) => void;
   /** 정하면 이미 체크한 다른 줄(상대 월급날 포함)의 이체가 바뀌는지 */
   locked: (items: MonthItem[]) => boolean;
 }
@@ -210,7 +213,7 @@ function build(
     });
   }
 
-  const pays: Task[] = items.filter(needsPayCheck).map((i) => {
+  const pays: Task[] = items.filter(paysOnCheck).map((i) => {
     const via = i.method === "card_auto" ? accName(i.card_id) : accName(i.account_id);
     const paid = actualAmount(i);
     // 누가 낼지 정한 항목은 그 사람의 체크 (남의 고정비도 내가 내기로 했으면 내 몫이다). 나눠 내는 줄은 줄마다 그 사람

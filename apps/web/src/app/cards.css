@@ -431,17 +431,27 @@ button.nudge { width: 100%; border: 0; font: inherit; text-align: left; cursor: 
 .share-assign .seg { margin-top: 6px; }
 .share-pair { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; margin-top: 4px; padding: 0 12px; border: 0; border-radius: var(--radius-small); background: var(--well); color: var(--muted); font: 500 14px/20px var(--font-text); text-align: left; }
 .share-pair svg { flex: none; width: 16px; height: 16px; color: var(--faint); }
-/* 고정비를 누구 것인지로 나눈 칸: 칸 머리(사람 · 합계 · 그 사람 추가) 아래에 줄 */
+/* 고정비를 누구 것인지로 나눈 칸: 줄(누구 것 · 항목 수 · 합계)을 누르면 그 줄 바로 아래로 항목이 펼쳐진다 */
 .owner-part + .owner-part { margin-top: 6px; border-top: 0.6px solid var(--rule); }
-.owner-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
-button.owner-head { width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
-button.owner-head:active { opacity: 0.6; }
+button.owner-sum { width: 100%; padding-right: 0; padding-left: 0; border: 0; background: none; color: inherit; font: inherit; }
+button.owner-sum:active { opacity: 0.6; }
+.owner-sum .r { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .owner-chev { flex: none; width: 16px; height: 16px; color: var(--muted); transition: transform var(--dur-press) var(--ease-out); }
-.owner-head[aria-expanded="true"] .owner-chev { transform: rotate(180deg); }
+.owner-sum[aria-expanded="true"] .owner-chev { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .owner-chev { transition: none; } }
-.owner-name { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font: 600 14px/20px var(--font-text); }
-.owner-name svg { width: 18px; height: 18px; }
-.owner-name .num { margin-left: 2px; color: var(--faint); font-weight: 500; }
+/* 항목 고치기: 바탕은 ground, 이름 아래 한 줄 요약, 세 탭(고정), 탭마다 흰 카드 한 장 */
+.sheet.page:has(.it-edit), .sheet.page:has(.it-edit) .sheet-foot { background: var(--ground); }
+.it-sub { margin: -2px 0 8px; color: var(--muted); font: 500 14px/20px var(--font-text); }
+.it-tabs { position: sticky; top: -20px; z-index: 2; margin: 0 -20px 12px; padding: 12px 20px 8px; background: var(--ground); }
+.it-pane > .field:first-child, .it-pane > .inline-fields:first-child { margin-top: 0; }
+.it-pane { padding: 18px 16px 20px; }
+/* 카드 안의 몫 상자는 테두리 대신 바탕 한 단계 (테두리 안의 테두리를 없앤다) */
+.it-pane .split-part { border: 0; background: var(--ground); }
+.it-pane .split-part > .field + .field { margin-top: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .it-pane { transition: opacity 120ms ease-out; }
+  @starting-style { .it-pane { opacity: 0; } }
+}
 @media (prefers-reduced-motion: reduce) {
   .split-track i, .split-row, .split-row .chev { transition: none; }
 }

@@ -546,4 +546,83 @@ class CalcTest {
         val legacy = data.copy(accounts = accounts + payCards.map { it.copy(usageStart = null) }).cardBills("2026-12").first { it.card.id == "card-a" }
         assertEquals(10_000 + 20_000 + 30_000 + 55_000L, legacy.dueAmount)
     }
+    @Test fun partner_pays_my_item_then_I_move_it_on() {
+        // 현빈 보험(나가는 곳: 고정비 통장)을 예진이 낸다: 예진 월급통장 → 현빈 월급통장은 예진의 이체,
+        // 현빈 월급통장 → 고정비 통장은 현빈의 이체 (월급통장에서 바로 나가는 항목이면 뒤쪽은 없다)
+        val ins = nov[3].copy(accountId = "acc-fixed", fundedBy = Person.B)
+        val plan = transfersOf(settings, month, listOf(ins), accounts)
+        val byId = plan.transfers.associateBy { it.id }
+        assertEquals(setOf("acc-b>acc-a", "acc-a>acc-fixed"), byId.keys)
+        assertEquals(Person.B, byId.getValue("acc-b>acc-a").person)
+        assertEquals(Person.A, byId.getValue("acc-b>acc-a").viaSalaryOf)
+        assertEquals(Person.A, byId.getValue("acc-a>acc-fixed").person)
+        assertNull(byId.getValue("acc-a>acc-fixed").viaSalaryOf)
+        assertEquals(42_000L, byId.getValue("acc-a>acc-fixed").amount)
+        // 주인의 월급통장을 모르면 예진의 이체는 도착을 모르는 줄로 남는다
+        val none = transfersOf(settings.copy(salaryAccountA = null), month, listOf(ins), accounts)
+        val leg = none.transfers.single { it.person == Person.B }
+        assertNull(leg.to)
+        assertEquals(Person.A, leg.viaSalaryOf)
+        // 공동 항목을 한 사람이 내는 건 그대로 그 사람 월급통장 → 나가는 곳
+        val joint = nov[0].copy(fundedBy = Person.B)
+        assertEquals(listOf("acc-b>acc-fixed"), transfersOf(settings, month, listOf(joint), accounts).transfers.map { it.id })
+    }
+
+    @Test fun second_source_splits_by_person() {
+        // 비율로 나누는 공동 월세: 현빈 몫은 고정비 통장, 예진 몫은 공동 생활비통장으로 (B 몫의 나가는 곳을 따로 정했다)
+        val rent = nov[0].copy(methodB = Method.ACCOUNT_AUTO, accountIdB = "acc-joint")
+        val plan = transfersOf(settings, month, listOf(rent), accounts)
+        val byId = plan.transfers.associateBy { it.id }
+        assertEquals(setOf("acc-a>acc-fixed", "acc-b>acc-joint"), byId.keys)
+        assertEquals(550_000L, byId.getValue("acc-a>acc-fixed").amount)
+        assertEquals(550_000L, byId.getValue("acc-b>acc-joint").amount)
+        assertEquals(PaySource(Method.ACCOUNT_AUTO, null, "acc-joint"), rent.sourceFor(Person.B))
+        assertEquals(PaySource(Method.ACCOUNT_AUTO, null, "acc-fixed"), rent.sourceFor(Person.A))
+        // methodB 가 비면 예전대로 하나로 두 몫
+        assertEquals(setOf("acc-a>acc-fixed", "acc-b>acc-fixed"), transfersOf(settings, month, listOf(nov[0]), accounts).transfers.map { it.id }.toSet())
+        // 누가 낼지를 정한 항목은 그 사람의 곳(위 칸)만 쓴다
+        assertEquals(listOf("acc-b>acc-fixed"), transfersOf(settings, month, listOf(nov[0].copy(fundedBy = Person.B)), accounts).transfers.map { it.id })
+    }
+
+    @Test fun second_card_gets_only_its_share() {
+        // 통신비를 공동 카드(현빈 몫)와 예진 카드(예진 몫)로 나눠 낸다 → 카드값도 몫만큼씩
+        val cards = accounts + Account("card-b", "예진 카드", AccountKind.CARD, Owner.B, billingAccountId = "acc-b", payDay = 5)
+        val phone = nov[1].copy(methodB = Method.CARD_AUTO, cardIdB = "card-b")
+        val data = AppData(settings = settings, accounts = cards, months = listOf(month), monthItems = listOf(phone))
+        val (a, b) = partsOf("2026-11", 98_001, ratioA(settings, month, listOf(phone)))
+        val bills = data.cardBills("2026-12").associateBy { it.card.id }
+        assertEquals(a, bills.getValue("card-joint").dueAmount)
+        assertEquals(b, bills.getValue("card-b").dueAmount)
+        // 예진 몫은 예진 카드의 결제 통장(예진 월급통장)으로 가니 옮길 돈이 없다
+        val t = transfersOf(settings, month, listOf(phone), cards).transfers
+        assertEquals(setOf("acc-a>acc-joint"), t.map { it.id }.toSet())
+    }
+
+    @Test fun fixed_items_leave_the_pay_check() {
+        // 고정비는 납부 확인 대신 월급날 '옮길 돈'으로 챙긴다 — 체크 화면 '납입'에는 저축만
+        assertTrue(!paysOnCheck(nov[0]))
+        assertTrue(needsPayCheck(nov[0])) // 달력의 납부 표시는 그대로
+        assertTrue(paysOnCheck(item("sv", Group.SAVING, 100_000, Owner.A, Method.ACCOUNT_AUTO, "acc-a")))
+        assertTrue(!paysOnCheck(item("sv2", Group.SAVING, 100_000, Owner.A, Method.MANUAL, "acc-a")))
+    }
+
+    @Test fun snapshot_keeps_second_source() {
+        val plan = PlanItem(
+            id = "p1", group = Group.FIXED, name = "월세", amount = 1_000_000, payer = Owner.JOINT, accountId = "acc-fixed",
+            method = Method.ACCOUNT_AUTO, methodB = Method.ACCOUNT_AUTO, accountIdB = "acc-joint",
+        )
+        val i = snapshotItems("2026-12", listOf(plan)).single()
+        assertEquals(Method.ACCOUNT_AUTO, i.methodB)
+        assertEquals("acc-joint", i.accountIdB)
+        assertNull(i.cardIdB)
+    }
+    @Test fun leftover_second_source_is_ignored_when_one_person_pays() {
+        // 누가 낼지를 정하거나 개인 항목이면 B 몫의 곳이 남아 있어도 쓰지 않는다 (DB CHECK 와 같다)
+        val stale = nov[0].copy(methodB = Method.ACCOUNT_AUTO, accountIdB = "acc-joint")
+        val funded = stale.copy(fundedBy = Person.B)
+        assertEquals(listOf("acc-b>acc-fixed"), transfersOf(settings, month, listOf(funded), accounts).transfers.map { it.id })
+        assertEquals(PaySource(Method.ACCOUNT_AUTO, null, "acc-fixed"), funded.sourceFor(Person.B))
+        val personal = nov[3].copy(methodB = Method.ACCOUNT_AUTO, accountIdB = "acc-joint")
+        assertTrue(transfersOf(settings, month, listOf(personal), accounts).transfers.isEmpty()) // 현빈 월급통장에서 바로 나가는 개인 항목
+    }
 }

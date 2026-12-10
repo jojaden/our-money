@@ -180,12 +180,25 @@ fun Settings.salaryCycle(p: Person): Cycle {
     }
 }
 
+/** 돈이 나가는 곳: 방식 · 카드 · 통장 */
+data class PaySource(val method: Method, val cardId: String?, val accountId: String?)
+
+/**
+ * 이 사람 몫이 나가는 곳. 비율로 나누는 공동 항목에서 B 몫만 따로 정했으면(methodB, migrations/027) B 몫은 그곳,
+ * 그 밖에는 항목의 곳 하나가 두 사람 몫 모두의 나가는 곳이다 (웹 sourceFor 와 같다)
+ */
+fun MonthItem.sourceFor(p: Person): PaySource =
+    // 비율로 나누는 공동 항목에만 있는 칸이다 (DB CHECK 와 같다) — 누가 낼지·직접 나누기로 바뀐 뒤 남은 값은 쓰지 않는다
+    if (p == Person.B && methodB != null && payer == Owner.JOINT && pairId == null && fundedBy == null) PaySource(methodB, cardIdB, accountIdB) else PaySource(method, cardId, accountId)
+
 /** 이 항목의 돈이 결제일에 있어야 하는 계좌 */
-fun destinationOf(item: MonthItem, accounts: Map<String, Account>): String? {
-    if (item.method == Method.CARD_AUTO && item.cardId != null) {
-        return accounts[item.cardId]?.billingAccountId ?: item.accountId
+fun destinationOf(item: MonthItem, accounts: Map<String, Account>): String? = destinationOf(PaySource(item.method, item.cardId, item.accountId), accounts)
+
+fun destinationOf(src: PaySource, accounts: Map<String, Account>): String? {
+    if (src.method == Method.CARD_AUTO && src.cardId != null) {
+        return accounts[src.cardId]?.billingAccountId ?: src.accountId
     }
-    return item.accountId
+    return src.accountId
 }
 
 /* ---------- 월 데이터 ---------- */
@@ -238,6 +251,8 @@ data class Transfer(
     val parts: List<TransferPart>,
     /** 이 이체로 채워야 하는 가장 이른 결제일 (없으면 null) */
     val dueDay: Int?,
+    /** 남의 개인 항목을 대신 내는 몫의 앞 단계: 도착이 그 항목 주인의 월급통장이다 (주인이 거기서 항목의 나가는 곳으로 옮기는 건 주인의 이체) */
+    val viaSalaryOf: Person? = null,
 )
 
 enum class IssueReason { NO_DESTINATION, NO_SALARY_ACCOUNT }
@@ -257,25 +272,41 @@ fun transfersOf(s: Settings, m: Month?, items: List<MonthItem>, accounts: List<A
     val issues = mutableListOf<TransferIssue>()
     val shared = s.salaryAccountA != null && s.salaryAccountA == s.salaryAccountB
 
+    // p 가 자기 월급통장(from)에서 to 로 amount 를 옮긴다. 같은 (출발, 도착) 쌍은 한 줄로 합친다
+    fun move(p: Person, from: String?, to: String?, item: MonthItem, amount: Long, via: Person? = null) {
+        if (from == null) issues += TransferIssue(item, IssueReason.NO_SALARY_ACCOUNT)
+        if (from != null && from == to) return
+        // 두 사람이 같은 월급통장을 쓰거나 월급통장을 몰라도 섞이지 않게 사람별로 나눈다
+        val id = if (shared || from == null) "${from ?: "none"}>${to ?: "none"}:${p.name.lowercase()}" else "$from>${to ?: "none"}"
+        val t = map[id] ?: Transfer(id, from, to, p, 0, emptyList(), null, via)
+        val due = item.dueDay
+        map[id] = t.copy(
+            amount = t.amount + amount,
+            parts = t.parts + TransferPart(item, amount),
+            dueDay = if (due != null && (t.dueDay == null || due < t.dueDay)) due else t.dueDay,
+        )
+    }
+
     // 나가는 곳이나 월급통장을 정하지 않은 항목도 빼지 않고 그쪽을 null('계좌 미지정')로 둔 이체에 넣는다 (웹 transfersOf 와 같다)
     for (item in items) {
-        val to = destinationOf(item, acc)
-        if (to == null) issues += TransferIssue(item, IssueReason.NO_DESTINATION)
+        var noDest = false
         for (p in Person.entries) {
             val amount = shareOf(item, p, rA)
             if (amount <= 0) continue
-            val from = s.salaryAccount(p)
-            if (from == null) issues += TransferIssue(item, IssueReason.NO_SALARY_ACCOUNT)
-            if (from != null && from == to) continue
-            // 두 사람이 같은 월급통장을 쓰거나 월급통장을 몰라도 섞이지 않게 사람별로 나눈다
-            val id = if (shared || from == null) "${from ?: "none"}>${to ?: "none"}:${p.name.lowercase()}" else "$from>${to ?: "none"}"
-            val t = map[id] ?: Transfer(id, from, to, p, 0, emptyList(), null)
-            val due = item.dueDay
-            map[id] = t.copy(
-                amount = t.amount + amount,
-                parts = t.parts + TransferPart(item, amount),
-                dueDay = if (due != null && (t.dueDay == null || due < t.dueDay)) due else t.dueDay,
-            )
+            val to = destinationOf(item.sourceFor(p), acc)
+            if (to == null && !noDest) {
+                noDest = true
+                issues += TransferIssue(item, IssueReason.NO_DESTINATION)
+            }
+            val ownerPerson = item.payer.person
+            if (ownerPerson != null && item.pairId == null && ownerPerson != p) {
+                // 남의 개인 항목을 대신 내면: 내 월급통장 → 주인 월급통장 (내 이체), 주인이 거기서 항목의 나가는 곳으로 (주인 이체)
+                val home = s.salaryAccount(ownerPerson)
+                move(p, s.salaryAccount(p), home, item, amount, ownerPerson)
+                move(ownerPerson, home, to, item, amount)
+            } else {
+                move(p, s.salaryAccount(p), to, item, amount)
+            }
         }
     }
     val transfers = map.values.sortedWith(compareBy<Transfer>({ if (it.person == Person.A) 0 else 1 }).thenByDescending { it.amount })
@@ -416,10 +447,24 @@ private fun AppData.cardUsage(cardId: String, key: String, cycle: Cycle?): Long 
     val cs = settings.cycleStart
     val p = cycle?.period(key)
     val spent = spendingsIn(key, cycle ?: dayCycle(cs)).filter { it.payKind == PayKind.CARD && it.accountId == cardId }.sumOf { it.amount }
-    val fixed = monthItems.filter {
-        it.method == Method.CARD_AUTO && it.cardId == cardId && (if (p != null) chargeDate(it, cs) in p else it.month == key)
-    }.sumOf { it.actualAmount }
+    val ratios = mutableMapOf<String, Double>()
+    val ratioOf = { month: String -> ratios.getOrPut(month) { ratioA(settings, monthRow(month), itemsOf(month)) } }
+    val fixed = monthItems.filter { if (p != null) chargeDate(it, cs) in p else it.month == key }.sumOf { cardShare(it, cardId, ratioOf) }
     return spent + fixed
+}
+
+/**
+ * 이 항목 중 그 카드로 자동결제되는 금액 (실제로 낸 금액 기준). 항목의 곳 하나면 전체,
+ * B 몫을 따로 정한 항목(migrations/027)이면 두 사람 몫을 비율로 나눠 그 카드로 정한 쪽만. 웹 cardShare 와 같다
+ */
+private fun cardShare(i: MonthItem, cardId: String, ratioOf: (String) -> Double): Long {
+    val a = i.method == Method.CARD_AUTO && i.cardId == cardId
+    val second = i.sourceFor(Person.B)
+    if (second == PaySource(i.method, i.cardId, i.accountId)) return if (a) i.actualAmount else 0
+    val b = second.method == Method.CARD_AUTO && second.cardId == cardId
+    if (!a && !b) return 0
+    val parts = partsOf(i.month, i.actualAmount, ratioOf(i.month))
+    return (if (a) parts.first else 0) + (if (b) parts.second else 0)
 }
 
 /** 카드 자동결제 항목이 카드에 찍히는 날: 그달의 결제일, 없으면 그달 기간 첫날 */
@@ -487,6 +532,12 @@ fun AppData.settlementOf(month: String): Settlement? {
 fun needsPayCheck(i: MonthItem): Boolean = i.group == Group.FIXED || (i.group == Group.SAVING && i.method != Method.MANUAL)
 
 /** 항목이 그달에 실제로 나갔는가 */
+/**
+ * 체크 화면 '저축·투자 납입'에 올라가는 항목. 고정비는 납부 확인 대신 월급날 '옮길 돈'으로 챙기니 여기서 뺀다
+ * (달력의 납부 표시는 needsPayCheck 그대로. 웹 paysOnCheck 와 같다)
+ */
+fun paysOnCheck(i: MonthItem): Boolean = needsPayCheck(i) && i.group != Group.FIXED
+
 fun AppData.itemDone(item: MonthItem): Boolean {
     if (needsPayCheck(item)) return item.paid
     if (item.group == Group.SAVING) {
@@ -520,7 +571,7 @@ fun snapshotItems(month: String, plan: List<PlanItem>): List<MonthItem> = plan.f
     MonthItem(
         id = "$month:${p.id}", month = month, planItemId = p.id, group = p.group, name = p.name, amount = p.amount,
         payer = p.payer, accountId = p.accountId, method = p.method, cardId = p.cardId, dueDay = p.dueDay,
-        sort = p.sort, note = p.note, pairId = p.pairId, fundedBy = p.fundedBy, toAccountId = p.toAccountId, toName = p.toName,
+        sort = p.sort, note = p.note, pairId = p.pairId, fundedBy = p.fundedBy, methodB = p.methodB, cardIdB = p.cardIdB, accountIdB = p.accountIdB, toAccountId = p.toAccountId, toName = p.toName,
     )
 }
 

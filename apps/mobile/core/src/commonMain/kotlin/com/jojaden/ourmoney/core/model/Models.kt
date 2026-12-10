@@ -154,6 +154,10 @@ data class PlanItem(
     @SerialName("pair_id") val pairId: String? = null,
     /** 누구 월급에서 내는가 (migrations/025). 비우면 payer — 공동이면 비율로. 정하면 그 사람이 다 낸다 — fundOf() */
     @SerialName("funded_by") val fundedBy: Person? = null,
+    /** 비율로 나누는 공동 항목에서 B 몫이 나가는 곳 (migrations/027). methodB 가 비면 위 method·cardId·accountId 하나로 두 몫 — sourceFor() */
+    @SerialName("method_b") val methodB: Method? = null,
+    @SerialName("card_id_b") val cardIdB: String? = null,
+    @SerialName("account_id_b") val accountIdB: String? = null,
     /** 받는 곳 (migrations/020): 지갑의 내 통장 또는 글. 화면에만 쓰고 이체 계산에는 쓰지 않는다 */
     @SerialName("to_account_id") val toAccountId: String? = null,
     @SerialName("to_name") val toName: String = "",
@@ -210,6 +214,10 @@ data class MonthItem(
     @SerialName("pair_id") val pairId: String? = null,
     /** 누구 월급에서 내는가 (migrations/025). 비우면 payer — 공동이면 비율로. 정하면 그 사람이 다 낸다 — fundOf() */
     @SerialName("funded_by") val fundedBy: Person? = null,
+    /** 비율로 나누는 공동 항목에서 B 몫이 나가는 곳 (migrations/027). methodB 가 비면 위 method·cardId·accountId 하나로 두 몫 — sourceFor() */
+    @SerialName("method_b") val methodB: Method? = null,
+    @SerialName("card_id_b") val cardIdB: String? = null,
+    @SerialName("account_id_b") val accountIdB: String? = null,
     /** 받는 곳 (migrations/020): 지갑의 내 통장 또는 글. 화면에만 쓰고 이체 계산에는 쓰지 않는다 */
     @SerialName("to_account_id") val toAccountId: String? = null,
     @SerialName("to_name") val toName: String = "",

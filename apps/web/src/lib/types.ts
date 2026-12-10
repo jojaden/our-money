@@ -112,6 +112,14 @@ interface ItemFields extends Meta {
    */
   funded_by?: Person | null;
   /**
+   * 비율로 나누는 공동 항목(공동 · 누가 낼지 비움 · 나눠 내기 아님)에서 B 몫이 나가는 곳 (migrations/027).
+   * method_b 가 비면 위 method·card_id·account_id 하나가 두 사람 몫 모두의 나가는 곳이다. 정하면 위 값은 A 몫 — sourceFor().
+   * 027 전 DB 에서 받아 온 줄에는 칸이 없다(undefined)
+   */
+  method_b?: Method | null;
+  card_id_b?: string | null;
+  account_id_b?: string | null;
+  /**
    * 받는 곳 (migrations/020): 지갑의 내 통장 또는 글(받는 사람·은행·계좌번호). 둘 중 하나만 쓴다.
    * 화면에만 보이고 이체 계산(account_id 기준)에는 쓰지 않는다 — payeeOf()
    */

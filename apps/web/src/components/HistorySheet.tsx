@@ -42,6 +42,9 @@ const FIELD: Record<string, string> = {
   account_no: "계좌번호",
   pay_kind: "결제수단",
   method: "나가는 방식",
+  method_b: "B 몫 나가는 방식",
+  card_id_b: "B 몫 카드",
+  account_id_b: "B 몫 계좌·카드",
   group: "종류",
   due_day: "날짜",
   pay_day: "결제일",
@@ -92,10 +95,10 @@ function value(data: Data, key: string, v: unknown): string {
   if (v == null || v === "") return "없음";
   if (MONEY.has(key) && typeof v === "number") return `${num(v)}원`;
   if (key === "category_id") return data.categories.find((c) => c.id === v)?.name ?? "지운 분류";
-  if (key === "account_id" || key === "card_id" || key === "billing_account_id" || key === "to_account_id") return data.accounts.find((a) => a.id === v)?.name ?? "지운 카드·통장";
+  if (key === "account_id" || key === "card_id" || key === "account_id_b" || key === "card_id_b" || key === "billing_account_id" || key === "to_account_id") return data.accounts.find((a) => a.id === v)?.name ?? "지운 카드·통장";
   if (key === "owner" || key === "payer" || key === "funded_by") return nameOf(data.settings, v as Owner);
   if (key === "pay_kind") return PAY_KIND_LABEL[v as keyof typeof PAY_KIND_LABEL] ?? String(v);
-  if (key === "method") return METHOD_LABEL[v as keyof typeof METHOD_LABEL] ?? String(v);
+  if (key === "method" || key === "method_b") return METHOD_LABEL[v as keyof typeof METHOD_LABEL] ?? String(v);
   if (key === "group") return GROUP_LABEL[v as keyof typeof GROUP_LABEL] ?? String(v);
   if (key === "date" || key === "start_date" || key === "end_date") return shortDate(String(v));
   if (key === "repeat") return REPEAT_LABEL[v as keyof typeof REPEAT_LABEL] ?? String(v);

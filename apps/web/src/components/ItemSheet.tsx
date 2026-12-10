@@ -6,7 +6,7 @@ import type { Account, Group, Method, Month, MonthItem, Owner, Person, PlanItem 
 import { GROUP_LABEL, METHOD_LABEL } from "@/lib/types";
 import { blankMonth, useData } from "@/lib/store";
 import { deleteOp, upsertOp, type Op } from "@/lib/repo";
-import { monthRow, nameOf, partnerOf, partsOf, ratioA, split as splitBy } from "@/lib/calc";
+import { monthRow, nameOf, partnerOf, partsOf, ratioA, sourceFor, split as splitBy } from "@/lib/calc";
 import { iga, monthLabel, num } from "@/lib/format";
 import { logoOf } from "@/lib/institutions";
 import { itemNames, itemNotes, suggest } from "@/lib/suggest";
@@ -27,6 +27,8 @@ export interface Source {
   card_id: string | null;
   account_id: string | null;
 }
+/** 고칠 때 보는 탭: 어떤 항목 · 돈 · 더 정하기 */
+type EditTab = "what" | "money" | "more";
 /** 나눠 낼 때 한 사람 몫 */
 type Part = Source & { amount: number };
 
@@ -170,6 +172,8 @@ export function ItemSheet({
   // 누구 월급에서 낼지 (funded_by, migrations/025): 비우면 공동은 비율대로, 개인은 그 사람. 나눠 낸 항목은 두 사람 몫이 따로라 쓰지 않는다
   const [fundedBy, setFundedBy] = useState<Person | null>(null);
   const [source, setSource] = useState<Source>({ method: "account_auto", card_id: null, account_id: null });
+  // 비율로 나누는 공동 항목에서 B 몫이 나가는 곳 (migrations/027). null 이면 A 몫과 같은 곳 — B 칸을 건드리기 전까지 A 몫을 따라간다
+  const [sourceB, setSourceB] = useState<Source | null>(null);
   const [split, setSplit] = useState(false);
   const [parts, setParts] = useState<Record<Person, Part>>({ a: { method: "account_auto", card_id: null, account_id: null, amount: 0 }, b: { method: "account_auto", card_id: null, account_id: null, amount: 0 } });
   // 합계를 직접 적었는지: 적었으면 한 사람 몫을 바꿀 때 나머지가 상대 몫, 아니면(몫부터 적으면) 합계가 두 몫의 합
@@ -190,7 +194,7 @@ export function ItemSheet({
   const [adding, setAdding] = useState(false);
   // 받는 곳 고르기 화면
   const [payeeOpen, setPayeeOpen] = useState(false);
-  const [addTarget, setAddTarget] = useState<"one" | Person>("one");
+  const [addTarget, setAddTarget] = useState<"one" | "second" | Person>("one");
   // 저장을 눌러 봤는지 — 그 뒤로 틀린 칸 아래에 이유를 보여 준다 (저장 버튼은 끄지 않는다)
   const [tried, setTried] = useState(false);
   // 새로 넣을 때는 한 화면에 한 가지씩 세 단계 (지갑 AddPass 와 같은 "1 thing for 1 page"):
@@ -198,6 +202,8 @@ export function ItemSheet({
   const stepped = !item;
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [more, setMore] = useState(false);
+  // 고칠 때: 보고 있는 탭 (어떤 항목 · 돈 · 더 정하기). 금액·나가는 곳을 가장 자주 고치니 돈에서 시작한다
+  const [tab, setTab] = useState<EditTab>("money");
 
   // 열 때만 채운다 — 그리는 도중에 바꿔, 위에 겹친 지갑 시트에서 카드를 넣어 data 가 바뀌어도 적던 내용이 그대로 남는다
   const [wasOpen, setWasOpen] = useState(false);
@@ -214,6 +220,7 @@ export function ItemSheet({
       setPayer(paired ? "joint" : item?.payer ?? "joint");
       setFundedBy(paired ? null : item?.funded_by ?? null);
       setSource(sourceOf(paired ? ia : item, dm));
+      setSourceB(!paired && item?.method_b ? sourceFor(item, "b") : null);
       setSplit(paired);
       setParts({
         a: { ...sourceOf(ia ?? item, dm), amount: ia?.amount ?? 0 },
@@ -234,11 +241,12 @@ export function ItemSheet({
       setTried(false);
       setStep(1);
       setMore(false);
+      setTab("money");
       setInitial(null);
     }
   }
   // 적던 내용이 있는지: 연 순간의 값과 비교 (다시 불러오기로 바뀌지 않게 채운 바로 다음 그리기에서 한 번 찍어 둔다)
-  const form = JSON.stringify([name, group, amount, payer, fundedBy, source, split, parts, dueDay, toAcc, toName, note, goal, goalStart, forward, ranged, startM, endM]);
+  const form = JSON.stringify([name, group, amount, payer, fundedBy, source, sourceB, split, parts, dueDay, toAcc, toName, note, goal, goalStart, forward, ranged, startM, endM]);
   if (open && wasOpen && initial === null) setInitial(form);
   const dirty = initial !== null && form !== initial;
 
@@ -261,9 +269,12 @@ export function ItemSheet({
   }, [step]);
 
   const splitOn = payer === "joint" && split;
+  // 비율로 나누는 공동 항목: 사람마다 나가는 곳을 따로 고른다 (용돈은 그 사람 몫이라 묻지 않는다)
+  const perPerson = payer === "joint" && !splitOn && fundedBy === null && group !== "allowance";
+  const sourceOfB = sourceB ?? source;
   // 받는 곳은 고정비가 통장에서 나갈 때만 (카드 자동결제는 카드사로 나간다. 생활비·용돈·저축은 나가는 통장이 곧 도착 계좌).
   // 나눠 내면 한 사람이라도 통장이면
-  const payeeOn = group === "fixed" && (splitOn ? parts.a.method !== "card_auto" || parts.b.method !== "card_auto" : source.method !== "card_auto");
+  const payeeOn = group === "fixed" && (splitOn ? parts.a.method !== "card_auto" || parts.b.method !== "card_auto" : perPerson ? source.method !== "card_auto" || sourceOfB.method !== "card_auto" : source.method !== "card_auto");
   // 이미 있는 항목에서 나눠 내기를 켜고 끄는 건 다음 달부터도 적용할 때만 (이번 달만 바꾸면 다음 달에 한 사람 몫만 넘어간다)
   const splitLocked = Boolean(item) && !forward;
   const toggleSplit = (on: boolean) => {
@@ -271,9 +282,11 @@ export function ItemSheet({
     if (on) {
       // 처음 켜면 지금 분담 비율로 나누고, 나가는 곳은 지금 고른 곳으로 시작한다
       const [a, b] = [splitBy(amount, rA).a, splitBy(amount, rA).b];
-      setParts({ a: { ...source, amount: a }, b: { ...source, amount: b } });
+      setParts({ a: { ...source, amount: a }, b: { ...sourceOfB, amount: b } });
     } else {
-      setSource({ method: parts.a.method, card_id: parts.a.card_id, account_id: parts.a.account_id });
+      const [pa, pb] = [sourceFields(parts.a), sourceFields(parts.b)];
+      setSource(pa);
+      setSourceB(JSON.stringify(pa) === JSON.stringify(pb) ? null : pb);
     }
   };
   // 합계를 먼저 적었으면 한 사람 몫을 바꿀 때 나머지가 상대 몫(예: 70만 중 현빈 40만 → 예진 30만).
@@ -316,7 +329,7 @@ export function ItemSheet({
       ? `두 사람 몫을 모두 적고, 더하면 매달 금액 ${num(amount)}원이 되게 해 주세요`
       : null;
   const sourceError = (x: Source) => (sourceOk(x) ? null : "카드를 골라 주세요");
-  const valid = !nameError && !amountError && !partsError && (splitOn ? !sourceError(parts.a) && !sourceError(parts.b) : !sourceError(source)) && !periodError && !splitError;
+  const valid = !nameError && !amountError && !partsError && (splitOn ? !sourceError(parts.a) && !sourceError(parts.b) : !sourceError(source) && !(perPerson && sourceError(sourceOfB))) && !periodError && !splitError;
   const shown = (e: string | null) => (tried ? e : null);
   const sheetBody = useRef<HTMLDivElement>(null);
 
@@ -327,6 +340,8 @@ export function ItemSheet({
       if (stepped && nameError) goBackTo(1);
       else if (stepped && amountError) goBackTo(2);
       else if (stepped) setMore(true);
+      // 고칠 때는 틀린 칸이 든 탭으로 간다
+      else setTab(nameError ? "what" : amountError ? "money" : periodError || splitError ? "more" : "money");
       setTried(true);
       requestAnimationFrame(() => {
         const el = sheetBody.current?.closest(".sheet")?.querySelector<HTMLElement>('[aria-invalid="true"], [role="alert"]');
@@ -348,6 +363,10 @@ export function ItemSheet({
         ]
       : [{ prev: paired ? ia : item, payer, amount, src: source }];
     const dropped = !splitOn && paired ? ib : undefined;
+    // B 몫을 A 몫과 다른 곳으로 정했을 때만 따로 저장한다. 아니면 비운다(027 전 DB 의 줄에는 칸이 없어 보내지 않는다)
+    const second = perPerson && sourceB && JSON.stringify(sourceFields(sourceB)) !== JSON.stringify(sourceFields(source)) ? sourceFields(sourceB) : null;
+    const secondFields = (prev?: Pick<MonthItem, "method_b">) =>
+      second ? { method_b: second.method, card_id_b: second.card_id, account_id_b: second.account_id } : prev && prev.method_b !== undefined ? { method_b: null, card_id_b: null, account_id_b: null } : {};
 
     // 플랜 항목과 이번 달 항목을 한 트랜잭션으로 (하나만 저장되고 끝나지 않게)
     const ops: Op[] = [];
@@ -373,6 +392,7 @@ export function ItemSheet({
           // 직접 나눈 두 줄에는 누가 낼지를 두지 않는다 (DB CHECK, migrations/025)
           // 칸이 없는 옛 DB(025 전)에는 정했을 때만 보낸다
           ...(fund !== null || base.funded_by !== undefined ? { funded_by: fund } : {}),
+          ...secondFields(prevPlan),
         });
       }
       const prev = line.prev;
@@ -388,6 +408,7 @@ export function ItemSheet({
         paid_amount: prev?.paid_amount ?? null,
         // 025 전 DB 의 줄에는 칸이 없어 정하지 않았으면 보내지 않는다
         ...(fund !== null || (prev && prev.funded_by !== undefined) ? { funded_by: fund } : {}),
+        ...secondFields(prev),
         ...fields,
         rev: prev?.rev,
       });
@@ -436,8 +457,8 @@ export function ItemSheet({
   ];
   const sourceLabel = group === "saving" ? "어디에 모아요" : "어디서 나가요";
   // 받는 곳으로 고를 수 있는 내 통장: 나가는 통장은 뺀다
-  const fromIds = new Set((splitOn ? [parts.a.account_id, parts.b.account_id] : [source.account_id]).filter(Boolean));
-  const openAdd = (target: "one" | Person) => {
+  const fromIds = new Set((splitOn ? [parts.a.account_id, parts.b.account_id] : perPerson ? [source.account_id, sourceOfB.account_id] : [source.account_id]).filter(Boolean));
+  const openAdd = (target: "one" | "second" | Person) => {
     setAddTarget(target);
     setAdding(true);
   };
@@ -445,6 +466,7 @@ export function ItemSheet({
   const added = (a: Account) => {
     const v: Source = a.kind === "card" ? { method: "card_auto", card_id: a.id, account_id: null } : { method: group === "living" || group === "allowance" ? "manual" : "account_auto", card_id: null, account_id: a.id };
     if (addTarget === "one") setSource(v);
+    else if (addTarget === "second") setSourceB(v);
     else setPartSource(addTarget, v);
   };
   // 분담 비율: 남는 돈 비율이면 개인 고정비·저축에 따라 바뀌니 적는 중인 값으로 계산한다
@@ -478,6 +500,7 @@ export function ItemSheet({
     setPayer(x.payer);
     setSplit(false);
     setSource(sourceOf(x, dm));
+    setSourceB(x.method_b ? sourceFor(x, "b") : null);
     setDueDay(x.due_day);
     setToAcc(x.to_account_id ?? null);
     setToName(x.to_name ?? "");
@@ -542,7 +565,9 @@ export function ItemSheet({
       <p className="help">
         {payer === "joint" && fundedBy === null
           ? "정한 비율대로 두 사람이 나눠 내요."
-          : `${iga(nameOf(s, fundValue as Person))} 월급통장에서 다 옮겨요${payer !== "joint" && fundValue !== payer ? " — 체크도 그 사람에게 가요" : ""}.`}
+          : payer !== "joint" && fundValue !== payer
+            ? `${iga(nameOf(s, fundValue as Person))} ${nameOf(s, payer)} 월급통장으로 보내요 — 체크는 ${nameOf(s, fundValue as Person)}에게 올라가요. 아래 나가는 곳으로는 ${nameOf(s, payer)}이 옮겨요.`
+            : `${iga(nameOf(s, fundValue as Person))} 월급통장에서 다 옮겨요.`}
       </p>
     </div>
   );
@@ -639,7 +664,32 @@ export function ItemSheet({
         {shown(sourceError(parts[p])) && <p className="help error">{nameOf(s, p)} 몫: {sourceError(parts[p])}</p>}
       </div>
     ))
-      ) : (
+      ) : perPerson ? (
+    // 비율로 나누는 공동 항목: 사람마다 나가는 곳을 고른다 (금액은 분담 비율이 정한다)
+    (["a", "b"] as Person[]).map((p) => {
+      const v = p === "a" ? source : sourceOfB;
+      return (
+        <div className="split-part" key={p}>
+          <div className="split-head">
+            <PersonGlyph owner={p} />
+            <span className="split-name">{nameOf(s, p)} 몫</span>
+            {amount > 0 && <span className="split-amt num">{num(partsOf(month, amount, rA)[p])}원</span>}
+          </div>
+          <SourcePicker
+            id={`it-src-${p}`}
+            label={sourceLabel}
+            value={v}
+            onChange={(x) => (p === "a" ? setSource(x) : setSourceB(x))}
+            accounts={wallet}
+            person={p}
+            saving={group === "saving"}
+            onAdd={() => openAdd(p === "a" ? "one" : "second")}
+          />
+          {shown(sourceError(v)) && <p className="help error">{nameOf(s, p)} 몫: {sourceError(v)}</p>}
+        </div>
+      );
+    })
+  ) : (
     <>
       <SourcePicker id="it-src" label={sourceLabel} value={source} onChange={setSource} accounts={wallet} person={payer} saving={group === "saving"} onAdd={() => openAdd("one")} />
       {shown(sourceError(source)) && <p className="help error">{sourceError(source)}</p>}
@@ -768,6 +818,20 @@ export function ItemSheet({
   // 접힌 '더 정하기'에 무엇이 정해져 있는지 한 줄로
   const moreSummary = [forward ? (periodOn ? "기간 있음" : "매달 반복") : "이번 달만", note.trim() ? "메모" : null].filter(Boolean).join(" · ");
 
+  // ---- 고칠 때: 이름 아래 한 줄 요약과 세 탭 (탭마다 한 화면 분량) ----
+  const funderText = splitOn
+    ? "직접 나누기"
+    : group === "allowance"
+      ? null
+      : payer === "joint"
+        ? fundedBy
+          ? `${iga(nameOf(s, fundedBy))} 내요`
+          : "나눠서 내요"
+        : fundedBy && fundedBy !== payer
+          ? `${iga(nameOf(s, fundedBy))} 내요`
+          : null;
+  const editSub = [nameOf(s, payer), group === "living" ? "생활비" : GROUP_LABEL[group], funderText].filter(Boolean).join(" · ");
+
   return (
     <Sheet
       open={open}
@@ -785,16 +849,10 @@ export function ItemSheet({
       }
       footer={
         stepped ? (
-          <>
-            {step > 1 && (
-              <button type="button" className="btn secondary" onClick={() => goBackTo(step === 3 ? 2 : 1)}>
-                이전
-              </button>
-            )}
-            <button type="button" className="btn block" onClick={step < 3 ? next : () => void save()}>
-              {step < 3 ? "다음" : saveLabel}
-            </button>
-          </>
+          // 이전은 위 막대의 ‹ 가 맡는다 — 같은 일을 하는 버튼을 아래에 또 두지 않는다
+          <button type="button" className="btn block" onClick={step < 3 ? next : () => void save()}>
+            {step < 3 ? "다음" : saveLabel}
+          </button>
         ) : (
           <button type="button" className="btn block" onClick={() => void save()}>
             저장
@@ -867,20 +925,49 @@ export function ItemSheet({
             )}
           </>
         ) : (
-          <>
-            {typeField}
-            {whoField}
-            {fundField}
-            {jointBlock}
-            {nameField}
-            {amountFields}
-            {sourceBlock}
-            {payeeField}
-            {goalFields}
-            {noteField}
-            {forwardField}
-            {periodField}
-          </>
+          <div className="it-edit">
+            <p className="it-sub">{editSub}</p>
+            <div className="it-tabs">
+              <Seg
+                label="고치는 곳"
+                value={tab}
+                onChange={setTab}
+                options={[
+                  { value: "what", label: "어떤 항목" },
+                  { value: "money", label: "돈" },
+                  { value: "more", label: "더 정하기" },
+                ]}
+              />
+            </div>
+            {/* 탭이 바뀔 때만 새로 그려 짧게 나타난다 (key) */}
+            <div className="card it-pane" key={tab}>
+              {tab === "what" && (
+                <>
+                  {typeField}
+                  {nameField}
+                  {whoField}
+                  {fundField}
+                </>
+              )}
+              {tab === "money" && (
+                <>
+                  {amountFields}
+                  {sourceBlock}
+                  {goalFields}
+                  {/* 직접 나누기는 덜 쓰는 설정이라 나가는 곳 아래로 */}
+                  {jointBlock}
+                </>
+              )}
+              {tab === "more" && (
+                <>
+                  {payeeField}
+                  {noteField}
+                  {forwardField}
+                  {periodField}
+                </>
+              )}
+            </div>
+          </div>
         )}
       </div>
       <PayeePicker
@@ -892,7 +979,7 @@ export function ItemSheet({
           setToName(v.toName);
         }}
       />
-      <AddPass open={adding} onOpenChange={setAdding} owner={addTarget === "one" ? payer : addTarget} onSaved={added} />
+      <AddPass open={adding} onOpenChange={setAdding} owner={addTarget === "one" ? payer : addTarget === "second" ? "b" : addTarget} onSaved={added} />
     </Sheet>
   );
 }
