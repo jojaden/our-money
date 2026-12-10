@@ -5,10 +5,10 @@ import { Plus } from "lucide-react";
 import type { Account, MonthItem, Person, Settings } from "@/lib/types";
 import { useData } from "@/lib/store";
 import { upsertOp, type Op } from "@/lib/repo";
-import { nameOf } from "@/lib/calc";
+import { nameOf, sourceFor, withSource } from "@/lib/calc";
 import { num } from "@/lib/format";
 import { AddPass } from "./AddPass";
-import { SourcePicker, sourceFields, sourceOf, type Source } from "./ItemSheet";
+import { SourcePicker, sourceFields, type Source } from "./ItemSheet";
 import { radioKeys, Sheet } from "./ui";
 
 const byId = <T extends { id: string }>(rows: T[]) => [...rows].sort((x, y) => x.id.localeCompare(y.id));
@@ -42,12 +42,13 @@ function BankChips({ id, label, banks, value, onChange, help, onAdd }: { id: str
  * 체크의 '계좌 미지정' 이체를 그 자리에서 채운다 — 이 줄에 묶인 항목마다 어디서 나가는지 고른다.
  * 고른 카드에 카드값이 빠져나가는 통장이 없으면(그래서 옮길 곳을 모르면) 그 통장도 여기서 고른다.
  * 이번 달 항목과 플랜 항목(다음 달부터), 카드를 한 번에 저장한다. 열 때마다 새 key 로 그려 그때의 값에서 시작한다.
+ * person: 옮기는 사람 — 공동 항목에서 B 몫의 나가는 곳을 따로 정했으면 B 몫의 곳을 고친다 (sourceFor·withSource)
  */
-export function RouteFixSheet({ open, onOpenChange, items }: { open: boolean; onOpenChange: (v: boolean) => void; items: MonthItem[] }) {
+export function RouteFixSheet({ open, onOpenChange, items, person }: { open: boolean; onOpenChange: (v: boolean) => void; items: MonthItem[]; person: Person }) {
   const { data, batch, toast } = useData();
   const wallet = data.accounts.filter((a) => !a.archived);
   const banks = wallet.filter((a) => a.kind === "bank").sort((x, y) => x.sort - y.sort);
-  const [src, setSrc] = useState<Record<string, Source>>(() => Object.fromEntries(items.map((i) => [i.id, sourceOf(i, i.method)])));
+  const [src, setSrc] = useState<Record<string, Source>>(() => Object.fromEntries(items.map((i) => [i.id, sourceFor(i, person)])));
   // 카드 id → 카드값이 빠져나갈 통장
   const [billing, setBilling] = useState<Record<string, string>>({});
   const [tried, setTried] = useState(false);
@@ -55,7 +56,7 @@ export function RouteFixSheet({ open, onOpenChange, items }: { open: boolean; on
 
   const cardOf = (x: Source) => (x.method === "card_auto" && x.card_id ? wallet.find((a) => a.id === x.card_id) : undefined);
   // 옮길 곳을 모르는 까닭은 둘: 통장을 안 골랐거나(→ 항목마다 고른다), 카드의 결제 통장이 없다(→ 카드는 맞으니 카드마다 결제 통장만 묻는다)
-  const pickable = items.filter((i) => !cardOf(sourceOf(i, i.method)));
+  const pickable = items.filter((i) => !cardOf(sourceFor(i, person)));
   const billCards = new Map<string, { card: Account; names: string[] }>();
   for (const i of items) {
     const c = cardOf(src[i.id]);
@@ -64,7 +65,7 @@ export function RouteFixSheet({ open, onOpenChange, items }: { open: boolean; on
     e.names.push(i.name);
     billCards.set(c.id, e);
   }
-  const changed = items.filter((i) => JSON.stringify(sourceFields(src[i.id])) !== JSON.stringify(sourceFields(sourceOf(i, i.method))));
+  const changed = items.filter((i) => JSON.stringify(sourceFields(src[i.id])) !== JSON.stringify(sourceFields(sourceFor(i, person))));
   const cards = [...new Set(items.map((i) => cardOf(src[i.id])).filter((c): c is Account => Boolean(c && !c.billing_account_id && billing[c.id])))];
   const error = changed.length === 0 && cards.length === 0 ? "어디서 나가는지 하나 이상 골라 주세요" : null;
 
@@ -72,12 +73,12 @@ export function RouteFixSheet({ open, onOpenChange, items }: { open: boolean; on
     if (error) return setTried(true);
     const plans = changed.flatMap((i) => {
       const p = i.plan_item_id ? data.plan_items.find((x) => x.id === i.plan_item_id) : undefined;
-      return p ? [{ ...p, ...sourceFields(src[i.id]) }] : [];
+      return p ? [withSource(p, person, sourceFields(src[i.id]))] : [];
     });
     // 이번 달 항목 + 다음 달부터의 플랜 항목 + 카드 결제 통장 — 하나만 저장되고 끝나지 않게 한 번에
     const ops: Op[] = [];
     if (plans.length) ops.push(upsertOp("plan_items", byId(plans)));
-    if (changed.length) ops.push(upsertOp("month_items", byId(changed.map((i) => ({ ...i, ...sourceFields(src[i.id]) })))));
+    if (changed.length) ops.push(upsertOp("month_items", byId(changed.map((i) => withSource(i, person, sourceFields(src[i.id]))))));
     if (cards.length) ops.push(upsertOp("accounts", byId(cards.map((c) => ({ ...c, billing_account_id: billing[c.id] })))));
     onOpenChange(false);
     if (await batch(ops)) toast(plans.length ? "저장했어요 · 다음 달부터도 적용" : "저장했어요");
@@ -86,7 +87,7 @@ export function RouteFixSheet({ open, onOpenChange, items }: { open: boolean; on
   // 방금 지갑에 넣은 카드·통장을 연 항목에 골라 둔다
   const added = (a: Account) => {
     if (!adding) return;
-    const v: Source = a.kind === "card" ? { method: "card_auto", card_id: a.id, account_id: null } : { method: adding.method === "card_auto" ? "account_auto" : adding.method, card_id: null, account_id: a.id };
+    const v: Source = a.kind === "card" ? { method: "card_auto", card_id: a.id, account_id: null } : { method: sourceFor(adding, person).method === "card_auto" ? "account_auto" : sourceFor(adding, person).method, card_id: null, account_id: a.id };
     setSrc((m) => ({ ...m, [adding.id]: v }));
   };
 
@@ -108,11 +109,11 @@ export function RouteFixSheet({ open, onOpenChange, items }: { open: boolean; on
           <div className="fix-sec" key={i.id}>
             <SourcePicker
               id={`fix-${i.id}`}
-              label={`${i.name} · ${num(i.amount)}원`}
+              label={i.method_b ? `${i.name} · ${nameOf(data.settings, person)} 몫` : `${i.name} · ${num(i.amount)}원`}
               value={src[i.id]}
               onChange={(v) => setSrc((m) => ({ ...m, [i.id]: v }))}
               accounts={wallet}
-              person={i.payer}
+              person={i.payer === "joint" ? person : i.payer}
               saving={i.group === "saving"}
               onAdd={() => setAdding(i)}
             />

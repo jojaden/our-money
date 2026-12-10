@@ -7,6 +7,7 @@ import type {
   CheckKind,
   Data,
   Group,
+  Method,
   Month,
   MonthItem,
   Owner,
@@ -325,6 +326,35 @@ export function destinationOf(item: Pick<MonthItem, "method" | "card_id" | "acco
   return item.account_id;
 }
 
+/** 돈이 나가는 곳: 방식 · 카드 · 통장 */
+export interface PaySource {
+  method: Method;
+  card_id: string | null;
+  account_id: string | null;
+}
+
+type Sourced = Pick<MonthItem, "method" | "card_id" | "account_id"> & Partial<Pick<MonthItem, "method_b" | "card_id_b" | "account_id_b">>;
+
+/**
+ * 이 사람 몫이 나가는 곳. 비율로 나누는 공동 항목에서 B 몫만 따로 정했으면(method_b, migrations/027) B 몫은 그곳,
+ * 그 밖에는 항목의 곳 하나가 두 사람 몫 모두의 나가는 곳이다
+ */
+export function sourceFor(item: Sourced & Partial<Pick<MonthItem, "payer" | "pair_id" | "funded_by">>, p: Person): PaySource {
+  // 비율로 나누는 공동 항목에만 있는 칸이다 (DB CHECK 와 같다) — 누가 낼지·직접 나누기로 바뀐 뒤 남은 값은 쓰지 않는다
+  if (p === "b" && item.method_b && (item.payer ?? "joint") === "joint" && !item.pair_id && !item.funded_by) return { method: item.method_b, card_id: item.card_id_b ?? null, account_id: item.account_id_b ?? null };
+  return { method: item.method, card_id: item.card_id, account_id: item.account_id };
+}
+
+/** sourceFor 의 반대: 이 사람 몫의 나가는 곳을 바꾼 항목. B 몫을 따로 정한 항목이면 B 칸을, 아니면 항목의 곳 하나를 바꾼다 */
+export function withSource<T extends Sourced & Partial<Pick<MonthItem, "payer" | "pair_id" | "funded_by">>>(item: T, p: Person, src: PaySource): T {
+  return p === "b" && item.method_b && (item.payer ?? "joint") === "joint" && !item.pair_id && !item.funded_by ? { ...item, method_b: src.method, card_id_b: src.card_id, account_id_b: src.account_id } : { ...item, ...src };
+}
+
+/** B 몫의 나가는 곳을 비운다 (공동 항목을 한 사람이 내기로 하거나 직접 나누면 쓰지 않는다 — 027 전 DB 의 줄에는 칸이 없어 그대로 둔다) */
+export function clearSecond<T extends Sourced>(item: T): T {
+  return item.method_b === undefined ? item : { ...item, method_b: null, card_id_b: null, account_id_b: null };
+}
+
 /* ---------- 월 데이터 ---------- */
 
 export function itemsOf(data: Data, month: string): MonthItem[] {
@@ -394,6 +424,8 @@ export interface Transfer {
   parts: TransferPart[];
   /** 이 이체로 채워야 하는 가장 이른 결제일 (없으면 null) */
   dueDay: number | null;
+  /** 남의 개인 항목을 대신 내는 몫의 앞 단계: 도착이 그 항목 주인의 월급통장이다 (주인이 거기서 항목의 나가는 곳으로 옮기는 건 주인의 이체) */
+  viaSalaryOf?: Person;
 }
 
 export interface TransferIssue {
@@ -417,24 +449,40 @@ export function transfersOf(
   const acc = accountMap(accounts);
   const map = new Map<string, Transfer>();
   const issues: TransferIssue[] = [];
+  const noDest = new Set<MonthItem>();
   const shared = s.salary_account_a !== null && s.salary_account_a === s.salary_account_b;
 
+  // p 가 자기 월급통장(from)에서 to 로 amount 를 옮긴다. 같은 (출발, 도착) 쌍은 한 줄로 합친다
+  const move = (p: Person, from: string | null, to: string | null, item: MonthItem, amount: number, viaSalaryOf?: Person) => {
+    if (!from) issues.push({ item, reason: "no-salary-account" });
+    if (from && from === to) return;
+    // 두 사람이 같은 월급통장을 쓰거나 월급통장을 몰라도 섞이지 않게 사람별로 나눈다
+    const id = shared || !from ? `${from ?? "none"}>${to ?? "none"}:${p}` : `${from}>${to ?? "none"}`;
+    const t = map.get(id) ?? { id, from, to, person: p, amount: 0, parts: [], dueDay: null, ...(viaSalaryOf ? { viaSalaryOf } : {}) };
+    t.amount += amount;
+    t.parts.push({ item, amount });
+    if (item.due_day && (t.dueDay === null || item.due_day < t.dueDay)) t.dueDay = item.due_day;
+    map.set(id, t);
+  };
+
   for (const item of items) {
-    const to = destinationOf(item, acc);
-    if (!to) issues.push({ item, reason: "no-destination" });
+    const owner = item.payer;
     for (const p of ["a", "b"] as Person[]) {
       const amount = shareOf(item, p, rA);
       if (amount <= 0) continue;
-      const from = salaryAccount(s, p);
-      if (!from) issues.push({ item, reason: "no-salary-account" });
-      if (from && from === to) continue;
-      // 두 사람이 같은 월급통장을 쓰거나 월급통장을 몰라도 섞이지 않게 사람별로 나눈다
-      const id = shared || !from ? `${from ?? "none"}>${to ?? "none"}:${p}` : `${from}>${to ?? "none"}`;
-      const t = map.get(id) ?? { id, from, to, person: p, amount: 0, parts: [], dueDay: null };
-      t.amount += amount;
-      t.parts.push({ item, amount });
-      if (item.due_day && (t.dueDay === null || item.due_day < t.dueDay)) t.dueDay = item.due_day;
-      map.set(id, t);
+      const to = destinationOf(sourceFor(item, p), acc);
+      if (!to && !noDest.has(item)) {
+        noDest.add(item);
+        issues.push({ item, reason: "no-destination" });
+      }
+      if (owner !== "joint" && !item.pair_id && owner !== p) {
+        // 남의 개인 항목을 대신 내면: 내 월급통장 → 주인 월급통장 (내 이체), 주인이 거기서 항목의 나가는 곳으로 (주인 이체)
+        const home = salaryAccount(s, owner);
+        move(p, salaryAccount(s, p), home, item, amount, owner);
+        move(owner, home, to, item, amount);
+      } else {
+        move(p, salaryAccount(s, p), to, item, amount);
+      }
     }
   }
   const order = (t: Transfer) => (t.person === "a" ? 0 : 1);
@@ -620,13 +668,31 @@ function cardUsage(data: Data, cardId: string, key: string, cy: Cycle | null): n
     spendingsIn(data, key, cy ?? cs).filter((x) => x.pay_kind === "card" && x.account_id === cardId),
     (x) => x.amount,
   );
+  const ratios = new Map<string, number>();
+  const ratioOf = (month: string) => {
+    let r = ratios.get(month);
+    if (r === undefined) ratios.set(month, (r = ratioA(data.settings, monthRow(data, month), itemsOf(data, month))));
+    return r;
+  };
   const fixed = sum(
-    data.month_items.filter(
-      (i) => i.method === "card_auto" && i.card_id === cardId && (p ? inPeriod(chargeDate(i, cs), p) : i.month === key),
-    ),
-    actualAmount,
+    data.month_items.filter((i) => (p ? inPeriod(chargeDate(i, cs), p) : i.month === key)),
+    (i) => cardShare(i, cardId, ratioOf),
   );
   return spent + fixed;
+}
+
+/**
+ * 이 항목 중 그 카드로 자동결제되는 금액 (실제로 낸 금액 기준). 항목의 곳 하나면 전체,
+ * B 몫을 따로 정한 항목(migrations/027)이면 두 사람 몫을 비율로 나눠 그 카드로 정한 쪽만
+ */
+function cardShare(i: MonthItem, cardId: string, ratioOf: (month: string) => number): number {
+  const a = i.method === "card_auto" && i.card_id === cardId;
+  const second = sourceFor(i, "b");
+  if (second.method === i.method && second.card_id === i.card_id && second.account_id === i.account_id) return a ? actualAmount(i) : 0;
+  const b = second.method === "card_auto" && second.card_id === cardId;
+  if (!a && !b) return 0;
+  const parts = partsOf(i.month, actualAmount(i), ratioOf(i.month));
+  return (a ? parts.a : 0) + (b ? parts.b : 0);
 }
 
 /** 카드 자동결제 항목이 카드에 찍히는 날: 그달의 결제일, 없으면 그달 기간 첫날 */
@@ -777,6 +843,8 @@ export function snapshotItems(month: string, plan: PlanItem[]): MonthItem[] {
       pair_id: p.pair_id ?? null,
       // 025 전 DB 의 플랜 항목에는 칸이 없다 — 없는 칸은 보내지 않는다
       ...(p.funded_by !== undefined ? { funded_by: p.funded_by } : {}),
+      // 027 전 DB 의 플랜 항목에도 칸이 없다 — B 몫을 따로 정한 항목만 넘긴다
+      ...(p.method_b ? { method_b: p.method_b, card_id_b: p.card_id_b ?? null, account_id_b: p.account_id_b ?? null } : {}),
       to_account_id: p.to_account_id ?? null,
       to_name: p.to_name ?? "",
       paid: false,
@@ -793,6 +861,14 @@ export function needsPayCheck(i: Pick<MonthItem, "group" | "method">): boolean {
   return i.group === "fixed" || (i.group === "saving" && i.method !== "manual");
 }
 
+/**
+ * 체크 화면 '저축·투자 납입'에 올라가는 항목. 고정비는 납부 확인 대신 월급날 '옮길 돈'으로 챙기니 여기서 뺀다
+ * (달력의 납부 표시는 needsPayCheck 그대로)
+ */
+export function paysOnCheck(i: Pick<MonthItem, "group" | "method">): boolean {
+  return needsPayCheck(i) && i.group !== "fixed";
+}
+
 export interface MonthProgress {
   done: number;
   total: number;
@@ -804,7 +880,7 @@ export function monthProgress(data: Data, month: string): MonthProgress {
   const items = itemsOf(data, month);
   const { transfers } = transfersOf(data.settings, m, items, data.accounts);
   const tDone = transfers.filter((t) => findCheck(data.checks, checkId("transfer", month, t.id))).length;
-  const pay = items.filter(needsPayCheck);
+  const pay = items.filter(paysOnCheck);
   const pDone = pay.filter((i) => i.paid).length;
   const bills = cardBills(data, month).filter((b) => b.dueAmount > 0);
   const bDone = bills.filter((b) => findCheck(data.checks, checkId("card", month, b.card.id))).length;

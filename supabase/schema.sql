@@ -265,6 +265,10 @@ create table public.plan_items (
   account_id text constraint plan_items_account_fk references public.accounts(id) on delete set null,
   method text not null check (method in ('card_auto', 'account_auto', 'manual', 'cash')),
   card_id text constraint plan_items_card_fk references public.accounts(id) on delete set null,
+  -- 비율로 나누는 공동 항목에서 B 몫의 나가는 곳 (위 method·card_id·account_id 는 A 몫). method_b 가 비면 하나로 두 몫 (migrations/027)
+  method_b text,
+  card_id_b text constraint plan_items_card_b_fk references public.accounts(id) on delete set null,
+  account_id_b text constraint plan_items_account_b_fk references public.accounts(id) on delete set null,
   -- 받는 곳: 내 통장이거나 글 (화면에만, 이체 계산에는 쓰지 않는다)
   to_account_id text constraint plan_items_to_account_fk references public.accounts(id) on delete set null,
   to_name text not null default '',
@@ -286,11 +290,16 @@ create table public.plan_items (
   constraint plan_items_text_len check (char_length(btrim(name)) between 1 and 40 and char_length(note) <= 500),
   constraint plan_items_pair_shape check (pair_id is null or (char_length(pair_id) between 1 and 40 and payer in ('a', 'b'))),
   constraint plan_items_funded_by_check check (funded_by is null or (funded_by in ('a', 'b') and pair_id is null)),
+  constraint plan_items_second_source_check check (
+    (method_b is null and card_id_b is null and account_id_b is null)
+    or (method_b is not null and method_b in ('card_auto', 'account_auto', 'manual', 'cash') and payer = 'joint' and pair_id is null and funded_by is null)
+  ),
   constraint plan_items_to_name_len check (char_length(to_name) <= 60),
   constraint plan_items_rev_range check (rev between 1 and 1000000000)
 );
 comment on column public.plan_items.pair_id is '공동 항목을 나눠 낼 때 두 사람 몫(payer a·b) 두 줄을 묶는 값 (migrations/016)';
 comment on column public.plan_items.funded_by is '누구 월급에서 내는가 (a·b, 비우면 payer — 공동이면 비율로) (migrations/025)';
+comment on column public.plan_items.method_b is 'B 몫의 나가는 방식 — 비율로 나누는 공동 항목에서 B 몫만 따로 정할 때 (비우면 method 하나로 두 몫) (migrations/027)';
 comment on column public.plan_items.to_account_id is '받는 곳: 지갑의 내 통장 (migrations/020). 화면에만 보이고 이체 계산에는 쓰지 않는다';
 comment on column public.plan_items.to_name is '받는 곳: 받는 사람·은행·계좌번호 글 (migrations/020)';
 
@@ -329,6 +338,10 @@ create table public.month_items (
   account_id text constraint month_items_account_fk references public.accounts(id) on delete set null,
   method text not null check (method in ('card_auto', 'account_auto', 'manual', 'cash')),
   card_id text constraint month_items_card_fk references public.accounts(id) on delete set null,
+  -- 비율로 나누는 공동 항목에서 B 몫의 나가는 곳 (위 method·card_id·account_id 는 A 몫). method_b 가 비면 하나로 두 몫 (migrations/027)
+  method_b text,
+  card_id_b text constraint month_items_card_b_fk references public.accounts(id) on delete set null,
+  account_id_b text constraint month_items_account_b_fk references public.accounts(id) on delete set null,
   to_account_id text constraint month_items_to_account_fk references public.accounts(id) on delete set null,
   to_name text not null default '',
   due_day int check (due_day between 1 and 31),
@@ -347,11 +360,16 @@ create table public.month_items (
   constraint month_items_text_len check (char_length(btrim(name)) between 1 and 40 and char_length(note) <= 500),
   constraint month_items_pair_shape check (pair_id is null or (char_length(pair_id) between 1 and 40 and payer in ('a', 'b'))),
   constraint month_items_funded_by_check check (funded_by is null or (funded_by in ('a', 'b') and pair_id is null)),
+  constraint month_items_second_source_check check (
+    (method_b is null and card_id_b is null and account_id_b is null)
+    or (method_b is not null and method_b in ('card_auto', 'account_auto', 'manual', 'cash') and payer = 'joint' and pair_id is null and funded_by is null)
+  ),
   constraint month_items_to_name_len check (char_length(to_name) <= 60),
   constraint month_items_rev_range check (rev between 1 and 1000000000)
 );
 comment on column public.month_items.pair_id is '공동 항목을 나눠 낼 때 두 사람 몫(payer a·b) 두 줄을 묶는 값 (migrations/016)';
 comment on column public.month_items.funded_by is '누구 월급에서 내는가 (a·b, 비우면 payer — 공동이면 비율로) (migrations/025)';
+comment on column public.month_items.method_b is 'B 몫의 나가는 방식 — 비율로 나누는 공동 항목에서 B 몫만 따로 정할 때 (비우면 method 하나로 두 몫) (migrations/027)';
 comment on column public.month_items.to_account_id is '받는 곳: 지갑의 내 통장 (migrations/020). 화면에만 보이고 이체 계산에는 쓰지 않는다';
 comment on column public.month_items.to_name is '받는 곳: 받는 사람·은행·계좌번호 글 (migrations/020)';
 create index month_items_month on public.month_items (month);
@@ -360,6 +378,8 @@ create index month_items_plan on public.month_items (plan_item_id) where plan_it
 -- (plan_items·accounts·settings 는 수십 줄이라 두지 않는다)
 create index month_items_account on public.month_items (account_id) where account_id is not null;
 create index month_items_card on public.month_items (card_id) where card_id is not null;
+create index month_items_account_b on public.month_items (account_id_b) where account_id_b is not null;
+create index month_items_card_b on public.month_items (card_id_b) where card_id_b is not null;
 create index month_items_to_account on public.month_items (to_account_id) where to_account_id is not null;
 
 -- ---------- 이체·카드값·정산·할 일 완료 체크 ----------

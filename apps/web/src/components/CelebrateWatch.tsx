@@ -31,7 +31,6 @@ export function CelebrateWatch() {
 
   const next = addMonths(month, 1);
   const nextReady = monthRow(data, next) !== null;
-  const fixed = pays.filter((t) => t.item?.group === "fixed").length;
   const saving = pays.filter((t) => t.item?.group === "saving").length;
   return (
     <Celebrate
@@ -42,7 +41,6 @@ export function CelebrateWatch() {
       label={monthLabel(month)}
       chips={[
         { name: "옮길 돈", count: transfers.length },
-        { name: "고정비", count: fixed },
         { name: "저축", count: saving },
         { name: "카드값", count: bills.length },
       ].filter((c) => c.count > 0)}

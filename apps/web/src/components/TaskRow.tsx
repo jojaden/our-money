@@ -40,7 +40,9 @@ export function TaskRow({ task, expandable = false, fromShown = false, fix }: { 
   const auto = isAutoPay(task);
   const label = `${task.title} ${task.done ? "완료 취소" : "완료로 표시"}`;
   // 옮길 곳을 모르는 항목들 — 끝낸 줄은 두지 않는다(정하면 이체 id 가 바뀌어 체크가 '옮길 돈이 없어졌어요' 줄로 떨어진다)
-  const fixItems = fix && !task.done && task.transfer && task.transfer.to === null ? [...new Map(task.transfer.parts.map((p) => [p.item.id, p.item])).values()] : null;
+  // 남의 항목을 대신 낼 때 도착(주인의 월급통장)을 모르면 항목이 아니라 그 사람의 월급통장을 정해야 한다
+  const needSalary = fix && !task.done && task.transfer && task.transfer.to === null ? task.transfer.viaSalaryOf ?? null : null;
+  const fixItems = fix && !task.done && task.transfer && task.transfer.to === null && !needSalary ? [...new Map(task.transfer.parts.map((p) => [p.item.id, p.item])).values()] : null;
 
   const meta = task.done ? (
     <span className="s">{task.doneBy ? `${nameOf(s, task.doneBy)} 완료` : "완료"}</span>
@@ -67,6 +69,8 @@ export function TaskRow({ task, expandable = false, fromShown = false, fix }: { 
         <div style={{ minWidth: 0 }}>
           {fixItems ? (
             <div className="t fix-t">옮길 통장을 정해 주세요</div>
+          ) : needSalary ? (
+            <div className="t fix-t">{nameOf(s, needSalary)} 월급통장을 정해 주세요</div>
           ) : task.kind === "transfer" && fromShown ? (
             <div className="t">{task.to}</div>
           ) : task.kind === "transfer" ? (
@@ -123,11 +127,16 @@ export function TaskRow({ task, expandable = false, fromShown = false, fix }: { 
                 type="button"
                 className="btn sm secondary fix-btn"
                 aria-label={`${fixItems.map((i) => i.name).join(", ")} 어디서 나가는지 정하기`}
-                onClick={() => fix!.open(fixItems)}
+                onClick={() => fix!.open(fixItems, task.transfer!.person)}
               >
                 통장 정하기
               </button>
             ))}
+          {needSalary && (
+            <button type="button" className="btn sm secondary fix-btn" onClick={() => fix!.salary(needSalary)}>
+              월급통장 정하기
+            </button>
+          )}
           {task.drift && <div className="s warn">{task.drift}</div>}
         </div>
         <div className="r">

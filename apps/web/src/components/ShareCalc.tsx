@@ -3,9 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import type { Month, MonthItem, Person, Settings } from "@/lib/types";
+import type { Month, MonthItem, Person, PlanItem, Settings } from "@/lib/types";
 import { GROUP_LABEL } from "@/lib/types";
-import { fundOf, itemRows, lanes, nameOf, partsOf, personalOf, ratioA, ROUND_FROM } from "@/lib/calc";
+import { clearSecond, fundOf, itemRows, lanes, nameOf, partsOf, personalOf, ratioA, ROUND_FROM } from "@/lib/calc";
 import { iga, num } from "@/lib/format";
 import { useData } from "@/lib/store";
 import { upsertOp } from "@/lib/repo";
@@ -82,7 +82,9 @@ export function ShareCalc({ s, m, items, onOpenItem }: { s: Settings; m: Month; 
     if ((item.funded_by ?? null) === next) return;
     haptic(8);
     const plan = item.plan_item_id ? data.plan_items.find((p) => p.id === item.plan_item_id) : undefined;
-    void batch([...(plan ? [upsertOp("plan_items", [{ ...plan, funded_by: next }])] : []), upsertOp("month_items", [{ ...item, funded_by: next }])]);
+    // 한 사람이 내기로 하면 B 몫의 나가는 곳을 따로 둘 수 없다 (migrations/027 CHECK) — 함께 비운다
+    const set = <T extends MonthItem | PlanItem>(x: T): T => (next === null ? { ...x, funded_by: next } : clearSecond({ ...x, funded_by: next }));
+    void batch([...(plan ? [upsertOp("plan_items", [set(plan)])] : []), upsertOp("month_items", [set(item)])]);
   };
 
   const ratioPart = (
