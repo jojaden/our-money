@@ -8,7 +8,7 @@ import { nameOf } from "@/lib/calc";
 import { CheckButton, Money } from "./ui";
 import { MiniCard } from "./pass";
 import { PaidAmountSheet } from "./PaidAmountSheet";
-import { asking, dueState, dueText, waiting, type RouteFix, type Task } from "./tasks";
+import { asking, dueState, dueText, isAutoPay, waiting, type RouteFix, type Task } from "./tasks";
 import { useMorphFlip } from "./Morph";
 import { shortDate } from "@/lib/format";
 import { accountNumberRun } from "@/lib/payee";
@@ -37,6 +37,7 @@ export function TaskRow({ task, expandable = false, fromShown = false, fix }: { 
   // 완료한 납부는 금액을 눌러 실제로 낸 금액을 적는다
   const editable = task.kind === "pay" && task.done && task.item;
   const state = dueState(task.due, today, task.done);
+  const auto = isAutoPay(task);
   const label = `${task.title} ${task.done ? "완료 취소" : "완료로 표시"}`;
   // 옮길 곳을 모르는 항목들 — 끝낸 줄은 두지 않는다(정하면 이체 id 가 바뀌어 체크가 '옮길 돈이 없어졌어요' 줄로 떨어진다)
   const fixItems = fix && !task.done && task.transfer && task.transfer.to === null ? [...new Map(task.transfer.parts.map((p) => [p.item.id, p.item])).values()] : null;
@@ -50,13 +51,13 @@ export function TaskRow({ task, expandable = false, fromShown = false, fix }: { 
     // 자동으로 나가는 돈은 날짜가 지나도 늦은 게 아니라 확인할 일
     <span className="pill">{shortDate(task.due!)} 나갔나요?</span>
   ) : task.early && state !== "overdue" ? (
-    <span className="pill warning">미리 · {dueText(task.due, today)}</span>
+    <span className="pill warning">미리 · {dueText(task.due, today, auto)}</span>
   ) : state === "overdue" ? (
-    <span className="pill negative">{dueText(task.due, today)}</span>
+    <span className="pill negative">{dueText(task.due, today, auto)}</span>
   ) : state === "soon" ? (
-    <span className="pill warning">{dueText(task.due, today)}</span>
+    <span className="pill warning">{dueText(task.due, today, auto)}</span>
   ) : task.due ? (
-    <span className="s">{dueText(task.due, today)}</span>
+    <span className="s">{dueText(task.due, today, auto)}</span>
   ) : null;
 
   return (

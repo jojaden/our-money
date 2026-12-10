@@ -50,7 +50,8 @@ object Expects {
             out.put(
                 JSONObject().put("key", key).put("kind", o.optString("kind").take(10)).put("title", title).put("amount", amount)
                     .put("due", due ?: JSONObject.NULL).put("method", o.optString("method").take(20))
-                    .put("last4", o.optString("last4").takeIf { LAST4.matches(it) } ?: JSONObject.NULL),
+                    .put("last4", o.optString("last4").takeIf { LAST4.matches(it) } ?: JSONObject.NULL)
+                    .put("cardName", o.optString("cardName").take(30).takeIf { it.isNotBlank() } ?: JSONObject.NULL),
             )
         }
         File(context.filesDir, FILE).writeText(out.toString())
@@ -72,6 +73,7 @@ object Expects {
                     due = o.optString("due").takeIf { !o.isNull("due") && it.isNotEmpty() },
                     method = o.optString("method").ifEmpty { null },
                     last4 = o.optString("last4").takeIf { !o.isNull("last4") && it.isNotEmpty() },
+                    cardName = o.optString("cardName").takeIf { !o.isNull("cardName") && it.isNotEmpty() },
                 )
             }
         }.getOrDefault(emptyList())
@@ -240,7 +242,7 @@ object SpendQueue {
     /** 같은 결제가 다른 앱 알림으로 또 오는 간격 */
     private const val SAME_MS = 3L * 60 * 1000
 
-    data class Entry(val id: String, val cancel: Boolean, val amount: Long, val merchant: String?, val last4: String?, val months: Int?, val at: Long)
+    data class Entry(val id: String, val cancel: Boolean, val amount: Long, val merchant: String?, val last4: String?, val months: Int?, val at: Long, val hint: String? = null)
 
     private fun file(context: Context) = File(context.filesDir, FILE)
 
@@ -258,6 +260,7 @@ object SpendQueue {
                     o.optString("last4").takeIf { !o.isNull("last4") && it.isNotEmpty() },
                     if (o.isNull("months")) null else o.getInt("months"),
                     o.getLong("at"),
+                    o.optString("hint").takeIf { !o.isNull("hint") && it.isNotEmpty() },
                 )
             }
         }.getOrDefault(emptyList())
@@ -271,7 +274,7 @@ object SpendQueue {
 
     private fun json(e: Entry) = JSONObject().put("id", e.id).put("cancel", e.cancel).put("amount", e.amount)
         .put("merchant", e.merchant ?: JSONObject.NULL).put("last4", e.last4 ?: JSONObject.NULL)
-        .put("months", e.months ?: JSONObject.NULL).put("at", e.at)
+        .put("months", e.months ?: JSONObject.NULL).put("at", e.at).put("hint", e.hint ?: JSONObject.NULL)
 
     private fun same(a: Entry, p: Payment): Boolean =
         a.amount == p.amount && (a.last4 != null && a.last4 == p.last4 || a.merchant != null && a.merchant == p.counterpart)
@@ -287,7 +290,7 @@ object SpendQueue {
         } else if (now.any { !it.cancel && it.amount == p.amount && kotlin.math.abs(at - it.at) < SAME_MS }) {
             return
         }
-        val e = Entry(UUID.randomUUID().toString(), cancel, p.amount, p.counterpart?.take(60), p.last4, p.months, at)
+        val e = Entry(UUID.randomUUID().toString(), cancel, p.amount, p.counterpart?.take(60), p.last4, p.months, at, p.hint.takeIf { it.isNotBlank() })
         write(context, (listOf(e) + now).take(MAX))
     }
 

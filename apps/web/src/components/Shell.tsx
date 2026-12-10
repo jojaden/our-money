@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { createContext, Suspense, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { House, Layers, ListChecks, ReceiptText, CalendarDays, CalendarPlus, Settings, Plus, ChevronLeft, ChevronRight } from "lucide-react";
 import { appCan, toApp, useInApp } from "@/lib/native";
 import { useTheme } from "@/lib/theme";
@@ -26,6 +26,7 @@ import { CalendarSync } from "./CalendarSync";
 import { ReminderSync } from "./ReminderSync";
 import { PageTransition } from "./PageTransition";
 import { monthTargets } from "@/lib/monthMotion";
+import { cssTimeMs } from "@/lib/motion";
 import { LoadingScreen, StageScreen } from "./Stage";
 
 // 설정은 탭이 아니다 — 폰은 위쪽 막대의 내 동전 버튼, 데스크톱은 레일 맨 아래
@@ -352,8 +353,24 @@ function PageMotion({ path, children }: { path: string; children: React.ReactNod
 function BarMonth({ month }: { month: string }) {
   const [view, setView] = useState({ month, prev: "", dir: 0 });
   if (view.month !== month) setView({ month, prev: view.month, dir: month > view.month ? 1 : -1 });
+  // 이름 길이가 바뀌면("12월" ↔ "2027년 1월") 뒤따르는 "이번 달로"·알약이 한 번에 튀지 않게 칸 폭이 옛 폭에서 새 폭으로 이어서 변한다
+  const box = useRef<HTMLSpanElement>(null);
+  const shown = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    // 아직 도는 폭 모션이 있으면 지금 보이는 폭에서 이어 간다 (달을 연달아 넘길 때)
+    const running = el.getAnimations();
+    const from = running.length ? el.offsetWidth : shown.current;
+    running.forEach((a) => a.cancel());
+    const to = el.offsetWidth;
+    shown.current = to;
+    if (from === null || from === to || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const css = getComputedStyle(document.documentElement);
+    el.animate([{ width: `${from}px` }, { width: `${to}px` }], { duration: cssTimeMs(css.getPropertyValue("--dur-swap"), 260), easing: css.getPropertyValue("--ease-out").trim() || "ease-out" });
+  }, [view.month]);
   return (
-    <span className="bar-month-n num" style={{ ["--dir" as string]: view.dir }}>
+    <span ref={box} className="bar-month-n num" style={{ ["--dir" as string]: view.dir }}>
       {view.prev && (
         <span key={`out-${view.prev}`} className="out" aria-hidden="true" onAnimationEnd={() => setView((v) => ({ ...v, prev: "" }))}>
           {monthLabel(view.prev)}

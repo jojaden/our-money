@@ -434,6 +434,11 @@ button.nudge { width: 100%; border: 0; font: inherit; text-align: left; cursor: 
 /* 고정비를 누구 것인지로 나눈 칸: 칸 머리(사람 · 합계 · 그 사람 추가) 아래에 줄 */
 .owner-part + .owner-part { margin-top: 6px; border-top: 0.6px solid var(--rule); }
 .owner-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+button.owner-head { width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
+button.owner-head:active { opacity: 0.6; }
+.owner-chev { flex: none; width: 16px; height: 16px; color: var(--muted); transition: transform var(--dur-press) var(--ease-out); }
+.owner-head[aria-expanded="true"] .owner-chev { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .owner-chev { transition: none; } }
 .owner-name { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font: 600 14px/20px var(--font-text); }
 .owner-name svg { width: 18px; height: 18px; }
 .owner-name .num { margin-left: 2px; color: var(--faint); font-weight: 500; }

@@ -71,8 +71,10 @@
 .bar-month-btn, .bar-step, .bar-month .to-now { transition: transform var(--dur-press) var(--ease-press), background-color var(--dur-press) ease, color var(--dur-press) ease; }
 .bar-month-btn:active, .bar-step:active, .bar-month .to-now:active { transform: scale(0.94); }
 /* 달 이름 굴리기: 옛 이름과 새 이름을 같은 칸에 겹친다. 다음 달(--dir 1)은 아래에서 올라오고 옛 이름은 위로 빠진다 */
-.bar-month-n { display: inline-grid; overflow: clip; overflow-clip-margin: 2px; }
+/* 옛 이름은 칸 폭을 재는 데서 빼(absolute) 새 이름 폭만 칸 폭이 되게 한다 — 폭은 BarMonth 가 옛 폭에서 새 폭으로 이어 준다 */
+.bar-month-n { position: relative; display: inline-grid; overflow: clip; overflow-clip-margin: 2px; }
 .bar-month-n > span { grid-area: 1 / 1; text-align: left; white-space: nowrap; }
+.bar-month-n > .out { position: absolute; top: 0; left: 0; }
 .bar-month-n > .in { animation: month-in var(--dur-swap) var(--ease-out) both; }
 .bar-month-n > .out { animation: month-out var(--dur-swap) var(--ease-out) both; }
 @keyframes month-in { from { opacity: 0; transform: translateY(calc(var(--dir) * 60%)); } }
