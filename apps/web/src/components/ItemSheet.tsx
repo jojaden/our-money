@@ -66,6 +66,7 @@ export function SourcePicker({
   onAdd: () => void;
 }) {
   const [more, setMore] = useState(false);
+  const { data } = useData();
   const picked = value.method === "card_auto" ? value.card_id : value.account_id;
   // 이 사람 것·공동 것을 먼저 보이고, 다른 사람 것은 "다른 N개"를 눌러야 (골라 둔 것은 늘 보인다)
   const rank = (a: Account) => (a.owner === person ? 0 : a.owner === "joint" ? 1 : 2);
@@ -99,6 +100,11 @@ export function SourcePicker({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {logo && <img className="chip-logo" src={logo} alt="" width={18} height={18} />}
               {a.name}
+              {/* 누구 것인지 — 칩 오른쪽 위 모서리의 작은 동전 반쪽 (공동은 전체). 화면 읽기에는 이름으로 */}
+              <span className="chip-owner" aria-hidden="true">
+                <PersonGlyph owner={a.owner} />
+              </span>
+              <span className="sr-only"> · {nameOf(data.settings, a.owner)}</span>
             </button>
           );
         })}
