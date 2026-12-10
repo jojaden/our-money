@@ -245,6 +245,10 @@ button.row:active, a.row:active { background: var(--well); transform: scale(0.98
 }
 .chip .count { color: var(--faint); font-variant-numeric: tabular-nums; }
 .chip:is([aria-pressed="true"], [aria-checked="true"]) .count { color: inherit; }
+/* 나가는 곳 칩의 주인 표시: 오른쪽 위 모서리에 걸친 작은 동전 반쪽 (바탕색 테두리로 칩 위에서도 또렷하게) */
+.src-chips .chip { position: relative; }
+.chip-owner { position: absolute; top: -5px; right: -3px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 1.5px var(--surface); pointer-events: none; }
+.chip-owner svg { width: 16px; height: 16px; }
 .chip .chip-logo { flex: none; width: 18px; height: 18px; margin-left: -4px; border-radius: var(--radius-logo); }
 .chip-sep { flex: none; align-self: center; width: 1px; height: 20px; background: var(--border); }
 

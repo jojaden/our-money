@@ -35,6 +35,8 @@ data class Payment(
     val last4: String?,
     /** 할부 개월 — 일시불 1, 계좌 알림이면 null */
     val months: Int?,
+    /** 알림 글 앞부분 — 번호 대신 카드 이름이 적힌 알림(토스 등)에서 카드를 찾을 때 쓴다 (폰 안에서만) */
+    val hint: String = "",
 ) {
     val isCard: Boolean get() = kind == PaymentKind.APPROVE || kind == PaymentKind.CANCEL
 }
@@ -43,6 +45,9 @@ private val MONEY = Regex("""([0-9][0-9,]*)\s*원""")
 
 /** 결제 알림은 짧다 — 더 긴 글은 잘라서 읽는다 (아무 앱이나 올린 긴 글이 해석을 붙잡지 않게) */
 private const val MAX_BODY = 1000
+
+/** 카드 이름을 찾으려고 남겨 두는 글의 길이 */
+private const val MAX_HINT = 300
 
 /** 금액처럼 보여도 거래 금액이 아닌 것 (누적·잔액·한도) — 금액 바로 앞 몇 글자만 본다 */
 private val NOT_AMOUNT = Regex("""(누적|잔액|한도|이용가능)[\s:：]*$""")
@@ -115,5 +120,5 @@ fun parseNotice(title: String, text: String): Payment? {
     val counterpart = body.lines()
         .map { line -> STRIP.fold(line) { acc, r -> r.replace(acc, " ") }.replace(Regex("""[/·|]"""), " ").replace(Regex("""\s+"""), " ").trim() }
         .lastOrNull { it.isNotEmpty() }
-    return Payment(kind, amount, counterpart, last4, months)
+    return Payment(kind, amount, counterpart, last4, months, body.take(MAX_HINT))
 }

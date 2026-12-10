@@ -1,6 +1,9 @@
 package com.jojaden.ourmoney.notice
 
 import android.app.Notification
+import android.content.ComponentName
+import android.os.Build
+import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.jojaden.ourmoney.core.notice.parseNotice
@@ -23,8 +26,8 @@ class CardNoticeListener : NotificationListenerService() {
         if (sbn.packageName == packageName || sbn.isOngoing) return
         val extras = sbn.notification.extras
         // 결제 알림은 짧다 — 긴 글은 잘라서 모으고 읽는다
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().take(MAX_TEXT)
-        val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty().take(MAX_TEXT)
+        val title = (extras.getCharSequence(Notification.EXTRA_TITLE) ?: extras.getCharSequence(Notification.EXTRA_TITLE_BIG))?.toString().orEmpty().take(MAX_TEXT)
+        val text = bodyOf(extras).take(MAX_TEXT)
         val pkg = sbn.packageName
         val at = sbn.postTime
         val message = sbn.notification.category == Notification.CATEGORY_MESSAGE
@@ -38,6 +41,11 @@ class CardNoticeListener : NotificationListenerService() {
                 parseNotice(title, text)?.let { onPayment(this, it, at, ask = level == TrustedApps.Level.ASK) }
             }
         }
+    }
+
+    /** 시스템이 연결을 끊어도(절전·메모리 정리·앱 업데이트) 다시 붙는다 — 안 붙으면 알림이 조용히 읽히지 않는다 */
+    override fun onListenerDisconnected() {
+        runCatching { requestRebind(ComponentName(this, CardNoticeListener::class.java)) }
     }
 
     override fun onDestroy() {
@@ -63,6 +71,30 @@ class CardNoticeListener : NotificationListenerService() {
             "com.shinhan.sbanking",
             "com.kbstar.kbbank",
         )
+
+        /**
+         * 알림의 본문 글. 앱마다 쓰는 칸이 달라서(펼친 글·한 줄 글·여러 줄·메시지 모양) 보이는 글을 모두 모으고,
+         * 다른 글에 통째로 들어 있는 글은 뺀다(펼친 글이 한 줄 글을 품는 경우).
+         */
+        fun bodyOf(extras: Bundle): String {
+            val parts = LinkedHashSet<String>()
+            fun add(c: CharSequence?) {
+                c?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { parts.add(it) }
+            }
+            add(extras.getCharSequence(Notification.EXTRA_BIG_TEXT))
+            add(extras.getCharSequence(Notification.EXTRA_TEXT))
+            extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.forEach { add(it) }
+            add(extras.getCharSequence(Notification.EXTRA_SUB_TEXT))
+            add(extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT))
+            messagesOf(extras).forEach { add(it.getCharSequence("text")) }
+            return parts.filter { p -> parts.none { it !== p && it.length > p.length && p in it } }.joinToString("\n")
+        }
+
+        @Suppress("DEPRECATION")
+        private fun messagesOf(extras: Bundle): List<Bundle> {
+            val raw = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) extras.getParcelableArray(Notification.EXTRA_MESSAGES, Bundle::class.java) else extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+            return raw?.filterIsInstance<Bundle>().orEmpty()
+        }
 
         private val MONEY = Regex("""[0-9][0-9,]*\s*원""")
         private val WORDS = Regex("승인|결제|취소|사용|출금")

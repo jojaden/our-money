@@ -22,7 +22,7 @@ function expectOf(t: Task, data: Data): AppExpect | null {
       const i = t.item!;
       if (i.method === "cash") return null;
       const card = i.method === "card_auto" ? data.accounts.find((a) => a.id === i.card_id) : undefined;
-      return { ...base, title: i.name, method: i.method, last4: card?.last4 ?? null };
+      return { ...base, title: i.name, method: i.method, last4: card?.last4 ?? null, cardName: card?.name ?? null };
     }
     case "card":
       return { ...base, title: `${t.bill!.card.name} 카드값` };
@@ -33,9 +33,23 @@ function expectOf(t: Task, data: Data): AppExpect | null {
   }
 }
 
+/** 이름에서 글자·숫자만 소문자로 (폰 core notice/Match.kt 의 norm 과 같다) */
+const norm = (s: string) => s.replace(/\(주\)|㈜|주식회사/g, "").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
+
+/** 알림에서 카드 찾기: 끝 4자리가 같은 카드, 없으면 알림 글에 이름이 들어 있는 카드 (토스처럼 번호 없이 카드 이름만 보일 때). 이름이 여럿 맞으면 긴 이름 */
+function cardOf(data: Data, n: AppSpend, archived = false) {
+  const cards = data.accounts.filter((a) => a.kind === "card" && (archived || !a.archived));
+  const byNo = n.last4 ? cards.find((a) => a.last4 === n.last4) : undefined;
+  if (byNo || n.last4 || !n.hint) return byNo;
+  const hint = norm(n.hint);
+  return cards
+    .filter((a) => norm(a.name).length >= 3 && hint.includes(norm(a.name)))
+    .sort((x, y) => norm(y.name).length - norm(x.name).length)[0];
+}
+
 /** 결제 알림으로 적는 카드 지출 — 아는 칸은 채우고 모르는 칸은 "확인 필요"(review, supabase/migrations/010)로 */
 function spendOf(data: Data, me: Person, n: AppSpend): Spending {
-  const card = n.last4 ? data.accounts.find((a) => a.kind === "card" && !a.archived && a.last4 === n.last4) : undefined;
+  const card = cardOf(data, n);
   const memo = n.merchant ?? "";
   // 같은 가게의 지난 기록이 있으면 분류·누구 돈을 그대로 따른다
   const g = guessFromMemo(data, memo);
@@ -69,7 +83,7 @@ function spendOf(data: Data, me: Person, n: AppSpend): Spending {
 
 /** 취소 알림이 가리키는 원래 기록 — 같은 금액의 카드 기록 중 60일 안에서 가장 최근 (카드·가게 이름을 알면 그것도 같아야) */
 function canceledOf(data: Data, n: AppSpend): Spending | undefined {
-  const card = n.last4 ? data.accounts.find((a) => a.kind === "card" && a.last4 === n.last4) : undefined;
+  const card = cardOf(data, n, true);
   const to = ymd(new Date(n.at));
   const from = ymd(new Date(parseYmd(to).getTime() - 60 * 86_400_000));
   return data.spendings

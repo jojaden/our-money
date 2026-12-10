@@ -22,6 +22,8 @@ data class Expect(
     val method: String?,
     /** 카드 자동결제면 그 카드 번호 끝 4자리 */
     val last4: String?,
+    /** 카드 자동결제면 그 카드 이름 — 알림에 번호 대신 카드 이름이 있을 때 맞춘다 */
+    val cardName: String? = null,
 )
 
 enum class Sureness { SURE, MAYBE }
@@ -56,9 +58,18 @@ private fun fits(p: Payment, e: Expect): Boolean = when {
 }
 
 private fun sameCard(p: Payment, e: Expect): Boolean {
-    val a = p.last4 ?: return false
-    val b = e.last4 ?: return false
-    return p.isCard && (a.endsWith(b) || b.endsWith(a))
+    if (!p.isCard) return false
+    val a = p.last4
+    val b = e.last4
+    if (a != null && b != null && (a.endsWith(b) || b.endsWith(a))) return true
+    // 번호가 없거나 다른 알림(토스: 카드마다 이름만 보인다) — 알림 글에 카드 이름이 들어 있으면 같은 카드
+    return a == null && cardNamed(p.hint, e.cardName)
+}
+
+/** [hint] 글에 [name] 카드 이름이 들어 있나 — 너무 짧은 이름("카드")은 아무 알림에나 맞으니 세 글자부터 */
+fun cardNamed(hint: String, name: String?): Boolean {
+    val n = norm(name ?: return false)
+    return n.length >= 3 && n in norm(hint)
 }
 
 private fun norm(s: String): String = s.replace(Regex("""\(주\)|㈜|주식회사"""), "").replace(Regex("""[^\p{L}\p{N}]"""), "").lowercase()

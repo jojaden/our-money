@@ -13,7 +13,8 @@ import kotlin.time.TimeSource
 // 결제 알림 읽기. 실제 알림의 모양만 따르고 이름·번호·금액은 지어낸 값이다(공개 저장소).
 
 class NoticeTest {
-    private fun p(text: String, title: String = ""): Payment? = parseNotice(title, text)
+    // hint(카드 이름 찾기용 글)는 이 시험이 보는 값이 아니라 비운다 — 아래 hint 시험에서 따로 본다
+    private fun p(text: String, title: String = ""): Payment? = parseNotice(title, text)?.copy(hint = "")
 
     @Test
     fun 신한카드_사용() {
@@ -135,5 +136,12 @@ class NoticeTest {
         assertEquals(1L, p("*".repeat(5_000), title = "결제 1원")?.amount)
         assertNull(p("누적" + " ".repeat(300) + "x" + "누적1원".repeat(100), title = "결제"))
         assertTrue(start.elapsedNow() < 1.seconds)
+    }
+
+    @Test
+    fun 카드_이름을_찾을_글을_남긴다() {
+        val hint = parseNotice("토스", "딥드림 카드 55,000원 결제")!!.hint
+        assertTrue("딥드림 카드" in hint)
+        assertTrue(parseNotice("토스", "5,000원 " + "가".repeat(2000))!!.hint.length <= 300)
     }
 }

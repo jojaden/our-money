@@ -7,7 +7,7 @@ import { GROUP_LABEL, METHOD_LABEL } from "@/lib/types";
 import { blankMonth, useData } from "@/lib/store";
 import { deleteOp, upsertOp, type Op } from "@/lib/repo";
 import { monthRow, nameOf, partnerOf, partsOf, ratioA, split as splitBy } from "@/lib/calc";
-import { monthLabel, num } from "@/lib/format";
+import { iga, monthLabel, num } from "@/lib/format";
 import { logoOf } from "@/lib/institutions";
 import { itemNames, itemNotes, suggest } from "@/lib/suggest";
 import { Suggest } from "./Suggest";
@@ -66,6 +66,7 @@ export function SourcePicker({
   onAdd: () => void;
 }) {
   const [more, setMore] = useState(false);
+  const { data } = useData();
   const picked = value.method === "card_auto" ? value.card_id : value.account_id;
   // 이 사람 것·공동 것을 먼저 보이고, 다른 사람 것은 "다른 N개"를 눌러야 (골라 둔 것은 늘 보인다)
   const rank = (a: Account) => (a.owner === person ? 0 : a.owner === "joint" ? 1 : 2);
@@ -99,6 +100,11 @@ export function SourcePicker({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {logo && <img className="chip-logo" src={logo} alt="" width={18} height={18} />}
               {a.name}
+              {/* 누구 것인지 — 칩 오른쪽 위 모서리의 작은 동전 반쪽 (공동은 전체). 화면 읽기에는 이름으로 */}
+              <span className="chip-owner" aria-hidden="true">
+                <PersonGlyph owner={a.owner} />
+              </span>
+              <span className="sr-only"> · {nameOf(data.settings, a.owner)}</span>
             </button>
           );
         })}
@@ -124,7 +130,7 @@ export function SourcePicker({
             ? "카드값이 빠져나가는 결제 계좌로 돈을 옮기도록 체크에 넣어요."
             : "카드를 골라 주세요."
           : saving
-            ? "월급통장이 아닌 계좌면 이번 달 ‘옮길 돈’에 올라가요."
+            ? "내 월급통장에서 여기로 옮겨요. 월급통장이 아닌 계좌면 체크의 ‘옮길 돈’에 올라가요."
             : pickedAcc
               ? "월급통장이 아닌 계좌면 이번 달 ‘옮길 돈’에 올라가요."
               : "고르지 않으면 체크에 ‘계좌 미지정’으로 남고, 체크에서 바로 정할 수 있어요."}
@@ -161,6 +167,8 @@ export function ItemSheet({
   const [group, setGroup] = useState<Group>("fixed");
   const [amount, setAmount] = useState(0);
   const [payer, setPayer] = useState<Owner>("joint");
+  // 누구 월급에서 낼지 (funded_by, migrations/025): 비우면 공동은 비율대로, 개인은 그 사람. 나눠 낸 항목은 두 사람 몫이 따로라 쓰지 않는다
+  const [fundedBy, setFundedBy] = useState<Person | null>(null);
   const [source, setSource] = useState<Source>({ method: "account_auto", card_id: null, account_id: null });
   const [split, setSplit] = useState(false);
   const [parts, setParts] = useState<Record<Person, Part>>({ a: { method: "account_auto", card_id: null, account_id: null, amount: 0 }, b: { method: "account_auto", card_id: null, account_id: null, amount: 0 } });
@@ -204,6 +212,7 @@ export function ItemSheet({
       setAmount(paired ? ia!.amount + ib!.amount : item?.amount ?? 0);
       setTotalLed(Boolean(item));
       setPayer(paired ? "joint" : item?.payer ?? "joint");
+      setFundedBy(paired ? null : item?.funded_by ?? null);
       setSource(sourceOf(paired ? ia : item, dm));
       setSplit(paired);
       setParts({
@@ -229,7 +238,7 @@ export function ItemSheet({
     }
   }
   // 적던 내용이 있는지: 연 순간의 값과 비교 (다시 불러오기로 바뀌지 않게 채운 바로 다음 그리기에서 한 번 찍어 둔다)
-  const form = JSON.stringify([name, group, amount, payer, source, split, parts, dueDay, toAcc, toName, note, goal, goalStart, forward, ranged, startM, endM]);
+  const form = JSON.stringify([name, group, amount, payer, fundedBy, source, split, parts, dueDay, toAcc, toName, note, goal, goalStart, forward, ranged, startM, endM]);
   if (open && wasOpen && initial === null) setInitial(form);
   const dirty = initial !== null && form !== initial;
 
@@ -329,6 +338,8 @@ export function ItemSheet({
     // 받는 곳은 두 사람 몫 줄에 똑같이 (받는 곳은 하나)
     const common = { group, name: name.trim(), due_day: dueDay, note: note.trim(), to_account_id: payeeOn ? toAcc : null, to_name: payeeOn && !toAcc ? toName.trim() : "" };
     const pairId = splitOn ? (paired ? item!.pair_id! : newId("pair")) : null;
+    // 누가 낼지: 주인이 그대로 내면 비운다(ShareCalc 와 같다). 나눠 내면 둘 다 비운다
+    const fund: Person | null = splitOn || fundedBy === payer ? null : fundedBy;
     // 저장할 줄: 나눠 내면 두 사람 몫 두 줄, 아니면 한 줄. 나눠 내기를 끄면 a 몫 줄을 공동 항목으로 되돌리고 b 몫 줄은 뺀다
     const lines: { prev?: MonthItem; payer: Owner; amount: number; src: Source }[] = splitOn
       ? [
@@ -360,7 +371,8 @@ export function ItemSheet({
           start_month: periodOn && startM ? startM : null,
           end_month: periodOn && endM ? endM : null,
           // 직접 나눈 두 줄에는 누가 낼지를 두지 않는다 (DB CHECK, migrations/025)
-          ...(splitOn && base.funded_by ? { funded_by: null } : {}),
+          // 칸이 없는 옛 DB(025 전)에는 정했을 때만 보낸다
+          ...(fund !== null || base.funded_by !== undefined ? { funded_by: fund } : {}),
         });
       }
       const prev = line.prev;
@@ -374,8 +386,8 @@ export function ItemSheet({
         paid_at: prev?.paid_at ?? null,
         paid_by: prev?.paid_by ?? null,
         paid_amount: prev?.paid_amount ?? null,
-        // 누가 낼지는 그대로 이어 간다 (025 전 DB 의 줄에는 칸이 없어 보내지 않는다). 직접 나누면 비운다
-        ...(prev && prev.funded_by !== undefined ? { funded_by: splitOn ? null : prev.funded_by } : {}),
+        // 025 전 DB 의 줄에는 칸이 없어 정하지 않았으면 보내지 않는다
+        ...(fund !== null || (prev && prev.funded_by !== undefined) ? { funded_by: fund } : {}),
         ...fields,
         rev: prev?.rev,
       });
@@ -436,7 +448,7 @@ export function ItemSheet({
     else setPartSource(addTarget, v);
   };
   // 분담 비율: 남는 돈 비율이면 개인 고정비·저축에 따라 바뀌니 적는 중인 값으로 계산한다
-  const draft = { group, payer: splitOn ? ("joint" as Owner) : payer, amount, pair_id: null, funded_by: splitOn ? null : (item?.funded_by ?? null) };
+  const draft = { group, payer: splitOn ? ("joint" as Owner) : payer, amount, pair_id: null, funded_by: splitOn || fundedBy === payer ? null : fundedBy };
   // 나중 달부터 시작하는 새 항목은 이번 달에 들어가지 않으니 비율에도 넣지 않는다
   const rA = ratioA(s, monthNow, later ? others : [...others, draft]);
   const rBefore = ratioA(s, monthNow, item ? data.month_items.filter((i) => i.month === month) : others);
@@ -499,8 +511,39 @@ export function ItemSheet({
   const whoField = (
     <div className="field">
       <span className="label">누구 것인가요</span>
-      <Seg label="누구 것" value={payer} onChange={setPayer} options={people} />
+      <Seg
+        label="누구 것"
+        value={payer}
+        onChange={(v) => {
+          setPayer(v);
+          // 주인을 바꾸면 '누가 낼지'는 다시 기본으로 (주인이 그대로 내거나 공동이면 비율대로)
+          setFundedBy(null);
+        }}
+        options={people}
+      />
       {!stepped && residualHint}
+    </div>
+  );
+  // 누가 낼지 — 공동은 [나눠서 | 현빈 | 예진], 개인은 [현빈 | 예진] (상대가 대신 내면 상대 월급에서 옮겨요). 용돈은 그 사람 몫이라 묻지 않는다
+  const fundValue: Person | "ratio" = fundedBy ?? (payer === "joint" ? "ratio" : payer);
+  const fundField = !splitOn && group !== "allowance" && (
+    <div className="field">
+      <span className="label">누가 낼까요</span>
+      <Seg<Person | "ratio">
+        label="누가 낼지"
+        value={fundValue}
+        onChange={(v) => setFundedBy(v === "ratio" ? null : v)}
+        options={[
+          ...(payer === "joint" ? [{ value: "ratio" as const, label: "나눠서" }] : []),
+          { value: "a", label: nameOf(s, "a") },
+          { value: "b", label: nameOf(s, "b") },
+        ]}
+      />
+      <p className="help">
+        {payer === "joint" && fundedBy === null
+          ? "정한 비율대로 두 사람이 나눠 내요."
+          : `${iga(nameOf(s, fundValue as Person))} 월급통장에서 다 옮겨요${payer !== "joint" && fundValue !== payer ? " — 체크도 그 사람에게 가요" : ""}.`}
+      </p>
     </div>
   );
   const jointBlock = payer === "joint" && (
@@ -515,7 +558,7 @@ export function ItemSheet({
           <Toggle on={split} onChange={toggleSplit} label="직접 나누기" disabled={splitLocked} />
         </div>
       )}
-      {!splitOn && amount > 0 && (
+      {!splitOn && !fundedBy && amount > 0 && (
         <p className="help">
           {s.split_mode === "residual" ? `남는 돈 비율(${pctA} : ${100 - pctA})` : "분담 비율"}대로 {nameOf(s, "a")} {num(partsOf(month, amount, rA).a)}원 · {nameOf(s, "b")} {num(partsOf(month, amount, rA).b)}원씩 각자 월급통장에서 옮겨요.
           {!item && " 나누는 방법은 플랜 ‘월급이 나뉘는 곳’의 ‘공동비’를 눌러 바꿔요."}
@@ -782,6 +825,7 @@ export function ItemSheet({
                 {typeField}
                 {nameField}
                 {whoField}
+                {fundField}
               </>
             )}
             {step === 2 && (
@@ -826,6 +870,7 @@ export function ItemSheet({
           <>
             {typeField}
             {whoField}
+            {fundField}
             {jointBlock}
             {nameField}
             {amountFields}

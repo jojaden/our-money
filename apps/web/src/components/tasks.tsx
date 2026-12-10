@@ -11,6 +11,7 @@ import {
   checkId,
   dateInMonth,
   findCheck,
+  fundOf,
   itemsOf,
   monthRow,
   nameOf,
@@ -22,7 +23,7 @@ import {
   type Settlement,
   type Transfer,
 } from "@/lib/calc";
-import { num, parseYmd, shortDate } from "@/lib/format";
+import { iga, num, parseYmd, shortDate } from "@/lib/format";
 import { eventTodos, timeText, type EventTodo } from "@/lib/calendar";
 import { useData } from "@/lib/store";
 import { payeeOf } from "@/lib/payee";
@@ -100,13 +101,19 @@ export interface PaydayGroup {
   transfers: Task[];
 }
 
-export function dueText(due: string | null, today: string): string {
+/** [auto]: 자동으로 나가는 납부 — "까지"가 아니라 나가는 날짜만 ("5/25"). 그날 나가는 것이지 그날까지 해야 하는 일이 아니다 */
+export function dueText(due: string | null, today: string, auto = false): string {
   if (!due) return "";
   if (due === today) return "오늘";
   const diff = Math.round((parseYmd(due).getTime() - parseYmd(today).getTime()) / 86_400_000);
   if (diff === 1) return "내일";
   if (diff < 0) return `${shortDate(due)} 지남`;
-  return `${shortDate(due)}까지`;
+  return auto ? shortDate(due) : `${shortDate(due)}까지`;
+}
+
+/** 자동이체·카드 자동결제 납부 */
+export function isAutoPay(t: Task): boolean {
+  return t.kind === "pay" && (t.item?.method === "account_auto" || t.item?.method === "card_auto");
 }
 
 function names(parts: { item: MonthItem }[]) {
@@ -206,19 +213,22 @@ function build(
   const pays: Task[] = items.filter(needsPayCheck).map((i) => {
     const via = i.method === "card_auto" ? accName(i.card_id) : accName(i.account_id);
     const paid = actualAmount(i);
+    // 누가 낼지 정한 항목은 그 사람의 체크 (남의 고정비도 내가 내기로 했으면 내 몫이다). 나눠 내는 줄은 줄마다 그 사람
+    const payer = fundOf(i);
+    const who = i.pair_id ? `공동 · ${nameOf(s, i.payer)} 몫` : payer !== i.payer ? `${nameOf(s, i.payer)} 것 · ${iga(nameOf(s, payer))} 내요` : nameOf(s, i.payer);
     return {
       key: i.id,
       kind: "pay",
       title: i.name,
       // 실제로 낸 금액이 플랜과 다르면 플랜 금액을 앞에 남긴다
       // 나눠 내는 공동 항목은 각자 자기 몫을 체크한다
-      sub: `${paid !== i.amount ? `플랜 ${num(i.amount)}원 · ` : ""}${i.pair_id ? `공동 · ${nameOf(s, i.payer)} 몫` : nameOf(s, i.payer)} · ${METHOD_LABEL[i.method]} · ${via}`,
+      sub: `${paid !== i.amount ? `플랜 ${num(i.amount)}원 · ` : ""}${who} · ${METHOD_LABEL[i.method]} · ${via}`,
       payee: i.method === "card_auto" ? null : payeeOf(i, data.accounts),
       amount: paid,
       due: i.due_day ? dateInMonth(month, i.due_day, s.cycle_start) : null,
       done: i.paid,
       doneBy: i.paid_by,
-      person: i.payer,
+      person: payer,
       item: i,
       toggle: () => void togglePaid(i),
     };

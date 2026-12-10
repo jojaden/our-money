@@ -67,6 +67,8 @@ export interface AppExpect {
   due: string | null;
   method: string | null;
   last4: string | null;
+  /** 카드 자동결제면 카드 이름 — 알림에 번호 대신 카드 이름이 있을 때 맞춘다 (없으면 생략) */
+  cardName?: string | null;
 }
 
 /** 결제 알림으로 맞춘 것 — 확실한 것과 사람이 폰 알림에서 "체크하기"를 고른 것 */
@@ -88,6 +90,8 @@ export interface AppSpend {
   months: number | null;
   /** 알림이 온 시각 (ms) */
   at: number;
+  /** 알림 글 앞부분 — 번호 대신 카드 이름이 적힌 알림에서 카드를 찾는다 (예전 앱에는 없다) */
+  hint?: string | null;
 }
 
 interface Bridge {

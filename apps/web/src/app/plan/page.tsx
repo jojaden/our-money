@@ -38,6 +38,8 @@ export default function PlanPage() {
   const [shareOpen, setShareOpen] = useState(false);
   // 폰에서 펼친 묶음 (처음엔 모두 접어 이름 몇 개만 보인다. 데스크톱은 CSS 가 늘 펼친다)
   const [unfolded, setUnfolded] = useState<Group[]>([]);
+  // 고정비 카드에서 접어 둔 칸 (공동 · 사람마다). 폭과 상관없이 누르면 접고 펼친다
+  const [foldedOwners, setFoldedOwners] = useState<Owner[]>([]);
   // 폰(한 줄 화면)에서만 세 줄 넘는 묶음을 접는다
   const narrow = useMatch("(max-width: 1023px)");
 
@@ -179,16 +181,26 @@ export default function PlanPage() {
                     const part = ownerRows(o);
                     const total = ownerTotal(o);
                     const label = ownerLabel(o);
+                    const folded = foldedOwners.includes(o);
+                    const head = (
+                      <span className="owner-name">
+                        <PersonGlyph owner={o} />
+                        {label}
+                        <span className="num">{part.length ? `${num(total)}원` : "없음"}</span>
+                      </span>
+                    );
                     return (
                       <div className="owner-part" key={o}>
-                        <div className="owner-head">
-                          <span className="owner-name">
-                            <PersonGlyph owner={o} />
-                            {label}
-                            <span className="num">{part.length ? `${num(total)}원` : "없음"}</span>
-                          </span>
-                        </div>
-                        {part.length > 0 && <div className="rows">{part.map(renderRow)}</div>}
+                        {part.length > 0 ? (
+                          // 접으면 머리(이름 · 합계)만 남는다
+                          <button type="button" className="owner-head" aria-expanded={!folded} onClick={() => setFoldedOwners((f) => (f.includes(o) ? f.filter((x) => x !== o) : [...f, o]))}>
+                            {head}
+                            <ChevronDown className="owner-chev" aria-hidden="true" />
+                          </button>
+                        ) : (
+                          <div className="owner-head">{head}</div>
+                        )}
+                        {part.length > 0 && !folded && <div className="rows">{part.map(renderRow)}</div>}
                       </div>
                     );
                   })
