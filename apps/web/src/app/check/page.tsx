@@ -23,14 +23,17 @@ import { Arrange, Slot } from "@/components/Arrange";
 const CHECK_CARDS = ["summary", "payday", "saving", "cards", "settle", "todos", "close"];
 import { TaskMeter } from "@/components/BudgetCard";
 
-/** 할 일 줄 — 끝낸 줄은 아래 "✓ 끝낸 N건 · 보기" 한 줄로 접어 남은 일만 보이게 한다 */
-function Rows({ tasks, expandable, fromShown, fix }: { tasks: Task[]; expandable?: boolean; fromShown?: boolean; fix?: RouteFix }) {
+/**
+ * 할 일 줄 — 끝낸 줄은 아래 "✓ 끝낸 N건 · 보기" 한 줄로 접어 남은 일만 보이게 한다.
+ * all: 이미 "보기"를 눌러 펼친 안쪽이라 끝낸 줄까지 모두 보인다(보기를 또 누르게 하지 않는다)
+ */
+function Rows({ tasks, expandable, fromShown, fix, all }: { tasks: Task[]; expandable?: boolean; fromShown?: boolean; fix?: RouteFix; all?: boolean }) {
   const [open, setOpen] = useState(false);
   // 보기·접기는 이 컴포넌트만 다시 그리므로 바깥 Morph 에 바뀐다고 알린다
   const flip = useMorphFlip();
   const sorted = [...tasks].sort(byUrgency);
   const done = sorted.filter((t) => t.done).length;
-  const shown = open ? sorted : sorted.filter((t) => !t.done);
+  const shown = open || all ? sorted : sorted.filter((t) => !t.done);
   // 키보드로 체크하면 그 줄이 목록에서 빠지며 초점이 BODY 로 떨어진다 — 같은 자리(다음 줄)의 체크, 없으면 "끝낸 N건" 줄로 옮긴다
   const list = useRef<HTMLDivElement>(null);
   const fold = useRef<HTMLButtonElement>(null);
@@ -61,7 +64,7 @@ function Rows({ tasks, expandable, fromShown, fix }: { tasks: Task[]; expandable
           ))}
         </div>
       )}
-      {done > 0 && (
+      {done > 0 && !all && (
         <button ref={fold} type="button" className={`fold-row${shown.length > 0 ? " ruled" : ""}`} aria-expanded={open} onClick={() => flip(() => setOpen((v) => !v))}>
           <span className="fold-t">
             <Check aria-hidden="true" />
@@ -93,7 +96,40 @@ function Others({ name, tasks, ruled }: { name: string; tasks: Task[]; ruled: bo
           <ChevronDown aria-hidden="true" />
         </span>
       </button>
-      {open && <Rows tasks={tasks} />}
+      {open && <Rows tasks={tasks} all />}
+    </>
+  );
+}
+
+/**
+ * 내 것이 모두 끝났는데 상대 것도 있을 때: 접는 줄을 하나로 합친다.
+ * "내 것 끝낸 N건"과 "예진 것 M건"을 따로 두면 전부 보려고 보기를 두 번 눌러야 한다
+ */
+function Both({ name, mine, theirs }: { name: string; mine: Task[]; theirs: Task[] }) {
+  const [open, setOpen] = useState(false);
+  const flip = useMorphFlip();
+  const left = theirs.filter((t) => !t.done).length;
+  return (
+    <>
+      <button type="button" className="fold-row" aria-expanded={open} onClick={() => flip(() => setOpen((v) => !v))}>
+        <span className="fold-t">
+          <Check aria-hidden="true" />
+          {`내 것 ${mine.length}건 끝 · ${name} 것 ${theirs.length}건${left > 0 ? ` · 남은 ${left}건` : " · 모두 끝냄"}`}
+        </span>
+        <span className="fold-a">
+          {open ? "접기" : "보기"}
+          <ChevronDown aria-hidden="true" />
+        </span>
+      </button>
+      {open && (
+        <>
+          <Rows tasks={mine} all />
+          <div className="fold-row ruled" style={{ minHeight: 0 }}>
+            <span className="fold-t">{name} 것</span>
+          </div>
+          <Rows tasks={theirs} all />
+        </>
+      )}
     </>
   );
 }
@@ -116,10 +152,14 @@ function Section({ id, title, tasks, empty, foot, me, otherName }: { id: string;
         {tasks.length === 0 ? (
           <p className="empty">{empty}</p>
         ) : (
+          mine.length > 0 && theirs.length > 0 && mine.every((t) => t.done) ? (
+            <Both name={otherName ?? ""} mine={mine} theirs={theirs} />
+          ) : (
           <>
             {mine.length > 0 && <Rows tasks={mine} />}
             {theirs.length > 0 && <Others name={otherName ?? ""} tasks={theirs} ruled={mine.length > 0} />}
           </>
+          )
         )}
         {foot}
       </Morph>
@@ -333,7 +373,8 @@ function PaydaySection({
               )}
             </div>
           )}
-          {open && g.transfers.length <= MAX_STEPS && <StepTrack done={done} total={g.transfers.length} />}
+          {/* 진행 막대는 접혀 있어도 늘 보인다 — 접는 것은 옮길 돈 줄뿐 */}
+          {g.transfers.length <= MAX_STEPS && <StepTrack done={done} total={g.transfers.length} />}
           <p className="step-meta">
             <Clock aria-hidden="true" />
             <span>{status}</span>
@@ -341,7 +382,7 @@ function PaydaySection({
           {/* 끝낸 건 보기·접기, 나눠 낸 몫 펼치기: 줄이 차례로 떠오르고 상자 높이가 따라간다 */}
           <Morph track=":scope > *, .rows > *" follow quick>
             {open ? (
-              <Rows tasks={g.transfers} expandable fromShown fix={fix} />
+              <Rows tasks={g.transfers} expandable fromShown fix={fix} all={quiet} />
             ) : (
               <button type="button" className="fold-row ruled" aria-expanded={false} onClick={() => flip(() => setOpen(true))}>
                 <span className="fold-t">
