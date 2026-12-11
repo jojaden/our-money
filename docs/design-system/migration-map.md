@@ -2,7 +2,9 @@
 
 지금 디자인 시스템의 모든 요소를 **유지 · 수정 · 통합 · 제거 · 신규 · 보류** 중 하나로 판정한다. 기준은 iOS 16 키트 인용([research.md](research.md)), 근거가 되는 현황은 [audit.md](audit.md).
 
-- **토큰 표**는 `tokens.legacy.css`(옛 이름 → 새 이름 별칭)의 원천이다. PR 2에서는 새 이름에 **지금 값을 그대로** 넣고(화면 차이 0), PR 3에서 고른 시안의 값으로 바꾼다.
+- **토큰 표**는 `tokens.legacy.css`(옛 이름 → 새 이름 별칭)의 원천이다.
+- **PR 2는 1:1 이름 바꾸기만 한다.** 옛 토큰 하나마다 새 이름 하나를 두고 지금 값을 그대로 넣는다(화면 차이 0). 값이 다른 옛 토큰 여럿을 한 이름으로 합치는 "통합" 줄(`muted`+`faint` → `label-2`, `row`+`prop-row` → `size-row-md`, `dur-press`+`dur-page` → `dur-fast`, `ease-press`+`ease-pop` → `ease-spring`, `surface-card` → `bg-elevated` 등)은 PR 2에서 임시 이름으로 따로 두고, **PR 3에서 하나로 합친다.**
+- PR 3에서 고른 시안의 값으로 바꾼다.
 - 새 값 칸의 "시안"은 브랜드 시안(A·B·C)에서 정한다는 뜻이다.
 
 ## 이름 규칙
@@ -78,7 +80,7 @@
 | `list-inset` | 52 | `separator-inset` | 수정 | 아이콘 없는 줄 16, 아이콘 줄은 글자 시작점 |
 | `control-height` | 48 | `size-control-lg` | 수정 | iOS 큰 CTA 50 |
 | `topbar-btn` | 44 | `size-control-md` | 통합 | 44 리듬 |
-| `row` | 64 | `size-row-md` | 수정 | iOS 실측 44 / 57 / 73 |
+| `row` | 64 | `size-row-md` | 수정 | iOS 실측: Settings 44 · 설명 셀 57 · Wallet 거래 줄 75 |
 | `prop-row` | 56 | `size-row-md` | 통합 | |
 | `nav-h` | 60 | `size-tabbar` | 보류 | iOS 표준 49 + 안전 영역 vs 캡슐(화면 단계) |
 | `nav-inset`·`nav-gap` | 10·8 | — | 보류 | 캡슐을 남기면 유지 |
@@ -97,9 +99,9 @@
 | `radius-card` | 24 | `radius-md` | 수정 | iOS 묶음 10 |
 | `radius-sheet` | 28 | `radius-sheet` / `radius-md` | 수정 | 떠 있는 시트 38, 바닥 시트 10 |
 | `radius-inner` | 16 | `radius-sm` | 통합 | |
-| `radius-control` | 16 | `radius-sm` / `radius-cta` | 통합 | 버튼 8, 큰 CTA 12 |
+| `radius-control` | 16 | `radius-sm` / `radius-cta` | 통합 | 버튼 8, 큰 CTA 12–14(시트 CTA 12, What's New 14 — 시안에서 하나로) |
 | `radius-small` | 12 | `radius-cta` | 통합 | |
-| `radius-pass` | 14 | `radius-pass` | 유지 | Wallet 카드(실측 후 조정) |
+| `radius-pass` | 14 | `radius-pass` | 수정 | Wallet 카드 실측 12 |
 | `radius-logo` | 7 | `radius-icon` | 유지 | iOS 29pt 아이콘 타일 |
 | `radius-chip` | 999 | `radius-full` | 수정 | `50%` 19곳도 이것으로 |
 | — | — | `radius-xs`·`radius-lg`·`radius-xl` | 신규 | 6 / 14 / 20 |
@@ -176,7 +178,7 @@ iOS Dynamic Type 기본 단계를 쓴다. 크기 34·17은 키트 실측, 나머
 | ItemSheet·AddPass·EventSheet·SpendingSheet | 재구성 | Form Section 패턴 |
 | TaskRow | 수정 | ListRow + Checkbox |
 | PersonGlyph | 교체 | PersonMark(사람 표시 시안에서 고름) |
-| 기관 로고(`logoOf`, `public/inst/`) | 수정 | InstitutionLogo로 모든 사용처 통일 |
+| 기관 로고(`logoOf`, `public/inst/`, `components/pass.tsx` `InstMark`) | 수정 | 이미 있는 `InstMark`를 넓혀 InstitutionLogo로 만들고 모든 사용처 통일 |
 | CategoryIcon·Money·Arrange·Morph·PageTransition | 유지 | 크기·색·시간만 새 토큰 |
 | Wallet·ShareCalc·Suggest·Login·Loading·Celebrate | 유지 | 새 토큰으로 다시 칠함(특별 화면) |
 | Cover | 수정 | 미리보기 표지 — 새 시스템으로 다시 그림 |

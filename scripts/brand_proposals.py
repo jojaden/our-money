@@ -26,7 +26,7 @@ PROPOSALS = [
         "figure": "'Pretendard Variable', Pretendard", "switch": "#34C759", "switch_name": "iOS green",
         "light": dict(grouped="#F2F2F7", elevated="#FFFFFF", label1="#000000", label2="#6C6C70", label3="#C4C4C7",
                       fill1="#E9E9EB", fill2="#EEEEEF", line="#C6C6C8", brand="#FFCC00", on_brand="#1C1C1E",
-                      brand_ink="#7A5900", brand_soft="#FFF4CC", positive="#248A3D", negative="#D70015",
+                      brand_ink="#7A5900", brand_soft="#FFF4CC", positive="#1E7B34", negative="#D70015",
                       material="rgba(249,249,249,.94)"),
         "dark": dict(grouped="#000000", elevated="#1C1C1E", label1="#FFFFFF", label2="#98989F", label3="#5A5A5F",
                      fill1="#39393D", fill2="#2C2C2E", line="#38383A", brand="#FFD60A", on_brand="#1C1C1E",
@@ -52,7 +52,7 @@ PROPOSALS = [
         "figure": "Inter, 'Pretendard Variable', Pretendard", "switch": "#34C759", "switch_name": "iOS green",
         "light": dict(grouped="#F0F2F6", elevated="#FFFFFF", label1="#0B0D12", label2="#5F6673", label3="#C2C7D0",
                       fill1="#E4E7EC", fill2="#ECEEF2", line="#CED3DB", brand="#FFE433", on_brand="#1A1A0A",
-                      brand_ink="#665A00", brand_soft="#FFF8C2", positive="#1F8A47", negative="#D42A2A",
+                      brand_ink="#665A00", brand_soft="#FFF8C2", positive="#187A3D", negative="#D42A2A",
                       material="rgba(246,247,250,.94)"),
         "dark": dict(grouped="#000000", elevated="#181A1F", label1="#F5F7FA", label2="#9AA1AD", label3="#4F5560",
                      fill1="#33363D", fill2="#262930", line="#30333A", brand="#FFE94D", on_brand="#1A1A0A",
@@ -62,7 +62,6 @@ PROPOSALS = [
 ]
 
 
-# ---------- 대비 ----------
 def _rgb(hexc: str) -> tuple[float, float, float]:
     h = hexc.lstrip("#")
     return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
@@ -88,6 +87,7 @@ CHECKS = [  # (이름, 글자, 바탕, 기준)
     ("노랑 위 글자 on-brand / brand", "on_brand", "brand", 4.5),
     ("tinted 버튼 brand-ink / brand-soft", "brand_ink", "brand_soft", 4.5),
     ("지출 빨강 negative / 카드", "negative", "elevated", 4.5),
+    ("수입 초록 positive / 카드", "positive", "elevated", 4.5),
     ("노랑 채움 / 카드 (그래픽 3:1, 미달이면 얇은 막대·선에 brand-ink 테두리)", "brand", "elevated", 3.0),
 ]
 
@@ -103,7 +103,6 @@ def contrast_table(p: dict) -> str:
     return '<table class="ct"><tr><th></th><th>라이트</th><th>다크</th><th>기준</th></tr>' + "".join(rows) + "</table>"
 
 
-# ---------- 아이콘 (앱과 같은 lucide 그림) ----------
 def icon(name: str, size: int = 22, sw: float = 2, fill: str = "none") -> str:
     src = (ICONS / f"{name}.mjs").read_text(encoding="utf-8")
     parts = []
@@ -114,7 +113,6 @@ def icon(name: str, size: int = 22, sw: float = 2, fill: str = "none") -> str:
             f'stroke-width="{sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{"".join(parts)}</svg>')
 
 
-# ---------- 사람 표시 시안 ----------
 SIL = '<circle cx="12" cy="9.2" r="3.6"/><path d="M4.8 20.4c.9-3.7 3.8-5.6 7.2-5.6s6.3 1.9 7.2 5.6z"/>'
 
 
@@ -165,7 +163,6 @@ MARKS = [("P1", "원 안 실루엣 + 공동은 겹친 두 원",
           "현빈은 원, 예진은 둥근 사각, 공동은 둘을 겹친 모양. 작은 자리에서도 모양이 또렷하고 이름 글자와 함께 쓴다.", p3)]
 
 
-# ---------- 폰 화면 ----------
 def logo(file: str, alt: str, size: int = 30) -> str:
     return f'<img class="logo" src="{REL}/public/inst/{file}.png" alt="{alt}" width="{size}" height="{size}">'
 
@@ -273,7 +270,7 @@ aside{flex:1;min-width:300px}
 .ct{border-collapse:collapse;font-size:13px;width:100%;background:#fff;border-radius:10px;overflow:hidden}
 .ct th,.ct td{padding:6px 10px;text-align:left;border-bottom:.5px solid #E5E5EA} .ct th{font-weight:500}
 .ct td.ok{color:#248A3D;font-weight:700} .ct td.bad{color:#D70015;font-weight:700}
-/* 폰 */
+
 .phone{width:390px;background:var(--grouped);color:var(--label1);border-radius:44px;padding:16px 0 0;overflow:hidden;
   box-shadow:0 0 0 10px #1C1C1E,0 20px 50px #0003;font-size:17px;line-height:22px;position:relative}
 .nav{padding:8px 16px 6px} .navrow{display:flex;align-items:center;justify-content:space-between}
@@ -314,7 +311,7 @@ aside{flex:1;min-width:300px}
 .tab.on{color:var(--brand-ink)}
 .pair{position:relative;display:inline-block} .pair .pm{position:absolute;top:0;box-shadow:0 0 0 1.5px var(--elevated);border-radius:50%;background:var(--elevated)}
 .pair .pm:first-child{left:0} .pair .pm:last-child{right:0}
-/* 사람 표시 */
+
 .marks{background:#F9F9F9;border-radius:20px;padding:24px;margin:28px 0}
 .mark{margin-bottom:26px} .mark h3{margin:0 0 4px;font-size:20px} .mark p{margin:0 0 10px;color:#48484A;line-height:1.5}
 .mgrid{display:inline-grid;grid-template-columns:repeat(9,auto);gap:10px 14px;padding:16px;border-radius:14px;margin:0 12px 12px 0;vertical-align:top;position:relative}
@@ -339,7 +336,7 @@ def main() -> None:
 은행·카드사는 실제 로고, 사람 표시는 아래 P1 로 그렸습니다. 사람 색은 iOS 시스템 색(현빈 주황 {PERSON['a']}, 예진 하늘 {PERSON['b']})으로 바꾸는 제안입니다.</p>
 {body}
 <section class="marks"><h2>사람 표시 시안 P1 · P2 · P3</h2>
-<p class="lead">조건: 세 사람(현빈·예진·공동)이 한눈에 구분되고, 이름 첫 글자 하나로만 구분하지 않으며(두 이름이 같은 글자로 시작할 수 있음), 16px 에서도 알아볼 수 있고, 색이 안 보여도 모양으로 구분됩니다.</p>
+<p class="lead">조건: 세 사람(현빈·예진·공동)이 한눈에 구분되고, 이름 첫 글자 하나로만 구분하지 않으며(두 이름이 같은 글자로 시작할 수 있음), 16px 에서도 알아볼 수 있어야 합니다. 색이 안 보이는 사람을 위해 모양이나 글자로도 구분돼야 해서, 색으로만 다른 P1 은 늘 이름과 함께 씁니다.</p>
 {marks_section()}</section>
 <div class="note"><b>고를 것</b> — 시안 A·B·C 중 하나(섞어도 됩니다: 예 "A 의 노랑 + B 의 숫자 글꼴"), 사람 표시 P1·P2·P3 중 하나, 사람 색을 바꿀지.
 고른 값은 PR 3 에서 <code>tokens.json</code> 으로 옮기고, 그 전 PR 2 는 값은 그대로 둔 채 토큰 구조만 바꿉니다.</div>
