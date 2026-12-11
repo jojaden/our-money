@@ -47,7 +47,7 @@ function readLater(): { month: string; until: string } | null {
 
 /**
  * 홈 맨 위 카드 "10월이 끝났어요" — 화면을 막는 시트 대신 제자리에 둔다(토스 UX: 들어오자마자 가리지 않기).
- * [10월 마감하기]는 바로 마감, [나중에]는 이 기기에서 3일 숨김, "돌아보기"는 그달 결산 한 장(MonthReport — 메모는 거기서 체크로).
+ * [10월 마감하기]는 바로 마감, [나중에]는 이 기기에서 3일 숨김, "돌아보기"는 그달 결산 한 장(MonthReport).
  */
 export function ClosePrompt() {
   const { today } = useData();

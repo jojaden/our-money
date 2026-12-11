@@ -7,8 +7,8 @@ import { Download, BellRing, CalendarDays, CalendarRange, ChevronLeft, ChevronRi
 import type { Account, AccountKind, Category, Person, Settings } from "@/lib/types";
 import { PAY_KIND_LABEL } from "@/lib/types";
 import { blankMonth, useData } from "@/lib/store";
-import { cycleOf, holidayShiftOf, itemsOf, monthRow, nameOf, paydayDate, paydayNextOf, paydayOf, ratioA, salaryCycle } from "@/lib/calc";
-import { dateWithDay, monthLabel, num, shortDate } from "@/lib/format";
+import { cycleOf, holidayShiftOf, itemsOf, monthRow, nameOf, other, paydayDate, paydayNextOf, paydayOf, ratioA, salaryCycle } from "@/lib/calc";
+import { dateWithDay, iga, monthLabel, num, shortDate } from "@/lib/format";
 import { resetDemo, signOut } from "@/lib/repo";
 import { appCan, toApp, useInApp, useNotifyOn } from "@/lib/native";
 import { AmountInput, Money, Seg, Toggle, Who } from "@/components/ui";
@@ -21,6 +21,7 @@ import { IcsSheet } from "@/components/IcsSheet";
 import { leaveDetail } from "@/lib/navigationMotion";
 import { Morph } from "@/components/Morph";
 import { setTheme, useTheme, type ThemeChoice } from "@/lib/theme";
+import { setPartnerPing, usePartnerPing } from "@/lib/partner";
 
 /** 설정 묶음 — 폰은 목록(/settings/)에서 하나를 눌러 그 묶음만(/settings/?s=…) 보고, 데스크톱은 모두 한 화면에 둔다 */
 type SecId = "people" | "split" | "cycle" | "wallet" | "categories" | "display" | "notify" | "account";
@@ -118,6 +119,7 @@ export default function SettingsPage() {
   };
   const demo = auth.state === "demo";
   const theme = useTheme().choice;
+  const partnerPing = usePartnerPing();
   // 폰 알림 허용 여부 (열 때·돌아올 때마다 다시 묻는다)
   const notifyOn = useNotifyOn(canRemind);
   const SECS: Record<SecId, { title: string; desc: string; summary: string; icon: typeof Users }> = {
@@ -155,7 +157,7 @@ export default function SettingsPage() {
     },
     display: {
       title: "화면",
-      desc: "밝은 화면과 어두운 화면 중에 골라요. 기기 설정을 고르면 폰의 다크 모드를 따라가요. 이 기기에만 저장돼요.",
+      desc: "밝은 화면과 어두운 화면 중에 골라요. 기기 설정을 고르면 폰의 다크 모드를 따라가요. 상대 기록 알림도 여기서 켜요. 이 기기에만 저장돼요.",
       summary: THEMES.find((t) => t.value === theme)!.label,
       icon: SunMoon,
     },
@@ -544,6 +546,15 @@ export default function SettingsPage() {
             <div className="field" style={{ marginTop: 0 }}>
               <span className="label">테마</span>
               <Seg label="테마" value={theme} onChange={setTheme} options={THEMES} />
+            </div>
+            <div className="rows" style={{ ["--inset" as string]: "0px", marginTop: 14 }}>
+              <div className="row">
+                <div style={{ minWidth: 0 }}>
+                  <div className="t">상대가 기록하면 알려 주기</div>
+                  <div className="s">앱이 켜져 있을 때 “{iga(nameOf(s, other(me)))} 방금 기록했어요”만 보여 줘요. 금액과 가게는 안 보여요.</div>
+                </div>
+                <Toggle on={partnerPing} onChange={setPartnerPing} label="상대가 기록하면 알려 주기" />
+              </div>
             </div>
           </div>
         </section>

@@ -14,6 +14,7 @@ import { SpendingDays } from "@/components/SpendingDays";
 import { categoryVisual } from "@/lib/categories";
 import { usePrimaryAction, useSheets } from "@/components/Shell";
 import { Arrange, Slot } from "@/components/Arrange";
+import { QuickRecord } from "@/components/QuickRecord";
 
 /** 가계부에서 옮길 수 있는 카드와 처음 순서 (폰) */
 const LEDGER_CARDS = ["curve", "cat", "stat", "list"];
@@ -40,6 +41,7 @@ export default function LedgerPage() {
   return (
     <>
       <MonthHeader name="가계부" />
+      <QuickRecord />
       {/* 폰에서는 카드를 꾹 눌러 옮긴다 */}
       <Arrange page="ledger" defaults={LEDGER_CARDS}>
         <div className="col span-7">

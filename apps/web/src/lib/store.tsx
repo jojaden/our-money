@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ArrangePage, CardOrder, Check, Data, HistoryRow, Month, MonthItem, Person, Row, Spending, TableName } from "./types";
 import { getRepo, hasSupabase, currentMember, supabase, LIST_TABLES, SNAPSHOT_KEY, ConflictError, RetryableError, upsertOp, deleteOp, type Change, type Op } from "./repo";
 import { addMonths, currentMonth, itemsFromMonth, latestMonthBefore, monthRow, nameOf, paydayDate, paydayNextOf, periodOf, snapshotItems, withUserNames } from "./calc";
@@ -30,6 +30,8 @@ export interface Toast {
   undo?: () => void;
   /** 실패 알림: 저절로 사라지지 않고 닫을 때까지 남는다 */
   error?: boolean;
+  /** 글 한 줄 대신 그리는 영수증 모양 본문 (저장 직후 — components/Receipt). text 는 화면 읽기용으로 남는다 */
+  body?: ReactNode;
 }
 
 interface Store {
@@ -72,7 +74,7 @@ interface Store {
   /** 한 화면의 카드 순서를 바꾼다. null 이면 처음 순서로 */
   setCardOrder: (page: ArrangePage, keys: string[] | null) => Promise<void>;
   toasts: Toast[];
-  toast: (text: string, undo?: () => void, opts?: { error?: boolean }) => void;
+  toast: (text: string, undo?: () => void, opts?: { error?: boolean; body?: ReactNode }) => void;
   dismissToast: (id: number) => void;
 }
 
@@ -271,9 +273,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const repo = useMemo(() => (typeof window === "undefined" ? null : getRepo()), []);
 
   // 사라지는 시간은 토스트가 센다(Toasts) — 손가락·초점이 올라가 있는 동안 멈추고, 실패는 닫을 때까지 남는다
-  const toast = useCallback((text: string, undo?: () => void, opts?: { error?: boolean }) => {
+  const toast = useCallback((text: string, undo?: () => void, opts?: { error?: boolean; body?: ReactNode }) => {
     const id = ++toastSeq.current;
-    setToasts((t) => [...t.slice(-2), { id, text, undo, error: opts?.error }]);
+    setToasts((t) => [...t.slice(-2), { id, text, undo, error: opts?.error, body: opts?.body }]);
   }, []);
   const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
 

@@ -2,6 +2,7 @@
 // - 공동 지출: 상대가 적은 공동(owner joint) 지출. 가져오기(CSV)로 한꺼번에 들어온 것은 빼고
 // - 콕 찌르기: 상대가 나에게 남긴 짧은 알림 (nudges 표, supabase/migrations/019)
 
+import { useSyncExternalStore } from "react";
 import type { Nudge, Person, Spending } from "./types";
 
 /** 지출의 created_at 은 그 폰의 시계라(SpendingSheet) 두 폰의 시계가 어긋난 만큼 봐준다 */
@@ -12,6 +13,43 @@ export function isPartnerJointSpend(x: Spending, me: Person, now: number, within
   if (x.owner !== "joint" || !x.created_by || x.created_by === me || x.source === "import") return false;
   const at = Date.parse(x.created_at);
   return Number.isFinite(at) && now - at >= -SKEW && now - at <= within + SKEW;
+}
+
+/** 상대가 적은 개인(용돈) 지출인가 — 공동 지출은 isPartnerJointSpend 가 맡는다. 자동 기록(결제 알림)은 사람이 적은 게 아니라 뺀다 */
+export function isPartnerPersonalSpend(x: Spending, me: Person, now: number, within: number): boolean {
+  if (x.owner === "joint" || !x.created_by || x.created_by === me || x.source === "import" || x.source === "notification") return false;
+  const at = Date.parse(x.created_at);
+  return Number.isFinite(at) && now - at >= -SKEW && now - at <= within + SKEW;
+}
+
+/** "상대가 기록하면 알려 주기" — 이 기기에서만 켜고 끈다(기본 꺼짐). 알림에는 누가 기록했는지만 나오고 금액·가게는 나오지 않는다 */
+export const PING_KEY = "our-money-partner-ping";
+const pingListeners = new Set<() => void>();
+
+function readPing(): boolean {
+  try {
+    return localStorage.getItem(PING_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setPartnerPing(on: boolean) {
+  try {
+    localStorage.setItem(PING_KEY, on ? "1" : "0");
+  } catch {}
+  pingListeners.forEach((fn) => fn());
+}
+
+export function usePartnerPing(): boolean {
+  return useSyncExternalStore(
+    (fn) => {
+      pingListeners.add(fn);
+      return () => pingListeners.delete(fn);
+    },
+    readPing,
+    () => false,
+  );
 }
 
 /** 나에게 온 콕 찌르기인가 — within(ms) 안에 상대가 보낸 것 */
