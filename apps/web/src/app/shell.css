@@ -488,6 +488,14 @@ html[data-navigation="back"]::view-transition-new(app-page) { animation-name: pa
 .receipt-head { display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 24px; }
 /* 가계부 맨 위 자주 쓰는 지출 줄 아래 여백 */
 .quick-record { margin-bottom: 14px; }
+/* 바로 기록 확인 시트: 질문 → 큰 금액 → 분류·결제·날짜 */
+.quick-ask .q { margin: 0; color: var(--muted); font-size: 15px; }
+.quick-ask .amt { margin: 6px 0 0; font-size: 40px; font-weight: 800; line-height: 48px; letter-spacing: -0.02em; }
+.quick-ask .amt small { margin-left: 4px; font-size: 22px; font-weight: 700; }
+.quick-ask .meta { display: grid; gap: 10px; margin: 20px 0 4px; padding: 16px 0 0; border-top: 1px solid var(--rule); }
+.quick-ask .meta > div { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
+.quick-ask .meta dt { color: var(--muted); }
+.quick-ask .meta dd { margin: 0; font-weight: 600; }
 .receipt-head .what { flex: 0 1 auto; min-width: 0; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .receipt-head .tick { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--primary); color: var(--on-primary); }
 .receipt-head .tick svg { width: 13px; height: 13px; stroke-width: 3; }

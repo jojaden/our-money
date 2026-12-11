@@ -35,7 +35,7 @@ export function newId() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `sp-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export function SpendingSheet({ open, onOpenChange, editing }: { open: boolean; onOpenChange: (v: boolean) => void; editing?: Spending }) {
+export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: boolean; onOpenChange: (v: boolean) => void; editing?: Spending; /** 자주 쓰는 지출로 채워서 열고 금액칸에 초점 */ preset?: Preset }) {
   const { data, me, today, upsert, remove, toast } = useData();
   const receipt = useReceipt();
   const s = data.settings;
@@ -168,6 +168,15 @@ export function SpendingSheet({ open, onOpenChange, editing }: { open: boolean; 
     setAutoCat(false);
     setAutoOwner(Boolean(card && card.owner === "joint"));
     setFromPreset(false);
+    if (preset) {
+      applyPreset(preset);
+      // 금액을 바꾸러 온 것이라 금액칸을 잡고 숫자를 통째로 고르게 한다 (시트가 다 열린 뒤에)
+      window.setTimeout(() => {
+        const el = document.getElementById("sp-amount") as HTMLInputElement | null;
+        el?.focus({ preventScroll: true });
+        el?.select();
+      }, 380);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, editing, cards, today, me]);
 
