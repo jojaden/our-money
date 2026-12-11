@@ -52,7 +52,10 @@ function ReceiptBody({ data, row, today }: { data: Data; row: Spending; today: s
         <span className="tick">
           <Check aria-hidden="true" />
         </span>
-        <b className="num">{num(row.amount)}원</b> 기록했어요
+        {row.memo && <span className="what">{row.memo}</span>}
+        <span>
+          <b className="num">{num(row.amount)}원</b> 기록했어요
+        </span>
       </div>
       <ul className="receipt-lines">
         <li>
@@ -95,7 +98,7 @@ export function useReceipt() {
   const { today, toast, remove } = useData();
   return (before: Data, row: Spending) => {
     const r = remainOf(before, row);
-    const text = `${num(row.amount)}원 기록했어요 · ${r.who} ${left(r.after)}`;
-    toast(text, () => void remove("spendings", [row.id]), { body: <ReceiptBody data={before} row={row} today={today} /> });
+    const text = `${row.memo ? `${row.memo} ` : ""}${num(row.amount)}원 기록했어요 · ${r.who} ${left(r.after)}`;
+    toast(text, () => void remove("spendings", [row.id]), { body: <ReceiptBody data={before} row={row} today={today} />, key: "receipt" });
   };
 }

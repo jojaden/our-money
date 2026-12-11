@@ -32,6 +32,8 @@ export interface Toast {
   error?: boolean;
   /** 글 한 줄 대신 그리는 영수증 모양 본문 (저장 직후 — components/Receipt). text 는 화면 읽기용으로 남는다 */
   body?: ReactNode;
+  /** 같은 key 의 토스트가 있으면 그것을 대신한다 (영수증이 쌓이지 않게) */
+  key?: string;
 }
 
 interface Store {
@@ -74,7 +76,7 @@ interface Store {
   /** 한 화면의 카드 순서를 바꾼다. null 이면 처음 순서로 */
   setCardOrder: (page: ArrangePage, keys: string[] | null) => Promise<void>;
   toasts: Toast[];
-  toast: (text: string, undo?: () => void, opts?: { error?: boolean; body?: ReactNode }) => void;
+  toast: (text: string, undo?: () => void, opts?: { error?: boolean; body?: ReactNode; key?: string }) => void;
   dismissToast: (id: number) => void;
 }
 
@@ -273,9 +275,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const repo = useMemo(() => (typeof window === "undefined" ? null : getRepo()), []);
 
   // 사라지는 시간은 토스트가 센다(Toasts) — 손가락·초점이 올라가 있는 동안 멈추고, 실패는 닫을 때까지 남는다
-  const toast = useCallback((text: string, undo?: () => void, opts?: { error?: boolean; body?: ReactNode }) => {
+  const toast = useCallback((text: string, undo?: () => void, opts?: { error?: boolean; body?: ReactNode; key?: string }) => {
     const id = ++toastSeq.current;
-    setToasts((t) => [...t.slice(-2), { id, text, undo, error: opts?.error, body: opts?.body }]);
+    const key = opts?.key;
+    setToasts((t) => [...t.filter((x) => !key || x.key !== key).slice(-2), { id, text, undo, error: opts?.error, body: opts?.body, key }]);
   }, []);
   const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
 

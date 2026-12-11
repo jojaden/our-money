@@ -70,6 +70,11 @@ export function SpendingSheet({ open, onOpenChange, editing }: { open: boolean; 
   // 금액 상한(MAX_SPENDING)에 닿으면 칸이 짧게 흔들리고 안내가 남는다
   const [capHint, setCapHint] = useState(false);
   const big = useRef<HTMLDivElement>(null);
+  // 저장이 끝나기를 기다리는 사이 적은 내용 (하나 더 → 실패했을 때 지우지 않으려고)
+  const live = useRef({ amount: 0, memo: "" });
+  useEffect(() => {
+    live.current = { amount, memo };
+  });
   const setCapped = (v: number) => {
     if (v > MAX_SPENDING) {
       setCapHint(true);
@@ -306,6 +311,11 @@ export function SpendingSheet({ open, onOpenChange, editing }: { open: boolean; 
     }
     if (!(await upsert("spendings", [row]))) {
       // 새 기록도 수정도 적던 내용으로 다시 연다 (수정은 다른 폰이 먼저 고쳤으면 그 줄을 다시 불러온 뒤 내 값으로 덮어 다시 저장할 수 있게)
+      // "하나 더"로 이미 다음 기록을 적기 시작했으면 시트를 닫고 다시 열어 그 내용을 지우지 않는다 — 실패한 기록의 값만 알려 준다
+      if (more && (live.current.amount > 0 || live.current.memo !== "")) {
+        toast(`방금 기록(${num(row.amount)}원${row.memo ? ` · ${row.memo}` : ""})은 저장하지 못했어요. 다시 적어 주세요`, undefined, { error: true });
+        return;
+      }
       setRestore(row);
       // 닫으며 뺀 뒤로 가기 기록이 다 빠진 다음에 연다 (먼저 열면 그 popstate 가 새 시트를 닫는다)
       if (more) onOpenChange(false);

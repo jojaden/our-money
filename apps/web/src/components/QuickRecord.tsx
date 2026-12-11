@@ -64,7 +64,14 @@ export function QuickRecord() {
           const cat = data.categories.find((c) => c.id === p.category_id);
           return (
             <button key={p.memo} type="button" className="preset" aria-label={`${p.memo} ${num(p.amount)}원 바로 기록`} onClick={() => void record(p)}>
-              {just === p.memo ? <Check aria-hidden="true" width={24} height={24} /> : <CategoryIcon visual={categoryVisual(cat?.name)} size="sm" />}
+              {just === p.memo ? (
+                // 같은 크기의 원 안에 ✓ — 칸 폭이 변해 옆 칸이 밀리지 않게
+                <span className="cat sm" style={{ background: "var(--accent-soft)", color: "var(--text)" }} aria-hidden="true">
+                  <Check />
+                </span>
+              ) : (
+                <CategoryIcon visual={categoryVisual(cat?.name)} size="sm" />
+              )}
               <span>
                 <span className="t" style={{ display: "block" }}>
                   {p.memo}

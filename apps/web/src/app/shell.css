@@ -486,6 +486,9 @@ html[data-navigation="back"]::view-transition-new(app-page) { animation-name: pa
 .toast.rich { align-items: flex-start; padding: 12px 8px 12px 14px; }
 .toast-body { min-width: 0; flex: 1; }
 .receipt-head { display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 24px; }
+/* 가계부 맨 위 자주 쓰는 지출 줄 아래 여백 */
+.quick-record { margin-bottom: 14px; }
+.receipt-head .what { flex: 0 1 auto; min-width: 0; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .receipt-head .tick { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--primary); color: var(--on-primary); }
 .receipt-head .tick svg { width: 13px; height: 13px; stroke-width: 3; }
 .receipt-lines { display: grid; gap: 3px; margin: 6px 0 0; padding: 0; list-style: none; color: color-mix(in srgb, var(--on-dark) 70%, transparent); font-size: 13px; font-weight: 500; line-height: 20px; }

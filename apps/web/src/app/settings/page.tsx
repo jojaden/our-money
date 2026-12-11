@@ -547,14 +547,12 @@ export default function SettingsPage() {
               <span className="label">테마</span>
               <Seg label="테마" value={theme} onChange={setTheme} options={THEMES} />
             </div>
-            <div className="rows" style={{ ["--inset" as string]: "0px", marginTop: 14 }}>
-              <div className="row">
-                <div style={{ minWidth: 0 }}>
-                  <div className="t">상대가 기록하면 알려 주기</div>
-                  <div className="s">앱이 켜져 있을 때 “{iga(nameOf(s, other(me)))} 방금 기록했어요”만 보여 줘요. 금액과 가게는 안 보여요.</div>
-                </div>
-                <Toggle on={partnerPing} onChange={setPartnerPing} label="상대가 기록하면 알려 주기" />
+            <div className="switchrow" style={{ marginTop: 14 }}>
+              <div>
+                <div className="t">상대가 기록하면 알려 주기</div>
+                <div className="s">앱이 켜져 있을 때 “{iga(nameOf(s, other(me)))} 방금 기록했어요”만 보여 줘요. 금액과 가게는 안 보여요.</div>
               </div>
+              <Toggle on={partnerPing} onChange={setPartnerPing} label="상대가 기록하면 알려 주기" />
             </div>
           </div>
         </section>
