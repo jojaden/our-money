@@ -27,7 +27,6 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.FileProvider
-import androidx.core.graphics.toColorInt
 import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
@@ -323,9 +322,9 @@ class MainActivity : ComponentActivity() {
         const val THEME = "theme"
         private const val ASKED = "notify-asked"
 
-        /** 웹 배경 (tokens 의 ground — 라이트, 다크) */
-        private val BG = "#F3F3F1".toColorInt()
-        private val BG_DARK = "#17171C".toColorInt()
+        /** 웹 바탕(토큰 bg-grouped) — 웹이 뜨기 전 창 색 */
+        private val BG = DsColors.BG_GROUPED.toInt()
+        private val BG_DARK = DsColors.BG_GROUPED_DARK.toInt()
         /** 웹이 마지막으로 알린 테마 (다음에 열 때 웹이 뜨기 전 바탕) */
         const val PREFS = "shell"
         private const val DARK = "dark"

@@ -20,7 +20,7 @@ Household budget app for a couple (person `a` = repo owner, `b` = partner). Kore
 - Web deploy (user runs it; prod deploy is blocked for Claude): `npx vercel deploy --prod --yes --cwd apps/web`
 - Mobile: `cd apps/mobile && source env.sh && ./gradlew :core:jvmTest :androidApp:assembleDebug`
 - Secrets: `python3 scripts/secret_check.py` (hook: `git config core.hooksPath .githooks`)
-- Design previews: `python3 scripts/design_preview.py`, then open `docs/design-system/index.html` (generated, not committed). The same command regenerates `apps/web/src/app/tokens.css` from `tokens.json` (committed; CI `--check` fails on drift)
+- Design previews: `python3 scripts/design_preview.py`, then open `docs/design-system/index.html` (generated, not committed). The same command regenerates everything derived from `tokens.json` (committed; CI `--check` fails on drift): `apps/web/src/app/tokens.css` (old token names kept as aliases via each token's `legacy`), `apps/web/src/lib/tokens.gen.ts`, the manifest `theme_color`, and Android `res/values{,-night}/ds_colors.xml` + `DsColors.kt` (widget and window colors)
 - GitHub CLI: `~/.local/bin/gh` (repo `jojaden/our-money`, public)
 
 ## Git workflow
