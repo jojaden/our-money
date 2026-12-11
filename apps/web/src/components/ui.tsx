@@ -484,7 +484,7 @@ function ToastItem({ t, dismiss }: { t: Toast; dismiss: (id: number) => void }) 
   }, [t, held, dismiss]);
   return (
     <div
-      className="toast"
+      className={`toast${t.body ? " rich" : ""}`}
       role={t.error ? "alert" : "status"}
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={() => setHeld(false)}
@@ -493,7 +493,14 @@ function ToastItem({ t, dismiss }: { t: Toast; dismiss: (id: number) => void }) 
         if (!e.currentTarget.contains(e.relatedTarget)) setHeld(false);
       }}
     >
-      <span>{t.text}</span>
+      {t.body ? (
+        <div className="toast-body">
+          <span className="sr-only">{t.text}</span>
+          <div aria-hidden="true">{t.body}</div>
+        </div>
+      ) : (
+        <span>{t.text}</span>
+      )}
       {t.undo && (
         <button
           type="button"

@@ -14,10 +14,10 @@ import { afterSheet, CategoryIcon, Money, Sheet } from "./ui";
 /**
  * 한 달 결산 한 장 (뱅크샐러드 머니리포트 참고) — 그달이 끝나면 홈 "10월이 끝났어요"의 돌아보기, 체크의 마무리에서 연다.
  * 쓴 돈과 지난달과의 차이 → 나간 돈 구성(고정비·공동 생활비·용돈·저축) → 가장 많이 쓴 분류·가장 큰 지출 → 생활비 결과.
- * 자세한 분류·기록은 달력 모아 보기(그달 기간)로, 메모는 체크의 마무리로 넘긴다.
+ * 자세한 분류·기록은 달력 모아 보기(그달 기간)로 넘긴다.
  */
 export function MonthReportSheet({ month, open, onOpenChange }: { month: string; open: boolean; onOpenChange: (v: boolean) => void }) {
-  const { data, setMonth } = useData();
+  const { data } = useData();
   const router = useRouter();
   const s = data.settings;
   const r = useMemo(() => monthReport(data, month), [data, month]);
@@ -36,18 +36,6 @@ export function MonthReportSheet({ month, open, onOpenChange }: { month: string;
       open={open}
       onOpenChange={onOpenChange}
       title={`${label} 결산`}
-      footer={
-        <button
-          type="button"
-          className="btn block secondary"
-          onClick={() => {
-            setMonth(month);
-            go("/check#month-close");
-          }}
-        >
-          {label} 메모 남기기
-        </button>
-      }
     >
       <div className="report">
         <p className="hero-label">{label}에 쓴 돈</p>

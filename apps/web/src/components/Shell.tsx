@@ -16,6 +16,7 @@ import type { Range } from "@/lib/calendar";
 import { afterSheet, Mark, Toasts } from "./ui";
 import { QuickAdd, type QuickDraft } from "./QuickAdd";
 import { SpendingSheet } from "./SpendingSheet";
+import type { Preset } from "@/lib/categories";
 import { MonthSheet } from "./MonthSheet";
 import { PaydayCheer } from "./PaydayCheer";
 import { CelebrateWatch } from "./CelebrateWatch";
@@ -41,7 +42,8 @@ const TABS = [
 ];
 
 interface SheetCtx {
-  openSpending: (s?: Spending) => void;
+  /** preset: 자주 쓰는 지출로 채워서 연다 (가계부 바로 기록의 "금액 바꾸기") */
+  openSpending: (s?: Spending, preset?: Preset) => void;
   /** 달 고르기 — 큰 제목·위쪽 막대의 "11월". 모아 보기에서 열면 그 기간으로 "기간"이 열린다 */
   openMonths: (o?: { range?: Range }) => void;
 }
@@ -471,9 +473,9 @@ function TopBar({ path }: { path: string }) {
 const OPEN_PATHS: Record<string, string> = { calendar: "/calendar/", check: "/check/" };
 
 function Frame({ children }: { children: React.ReactNode }) {
-  const [sheet, setSheet] = useState<{ open: boolean; editing?: Spending }>({ open: false });
+  const [sheet, setSheet] = useState<{ open: boolean; editing?: Spending; preset?: Preset }>({ open: false });
   // 할부의 2회차 줄을 눌러도 원래 기록을 고친다
-  const openSpending = useCallback((s?: Spending) => setSheet({ open: true, editing: (s as MonthSpending | undefined)?.inst?.orig ?? s }), []);
+  const openSpending = useCallback((s?: Spending, preset?: Preset) => setSheet({ open: true, editing: (s as MonthSpending | undefined)?.inst?.orig ?? s, preset }), []);
   // 열 때마다 보고 있는 달의 해에서 시작하도록 key 를 바꾼다
   const [months, setMonths] = useState<{ open: boolean; key: number; range?: Range }>({ open: false, key: 0 });
   const [primary, setPrimary] = useState<Primary | null>(null);
@@ -525,7 +527,7 @@ function Frame({ children }: { children: React.ReactNode }) {
                   <PageTransition><PageMotion path={path}>{children}</PageMotion></PageTransition>
                 </Suspense>
               </main>
-              {all && <SpendingSheet open={sheet.open} editing={sheet.editing} onOpenChange={(open) => setSheet((s) => ({ ...s, open }))} />}
+              {all && <SpendingSheet open={sheet.open} editing={sheet.editing} preset={sheet.preset} onOpenChange={(open) => setSheet((s) => ({ ...s, open }))} />}
               {/* 그달 체크를 모두 끝낸 순간 100% 축하 — 어느 화면에서 끝내든 */}
               {all && <CelebrateWatch />}
               {/* 상대가 공동 일정을 더하면 토스트 (켜져 있을 때) */}

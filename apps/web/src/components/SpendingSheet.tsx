@@ -5,7 +5,8 @@ import { AlertTriangle, Check, Trash2 } from "lucide-react";
 import type { Account, Data, Owner, PayKind, Spending } from "@/lib/types";
 import { REVIEW_LABEL } from "@/lib/types";
 import { useData } from "@/lib/store";
-import { allowanceStatus, installmentShare, livingStatus, monthOf, nameOf, sharedMonthOf } from "@/lib/calc";
+import { installmentShare, nameOf } from "@/lib/calc";
+import { remainOf } from "@/lib/receipt";
 import { categoryVisual, guessFromMemo, presetsOf, type Preset } from "@/lib/categories";
 import { spendingMemos, suggest } from "@/lib/suggest";
 import { Suggest } from "./Suggest";
@@ -14,6 +15,7 @@ import { haptic } from "@/lib/native";
 import { afterSheet, CategoryIcon, MAX_SPENDING, radioKeys, radioTab, Seg, Sheet } from "./ui";
 import { still, tokens } from "./Morph";
 import { MiniCard } from "./pass";
+import { useReceipt } from "./Receipt";
 
 const LAST_CARD = "our-money-last-card";
 const MINE = "__mine";
@@ -29,12 +31,13 @@ function shiftDay(date: string, n: number) {
 /** 저장 버튼의 ✓ 를 보여 주는 시간 — 손가락을 떼고 확인하기에 충분하고, 10초 기록을 늦추지 않게 짧게 */
 const SAVED_MS = 320;
 
-function newId() {
+export function newId() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `sp-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export function SpendingSheet({ open, onOpenChange, editing }: { open: boolean; onOpenChange: (v: boolean) => void; editing?: Spending }) {
+export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: boolean; onOpenChange: (v: boolean) => void; editing?: Spending; /** 자주 쓰는 지출로 채워서 열고 금액칸에 초점 */ preset?: Preset }) {
   const { data, me, today, upsert, remove, toast } = useData();
+  const receipt = useReceipt();
   const s = data.settings;
   const cards = useMemo(() => data.accounts.filter((a) => a.kind === "card" && !a.archived).sort((a, b) => a.sort - b.sort), [data.accounts]);
   const banks = useMemo(
@@ -67,6 +70,11 @@ export function SpendingSheet({ open, onOpenChange, editing }: { open: boolean; 
   // 금액 상한(MAX_SPENDING)에 닿으면 칸이 짧게 흔들리고 안내가 남는다
   const [capHint, setCapHint] = useState(false);
   const big = useRef<HTMLDivElement>(null);
+  // 저장이 끝나기를 기다리는 사이 적은 내용 (하나 더 → 실패했을 때 지우지 않으려고)
+  const live = useRef({ amount: 0, memo: "" });
+  useEffect(() => {
+    live.current = { amount, memo };
+  });
   const setCapped = (v: number) => {
     if (v > MAX_SPENDING) {
       setCapHint(true);
@@ -160,6 +168,15 @@ export function SpendingSheet({ open, onOpenChange, editing }: { open: boolean; 
     setAutoCat(false);
     setAutoOwner(Boolean(card && card.owner === "joint"));
     setFromPreset(false);
+    if (preset) {
+      applyPreset(preset);
+      // 금액을 바꾸러 온 것이라 금액칸을 잡고 숫자를 통째로 고르게 한다 (시트가 다 열린 뒤에)
+      window.setTimeout(() => {
+        const el = document.getElementById("sp-amount") as HTMLInputElement | null;
+        el?.focus({ preventScroll: true });
+        el?.select();
+      }, 380);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, editing, cards, today, me]);
 
@@ -274,7 +291,8 @@ export function SpendingSheet({ open, onOpenChange, editing }: { open: boolean; 
     };
   }
 
-  const save = async () => {
+  /** more: 저장하고 시트를 닫지 않는다 — 카드·날짜·누구 돈은 그대로 두고 금액·메모·분류만 비운다 (몰아서 적을 때) */
+  const save = async (more = false) => {
     if (amount <= 0 || saved) return;
     const row = buildRow();
     if (payKind === "card" && row.account_id) {
@@ -283,19 +301,38 @@ export function SpendingSheet({ open, onOpenChange, editing }: { open: boolean; 
       } catch {}
     }
     haptic(14);
-    if (!still()) {
-      setSaved(true);
-      await new Promise((r) => setTimeout(r, SAVED_MS));
+    if (more && !editing) {
+      setAmount(0);
+      setMemo("");
+      setCategory(null);
+      setAutoCat(false);
+      setMonths(1);
+      setFromPreset(false);
+      setTouched((t) => ({ ...t, category: false }));
+      document.getElementById("sp-amount")?.focus({ preventScroll: true });
+      document.querySelector(".sheet-body")?.scrollTo({ top: 0, behavior: still() ? "auto" : "smooth" });
+    } else {
+      if (!still()) {
+        setSaved(true);
+        await new Promise((r) => setTimeout(r, SAVED_MS));
+      }
+      onOpenChange(false);
     }
-    onOpenChange(false);
     if (!(await upsert("spendings", [row]))) {
       // 새 기록도 수정도 적던 내용으로 다시 연다 (수정은 다른 폰이 먼저 고쳤으면 그 줄을 다시 불러온 뒤 내 값으로 덮어 다시 저장할 수 있게)
+      // "하나 더"로 이미 다음 기록을 적기 시작했으면 시트를 닫고 다시 열어 그 내용을 지우지 않는다 — 실패한 기록의 값만 알려 준다
+      if (more && (live.current.amount > 0 || live.current.memo !== "")) {
+        toast(`방금 기록(${num(row.amount)}원${row.memo ? ` · ${row.memo}` : ""})은 저장하지 못했어요. 다시 적어 주세요`, undefined, { error: true });
+        return;
+      }
       setRestore(row);
       // 닫으며 뺀 뒤로 가기 기록이 다 빠진 다음에 연다 (먼저 열면 그 popstate 가 새 시트를 닫는다)
+      if (more) onOpenChange(false);
       afterSheet(() => onOpenChange(true));
       return;
     }
-    toast(`${editing ? "수정했어요" : `${num(amount)}원 기록했어요`} · ${remainingText(data, row)}`);
+    if (editing) toast(`수정했어요 · ${remainingText(data, row)}`);
+    else receipt(data, row);
   };
 
   const del = async () => {
@@ -337,6 +374,13 @@ export function SpendingSheet({ open, onOpenChange, editing }: { open: boolean; 
         )
       }
       footer={
+        <>
+          {/* 장보기처럼 몰아서 적을 때: 저장하고 시트를 그대로 둔다 */}
+          {!editing && (
+            <button type="button" className="btn secondary" disabled={amount <= 0 || saved} onClick={() => void save(true)}>
+              하나 더
+            </button>
+          )}
         <button type="button" className={`btn block${saved ? " saved" : ""}`} disabled={amount <= 0} aria-live="polite" onClick={() => void save()}>
           {saved ? (
             <>
@@ -350,6 +394,7 @@ export function SpendingSheet({ open, onOpenChange, editing }: { open: boolean; 
             "기록하기"
           )}
         </button>
+        </>
       }
     >
       {failed && (
@@ -553,16 +598,8 @@ function reviewText(review: NonNullable<Spending["review"]>): string {
 
 /** 그 지출이 빠진 예산의 남은 금액 */
 function remainingText(data: Data, row: Spending): string {
-  const all = [...data.spendings.filter((x) => x.id !== row.id), row];
-  const next = { ...data, spendings: all };
-  const month = monthOf(row.date, data.settings.cycle_start);
-  if (row.owner === "joint") {
-    const st = livingStatus(next, month);
-    return st.left >= 0 ? `생활비 ${num(st.left)}원 남아요` : `생활비가 ${num(-st.left)}원 넘어요`;
-  }
-  // 용돈은 그 사람의 한 달 기준: 이 날짜가 드는 개인 기간의 용돈에서 빠진다
-  const st = allowanceStatus(next, sharedMonthOf(data.settings, row.date, row.owner), row.owner);
-  const who = `${nameOf(data.settings, row.owner)} 용돈`;
-  if (st.budget === 0) return `${who}으로 들어가요`;
-  return st.left >= 0 ? `${who} ${num(st.left)}원 남아요` : `${who}이 ${num(-st.left)}원 넘어요`;
+  const r = remainOf(data, row);
+  if (row.owner === "joint") return r.after >= 0 ? `생활비 ${num(r.after)}원 남아요` : `생활비가 ${num(-r.after)}원 넘어요`;
+  if (r.budget === 0) return `${r.who}으로 들어가요`;
+  return r.after >= 0 ? `${r.who} ${num(r.after)}원 남아요` : `${r.who}이 ${num(-r.after)}원 넘어요`;
 }
