@@ -425,6 +425,7 @@ create table public.spendings (
   date date not null,
   amount bigint not null check (amount > 0),
   category_id text,
+  event_id text,
   pay_kind text not null check (pay_kind in ('card', 'cash', 'transfer')),
   account_id text constraint spendings_account_fk references public.accounts(id) on delete set null,
   owner text not null check (owner in ('a', 'b', 'joint')),
@@ -448,6 +449,7 @@ create table public.spendings (
   constraint spendings_rev_range check (rev between 1 and 1000000000)
 );
 comment on column public.spendings.review is '자동 기록에서 확인이 필요한 칸 (card·category·owner·installment·merchant·duplicate·canceled). 사람이 고쳐 저장하면 비운다';
+comment on column public.spendings.event_id is '선택한 공동 일정 ID. 일정 삭제 후 실행취소할 수 있도록 ID를 보존하며, 존재하는 일정만 예약 계산에 사용한다';
 -- 지출은 (날짜, id) 순서로 1000줄씩 이어 받는다 (keyset, OFFSET 없음)
 create index spendings_date_id on public.spendings (date desc, id desc);
 create index spendings_account on public.spendings (account_id, date desc) where account_id is not null;
@@ -475,6 +477,7 @@ create table public.events (
   todo boolean not null default false,
   remind_days smallint,
   amount bigint,
+  living_reserve bigint constraint events_living_reserve_range check (living_reserve between 1 and 10000000000),
   rev integer not null default 1,
   created_at timestamptz not null default now(),
   created_by text check (created_by in ('a', 'b')),
@@ -497,6 +500,7 @@ create table public.events (
   )
 );
 comment on table public.events is '달력 일정 — 하루·기간, 반복(none·monthly·yearly), D-day, 알림 모음 고정, 미리 알림 며칠 전';
+comment on column public.events.living_reserve is '단발 공동 일정에 생활비에서 명시적으로 남겨 둔 금액';
 create index events_start on public.events (start_date);
 
 -- ---------- 콕 찌르기 ----------

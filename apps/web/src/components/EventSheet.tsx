@@ -114,13 +114,16 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
   const [pin, setPin] = useState(base?.pin ?? false);
   const [remind, setRemind] = useState(tpl?.remind_days == null ? "" : String(tpl.remind_days));
   const [amount, setAmount] = useState(tpl?.amount ?? 0);
+  const [reserve, setReserve] = useState(event?.living_reserve ?? 0);
+  const canReserve = kind === "event" && owner === "joint" && repeat === "none";
+  const livingReserve = canReserve && reserve > 0 ? reserve : null;
   const [note, setNote] = useState(base?.note ?? "");
   const [startTime, setStartTime] = useState(base?.start_time ?? draft?.time ?? "");
   const [endTime, setEndTime] = useState(base?.end_time ?? draft?.end ?? "");
   /** 오전·오후를 안 쓴 시간을 정할 기준 (시트를 연 때) */
   const [now] = useState(() => new Date());
   // 적던 내용이 있는지: 열 때마다 새 key 로 그리므로 첫 그리기의 값이 연 순간의 값. 새로 만들 때는 제목을 적었으면
-  const form = JSON.stringify([kind, title, ranged, start, end, repeat, owner, dday, pin, remind, amount, note, startTime, endTime]);
+  const form = JSON.stringify([kind, title, ranged, start, end, repeat, owner, dday, pin, remind, amount, livingReserve, note, startTime, endTime]);
   const [initial] = useState(form);
   const dirty = form !== initial || (!base && title.trim() !== "");
   const titleRef = useRef<HTMLInputElement>(null);
@@ -236,6 +239,7 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
       pin: kind === "todo" && isRange && pin,
       remind_days: remind === "" ? null : Number(remind),
       amount: kind === "todo" && amount > 0 ? amount : null,
+      ...(livingReserve !== null || event?.living_reserve != null ? { living_reserve: livingReserve } : {}),
       start_time: timed ? st : null,
       end_time: timed ? et : null,
       rev: event?.rev,
@@ -467,6 +471,22 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
           )}
         </div>
       </div>
+
+      {canReserve && (
+        <div className="prop-rows">
+          <div className="prop-item">
+            <div className="prop-row">
+              <Coins aria-hidden="true" />
+              <label className="k" htmlFor="ev-living-reserve">
+                생활비 예약<span className="sub">일정 시작일이 속한 달의 생활비에서 남겨 둬요</span>
+              </label>
+              <div className="amount-wrap">
+                <AmountInput id="ev-living-reserve" value={reserve} onChange={setReserve} max={MAX_GOAL} placeholder="선택" />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {kind === "todo" && (
         <div className="prop-rows">

@@ -39,6 +39,7 @@ export function BudgetCard({
   const cap = useRef<HTMLSpanElement>(null);
   const fig = useRef<HTMLSpanElement>(null);
   const { budget, spent, left, pace } = status;
+  const showReserve = bucket === "living" && status.reserved > 0;
 
   useTween(`budget-${bucket}`, [spent, budget], [0, budget], ([v, b]) => {
     const over = v > b;
@@ -74,6 +75,8 @@ export function BudgetCard({
   const daily =
     budget > 0 && left <= 0 ? (
       <p className="daily">이번 달 예산을 다 썼어요</p>
+    ) : showReserve && status.available <= 0 ? (
+      <p className="daily">일상에 쓸 수 있는 돈이 없어요</p>
     ) : status.perDay !== null ? (
       <p className="daily">
         {compact ? "" : `남은 ${status.daysLeft}일, `}하루 <b>{num(status.perDay)}원</b>
@@ -103,6 +106,9 @@ export function BudgetCard({
           {status.own && <>{shortDate(status.period.start)}~{shortDate(status.period.last)} · </>}
           {num(budget)}원 중 {num(spent)}원 썼어요 · {pct}%
         </p>
+        {showReserve && (
+          <p className="used">일정 예약 {num(status.reserved)}원 · 일상 가용액 {num(status.available)}원</p>
+        )}
         <div className="budget-foot">
           <PacePill status={status} />
           {daily}
