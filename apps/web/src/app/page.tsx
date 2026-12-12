@@ -17,6 +17,7 @@ import { TaskRow } from "@/components/TaskRow";
 import { MiniCard } from "@/components/pass";
 import { usePrimaryAction, useSheets } from "@/components/Shell";
 import { ClosePrompt } from "@/components/ClosePrompt";
+import { TogetherCard } from "@/components/TogetherCard";
 import { Morph } from "@/components/Morph";
 import { Arrange, Slot } from "@/components/Arrange";
 import { useFirstHint } from "@/components/hints";
@@ -199,6 +200,7 @@ export default function Home() {
         <Morph track=":scope > *">
           <ClosePrompt />
         </Morph>
+        <TogetherCard key={month} month={month} />
       </div>
     </>
   );
