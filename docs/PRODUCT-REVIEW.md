@@ -6,6 +6,23 @@
 
 부부가 월급날에는 자기 몫을 정확하게 옮기고, 평소에는 오늘 쓸 수 있는 금액을 바로 이해하고, 월말에는 함께 이룬 일을 돌아본다. 계좌 잔액 추적, 개인 절약 순위, 출석 벌점, 투자 추천은 범위에서 제외한다. 이미 있는 카드 청구 주기, 각자 다른 월급날, 공동 분담, 자동 기록, 되돌리기, 실시간 공유를 보존한다.
 
+## 구현 내역을 찾는 법
+
+아래 관찰은 검토 시점의 동작이다. 변경 뒤의 흐름은 [사용 안내](GUIDE.md)와 다음 PR에서 확인할 수 있다.
+
+| 단계 | 코드와 검증 기록 |
+|---|---|
+| 1 | [결산, 거래 검토, 빠른 기록 #188](https://github.com/jojaden/our-money/pull/188) |
+| 2 | [디자인 검수 요청서 #189](https://github.com/jojaden/our-money/pull/189) · 디자인 시스템 구현은 별도 진행 |
+| 3 | [홈 정보 순서 #190](https://github.com/jojaden/our-money/pull/190) |
+| 4 | [처음 설정과 월급날 #191](https://github.com/jojaden/our-money/pull/191) |
+| 5 | [검색과 전월 비교 #192](https://github.com/jojaden/our-money/pull/192) |
+| 6 | [일정 예약 #193](https://github.com/jojaden/our-money/pull/193) · 기존 DB에 [028](../supabase/migrations/028_event_living_reserve.sql) 필요 |
+| 7 | [공동 목표와 지출 선택 #194](https://github.com/jojaden/our-money/pull/194) · 기존 DB에 [029](../supabase/migrations/029_joint_spending_choices.sql) 필요 |
+| 8 | [가정 계산 #195](https://github.com/jojaden/our-money/pull/195) |
+| 9 | [우리 집 #196](https://github.com/jojaden/our-money/pull/196) · 성취는 공유하고 꾸미기는 기기에 저장 |
+| 10 | [월간·연간 돌아보기 #197](https://github.com/jojaden/our-money/pull/197) · 가계부 달을 기준으로 집계 |
+
 ## 관찰과 가설
 
 로컬 Chrome 데모와 계산 함수로 확인했다. 실제 사용자 조사나 두 기기 동시 사용 결과는 아니다. 아래 금액과 인물은 가상이다.
