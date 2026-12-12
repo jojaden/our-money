@@ -13,11 +13,12 @@ import { useMorphFlip } from "./Morph";
 import { shortDate } from "@/lib/format";
 import { accountNumberRun } from "@/lib/payee";
 
+const accountLabelStyle = { minWidth: 0, whiteSpace: "normal", overflowWrap: "anywhere" } as const;
+
 /**
- * fromShown: 카드 머리가 이미 "OO 급여통장에서"를 말할 때 이체 줄은 도착 계좌만 쓴다
  * fix: 옮길 곳을 모르는('계좌 미지정') 이체 줄에 그 자리에서 정하는 버튼을 둔다 (체크 화면만 — 시트는 체크 화면이 연다)
  */
-export function TaskRow({ task, expandable = false, fromShown = false, fix }: { task: Task; expandable?: boolean; fromShown?: boolean; fix?: RouteFix }) {
+export function TaskRow({ task, expandable = false, fix }: { task: Task; expandable?: boolean; fix?: RouteFix }) {
   const { data, today, toast } = useData();
   const s = data.settings;
   const [open, setOpen] = useState(false);
@@ -67,18 +68,12 @@ export function TaskRow({ task, expandable = false, fromShown = false, fix }: { 
       <div className={`row ${task.done ? "done" : ""}`}>
         <CheckButton on={task.done} onToggle={task.toggle} label={label} />
         <div style={{ minWidth: 0 }}>
-          {fixItems ? (
-            <div className="t fix-t">옮길 통장을 정해 주세요</div>
-          ) : needSalary ? (
-            <div className="t fix-t">{nameOf(s, needSalary)} 월급통장을 정해 주세요</div>
-          ) : task.kind === "transfer" && fromShown ? (
-            <div className="t">{task.to}</div>
-          ) : task.kind === "transfer" ? (
+          {task.kind === "transfer" ? (
             <div className="t flow">
-              <span className="acc">{task.from}</span>
-              <span className="acc">
+              <span className="acc" style={accountLabelStyle}>{task.from}</span>
+              <span className="acc" style={accountLabelStyle}>
                 <ArrowRight aria-label="에서" />
-                {task.to}
+                <span>{needSalary ? `${nameOf(s, needSalary)} 월급통장 미지정` : task.to}</span>
               </span>
             </div>
           ) : (

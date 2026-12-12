@@ -18,16 +18,16 @@ import { MAX_STEPS, StepTrack } from "@/components/StepTrack";
 import { MonthClose } from "@/components/MonthClose";
 import { Morph, still, tokens, useMorphFlip } from "@/components/Morph";
 import { Arrange, Slot } from "@/components/Arrange";
+import { TaskMeter } from "@/components/BudgetCard";
 
 /** 체크에서 옮길 수 있는 카드와 처음 순서 (폰) */
-const CHECK_CARDS = ["summary", "payday", "saving", "cards", "settle", "todos", "close"];
-import { TaskMeter } from "@/components/BudgetCard";
+const CHECK_CARDS = ["payday", "summary", "saving", "cards", "settle", "todos", "close"];
 
 /**
  * 할 일 줄 — 끝낸 줄은 아래 "✓ 끝낸 N건 · 보기" 한 줄로 접어 남은 일만 보이게 한다.
  * all: 이미 "보기"를 눌러 펼친 안쪽이라 끝낸 줄까지 모두 보인다(보기를 또 누르게 하지 않는다)
  */
-function Rows({ tasks, expandable, fromShown, fix, all }: { tasks: Task[]; expandable?: boolean; fromShown?: boolean; fix?: RouteFix; all?: boolean }) {
+function Rows({ tasks, expandable, fix, all }: { tasks: Task[]; expandable?: boolean; fix?: RouteFix; all?: boolean }) {
   const [open, setOpen] = useState(false);
   // 보기·접기는 이 컴포넌트만 다시 그리므로 바깥 Morph 에 바뀐다고 알린다
   const flip = useMorphFlip();
@@ -60,7 +60,7 @@ function Rows({ tasks, expandable, fromShown, fix, all }: { tasks: Task[]; expan
           }}
         >
           {shown.map((t) => (
-            <TaskRow key={t.key} task={t} expandable={expandable} fromShown={fromShown} fix={fix} />
+            <TaskRow key={t.key} task={t} expandable={expandable} fix={fix} />
           ))}
         </div>
       )}
@@ -320,8 +320,8 @@ function PaydaySection({
     const onPay = left.filter((t) => !t.early);
     status = (
       <>
-        {when}
-        {onPay.length > 0 && (
+        {when} · 남은 <strong className="num">{left.length}건</strong> · <Money value={leftAmount} />
+        {early.length > 0 && onPay.length > 0 && (
           <>
             {" "}· 월급이 들어오면 <strong className="num">{onPay.length}건</strong> · <Money value={sum(onPay)} />을 옮겨요.
           </>
@@ -342,20 +342,24 @@ function PaydaySection({
   return (
     <section className="card payday" aria-labelledby={id} ref={card}>
       <div className="card-head">
-        <h3 id={id}>{name} 월급날</h3>
+        <h3 id={id}>{quiet ? `${name} 월급날` : "내 월급날"}</h3>
         <span className="aside">{dateWithDay(g.date)}</span>
       </div>
       {g.transfers.length === 0 ? (
-        <p className="empty">옮길 돈이 없어요. 모두 월급통장에서 바로 나가요.</p>
+        <p className="empty">이번 달에 옮길 돈이 없어요.</p>
       ) : (
         <>
+          <p className="step-meta">
+            <Clock aria-hidden="true" />
+            <span>{status}</span>
+          </p>
           <p className="step-meta">
             <Target aria-hidden="true" />
             <span>
               <b className="num">
                 {done} / {g.transfers.length}
               </b>
-              건 옮김{noSalary ? "" : ` · ${g.transfers[0].from}에서`}
+              건 옮김
             </span>
           </p>
           {noSalary && (
@@ -367,7 +371,7 @@ function PaydaySection({
                   월급통장 정하기
                 </button>
               ) : (
-                <Link href="/settings/?s=people" className="btn sm secondary">
+                <Link href={`/settings/?s=people#a-${g.person}`} className="btn sm secondary">
                   설정에서 정하기
                 </Link>
               )}
@@ -375,14 +379,10 @@ function PaydaySection({
           )}
           {/* 진행 막대는 접혀 있어도 늘 보인다 — 접는 것은 옮길 돈 줄뿐 */}
           {g.transfers.length <= MAX_STEPS && <StepTrack done={done} total={g.transfers.length} />}
-          <p className="step-meta">
-            <Clock aria-hidden="true" />
-            <span>{status}</span>
-          </p>
           {/* 끝낸 건 보기·접기, 나눠 낸 몫 펼치기: 줄이 차례로 떠오르고 상자 높이가 따라간다 */}
           <Morph track=":scope > *, .rows > *" follow quick>
             {open ? (
-              <Rows tasks={g.transfers} expandable fromShown fix={fix} all={quiet} />
+              <Rows tasks={g.transfers} expandable fix={fix} all={quiet} />
             ) : (
               <button type="button" className="fold-row ruled" aria-expanded={false} onClick={() => flip(() => setOpen(true))}>
                 <span className="fold-t">
@@ -448,19 +448,6 @@ export default function CheckPage() {
       {/* 폰에서는 카드를 꾹 눌러 옮긴다 */}
       <Arrange page="check" defaults={CHECK_CARDS}>
         <div className="col span-7">
-          <Slot k="summary">
-            <CheckSummary
-              label={`${monthLabel(month)} 체크`}
-              done={done}
-              total={tasks.length}
-              parts={[
-                { id: "payday-h", name: "옮길 돈", tasks: transfers },
-                { id: "saving", name: "저축·투자", tasks: saving },
-                { id: "cards", name: "카드값", tasks: bills },
-                { id: "settle", name: "두 사람 정산", tasks: settle ? [settle] : [] },
-              ]}
-            />
-          </Slot>
           <Slot k="payday">
             <section className="group" aria-labelledby="payday-h">
               <div className="group-head">
@@ -484,6 +471,19 @@ export default function CheckPage() {
                   ))}
               </div>
             </section>
+          </Slot>
+          <Slot k="summary">
+            <CheckSummary
+              label={`${monthLabel(month)} 체크`}
+              done={done}
+              total={tasks.length}
+              parts={[
+                { id: "payday-h", name: "옮길 돈", tasks: transfers },
+                { id: "saving", name: "저축·투자", tasks: saving },
+                { id: "cards", name: "카드값", tasks: bills },
+                { id: "settle", name: "두 사람 정산", tasks: settle ? [settle] : [] },
+              ]}
+            />
           </Slot>
         </div>
         <div className="col span-5">

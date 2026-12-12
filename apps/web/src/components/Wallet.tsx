@@ -131,7 +131,7 @@ export function Wallet({ onAdd, onEdit, active = true }: { onAdd: () => void; on
         <p>
           카드 {cards.length}장 · 통장 {banks.length}개
         </p>
-        <button type="button" className="glass-btn" aria-label="카드·통장 추가" onClick={onAdd}>
+        <button id="add-pass" type="button" className="glass-btn" aria-label="카드·통장 추가" onClick={onAdd} style={{ scrollMarginTop: "calc(env(safe-area-inset-top, 0px) + 72px)" }}>
           <Plus aria-hidden="true" />
         </button>
       </div>
