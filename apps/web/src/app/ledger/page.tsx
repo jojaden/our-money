@@ -15,9 +15,10 @@ import { categoryVisual } from "@/lib/categories";
 import { usePrimaryAction, useSheets } from "@/components/Shell";
 import { Arrange, Slot } from "@/components/Arrange";
 import { QuickRecord } from "@/components/QuickRecord";
+import { SpendingChanges } from "@/components/SpendingChanges";
 
 /** 가계부에서 옮길 수 있는 카드와 처음 순서 (폰) */
-const LEDGER_CARDS = ["curve", "cat", "stat", "list"];
+const LEDGER_CARDS = ["curve", "cat", "change", "stat", "list"];
 import { useRevealOnce } from "@/components/reveal";
 
 /** 가계부 탭은 이번 달 요약만 — 날짜별 전체 목록과 필터는 모든 기록(/ledger/all/)에 둔다. 용돈은 홈, 두 사람 정산은 체크에 있다 */
@@ -30,6 +31,7 @@ export default function LedgerPage() {
   const catsGrown = useRevealOnce("cats");
 
   const all = spendingsIn(data, month);
+  const previous = spendingsIn(data, addMonths(month, -1));
   const reviewCount = all.filter((r) => r.review?.length).length;
   const living = livingStatus(data, month, today);
   // 용돈은 내 것을 앞에 (내 한 달 기준 기간), 상대는 쓴 돈만 한 줄
@@ -52,7 +54,7 @@ export default function LedgerPage() {
             cycleStart={s.cycle_start}
             today={today}
             rows={all}
-            prevRows={spendingsIn(data, addMonths(month, -1))}
+            prevRows={previous}
             daily={<DailyBars rows={all} month={month} cycleStart={s.cycle_start} today={today} />}
             buckets={[
               { key: "living", name: "공동 생활비", budget: living.budget, spent: living.spent },
@@ -75,6 +77,9 @@ export default function LedgerPage() {
                   확인 필요 {reviewCount}건
                 </Link>
               )}
+              <Link className="more-row" href="/ledger/all/?from=ledger&search=1">
+                전체 기간 검색
+              </Link>
             </div>
             <div className="card">
               {all.length === 0 ? (
@@ -123,6 +128,10 @@ export default function LedgerPage() {
               </div>
               </div>
             </section>
+          </Slot>
+
+          <Slot k="change">
+            <SpendingChanges current={all} previous={previous} />
           </Slot>
 
           <Slot k="stat">

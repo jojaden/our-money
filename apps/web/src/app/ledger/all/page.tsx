@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import type { Owner, PayKind } from "@/lib/types";
@@ -14,6 +15,7 @@ import { EmptyState, Money } from "@/components/ui";
 import { SpendingDays } from "@/components/SpendingDays";
 import { Morph } from "@/components/Morph";
 import { usePrimaryAction, useSheets } from "@/components/Shell";
+import { FIRST_SPENDING_DATE, LAST_SPENDING_DATE, searchSpendings, type SpendingQuery } from "@/lib/ledger";
 
 type KindFilter = "all" | PayKind;
 type OwnerFilter = "all" | Owner;
@@ -26,10 +28,10 @@ export default function AllSpendingsPage() {
   const q = useSearchParams();
   const review = q.get("review") === "1";
   const from = q.get("from") === "home" ? "home" : q.get("from") === "ledger" ? "ledger" : null;
-  return <SpendingsList key={q.toString()} review={review} from={from} />;
+  return <SpendingsList key={q.toString()} review={review} search={!review && q.get("search") === "1"} from={from} />;
 }
 
-function SpendingsList({ review: needsReview, from }: { review: boolean; from: keyof typeof ORIGIN | null }) {
+function SpendingsList({ review: needsReview, search, from }: { review: boolean; search: boolean; from: keyof typeof ORIGIN | null }) {
   const { data, month, today } = useData();
   const which = monthName(month, currentMonth(data.settings.cycle_start, today));
   const s = data.settings;
@@ -47,7 +49,7 @@ function SpendingsList({ review: needsReview, from }: { review: boolean; from: k
   };
 
   const allPeriods = needsReview && from === null;
-  const monthly = allPeriods ? [] : spendingsIn(data, month);
+  const monthly = allPeriods || search ? [] : spendingsIn(data, month);
   const reviews = allPeriods ? spendingsToReview(data) : monthly.filter((r) => r.review?.length);
   const all = needsReview ? reviews : monthly;
   const reviewCount = reviews.length;
@@ -57,8 +59,8 @@ function SpendingsList({ review: needsReview, from }: { review: boolean; from: k
   return (
     <>
       <MonthHeader
-        name="모든 기록"
-        sub={allPeriods ? "" : undefined}
+        name={search ? "전체 기간 검색" : "모든 기록"}
+        sub={allPeriods || search ? "" : undefined}
         back={
           <button type="button" className="back-btn" onClick={() => leaveDetail(router, origin.href, from !== null)}>
             <ChevronLeft aria-hidden="true" />
@@ -66,6 +68,7 @@ function SpendingsList({ review: needsReview, from }: { review: boolean; from: k
           </button>
         }
       />
+      {search ? <SpendingSearch /> : (
       <section className="group" aria-labelledby="list-h">
         <div className="group-head">
           <h2 id="list-h">{allPeriods ? "전체 기간 · 확인할 지출" : needsReview ? "확인할 지출" : "모든 기록"}</h2>
@@ -74,6 +77,9 @@ function SpendingsList({ review: needsReview, from }: { review: boolean; from: k
           </span>
         </div>
         <div className="card">
+          <Link className="more-row" href={`/ledger/all/?search=1${from ? `&from=${from}` : ""}`} replace>
+            전체 기간 검색
+          </Link>
           <div className="chips scroll" role="group" aria-label="필터" style={{ marginBottom: 6 }}>
             {(needsReview || reviewCount > 0) && (
               <>
@@ -123,6 +129,82 @@ function SpendingsList({ review: needsReview, from }: { review: boolean; from: k
           </Morph>
         </div>
       </section>
+      )}
     </>
+  );
+}
+
+const EMPTY_QUERY: SpendingQuery = { text: "", amount: "", from: "", to: "" };
+
+function SpendingSearch() {
+  const { data, loadSpendingsFrom, loaded, error } = useData();
+  const [query, setQuery] = useState(EMPTY_QUERY);
+  const [limit, setLimit] = useState(60);
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ attempt: number; ok: boolean } | null>(null);
+  const resultReady = loaded === "full" && result?.attempt === attempt;
+  const ready = resultReady && result.ok;
+  const failed = (resultReady && !result.ok) || (loaded !== "full" && Boolean(error));
+  const rows = ready ? searchSpendings(data.spendings, query) : [];
+  const setField = (key: keyof SpendingQuery, value: string) => {
+    setLimit(60);
+    setQuery((old) => ({ ...old, [key]: value }));
+  };
+
+  useEffect(() => {
+    if (loaded !== "full") return;
+    let active = true;
+    void loadSpendingsFrom(FIRST_SPENDING_DATE).then((ok) => {
+      if (active) setResult({ attempt, ok });
+    });
+    return () => { active = false; };
+  }, [attempt, loaded, loadSpendingsFrom]);
+
+  return (
+    <section className="group" aria-labelledby="search-h">
+      <div className="group-head">
+        <h2 id="search-h">전체 기간 검색</h2>
+        {ready && <span className="aside" role="status">{rows.length}건 · <Money value={sum(rows, (r) => r.amount)} /></span>}
+      </div>
+      <div className="card" aria-busy={!ready && !failed}>
+        <div className="field">
+          <label htmlFor="spending-search-text">상호 또는 메모</label>
+          <input id="spending-search-text" className="input" type="search" value={query.text} onChange={(e) => setField("text", e.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor="spending-search-amount">결제 금액 (원, 할부는 전액)</label>
+          <input id="spending-search-amount" className="input" inputMode="numeric" value={query.amount} onChange={(e) => setField("amount", e.target.value)} />
+        </div>
+        <div className="inline-fields field">
+          <div className="field" style={{ marginTop: 0 }}>
+            <label htmlFor="spending-search-from">구매일 시작</label>
+            <input id="spending-search-from" className="input" type="date" min={FIRST_SPENDING_DATE} max={query.to || LAST_SPENDING_DATE} value={query.from} onChange={(e) => setField("from", e.target.value)} />
+          </div>
+          <div className="field" style={{ marginTop: 0 }}>
+            <label htmlFor="spending-search-to">구매일 끝</label>
+            <input id="spending-search-to" className="input" type="date" min={query.from || FIRST_SPENDING_DATE} max={LAST_SPENDING_DATE} value={query.to} onChange={(e) => setField("to", e.target.value)} />
+          </div>
+        </div>
+        {Object.values(query).some(Boolean) && (
+          <button className="btn ghost sm" type="button" onClick={() => { setQuery(EMPTY_QUERY); setLimit(60); }}>검색 조건 지우기</button>
+        )}
+        {failed ? (
+          <EmptyState title="전체 기간 기록을 불러오지 못했어요" action={loaded === "full" ? "다시 불러오기" : undefined} onAction={() => setAttempt((n) => n + 1)} />
+        ) : !ready ? (
+          <p className="s" role="status">전체 기간 기록을 불러오고 있어요.</p>
+        ) : rows.length === 0 ? (
+          <EmptyState title="검색 조건에 맞는 기록이 없어요" />
+        ) : (
+          <>
+            <SpendingDays rows={rows} showYear limit={limit} />
+            {rows.length > limit && (
+              <button type="button" className="more-row" onClick={() => setLimit(limit + 60)}>
+                다음 {Math.min(60, rows.length - limit)}건 보기
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    </section>
   );
 }

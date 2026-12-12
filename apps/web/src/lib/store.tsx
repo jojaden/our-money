@@ -51,7 +51,7 @@ interface Store {
   /** 바뀐 기록 한 쪽 (최근 것부터, before 보다 앞선 것) */
   loadHistory: (before: number | null) => Promise<HistoryRow[]>;
   /** start(YYYY-MM-DD) 부터의 지출이 없으면 그 앞 기간만 더 불러온다 (달력 기간 모아 보기) */
-  loadSpendingsFrom: (start: string) => void;
+  loadSpendingsFrom: (start: string) => Promise<boolean>;
   /**
    * 저장들. 화면에는 바로 반영하고 서버로 보낸다. 거절하지 않고 결과만 돌려준다:
    * true = 저장됨(또는 연결 문제로 폰에 보관, 나중에 보냄), false = 충돌·잘못된 값으로 못 함(알림과 다시 읽기는 이미 했음)
@@ -290,6 +290,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     })(),
   );
+  const spendingLoad = useRef<Promise<boolean>>(Promise.resolve(true));
   const lastFull = useRef(0);
   const outbox = useRef<Pending[]>([]);
   /** 서버가 받은 저장(받은 순서 번호와 서버 줄) — 그사이 나갔던 전체 불러오기가 늦게 와서 덮지 않게 다시 얹는다 */
@@ -305,11 +306,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       try {
         if (table) {
           // 바뀐 테이블만 다시 불러온다
-          const rows = await repo.loadTable(table, { spendingsFrom: spendingsFrom.current });
+          const from = spendingsFrom.current;
+          const rows = await repo.loadTable(table, { spendingsFrom: from });
           const pend = outbox.current.flatMap((p) => p.ops);
-          setData((d) =>
-            d ? applyOpsLocal(table === "settings" ? { ...d, settings: rows as Data["settings"] } : { ...d, [table]: rows }, pend, table) : d,
-          );
+          setData((d) => {
+            if (!d) return d;
+            if (table === "spendings" && spendingsFrom.current < from) {
+              const recent = rows as Data["spendings"];
+              const have = new Set(recent.map((row) => row.id));
+              const spendings = [...recent, ...d.spendings.filter((row) => row.date < from && !have.has(row.id))];
+              return applyOpsLocal({ ...d, spendings }, pend, table);
+            }
+            return applyOpsLocal(table === "settings" ? { ...d, settings: rows as Data["settings"] } : { ...d, [table]: rows }, pend, table);
+          });
           return;
         }
         const from = spendingsFrom.current;
@@ -489,16 +498,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // 불러온 범위보다 이전을 보면 그 기간 지출만 더 불러온다
   const loadSpendingsFrom = useCallback(
     (start: string) => {
-      if (!repo || start >= spendingsFrom.current) return;
-      const until = spendingsFrom.current;
-      spendingsFrom.current = start;
-      void repo.loadSpendings(start, until).then((older) => {
-        setData((d) => {
-          if (!d) return d;
-          const have = new Set(d.spendings.map((x) => x.id));
-          return { ...d, spendings: [...d.spendings, ...older.filter((x) => !have.has(x.id))] };
-        });
+      const load = spendingLoad.current.then(async () => {
+        if (!repo) return false;
+        if (start >= spendingsFrom.current) return true;
+        const until = spendingsFrom.current;
+        try {
+          const older = await repo.loadSpendings(start, until);
+          spendingsFrom.current = start;
+          setData((d) => {
+            if (!d) return d;
+            const have = new Set(d.spendings.map((x) => x.id));
+            return { ...d, spendings: [...d.spendings, ...older.filter((x) => !have.has(x.id))] };
+          });
+          return true;
+        } catch {
+          return false;
+        }
       });
+      spendingLoad.current = load;
+      return load;
     },
     [repo],
   );
