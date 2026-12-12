@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronRight, Pencil, Download, Users } from "lucide-react";
+import { Calculator, ChevronDown, ChevronRight, Pencil, Download, Users } from "lucide-react";
 import { ImportSheet } from "@/components/ImportSheet";
+import { SimulationSheet } from "@/components/SimulationSheet";
 import type { Group, MonthItem, Owner, PlanItem } from "@/lib/types";
 import { GROUP_LABEL, METHOD_LABEL } from "@/lib/types";
 import { blankMonth, useData } from "@/lib/store";
@@ -17,7 +18,7 @@ import { GoalBar } from "@/components/GoalBar";
 import { Arrange, Slot } from "@/components/Arrange";
 
 /** 플랜에서 옮길 수 있는 카드와 처음 순서 (폰) */
-const PLAN_CARDS = ["flow", "income", "fixed", "living", "allowance", "saving", "goals", "import"];
+const PLAN_CARDS = ["flow", "simulation", "income", "fixed", "living", "allowance", "saving", "goals", "import"];
 import { Morph } from "@/components/Morph";
 import { useMatch } from "@/lib/media";
 import { IncomeSheet, ItemSheet } from "@/components/ItemSheet";
@@ -25,7 +26,7 @@ import { usePrimaryAction } from "@/components/Shell";
 import { Nudges, type Nudge } from "@/components/Nudges";
 
 export default function PlanPage() {
-  const { data, month, me } = useData();
+  const { data, month, me, today } = useData();
   const s = data.settings;
   // 아직 시작하지 않은 달도 빈 플랜을 그대로 보여 준다 (항목·월급을 처음 저장하면 그 달이 생긴다)
   const saved = monthRow(data, month);
@@ -36,6 +37,7 @@ export default function PlanPage() {
   const [incomeOpen, setIncomeOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [simulationOpen, setSimulationOpen] = useState(false);
   // 폰에서 펼친 묶음 (처음엔 모두 접어 이름 몇 개만 보인다. 데스크톱은 CSS 가 늘 펼친다)
   const [unfolded, setUnfolded] = useState<Group[]>([]);
   // 고정비 카드에서 펼친 칸 (공동 · 사람마다). 처음엔 모두 접혀 있고, 누른 칸만 바로 아래로 펼쳤다 접는다 (폭과 상관없이)
@@ -232,6 +234,16 @@ export default function PlanPage() {
             </div>
           </section>
         </Slot>
+        <Slot k="simulation">
+          <button type="button" className="card import-row" onClick={() => setSimulationOpen(true)}>
+            <Calculator aria-hidden="true" />
+            <span>
+              <strong>가정 계산</strong>
+              <small>구매하거나 공동 분담률을 바꾸면 어떻게 달라질까요?</small>
+            </span>
+            <ChevronRight aria-hidden="true" className="chev" />
+          </button>
+        </Slot>
         <Slot k="fixed">{renderGroup("fixed")}</Slot>
         {goals.length > 0 && (
           <Slot k="goals">
@@ -326,6 +338,7 @@ export default function PlanPage() {
       <ItemSheet open={sheet.open} item={sheet.item} group={sheet.group} onOpenChange={(open) => setSheet((x) => ({ ...x, open }))} />
       <IncomeSheet open={incomeOpen} onOpenChange={setIncomeOpen} />
       <ImportSheet open={importOpen} onOpenChange={setImportOpen} />
+      <SimulationSheet open={simulationOpen} onOpenChange={setSimulationOpen} data={data} month={m} today={today} />
     </>
   );
 }
