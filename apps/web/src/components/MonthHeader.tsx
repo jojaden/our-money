@@ -1,7 +1,7 @@
 "use client";
 
 import { useData } from "@/lib/store";
-import { itemsFromMonth, itemsOf, latestMonthBefore, monthRow, periodOf, periodProgress } from "@/lib/calc";
+import { itemsFromMonth, itemsOf, latestMonthBefore, monthRow, periodOf, periodProgress, salaryAccount } from "@/lib/calc";
 import { useState } from "react";
 import { monthLabel, parseYmd } from "@/lib/format";
 import { Toggle } from "./ui";
@@ -64,7 +64,7 @@ function HeadAction() {
  * 홈·체크는 플랜으로 가는 길을 함께 보여 준다. 항목·월급을 처음 저장하면 그 달이 시작된다.
  */
 export function FirstRun({ inPlan = false }: { inPlan?: boolean }) {
-  const { data, month, startMonth, toast } = useData();
+  const { data, me, month, startMonth, toast } = useData();
   const from = latestMonthBefore(data, month);
   const [oneOffs, setOneOffs] = useState(false);
   const activeCount = data.plan_items.filter((p) => p.active).length;
@@ -73,18 +73,26 @@ export function FirstRun({ inPlan = false }: { inPlan?: boolean }) {
   const label = monthLabel(month);
 
   const source = from ? `${monthLabel(from)} 플랜` : activeCount > 0 ? `반복 항목 ${activeCount}개` : null;
+  const banks = data.accounts.filter((a) => a.kind === "bank" && !a.archived);
+  const ownSalary = salaryAccount(data.settings, me);
+  const hasSalary = banks.some((a) => a.id === ownSalary);
+  const missingSalary = !source && !hasSalary;
+  const hasOwnBank = banks.some((a) => a.owner === me);
+  const setup = hasOwnBank
+    ? { href: `/settings/?s=people#a-${me}`, label: "내 월급통장 정하기", lead: "월급이 들어오는 통장을 고르면 이체할 때 어느 통장에서 보낼지 알려 줘요." }
+    : { href: "/settings/?s=wallet#add-pass", label: "지갑에서 통장 추가하기", lead: "월급이 들어오는 내 통장을 지갑에 추가하고 월급통장으로 정해 주세요." };
   const lead = from
     ? `${monthLabel(from)} 플랜을 가져오면 항목 ${carried.length}개와 월급, 그달에 바꾼 금액까지 그대로 이어져요. 체크는 새로 시작해요.`
     : activeCount > 0
       ? `플랜에서 "다음 달부터도 적용"으로 저장한 반복 항목 ${activeCount}개를 가져올 수 있어요.`
-      : "설정에서 계좌·카드와 월급통장을 먼저 정하고, 플랜에 월세·보험·생활비·용돈·적금 항목을 추가하면 매달 이체 목록이 만들어져요.";
+      : missingSalary ? setup.lead : "플랜에 월세·보험·생활비·용돈·적금 항목을 추가하면 매달 이체 목록이 만들어져요.";
 
   return (
     <section className={`card firstrun ${inPlan ? "inplan" : ""}`}>
       <h2>{label} 플랜이 비어 있어요</h2>
       <p>
         {lead}
-        {inPlan ? " 가져오지 않고 아래에서 하나씩 추가해도 돼요." : ""}
+        {inPlan && source ? " 가져오지 않고 아래에서 하나씩 추가해도 돼요." : ""}
       </p>
       {from && oneOffCount > 0 && (
         <div className="switchrow" style={{ marginTop: 14 }}>
@@ -96,6 +104,11 @@ export function FirstRun({ inPlan = false }: { inPlan?: boolean }) {
         </div>
       )}
       <div className="firstrun-actions">
+        {missingSalary && (
+          <Link className="btn" href={setup.href}>
+            {setup.label}
+          </Link>
+        )}
         {source && (
           <button
             type="button"

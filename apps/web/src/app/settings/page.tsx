@@ -57,8 +57,10 @@ export default function SettingsPage() {
   // 남는 돈 비율이면 지금 보고 있는 달 플랜으로 얼마가 되는지
   const residualPct = Math.round(ratioA({ ...draft, split_mode: "residual" }, monthRow(data, month) ?? blankMonth(data, month), itemsOf(data, month)) * 100);
   const myName = nameOf(s, me);
-  const [nameDraft, setNameDraft] = useState(myName);
-  useEffect(() => setNameDraft(myName), [myName]);
+  const [nameEdit, setNameEdit] = useState<{ initial: string; value: string } | null>(null);
+  const nameDraft = nameEdit?.initial === myName ? nameEdit.value : myName;
+  const setNameDraft = (value: string) => setNameEdit(value === myName ? null : { initial: myName, value });
+  if (nameEdit && nameEdit.initial !== myName) setNameEdit(null);
   const commitName = async () => {
     const next = nameDraft.trim();
     if (!next) return setNameDraft(myName);
@@ -324,7 +326,7 @@ export default function SettingsPage() {
                   <div className="inline-fields" style={{ marginTop: 18 }}>
                     <div className="field">
                       <label htmlFor={`a-${p}`}>월급통장</label>
-                      <select id={`a-${p}`} className="select" value={draft[accKey] ?? ""} onChange={(e) => void save({ [accKey]: e.target.value || null })}>
+                      <select id={`a-${p}`} className="select" value={draft[accKey] ?? ""} onChange={(e) => void save({ [accKey]: e.target.value || null })} style={{ scrollMarginTop: "calc(env(safe-area-inset-top, 0px) + 96px)" }}>
                         <option value="">선택</option>
                         {banks
                           .filter((b) => b.owner === p)
