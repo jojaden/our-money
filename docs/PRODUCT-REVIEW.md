@@ -21,7 +21,7 @@
 | 7 | [공동 목표와 지출 선택 #194](https://github.com/jojaden/our-money/pull/194) · 기존 DB에 [029](../supabase/migrations/029_joint_spending_choices.sql) 필요 |
 | 8 | [가정 계산 #195](https://github.com/jojaden/our-money/pull/195) |
 | 9 | [우리 집 #196](https://github.com/jojaden/our-money/pull/196) · 성취는 공유하고 꾸미기는 기기에 저장 |
-| 10 | 월간·연간 돌아보기 · 가계부 달을 기준으로 집계 |
+| 10 | [월간·연간 돌아보기 #197](https://github.com/jojaden/our-money/pull/197) · 가계부 달을 기준으로 집계 |
 
 ## 관찰과 가설
 
