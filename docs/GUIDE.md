@@ -43,6 +43,8 @@ flowchart TB
 
 ## 2. 플랜 — 월급이 나뉘는 곳
 
+- [ ] **가정 계산**에서 구매 금액과 분담률을 입력하세요. 일정에 남겨 둔 돈을 제외한 하루 기준과 사람별 이체 변화를 비교해요. 닫으면 입력한 값이 사라져요.
+
 <img src="screenshots/plan.jpg" width="240"> <img src="screenshots/plan-pick.jpg" width="240"> <img src="screenshots/plan-items.jpg" width="240">
 
 - [ ] 맨 위 **두 사람 수입**(큰 숫자)과 그 아래 한 줄 쌓은 막대 — 주황이 고정비, 노랑이 생활비…
