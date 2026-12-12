@@ -3,7 +3,7 @@
 // 화면에 보여 주는 묶음일 뿐이라 calc.ts(웹과 Kotlin 이 같아야 하는 계산)에 두지 않는다.
 
 import type { Data, Spending } from "./types";
-import { actualAmount, addMonths, itemsOf, livingStatus, periodOf } from "./calc";
+import { actualAmount, addMonths, itemDone, itemsOf, livingStatus, periodOf, spendingsIn } from "./calc";
 import { summarize, type Summary } from "./calendar";
 
 export interface MonthReport {
@@ -14,6 +14,7 @@ export interface MonthReport {
   prevSpent: number | null;
   /** 나간 돈 구성: 고정비(플랜, 낸 금액) · 공동 생활비 · 두 사람 용돈 · 저축·투자 */
   parts: { key: "fixed" | "living" | "allowance" | "saving"; label: string; amount: number }[];
+  pending: { fixed: number; saving: number };
   /** 가장 많이 쓴 분류 */
   topCategory: Summary["byCategory"][number] | null;
   /** 가장 큰 지출 하나 */
@@ -29,19 +30,26 @@ export function monthReport(data: Data, month: string): MonthReport {
   const sum = summarize(data, p.start, p.last);
   const pp = periodOf(addMonths(month, -1), s.cycle_start);
   const prev = summarize(data, pp.start, pp.last);
-  const items = itemsOf(data, month);
-  const group = (g: "fixed" | "saving") => items.filter((i) => i.group === g).reduce((a, i) => a + actualAmount(i), 0);
+  const confirmed = { fixed: 0, saving: 0 };
+  const pending = { fixed: 0, saving: 0 };
+  for (const item of itemsOf(data, month)) {
+    if (item.group !== "fixed" && item.group !== "saving") continue;
+    if (itemDone(data, item)) confirmed[item.group] += actualAmount(item);
+    else pending[item.group] += item.amount;
+  }
+  const allowance = spendingsIn(data, month).reduce((total, row) => row.owner === "joint" ? total : total + row.amount, 0);
   const living = livingStatus(data, month, p.last);
   return {
     period: { start: p.start, last: p.last },
     spent: sum.spent,
     prevSpent: prev.spendings.length > 0 ? prev.spent : null,
     parts: [
-      { key: "fixed" as const, label: "고정비", amount: group("fixed") },
-      { key: "living" as const, label: "공동 생활비", amount: sum.byOwner.joint },
-      { key: "allowance" as const, label: "용돈", amount: sum.byOwner.a + sum.byOwner.b },
-      { key: "saving" as const, label: "저축·투자", amount: group("saving") },
+      { key: "fixed" as const, label: "고정비", amount: confirmed.fixed },
+      { key: "living" as const, label: "공동 생활비", amount: living.spent },
+      { key: "allowance" as const, label: "용돈", amount: allowance },
+      { key: "saving" as const, label: "저축·투자", amount: confirmed.saving },
     ].filter((x) => x.amount > 0),
+    pending,
     topCategory: sum.byCategory[0] ?? null,
     biggest: sum.spendings.reduce<Spending | null>((b, x) => (!b || x.amount > b.amount ? x : b), null),
     living: living.budget > 0 ? { budget: living.budget, spent: living.spent, left: living.left } : null,

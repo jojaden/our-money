@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 import type { Preset } from "@/lib/categories";
 import type { Spending } from "@/lib/types";
 import { useData } from "@/lib/store";
-import { currentMonth } from "@/lib/calc";
-import { categoryVisual, presetsOf } from "@/lib/categories";
+import { currentMonth, nameOf } from "@/lib/calc";
+import { categoryVisual, presetsOf, quickRecordPayment } from "@/lib/categories";
 import { num } from "@/lib/format";
 import { haptic } from "@/lib/native";
 import { afterSheet, CategoryIcon, Sheet } from "./ui";
@@ -15,7 +15,7 @@ import { useReceipt } from "./Receipt";
 
 /**
  * 가계부 맨 위 "자주 쓰는 지출" — 칸을 누르면 "이 금액 그대로 기록할까요?"를 묻고,
- * [그대로 기록]은 시트 없이 오늘 날짜로 바로 적어 영수증 토스트(되돌리기)로 끝나고, [금액 바꾸기]는 기록 시트를 그 값으로 채워 금액칸을 잡아 준다.
+ * 확인하고 기록하면 오늘 날짜로 적어 영수증 토스트로 끝나고, [내용 바꾸기]는 채운 기록 시트를 연다.
  * 두 번 이상 쓴 것만 보인다(한 번 쓴 것은 시트의 목록에서). 이번 달을 볼 때만.
  */
 export function QuickRecord() {
@@ -28,22 +28,20 @@ export function QuickRecord() {
   const [open, setOpen] = useState(false);
   if (presets.length === 0 || month !== currentMonth(data.settings.cycle_start, today)) return null;
 
-  const accountOf = (p: Preset) => (p.account_id ? data.accounts.find((a) => a.id === p.account_id) : undefined);
+  const payment = pick ? quickRecordPayment(pick, data.accounts, me) : null;
+  const account = data.accounts.find((a) => a.id === payment?.account_id);
+  const payLabel = pick ? account?.name ?? (pick.pay_kind === "card" ? "카드" : pick.pay_kind === "cash" ? "현금" : "계좌이체") : "";
 
-  const record = async (p: Preset) => {
+  const record = async (p: Preset, details: ReturnType<typeof quickRecordPayment>) => {
     haptic(14);
     setOpen(false);
-    const acc = accountOf(p);
-    // 시트의 자주 쓰는 지출과 같은 규칙: 상대 용돈으로 쓴 기록이었으면 내 용돈으로
     const row: Spending = {
       id: newId(),
       date: today,
       amount: p.amount,
       category_id: p.category_id,
       pay_kind: p.pay_kind,
-      account_id: acc?.id ?? null,
-      owner: p.owner === "joint" ? "joint" : me,
-      paid_by: acc && acc.owner !== "joint" ? acc.owner : me,
+      ...details,
       memo: p.memo,
       created_at: new Date().toISOString(),
       installment_months: 1,
@@ -58,7 +56,6 @@ export function QuickRecord() {
   };
 
   const cat = pick ? data.categories.find((c) => c.id === pick.category_id) : undefined;
-  const payLabel = pick ? (pick.pay_kind === "card" ? accountOf(pick)?.name ?? "카드" : pick.pay_kind === "cash" ? "현금" : "계좌이체") : "";
 
   return (
     <>
@@ -100,19 +97,19 @@ export function QuickRecord() {
         onOpenChange={setOpen}
         title={pick?.memo ?? ""}
         footer={
-          pick && (
+          pick && payment && (
             <>
               <button type="button" className="btn secondary" onClick={() => change(pick)}>
-                금액 바꾸기
+                내용 바꾸기
               </button>
-              <button type="button" className="btn block" onClick={() => void record(pick)}>
+              <button type="button" className="btn block" onClick={() => void record(pick, payment)}>
                 {num(pick.amount)}원 기록하기
               </button>
             </>
           )
         }
       >
-        {pick && (
+        {pick && payment && (
           <div className="quick-ask">
             <p className="q">이 금액 그대로 기록할까요?</p>
             <p className="amt num">
@@ -125,7 +122,15 @@ export function QuickRecord() {
                 <dd>{cat?.name ?? "분류 없음"}</dd>
               </div>
               <div>
-                <dt>결제</dt>
+                <dt>예산</dt>
+                <dd>{payment.owner === "joint" ? "공동 생활비" : `${nameOf(data.settings, payment.owner)} 용돈`}</dd>
+              </div>
+              <div>
+                <dt>결제자</dt>
+                <dd>{nameOf(data.settings, payment.paid_by)}</dd>
+              </div>
+              <div>
+                <dt>결제 수단</dt>
                 <dd>{payLabel}</dd>
               </div>
               <div>

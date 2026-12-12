@@ -139,11 +139,15 @@ class SupabaseRepo implements Repo {
   mode = "supabase" as const;
   constructor(private db: SupabaseClient) {}
 
-  /** 지출: (date, id) 순서로 [from, to) — spendings_date_id 인덱스를 그대로 탄다. installments 면 할부 기록만 */
-  private spendings(from: string | null, to: string | null, asc: boolean, installments = false) {
+  /** 지출: (date, id) 순서로 [from, to). 과거 기록은 필요한 원거래만 불러온다. */
+  private spendings(from: string | null, to: string | null, asc: boolean, older?: "installments" | "installments-and-reviews") {
     return pageAll<Spending>((after) => {
       let q = this.db.from("spendings").select("*");
-      if (installments) q = q.gt("installment_months", 1);
+      if (older === "installments") q = q.gt("installment_months", 1);
+      if (older === "installments-and-reviews" && to) {
+        const cutoff = `${Number(to.slice(0, 4)) - 5}${to.slice(4)}`;
+        q = q.or(`and(date.gte.${cutoff},installment_months.gt.1),review.neq.{}`);
+      }
       if (from) q = q.gte("date", from);
       if (to) q = q.lt("date", to);
       if (after) {
@@ -158,7 +162,14 @@ class SupabaseRepo implements Repo {
     if (table === "spendings") {
       const from = opts?.spendingsFrom ?? null;
       if (!from) return this.spendings(null, null, false);
-      const [recent, older] = await Promise.all([this.spendings(from, null, false), this.olderInstallments(from)]);
+      const [recent, older] = await Promise.all([
+        this.spendings(from, null, false),
+        this.spendings(null, from, false, "installments-and-reviews").catch((error: unknown) => {
+          // 010 전에는 확인 표시가 없다.
+          if (error instanceof Error && /\breview\b/.test(error.message) && isMissingColumn(error)) return this.olderInstallments(from);
+          throw error;
+        }),
+      ]);
       return [...recent, ...older];
     }
     try {
@@ -203,7 +214,7 @@ class SupabaseRepo implements Repo {
 
   /** from 전에 산 할부 중 아직 이어지는 것 (최대 60개월) — 불러온 기간의 예산·카드값에 회차가 들어간다 */
   private olderInstallments(from: string) {
-    return this.spendings(`${Number(from.slice(0, 4)) - 5}${from.slice(4)}`, from, false, true);
+    return this.spendings(`${Number(from.slice(0, 4)) - 5}${from.slice(4)}`, from, false, "installments");
   }
 
   async loadSpendings(from: string, to: string) {

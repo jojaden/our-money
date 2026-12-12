@@ -6,7 +6,7 @@ import { Bell, BellOff, BellRing, CalendarCheck, CalendarDays, CalendarPlus, Cre
 import type { Person } from "@/lib/types";
 import { METHOD_LABEL } from "@/lib/types";
 import { useData } from "@/lib/store";
-import { addMonths, allowanceStatus, currentMonth, livingStatus, nameOf, paydayDate, periodOf } from "@/lib/calc";
+import { addMonths, allowanceStatus, currentMonth, livingStatus, nameOf, paydayDate, periodOf, spendingsToReview } from "@/lib/calc";
 import { ddayText, isPartnerJointAdd, nextOccurrence, summaryHref, timeText } from "@/lib/calendar";
 import { eventKind } from "@/lib/ics";
 import { dateWithDay, eul, iga, num, parseYmd, shortDate } from "@/lib/format";
@@ -93,7 +93,7 @@ function useAlerts() {
       upcoming.push({ key: `event:${e.id}@${o.start}`, date: o.start, title: e.title, sub: [when, timeText(e), e.owner !== "joint" ? nameOf(s, e.owner) : ""].filter(Boolean).join(" · "), pill: ddayText(o, today), icon: e.dday ? "dday" : "event", person: e.owner, href: "/calendar" });
     }
     upcoming.sort((a, b) => a.date.localeCompare(b.date));
-    const reviews = data.spendings.filter((x) => x.review?.length);
+    const reviews = spendingsToReview(data);
     // 지금 시각은 불러온 데이터가 바뀔 때마다 다시 본다 (그사이 7일이 지나도 다음 갱신에 빠진다)
     // eslint-disable-next-line react-hooks/purity -- 알림 모음의 "최근 7일"은 지금 시각이 기준이다
     const now = Date.now();
