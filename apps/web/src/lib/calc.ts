@@ -3,6 +3,7 @@
 
 import type {
   Account,
+  CalEvent,
   Check,
   CheckKind,
   Data,
@@ -569,6 +570,8 @@ export interface LivingStatus {
   budget: number;
   spent: number;
   left: number;
+  reserved: number;
+  available: number;
   byKind: { card: number; cash: number; transfer: number };
   /** 오늘까지 써도 되는 금액 (기간 경과 비율 × 예산) */
   pace: number | null;
@@ -578,6 +581,10 @@ export interface LivingStatus {
   period: { start: string; last: string };
   /** 공동 기간과 다른 개인 기간인가 */
   own: boolean;
+}
+
+export function hasLivingReserve(event: CalEvent): event is CalEvent & { living_reserve: number } {
+  return event.owner === "joint" && event.repeat === "none" && !event.todo && !event.dday && (event.living_reserve ?? 0) > 0;
 }
 
 /**
@@ -606,16 +613,32 @@ export function budgetStatus(data: Data, month: string, owner: Owner, today = ym
   const prog = periodProgress(key, cy, today);
   const p = cy.period(key);
   const left = budget - spent;
+  const reserves = new Map<string, number>();
+  if (owner === "joint") {
+    // 시작일이 속한 생활비 기간 한 곳에 예약을 잡고, 그 기간 예산에 이미 반영된 회차만 사용액에 넣는다.
+    for (const event of data.events) {
+      if (hasLivingReserve(event) && inPeriod(event.start_date, p)) reserves.set(event.id, event.living_reserve);
+    }
+    for (const row of rows) {
+      if (!row.event_id) continue;
+      const reserve = reserves.get(row.event_id);
+      if (reserve !== undefined) reserves.set(row.event_id, Math.max(0, reserve - row.amount));
+    }
+  }
+  const reserved = [...reserves.values()].reduce((total, amount) => total + amount, 0);
+  const available = left - reserved;
   return {
     budget,
     spent,
     left,
+    reserved,
+    available,
     byKind,
     period: { start: p.start, last: p.last },
     own: person ? ownCycle(s, person) : false,
     pace: prog.state === "current" ? Math.round(budget * prog.ratio) : null,
     daysLeft: prog.daysLeft,
-    perDay: prog.state === "current" && prog.daysLeft > 0 && left > 0 ? Math.floor(left / prog.daysLeft) : null,
+    perDay: prog.state === "current" && prog.daysLeft > 0 && available > 0 ? Math.floor(available / prog.daysLeft) : null,
   };
 }
 

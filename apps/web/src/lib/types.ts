@@ -223,6 +223,8 @@ export interface Spending extends Meta {
   approval_no?: string | null;
   /** 확인이 필요한 칸 (비면 확인 끝). 사람이 고쳐 저장하면 비운다 */
   review?: ReviewField[];
+  /** 명시적으로 연결한 공동 일정 */
+  event_id?: string | null;
 }
 
 /** 바뀐 기록 한 줄 (supabase/migrations/004 의 history, 트리거가 남긴다). 수정이면 바뀐 칸만 담긴다 */
@@ -266,6 +268,8 @@ export interface CalEvent extends Meta {
   remind_days: number | null;
   /** 낼 돈 (선택) */
   amount: number | null;
+  /** 공동 생활비에서 이 일정에 남겨 둘 금액 */
+  living_reserve?: number | null;
   /** 체크해서 끝내는 일 (끝낸 기록은 checks 의 event — 반복이면 회차마다) */
   todo: boolean;
   /** 'HH:MM' 24시간. 비면 하루 종일 (기간이면 시작 시간은 첫날, 끝 시간은 끝 날) */

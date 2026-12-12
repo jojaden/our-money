@@ -5,12 +5,12 @@ import { AlertTriangle, Check, Trash2 } from "lucide-react";
 import type { Account, Data, Owner, PayKind, Spending } from "@/lib/types";
 import { REVIEW_LABEL } from "@/lib/types";
 import { useData } from "@/lib/store";
-import { installmentShare, nameOf } from "@/lib/calc";
+import { hasLivingReserve, installmentShare, monthOf, nameOf } from "@/lib/calc";
 import { remainOf } from "@/lib/receipt";
 import { categoryVisual, guessFromMemo, presetsOf, type Preset } from "@/lib/categories";
 import { spendingMemos, suggest } from "@/lib/suggest";
 import { Suggest } from "./Suggest";
-import { num, parseYmd, rase, ymd } from "@/lib/format";
+import { num, parseYmd, rase, shortDate, ymd } from "@/lib/format";
 import { haptic } from "@/lib/native";
 import { afterSheet, CategoryIcon, MAX_SPENDING, radioKeys, radioTab, Seg, Sheet } from "./ui";
 import { still, tokens } from "./Morph";
@@ -55,6 +55,7 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
   const [date, setDate] = useState(today);
   const [memo, setMemo] = useState("");
   const [months, setMonths] = useState(1);
+  const [eventId, setEventId] = useState<string | null>(null);
   // 사용자가 직접 고른 항목은 자동으로 덮어쓰지 않는다
   const [touched, setTouched] = useState({ category: false, owner: false, pay: false });
   const [autoCat, setAutoCat] = useState(false);
@@ -127,6 +128,7 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
       setDate(restore.date);
       setMemo(restore.memo);
       setMonths(restore.installment_months ?? 1);
+      setEventId(restore.event_id ?? null);
       setTouched({ category: true, owner: true, pay: true });
       setAutoCat(false);
       setAutoOwner(false);
@@ -143,6 +145,7 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
       setDate(editing.date);
       setMemo(editing.memo);
       setMonths(editing.installment_months ?? 1);
+      setEventId(editing.event_id ?? null);
       setTouched({ category: true, owner: true, pay: true });
       setAutoCat(false);
       setAutoOwner(false);
@@ -164,6 +167,7 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
     setDate(today);
     setMemo("");
     setMonths(1);
+    setEventId(null);
     setTouched({ category: false, owner: false, pay: false });
     setAutoCat(false);
     setAutoOwner(Boolean(card && card.owner === "joint"));
@@ -258,6 +262,15 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
           ...(payKind === "cash" ? [{ value: MINE, label: "내 지갑", card: undefined }] : []),
         ];
 
+  const spendingMonth = monthOf(date, s.cycle_start);
+  const reserveEvents = owner === "joint"
+    ? data.events.filter((event) => hasLivingReserve(event) && monthOf(event.start_date, s.cycle_start) === spendingMonth)
+      .sort((a, b) => a.start_date.localeCompare(b.start_date) || a.title.localeCompare(b.title))
+    : [];
+  const eventAvailable = reserveEvents.some((event) => event.id === eventId);
+  const keepExistingLink = owner === "joint" && editing?.event_id === eventId && editing?.date === date;
+  const linkedEventId = eventAvailable || keepExistingLink ? eventId : null;
+
   // 기록하면 남는 금액 미리보기
   const preview = useMemo(() => {
     if (amount <= 0) return null;
@@ -281,6 +294,7 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
       memo: memo.trim(),
       created_at: editing?.created_at ?? new Date().toISOString(),
       installment_months: payKind === "card" ? months : 1,
+      ...(linkedEventId || editing?.event_id ? { event_id: linkedEventId } : {}),
       // 자동 기록을 사람이 보고 저장하면 확인 끝 (010 전 DB 에 보내지 않게 확인할 게 있던 기록만)
       ...(editing?.review?.length ? { review: [] } : {}),
       // 고칠 때는 읽은 rev 를 그대로 (다른 폰이 그사이 고쳤으면 서버가 거절), 새 기록은 어떻게 시작했는지.
@@ -307,6 +321,7 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
       setCategory(null);
       setAutoCat(false);
       setMonths(1);
+      setEventId(null);
       setFromPreset(false);
       setTouched((t) => ({ ...t, category: false }));
       document.getElementById("sp-amount")?.focus({ preventScroll: true });
@@ -354,10 +369,11 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
       payKind !== editing.pay_kind ||
       account !== (editing.account_id ?? (editing.pay_kind === "cash" ? MINE : null)) ||
       owner !== editing.owner ||
+      linkedEventId !== (editing.event_id ?? null) ||
       date !== editing.date ||
       memo !== editing.memo ||
       months !== (editing.installment_months ?? 1)
-    : amount > 0 || memo.trim() !== "";
+    : amount > 0 || memo.trim() !== "" || linkedEventId !== null;
 
   return (
     <Sheet
@@ -585,6 +601,18 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
           <input type="date" className="input" style={{ width: 168, height: 38 }} aria-label="날짜 직접 선택" value={date} max={shiftDay(today, 60)} onChange={(e) => e.target.value && setDate(e.target.value)} />
         </div>
       </div>
+      {owner === "joint" && (reserveEvents.length > 0 || linkedEventId !== null) && (
+        <div className="field">
+          <label htmlFor="sp-event">일정 예약 연결</label>
+          <select id="sp-event" className="input" value={linkedEventId ?? ""} onChange={(e) => setEventId(e.target.value || null)}>
+            <option value="">연결 안 함</option>
+            {linkedEventId && !eventAvailable && <option value={linkedEventId}>현재 적용되는 예약 없음</option>}
+            {reserveEvents.map((event) => (
+              <option key={event.id} value={event.id}>{shortDate(event.start_date)} · {event.title}</option>
+            ))}
+          </select>
+        </div>
+      )}
     </Sheet>
   );
 }
