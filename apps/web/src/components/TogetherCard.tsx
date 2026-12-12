@@ -8,12 +8,14 @@ import { monthLabel, num, shortDate } from "@/lib/format";
 import { useData } from "@/lib/store";
 import { jointSpendingChoices, sharedSavingGoals } from "@/lib/together";
 import type { Spending } from "@/lib/types";
+import { HouseSheet } from "./HouseSheet";
 import { Meter } from "./Meter";
 import { Money } from "./ui";
 
 export function TogetherCard({ month }: { month: string }) {
   const { data, me, batch, toast } = useData();
   const [saving, setSaving] = useState(false);
+  const [houseOpen, setHouseOpen] = useState(false);
   const row = monthRow(data, month);
   if (!row) return null;
 
@@ -42,6 +44,7 @@ export function TogetherCard({ month }: { month: string }) {
     <section className="group" aria-labelledby="together-h">
       <div className="group-head">
         <h2 id="together-h">함께한 {monthLabel(month)}</h2>
+        <button type="button" className="aside" onClick={() => setHouseOpen(true)}>우리 집</button>
       </div>
       <div className="card">
         <div className="card-head">
@@ -86,6 +89,7 @@ export function TogetherCard({ month }: { month: string }) {
           </>
         ) : <p className="empty">고를 수 있는 공동 지출이 없어요.</p>}
       </div>
+      <HouseSheet data={data} month={month} open={houseOpen} onOpenChange={setHouseOpen} />
     </section>
   );
 }
