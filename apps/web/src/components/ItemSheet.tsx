@@ -987,7 +987,7 @@ export function ItemSheet({
 type Income = Pick<Month, "income_a" | "income_b" | "extra_income" | "extra_note">;
 
 export function IncomeSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
-  const { data, month, upsert, toast } = useData();
+  const { data, month, batch, upsert, toast } = useData();
   const s = data.settings;
   const saved = data.months.find((x) => x.id === month);
   // 빈 플랜이면 지난달(없으면 설정) 월급으로 채운 새 달 — 저장하면 그 달이 시작된다
@@ -1027,7 +1027,10 @@ export function IncomeSheet({ open, onOpenChange }: { open: boolean; onOpenChang
           className="btn block"
           onClick={async () => {
             onOpenChange(false);
-            if (!(await upsert("months", [{ ...m, ...changed }]))) return;
+            const ok = saved
+              ? await batch([{ table: "months", op: "upsert", rows: [{ id: saved.id, rev: saved.rev, ...changed }] }])
+              : await upsert("months", [{ ...m, ...changed }]);
+            if (!ok) return;
             toast("수입을 저장했어요");
           }}
         >

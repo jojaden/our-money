@@ -809,12 +809,12 @@ export function itemDone(data: Data, item: MonthItem): boolean {
   return false;
 }
 
-export function goalProgress(data: Data, item: PlanItem): { saved: number; target: number } | null {
+export function goalProgress(data: Data, item: PlanItem, throughMonth?: string): { saved: number; target: number } | null {
   if (!item.goal_amount) return null;
   // 나눠 내는 공동 저축은 두 사람 몫을 합쳐 하나의 목표로 (목표·모은 돈은 두 줄에 같은 값)
   const ids = new Set(item.pair_id ? data.plan_items.filter((p) => p.pair_id === item.pair_id).map((p) => p.id) : [item.id]);
   const paid = sum(
-    data.month_items.filter((i) => i.plan_item_id !== null && ids.has(i.plan_item_id) && itemDone(data, i)),
+    data.month_items.filter((i) => i.plan_item_id !== null && ids.has(i.plan_item_id) && (!throughMonth || i.month <= throughMonth) && itemDone(data, i)),
     actualAmount,
   );
   return { saved: (item.goal_start ?? 0) + paid, target: item.goal_amount };

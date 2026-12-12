@@ -14,7 +14,7 @@ import { haptic } from "@/lib/native";
  * 마감은 그달이 끝난 뒤에만 한다 — 이번 달에는 언제부터 마감할 수 있는지만 알리고, 새 달이 되면 홈·종이 묻는다(ClosePrompt).
  */
 export function MonthClose({ month }: { month: string }) {
-  const { data, today, upsert, toast } = useData();
+  const { data, today, batch, toast } = useData();
   const m = monthRow(data, month);
   const [report, setReport] = useState(false);
   if (!m) return null;
@@ -25,9 +25,10 @@ export function MonthClose({ month }: { month: string }) {
 
   const setClosed = async (on: boolean) => {
     haptic(on ? [12, 40, 12] : 8);
-    const ok = await upsert("months", [{ ...m, closed_at: on ? new Date().toISOString() : null }]);
+    const save = (closed_at: string | null) => batch([{ table: "months", op: "upsert", rows: [{ id: m.id, rev: m.rev, closed_at }] }]);
+    const ok = await save(on ? new Date().toISOString() : null);
     if (!ok) return;
-    toast(on ? `${label}을 마감했어요` : `${label}을 다시 열었어요`, () => void upsert("months", [{ ...m, closed_at: m.closed_at ?? null }]));
+    toast(on ? `${label}을 마감했어요` : `${label}을 다시 열었어요`, () => void save(m.closed_at ?? null));
   };
 
   return (

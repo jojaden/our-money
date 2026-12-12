@@ -312,6 +312,8 @@ create table public.months (
   extra_note text not null default '',
   note text not null default '',
   closed_at timestamptz,
+  favorite_a text,
+  favorite_b text,
   rev integer not null default 1,
   created_at timestamptz not null default now(),
   created_by text check (created_by in ('a', 'b')),

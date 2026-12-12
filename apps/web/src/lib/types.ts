@@ -150,6 +150,8 @@ export interface Month extends Meta {
   note?: string;
   /** 그달을 마감한 시각 */
   closed_at?: string | null;
+  favorite_a?: string | null;
+  favorite_b?: string | null;
 }
 
 /** 그달에 고정된 플랜 항목 */
