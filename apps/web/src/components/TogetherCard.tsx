@@ -10,6 +10,7 @@ import { jointSpendingChoices, sharedSavingGoals } from "@/lib/together";
 import type { Spending } from "@/lib/types";
 import { HouseSheet } from "./HouseSheet";
 import { Meter } from "./Meter";
+import { TogetherRecapButton } from "./TogetherRecap";
 import { Money } from "./ui";
 
 export function TogetherCard({ month }: { month: string }) {
@@ -89,6 +90,7 @@ export function TogetherCard({ month }: { month: string }) {
           </>
         ) : <p className="empty">고를 수 있는 공동 지출이 없어요.</p>}
       </div>
+      <TogetherRecapButton month={month} />
       <HouseSheet data={data} month={month} open={houseOpen} onOpenChange={setHouseOpen} />
     </section>
   );

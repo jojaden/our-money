@@ -18,6 +18,7 @@ import { MiniCard } from "@/components/pass";
 import { usePrimaryAction, useSheets } from "@/components/Shell";
 import { ClosePrompt } from "@/components/ClosePrompt";
 import { TogetherCard } from "@/components/TogetherCard";
+import { TogetherRecapButton } from "@/components/TogetherRecap";
 import { Morph } from "@/components/Morph";
 import { Arrange, Slot } from "@/components/Arrange";
 import { useFirstHint } from "@/components/hints";
@@ -40,6 +41,7 @@ export default function Home() {
       <>
         <MonthHeader />
         <FirstRun />
+        {Boolean(data.months.length || data.spendings.length) && <TogetherRecapButton key={month} month={month} />}
       </>
     );
   }
