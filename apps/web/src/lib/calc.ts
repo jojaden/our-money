@@ -554,6 +554,13 @@ export function spendingsIn(data: Data, month: string, c: number | Cycle = data.
   return out.sort((x, y) => (x.date === y.date ? y.created_at.localeCompare(x.created_at) : y.date.localeCompare(x.date)));
 }
 
+/** 전체 기간에서 확인이 필요한 원거래. 할부도 구매 날짜와 전액으로 한 번만 표시한다. */
+export function spendingsToReview(data: Pick<Data, "spendings">): Spending[] {
+  return data.spendings
+    .filter((row) => row.review?.length)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
+}
+
 export function sum<T>(rows: T[], f: (r: T) => number): number {
   return rows.reduce((acc, r) => acc + f(r), 0);
 }

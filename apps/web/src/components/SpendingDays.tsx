@@ -14,7 +14,7 @@ import { useSheets } from "./Shell";
  * 지출을 날짜별로 묶은 목록 (가계부의 최근 기록, 모든 기록).
  * limit 을 주면 앞에서부터 그 줄 수만 그린다. 날짜 합계는 잘린 줄까지 포함한 그날 전체다.
  */
-export function SpendingDays({ rows, limit }: { rows: MonthSpending[]; limit?: number }) {
+export function SpendingDays({ rows, limit, showYear = false }: { rows: MonthSpending[]; limit?: number; showYear?: boolean }) {
   const { data, today } = useData();
   const { openSpending } = useSheets();
   const s = data.settings;
@@ -38,7 +38,7 @@ export function SpendingDays({ rows, limit }: { rows: MonthSpending[]; limit?: n
     return (
       <div className="daygroup" key={date}>
         <div className="dayhead">
-          <span>{dayLabel(date, today)}</span>
+          <span>{showYear && date.slice(0, 4) !== today.slice(0, 4) ? `${date.slice(0, 4)}년 ` : ""}{dayLabel(date, today)}</span>
           <Money value={sum(list, (r) => r.amount)} />
         </div>
         <div className="rows">

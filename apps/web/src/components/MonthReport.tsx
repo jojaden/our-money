@@ -38,7 +38,7 @@ export function MonthReportSheet({ month, open, onOpenChange }: { month: string;
       title={`${label} 결산`}
     >
       <div className="report">
-        <p className="hero-label">{label}에 쓴 돈</p>
+        <p className="hero-label">{label} 구매일 기준 기록</p>
         <p className="hero-amt">
           {num(r.spent)}
           <small>원</small>
@@ -50,10 +50,12 @@ export function MonthReportSheet({ month, open, onOpenChange }: { month: string;
             </>
           )}
         </p>
+        <p className="report-sub">할부는 구매한 달에 전액을 표시해요.</p>
 
         {r.parts.length > 0 && (
           <>
-            <h3 className="sum-h">나간 돈 {num(out)}원</h3>
+            <h3 className="sum-h">이번 달 부담 {num(out)}원</h3>
+            <p className="report-sub">할부는 이달 회차만, 고정비와 저축·투자는 확인한 금액만 포함해요.</p>
             <div className="rows">
               {r.parts.map((x) => (
                 <div className="row catrow" key={x.key}>
@@ -67,6 +69,20 @@ export function MonthReportSheet({ month, open, onOpenChange }: { month: string;
                   </div>
                 </div>
               ))}
+            </div>
+          </>
+        )}
+
+        {(r.pending.fixed > 0 || r.pending.saving > 0) && (
+          <>
+            <h3 className="sum-h">아직 확인하지 않은 계획</h3>
+            <div className="rows">
+              {r.pending.fixed > 0 && (
+                <div className="row"><span>고정비</span><div className="r"><Money value={r.pending.fixed} /></div></div>
+              )}
+              {r.pending.saving > 0 && (
+                <div className="row"><span>저축·투자</span><div className="r"><Money value={r.pending.saving} /></div></div>
+              )}
             </div>
           </>
         )}
@@ -101,7 +117,7 @@ export function MonthReportSheet({ month, open, onOpenChange }: { month: string;
 
         {r.living && (
           <>
-            <h3 className="sum-h">공동 생활비</h3>
+            <h3 className="sum-h">공동 생활비 예산 결과</h3>
             <p className="report-living">
               예산 {num(r.living.budget)}원 중 {num(r.living.spent)}원 ·{" "}
               {r.living.left >= 0 ? <b className="pos">{num(r.living.left)}원 남겼어요</b> : <b className="neg">{num(-r.living.left)}원 넘었어요</b>}
@@ -110,7 +126,7 @@ export function MonthReportSheet({ month, open, onOpenChange }: { month: string;
         )}
 
         <button type="button" className="link-btn" onClick={() => go(summaryHref({ from: r.period.start, to: r.period.last }))}>
-          분류·기록 자세히 보기
+          구매일 기준 기록 자세히 보기
         </button>
       </div>
     </Sheet>

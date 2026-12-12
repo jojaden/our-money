@@ -1,6 +1,6 @@
 // 분류 표시(아이콘·색)와 메모로 분류를 자동으로 고르는 규칙.
 
-import type { Category, Data, Owner, PayKind, Spending } from "./types";
+import type { Account, Category, Data, Owner, PayKind, Person, Spending } from "./types";
 
 export type CatIcon = "basket" | "utensils" | "package" | "car" | "pill" | "gift" | "ticket" | "more" | "tag" | "wallet" | "receipt" | "coffee" | "home" | "baby" | "paw" | "bag" | "plane" | "transfer";
 
@@ -95,6 +95,16 @@ export interface Preset {
   owner: Owner;
   amount: number;
   count: number;
+}
+
+/** 빠른 기록 확인 화면과 저장에 같은 예산·결제자·계좌를 사용한다. */
+export function quickRecordPayment(preset: Preset, accounts: Account[], me: Person): Pick<Spending, "owner" | "paid_by" | "account_id"> {
+  const account = accounts.find((row) => row.id === preset.account_id);
+  return {
+    owner: preset.owner === "joint" ? "joint" : me,
+    paid_by: account && account.owner !== "joint" ? account.owner : me,
+    account_id: account?.id ?? null,
+  };
 }
 
 /** 최근 90일 동안 자주 쓴 메모 (같은 메모끼리 묶고 많이·최근 순) */
