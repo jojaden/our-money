@@ -900,7 +900,7 @@ export function ItemSheet({
                 <button type="button" className="it-summary" onClick={() => goBackTo(1)}>
                   <PersonMark owner={payer} size={24} />
                   <span className="t">
-                    {name.trim()} · {num(amount)}원{dueDay ? ` · 매달 ${dueDay}일` : ""} · {nameOf(s, payer)}
+                    {nameOf(s, payer)} · {name.trim()} · {num(amount)}원{dueDay ? ` · 매달 ${dueDay}일` : ""}
                   </span>
                   <span className="r">바꾸기</span>
                 </button>

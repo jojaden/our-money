@@ -93,13 +93,19 @@ export default function PlanPage() {
         : [METHOD_LABEL[i.method], whereOf(i)];
     // 받는 곳 (카드 자동결제는 카드사로 나가니 없다)
     const to = i.method !== "card_auto" || (p && p.method !== "card_auto") || (i.method_b && i.method_b !== "card_auto") ? payeeOf(i, data.accounts) : null;
+    const owner = p ? "joint" : i.payer;
+    const who = nameOf(s, owner);
+    const sub = [i.due_day ? `${i.due_day}일` : null, ...how].filter(Boolean).join(" · ");
+    // 공동은 두 원 모양으로 갈리고, 보조 줄에 이름이 이미 보이면 되풀이하지 않는다
+    const prefix = showOwner && owner !== "joint" && !sub.includes(who) ? `${who} · ` : "";
     return (
       <button type="button" className="row" key={i.id} onClick={() => setSheet({ open: true, item: i })}>
-        <PersonMark owner={p ? "joint" : i.payer} size={24} className="pm-box" />
+        <PersonMark owner={owner} size={24} label={showOwner && owner === "joint" ? who : undefined} className="pm-box" />
         <div style={{ minWidth: 0 }}>
           <div className="t">{i.name}</div>
           <div className="s">
-            {[showOwner ? nameOf(s, p ? "joint" : i.payer) : null, i.due_day ? `${i.due_day}일` : null, ...how].filter(Boolean).join(" · ")}
+            {prefix}
+            {sub}
             {!i.plan_item_id ? " · 이번 달만" : periodText(data.plan_items.find((x) => x.id === i.plan_item_id))}
           </div>
           {/* 받는 곳은 한 줄 따로 (앞줄에 붙이면 폰에서 잘린다) */}
