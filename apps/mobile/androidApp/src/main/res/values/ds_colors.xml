@@ -1,0 +1,10 @@
+<!-- docs/design-system/tokens.json 에서 만든 파일. 손으로 고치지 말고 python3 scripts/design_preview.py 를 돌린다. -->
+<resources>
+    <color name="page">#F3F3F1</color>
+    <color name="widget_surface">#FFFFFF</color>
+    <color name="widget_rule">#E1E1DD</color>
+    <color name="widget_surface_light">#FFFFFF</color>
+    <color name="widget_surface_dark">#202027</color>
+    <color name="widget_rule_light">#E1E1DD</color>
+    <color name="widget_rule_dark">#32323B</color>
+</resources>

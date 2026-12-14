@@ -314,14 +314,14 @@ Alan이 Rive로 움직임을 들이며 정한 원칙을 따릅니다. 곡선은 
 
 ## 이 폴더 쓰는 법
 
-- **보기:** `python3 scripts/design_preview.py`를 돌린 뒤 `docs/design-system/index.html`을 브라우저로 엽니다. 색 견본과 컴포넌트 미리보기가 한 페이지에 모입니다. 이 파일은 만들어 쓰는 것이라 커밋하지 않습니다. 같은 명령이 앱이 읽는 `apps/web/src/app/tokens.css`도 다시 만듭니다(이 파일은 커밋합니다).
+- **보기:** `python3 scripts/design_preview.py`를 돌린 뒤 `docs/design-system/index.html`을 브라우저로 엽니다. 색 견본과 컴포넌트 미리보기가 한 페이지에 모입니다. 이 파일은 만들어 쓰는 것이라 커밋하지 않습니다. 같은 명령이 `tokens.json`에서 나오는 생성물을 모두 다시 만듭니다(커밋합니다): 앱이 읽는 `apps/web/src/app/tokens.css`, 첫 그림 전 테마 색 `apps/web/src/lib/tokens.gen.ts`, 매니페스트 `theme_color`, 안드로이드 위젯·창 색 `res/values{,-night}/ds_colors.xml`과 `DsColors.kt`.
 - **구성:**
-  - `tokens.json`: 색·글꼴·간격·모서리·그림자·움직임 값입니다. 앱은 여기서 만든 `tokens.css`의 CSS 변수(`--ground`, `--g-living`, `--ease-value` …)를 그대로 씁니다.
+  - `tokens.json`: 색·글꼴·간격·모서리·그림자·움직임 값입니다. 앱은 여기서 만든 `tokens.css`의 CSS 변수를 그대로 씁니다. 재설계(2026-12)로 이름이 새 체계(`--bg-grouped`, `--label-1`, `--brand` …, [migration-map.md](migration-map.md))로 바뀌었고, 옛 이름(`--ground`, `--text`, `--primary` …)은 토큰의 `legacy`에서 만든 별칭이라 화면 코드가 새 이름으로 옮겨 가는 동안만 남습니다. 글자 스타일은 `--t-<스타일>-size/lh/weight/ls`로 나갑니다.
   - `components/<이름>/README.md`: 컴포넌트마다 구성, 움직임, 접근성, 하지 말 것을 적습니다.
   - `components/<이름>/preview.html`: 움직이는 미리보기입니다. 첫 줄 `@dsCard`에 묶음·높이·설명이 있습니다.
 - **앱과의 관계:** 앱의 모든 화면이 이 폴더를 따릅니다. 루트 `DESIGN.md`는 이 폴더로 오는 길잡이일 뿐 값을 따로 적지 않습니다. 화면을 새로 만들거나 고칠 때는 이 폴더를 먼저 고칩니다.
 - **고칠 때:**
-  - 토큰 값은 `tokens.json`에서만 바꾸고 `python3 scripts/design_preview.py`를 돌립니다. `tokens.css`를 손으로 고치면 CI(웹 빌드)가 막습니다.
+  - 토큰 값은 `tokens.json`에서만 바꾸고 `python3 scripts/design_preview.py`를 돌립니다. 생성물을 손으로 고치면 CI(웹 빌드)가 막습니다.
   - 예시는 가상 인물(현빈·예진)과 `example.com`만 씁니다.
 
 ## 하지 말 것

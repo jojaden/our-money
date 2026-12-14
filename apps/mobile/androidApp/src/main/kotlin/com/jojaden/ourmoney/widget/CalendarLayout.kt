@@ -1,6 +1,7 @@
 package com.jojaden.ourmoney.widget
 
 import android.os.Build
+import com.jojaden.ourmoney.DsColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -53,16 +54,16 @@ import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
 
-// 달력 위젯 화면. 색은 docs/design-system/tokens.json 의 값을 옮겼다 (위젯은 CSS 변수를 못 읽는다) — 토큰을 바꾸면 여기도.
+// 달력 위젯 화면. 색은 tokens.json 에서 만든 DsColors(위젯은 CSS 변수를 못 읽는다).
 // 테마는 웹 설정 › 화면을 따른다: 밝게·어둡게는 그 색으로, 기기 설정은 폰의 다크 모드에 맞춰 런처가 고른다(낮·밤 색 둘 다 넘김).
 
 /** 사람·버킷 색 — 테마와 상관없이 같다 */
 private object C {
-    val a = Color(0xFFFF9359) // a
-    val b = Color(0xFFFF709B) // b
-    val joint = Color(0xFFF5DF4D) // joint = primary
-    val out = Color(0xFFFF6D39) // g-fixed
-    val onPrimary = ColorProvider(Color(0xFF222326)) // on-primary (노란 오늘 위)
+    val a = Color(DsColors.PERSON_A)
+    val b = Color(DsColors.PERSON_B)
+    val joint = Color(DsColors.PERSON_JOINT)
+    val out = Color(DsColors.BUCKET_FIXED)
+    val onPrimary = ColorProvider(Color(DsColors.ON_BRAND)) // 노란 오늘 위 글자
 }
 
 /** 테마를 따르는 색 (라이트 값, 다크 값) */
@@ -72,13 +73,13 @@ private class Pal(private val theme: String) {
         "system" -> androidx.glance.color.ColorProvider(Color(day), Color(night))
         else -> ColorProvider(Color(day))
     }
-    val text = c(0xFF222326, 0xFFECECEE) // text
-    val faint = c(0xFF66676B, 0xFF9E9EA4) // faint
-    val muted = c(0xFF45464A, 0xFFC3C3C6) // muted
-    val accentInk = c(0xFF5C5000, 0xFFF2DC6A) // accent-ink
-    val sunday = c(0xFFC9202E, 0xFFFF5B63) // negative
-    val saturday = c(0xFF3563C9, 0xFF6F9BFF) // saturday
-    val positive = c(0xFF32713B, 0xFF5FC77A) // positive
+    val text = c(DsColors.LABEL_1, DsColors.LABEL_1_DARK)
+    val faint = c(DsColors.LABEL_2_FAINT, DsColors.LABEL_2_FAINT_DARK)
+    val muted = c(DsColors.LABEL_2, DsColors.LABEL_2_DARK)
+    val accentInk = c(DsColors.BRAND_INK, DsColors.BRAND_INK_DARK)
+    val sunday = c(DsColors.NEGATIVE, DsColors.NEGATIVE_DARK)
+    val saturday = c(DsColors.CALENDAR_SATURDAY, DsColors.CALENDAR_SATURDAY_DARK)
+    val positive = c(DsColors.POSITIVE, DsColors.POSITIVE_DARK)
     /** 바탕(surface)·나눔선(rule) — 모서리·밤 색을 런처가 고르도록 drawable 로 */
     val bg = when (theme) {
         "dark" -> R.drawable.widget_bg_dark
