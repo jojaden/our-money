@@ -1,0 +1,16 @@
+<!-- @dsCard group="폼" height=195 subtitle="36px 검색어와 지우기" -->
+<style>
+  body{box-sizing:border-box;margin:0;padding:var(--space-16);background:var(--surface);color:var(--label-1);font:500 16px/1.4 var(--font-text)}
+  label{display:block;margin:var(--space-8) 0 var(--space-4);color:var(--label-2)}
+  .input{box-sizing:border-box;width:100%;min-width:0;height:var(--size-control-md);padding:0 var(--space-12);border:0;border-radius:var(--radius-control);background:var(--fill-1);color:inherit;font:inherit}
+  .input:focus-visible,button:focus-visible{outline:var(--border-2) solid var(--focus-ring);outline-offset:var(--focus-offset)}
+  .input[aria-invalid="true"]{box-shadow:inset 0 0 0 var(--border-2) var(--negative)}
+  .help{margin:var(--space-4) 0;font-size:13px;color:var(--label-2)}
+  .error{color:var(--negative-ink)}
+</style>
+<style>.search{position:relative}.search input{height:var(--size-search);padding-inline-end:var(--size-row-sm)}.search button{position:absolute;inset-inline-end:0;top:50%;translate:0 -50%;width:var(--size-row-sm);height:var(--size-row-sm);background:transparent;border:0;color:var(--label-2);font:inherit}.search input::-webkit-search-cancel-button{appearance:none}</style>
+<label for="search">상호 또는 메모</label>
+<div class="search">
+  <input id="search" class="input" type="search" value="장보기" oninput="this.nextElementSibling.hidden=!this.value">
+  <button type="button" aria-label="검색어 지우기" onclick="this.previousElementSibling.value='';this.previousElementSibling.focus();this.hidden=true">×</button>
+</div>

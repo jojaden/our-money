@@ -7,7 +7,8 @@ import { GROUP_LABEL, GROUP_ORDER } from "@/lib/types";
 import { nameOf, other, paydayDate, shareOf, type Lane } from "@/lib/calc";
 import { dateWithDay, num } from "@/lib/format";
 import { Morph } from "./Morph";
-import { Money, Seg, useRolling } from "./ui";
+import { Money, useRolling } from "./ui";
+import { Segmented } from "./ds/Segmented";
 import { BreakableAmount } from "./ds/BreakableAmount";
 
 type Bucket = Group | "left";
@@ -71,7 +72,7 @@ export function SplitBar({
   const incomeShown = useRolling(income);
   return (
     <div className="split">
-      <Seg label="누구 월급" value={scope} onChange={changeScope} options={[{ value: me, label: nameOf(s, me) }, { value: other(me), label: nameOf(s, other(me)) }, { value: "both", label: "두 사람" }]} />
+      <Segmented label="누구 월급" value={scope} onChange={changeScope} options={[{ value: me, label: nameOf(s, me) }, { value: other(me), label: nameOf(s, other(me)) }, { value: "both", label: "두 사람" }]} />
       <p className="split-total">
         <span className="hero-label">{lane ? `${nameOf(s, lane.person)} 수입 · 월급날 ${dateWithDay(paydayDate(month, s, lane.person))}` : "두 사람 수입"}</span>
         <span className="hero-amt">

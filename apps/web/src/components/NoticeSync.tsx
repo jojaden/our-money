@@ -8,7 +8,7 @@ import { eul, parseYmd, ro, ymd } from "@/lib/format";
 import { guessFromMemo } from "@/lib/categories";
 import { appCan, onApp, toApp, type AppExpect, type AppSpend } from "@/lib/native";
 import { eventTasks, useTasks, type Task } from "./tasks";
-import { MAX_SPENDING } from "./ui";
+import { MAX_SPENDING } from "./ds/logic";
 
 /** DB 가 받는 할부 개월 (spendings.installment_months check) */
 const MAX_MONTHS = 60;

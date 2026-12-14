@@ -1,5 +1,9 @@
 "use client";
 
+import { Label } from "./ds/Label";
+import { Input } from "./ds/Input";
+import { SearchField } from "./ds/SearchField";
+
 import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import type { Account } from "@/lib/types";
@@ -147,10 +151,10 @@ export function PayeePicker({
               </div>
             </>
           )}
-          <label className="ap-search" style={{ marginTop: recent.length || mine.length ? 18 : 0 }}>
+          <div className="ap-search" style={{ marginTop: recent.length || mine.length ? 18 : 0 }}>
             <Search aria-hidden="true" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="은행·증권사 이름 찾기" aria-label="은행·증권사 이름 찾기" autoComplete="off" maxLength={30} />
-          </label>
+            <SearchField className="" onClear={() => setQuery("")} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="은행·증권사 이름 찾기" aria-label="은행·증권사 이름 찾기" autoComplete="off" maxLength={30} />
+          </div>
           {groups.map(
             ([group, list]) =>
               list.length > 0 && (
@@ -183,8 +187,8 @@ export function PayeePicker({
           }}
         >
           <div className="field">
-            <label htmlFor="pp-number">계좌번호</label>
-            <input
+            <Label htmlFor="pp-number">계좌번호</Label>
+            <Input
               id="pp-number"
               className="input"
               value={number}
@@ -193,8 +197,7 @@ export function PayeePicker({
               autoComplete="off"
               maxLength={30}
               placeholder="예: 123-456-789012"
-              aria-invalid={tried && numberError ? true : undefined}
-              aria-describedby={tried && numberError ? "pp-number-err" : undefined}
+              error={tried && numberError ? "pp-number-err" : undefined}
             />
             {tried && numberError && (
               <p className="help error" id="pp-number-err">
@@ -203,8 +206,8 @@ export function PayeePicker({
             )}
           </div>
           <div className="field">
-            <label htmlFor="pp-who">받는 분 (선택)</label>
-            <input id="pp-who" className="input" value={who} onChange={(e) => setWho(e.target.value)} placeholder="예: 관리사무소, 집주인" autoComplete="off" maxLength={20} />
+            <Label htmlFor="pp-who">받는 분 (선택)</Label>
+            <Input id="pp-who" className="input" value={who} onChange={(e) => setWho(e.target.value)} placeholder="예: 관리사무소, 집주인" autoComplete="off" maxLength={20} />
           </div>
           <p className="help">체크에서 이 계좌번호를 눌러 복사할 수 있어요.</p>
         </div>

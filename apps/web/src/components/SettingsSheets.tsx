@@ -1,10 +1,15 @@
 "use client";
 
+import { Label } from "./ds/Label";
+import { Input } from "./ds/Input";
+
 import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import type { Category } from "@/lib/types";
 import { useData } from "@/lib/store";
-import { AmountInput, MAX_SPENDING, Sheet } from "./ui";
+import { Sheet } from "./ui";
+import { AmountInput } from "./ds/AmountInput";
+import { amountError, MAX_SPENDING } from "./ds/logic";
 import { Button } from "./ds/Button";
 
 function newId(prefix: string) {
@@ -14,13 +19,30 @@ function newId(prefix: string) {
 export function CategorySheet({ open, onOpenChange, category }: { open: boolean; onOpenChange: (v: boolean) => void; category?: Category }) {
   const { data, upsert, remove, toast } = useData();
   const [name, setName] = useState("");
-  const [budget, setBudget] = useState(0);
+  const [budget, setBudget] = useState<number | null>(null);
+  const [tried, setTried] = useState(false);
+  const nameError = name.trim() ? null : "이름을 적어 주세요.";
+  const budgetError = amountError(budget, MAX_SPENDING);
 
   useEffect(() => {
     if (!open) return;
     setName(category?.name ?? "");
-    setBudget(category?.budget ?? 0);
+    setBudget(category?.budget ?? null);
+    setTried(false);
   }, [open, category]);
+
+  const save = async () => {
+    if (nameError || budgetError) {
+      setTried(true);
+      requestAnimationFrame(() => document.getElementById(nameError ? "cat-name" : "cat-budget")?.focus());
+      return;
+    }
+    onOpenChange(false);
+    const ok = await upsert("categories", [
+      { id: category?.id ?? newId("cat"), name: name.trim(), budget: budget ?? 0, sort: category?.sort ?? Math.max(0, ...data.categories.map((c) => c.sort)) + 1, rev: category?.rev },
+    ]);
+    if (ok) toast("저장했어요");
+  };
 
   return (
     <Sheet
@@ -48,27 +70,22 @@ export function CategorySheet({ open, onOpenChange, category }: { open: boolean;
         <Button
           size="lg"
           block
-          disabled={!name.trim()}
-          onClick={async () => {
-            onOpenChange(false);
-            const ok = await upsert("categories", [
-              { id: category?.id ?? newId("cat"), name: name.trim(), budget, sort: category?.sort ?? Math.max(0, ...data.categories.map((c) => c.sort)) + 1, rev: category?.rev },
-            ]);
-            if (ok) toast("저장했어요");
-          }}
+          onClick={() => void save()}
         >
           저장
         </Button>
       }
     >
       <div className="field">
-        <label htmlFor="cat-name">이름</label>
-        <input id="cat-name" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 장보기" maxLength={20} />
+        <Label htmlFor="cat-name">이름</Label>
+        <Input id="cat-name" error={tried && nameError ? "cat-name-error" : undefined} className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 장보기" maxLength={20} />
+        {tried && nameError && <p className="help error" id="cat-name-error">{nameError}</p>}
       </div>
       <div className="field">
-        <label htmlFor="cat-budget">한 달 예산</label>
-        <AmountInput id="cat-budget" value={budget} onChange={setBudget} max={MAX_SPENDING} />
-        <p className="help">비워두면 예산 없이 사용액만 보여줘요.</p>
+        <Label htmlFor="cat-budget">한 달 예산</Label>
+        <AmountInput id="cat-budget" value={budget} onChange={setBudget} aria-describedby="cat-budget-help" error={tried && budgetError ? "cat-budget-error" : undefined} />
+        {tried && budgetError && <p className="help error" id="cat-budget-error">{budgetError}</p>}
+        <p className="help" id="cat-budget-help">비워 두면 예산 없이 사용액만 보여줘요.</p>
       </div>
     </Sheet>
   );

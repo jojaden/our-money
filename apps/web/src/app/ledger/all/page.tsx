@@ -1,5 +1,10 @@
 "use client";
 
+import { Label } from "@/components/ds/Label";
+import { Input } from "@/components/ds/Input";
+import { DateField } from "@/components/ds/DateField";
+import { SearchField } from "@/components/ds/SearchField";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -171,21 +176,21 @@ function SpendingSearch() {
       </div>
       <div className="card" aria-busy={!ready && !failed}>
         <div className="field">
-          <label htmlFor="spending-search-text">상호 또는 메모</label>
-          <input id="spending-search-text" className="input" type="search" value={query.text} onChange={(e) => setField("text", e.target.value)} />
+          <Label htmlFor="spending-search-text">상호 또는 메모</Label>
+          <SearchField id="spending-search-text" value={query.text} onChange={(e) => setField("text", e.target.value)} onClear={() => setField("text", "")} />
         </div>
         <div className="field">
-          <label htmlFor="spending-search-amount">결제 금액 (원, 할부는 전액)</label>
-          <input id="spending-search-amount" className="input" inputMode="numeric" value={query.amount} onChange={(e) => setField("amount", e.target.value)} />
+          <Label htmlFor="spending-search-amount">결제 금액 (원, 할부는 전액)</Label>
+          <Input id="spending-search-amount" className="input" inputMode="numeric" value={query.amount} onChange={(e) => setField("amount", e.target.value)} />
         </div>
         <div className="inline-fields field">
           <div className="field" style={{ marginTop: 0 }}>
-            <label htmlFor="spending-search-from">구매일 시작</label>
-            <input id="spending-search-from" className="input" type="date" min={FIRST_SPENDING_DATE} max={query.to || LAST_SPENDING_DATE} value={query.from} onChange={(e) => setField("from", e.target.value)} />
+            <Label htmlFor="spending-search-from">구매일 시작</Label>
+            <DateField id="spending-search-from" className="input" min={FIRST_SPENDING_DATE} max={query.to || LAST_SPENDING_DATE} value={query.from} onChange={(e) => setField("from", e.target.value)} />
           </div>
           <div className="field" style={{ marginTop: 0 }}>
-            <label htmlFor="spending-search-to">구매일 끝</label>
-            <input id="spending-search-to" className="input" type="date" min={query.from || FIRST_SPENDING_DATE} max={LAST_SPENDING_DATE} value={query.to} onChange={(e) => setField("to", e.target.value)} />
+            <Label htmlFor="spending-search-to">구매일 끝</Label>
+            <DateField id="spending-search-to" className="input" min={query.from || FIRST_SPENDING_DATE} max={LAST_SPENDING_DATE} value={query.to} onChange={(e) => setField("to", e.target.value)} />
           </div>
         </div>
         {Object.values(query).some(Boolean) && (

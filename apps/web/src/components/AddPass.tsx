@@ -1,5 +1,10 @@
 "use client";
 
+import { Label } from "./ds/Label";
+import { SearchField } from "./ds/SearchField";
+import { Input } from "./ds/Input";
+import { Textarea } from "./ds/Textarea";
+
 import { useEffect, useState } from "react";
 import { ChevronRight, CreditCard, Landmark, Search, Trash2 } from "lucide-react";
 import type { Account, AccountKind, Owner, PassColor } from "@/lib/types";
@@ -10,7 +15,8 @@ import { eul } from "@/lib/format";
 import { haptic } from "@/lib/native";
 import { BANKS, CARD_ISSUERS, canonicalInstitution, logoOf, suggestInstitutions } from "@/lib/institutions";
 import { passArt, useRemovePass } from "./pass";
-import { radioKeys, radioTab, Sheet, useBackToClose } from "./ui";
+import { Sheet, useBackToClose } from "./ui";
+import { RadioGroup, radioTab } from "./ds/RadioGroup";
 import { Button } from "./ds/Button";
 import { InstitutionLogo } from "./ds/InstitutionLogo";
 import { PersonMark } from "./ds/PersonMark";
@@ -77,6 +83,7 @@ export function AddPass({
   useBackToClose(open && !account && step !== "kind", (v) => !v && setStep("kind"));
   useBackToClose(open && !account && step === "detail", (v) => !v && setStep("inst"));
 
+  const [tried, setTried] = useState(false);
   useEffect(() => {
     if (!open) return;
     setName(account?.name ?? "");
@@ -91,6 +98,7 @@ export function AddPass({
     setColor(account?.color ?? null);
     setNote(account?.note ?? "");
     setDropping(false);
+    setTried(false);
   }, [open, account, initialKind, initialOwner]);
 
   const banks = data.accounts.filter((a) => a.kind === "bank" && !a.archived && a.id !== account?.id);
@@ -122,7 +130,12 @@ export function AddPass({
   const shownName = nameTouched ? name : autoName;
   const finalName = shownName.trim();
   const save = async () => {
-    if (!finalName || dropping) return;
+    if (dropping) return;
+    if (!finalName) {
+      setTried(true);
+      requestAnimationFrame(() => document.getElementById("ap-name")?.focus());
+      return;
+    }
     const row: Account = {
       id: account?.id ?? newId(card ? "card" : "acc"),
       name: finalName,
@@ -211,7 +224,7 @@ export function AddPass({
       }
       footer={
         step === "detail" && (
-          <Button size="lg" block disabled={!finalName} onClick={() => void save()}>
+          <Button size="lg" block disabled={dropping} onClick={() => void save()}>
             {account ? "저장" : dropping ? "지갑에 넣었어요" : "지갑에 넣기"}
           </Button>
         )
@@ -254,9 +267,9 @@ export function AddPass({
       {/* 2. 어느 은행·카드사 — 로고를 눌러 고른다 */}
       {step === "inst" && (
         <div className="ap-inst" key="inst">
-          <label className="ap-search">
+          <div className="ap-search">
             <Search aria-hidden="true" />
-            <input
+            <SearchField className="" onClear={() => setInstQuery("")}
               value={instQuery}
               onChange={(e) => setInstQuery(e.target.value)}
               placeholder={card ? "카드사 이름 찾기" : "은행·증권사 이름 찾기"}
@@ -264,7 +277,7 @@ export function AddPass({
               autoComplete="off"
               maxLength={30}
             />
-          </label>
+          </div>
           {instGroups.map(
             ([group, list]) =>
               list.length > 0 && (
@@ -332,18 +345,20 @@ export function AddPass({
           <div className="form-group">
             <div className="form-row">
               <span id="ap-owner">누구 것</span>
-              <div className="owner-pills" role="radiogroup" aria-labelledby="ap-owner" onKeyDown={radioKeys}>
+              <RadioGroup className="owner-pills" aria-labelledby="ap-owner">
                 {owners.map((o, i) => (
                   <button key={o} type="button" role="radio" aria-checked={owner === o} tabIndex={radioTab(owner === o, i, owners.includes(owner))} className="chip" onClick={() => setOwner(o)}>
                     <PersonMark owner={o} size={16} />
                     {nameOf(s, o)}
                   </button>
                 ))}
-              </div>
+              </RadioGroup>
             </div>
-            <label className="form-row">
+            <Label className="form-row">
               <span>이름</span>
-              <input
+              <Input className=""
+                id="ap-name"
+                error={tried && !finalName ? "ap-name-error" : undefined}
                 value={shownName}
                 onChange={(e) => {
                   setName(e.target.value);
@@ -353,7 +368,8 @@ export function AddPass({
                 maxLength={30}
                 aria-describedby="ap-name-help"
               />
-            </label>
+            </Label>
+            {tried && !finalName && <p className="help error form-help" id="ap-name-error">이름을 적어 주세요.</p>}
             <p className="help form-help" id="ap-name-help">
               {card ? "지출을 적을 때·카드값 목록에 이 이름으로 나와요." : "이체 목록에 “어디 → 어디”로 이 이름이 나와요."}
               {!nameTouched && isNew ? " 누구 것을 바꾸면 이름도 따라 바뀌어요." : ""}
@@ -382,9 +398,9 @@ export function AddPass({
             {/* 고칠 때는 기관을 여기서 바꾼다(처음 넣을 때는 위 요약 줄의 '바꾸기') */}
             {!isNew && (
               <>
-                <label className="form-row">
+                <Label className="form-row">
                   <span>{card ? "카드사" : "은행"}</span>
-                  <input
+                  <Input className=""
                     value={institution}
                     onChange={(e) => setInstitution(e.target.value)}
                     onFocus={() => setInstFocus(true)}
@@ -396,7 +412,7 @@ export function AddPass({
                     maxLength={30}
                     autoComplete="off"
                   />
-                </label>
+                </Label>
                 {suggestions.length > 0 && (
                   <div className="form-suggest" role="listbox" aria-label={card ? "카드사 고르기" : "은행 고르기"}>
                     {suggestions.map((n) => (
@@ -428,7 +444,7 @@ export function AddPass({
             <>
               <p className="ap-group">카드값 정보 (선택)</p>
               <div className="form-group ap-tight">
-                <label className="form-row">
+                <Label className="form-row">
                   <span>결제일</span>
                   <select value={payDay ?? ""} onChange={(e) => setPayDay(e.target.value ? Number(e.target.value) : null)}>
                     <option value="">없음 (체크카드)</option>
@@ -438,9 +454,9 @@ export function AddPass({
                       </option>
                     ))}
                   </select>
-                </label>
+                </Label>
                 {hasUsage && payDay !== null && (
-                  <label className="form-row">
+                  <Label className="form-row">
                     <span>이용기간</span>
                     <select value={usageStart ?? ""} onChange={(e) => setUsageStart(e.target.value ? Number(e.target.value) : null)}>
                       <option value="">모름 (지난달 쓴 돈으로)</option>
@@ -450,9 +466,9 @@ export function AddPass({
                         </option>
                       ))}
                     </select>
-                  </label>
+                  </Label>
                 )}
-                <label className="form-row">
+                <Label className="form-row">
                   <span>결제 계좌</span>
                   <select value={billing ?? ""} onChange={(e) => setBilling(e.target.value || null)}>
                     <option value="">선택 안 함</option>
@@ -462,21 +478,21 @@ export function AddPass({
                       </option>
                     ))}
                   </select>
-                </label>
-                <label className="form-row">
+                </Label>
+                <Label className="form-row">
                   <span>끝 4자리</span>
-                  <input value={last4} onChange={(e) => setLast4(e.target.value.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" autoComplete="off" placeholder="카드번호 끝 4자리" />
-                </label>
+                  <Input className="" value={last4} onChange={(e) => setLast4(e.target.value.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" autoComplete="off" placeholder="카드번호 끝 4자리" />
+                </Label>
                 <div className="form-row wide">
                   <span id="ap-color">색</span>
-                  <div className="swatches" role="radiogroup" aria-labelledby="ap-color" onKeyDown={radioKeys}>
+                  <RadioGroup className="swatches" aria-labelledby="ap-color">
                     <button type="button" role="radio" aria-checked={color === null} tabIndex={color === null ? 0 : -1} className="swatch auto" aria-label="자동: 이번 달 쓴 버킷 색" onClick={() => setColor(null)}>
                       자동
                     </button>
                     {PASS_COLORS.map((c) => (
                       <button key={c} type="button" role="radio" aria-checked={color === c} tabIndex={color === c ? 0 : -1} className="swatch" aria-label={PASS_COLOR_LABEL[c]} style={{ ["--pt" as string]: `var(--pass-${c})` }} onClick={() => setColor(c)} />
                     ))}
-                  </div>
+                  </RadioGroup>
                 </div>
               </div>
             </>
@@ -486,25 +502,25 @@ export function AddPass({
             <>
               <p className="ap-group">계좌 정보 (선택)</p>
               <div className="form-group ap-tight">
-                <label className="form-row">
+                <Label className="form-row">
                   <span>계좌번호</span>
                   {/* 숫자 자판으로 적고, 붙여 넣은 하이픈·빈칸은 그대로 둔다. 30자 = DB CHECK(024) */}
-                  <input value={accountNo} onChange={(e) => setAccountNo(e.target.value.replace(/[^\d -]/g, ""))} inputMode="numeric" autoComplete="off" maxLength={30} placeholder="예: 123-456-789012" />
-                </label>
+                  <Input className="" value={accountNo} onChange={(e) => setAccountNo(e.target.value.replace(/[^\d -]/g, ""))} inputMode="numeric" autoComplete="off" maxLength={30} placeholder="예: 123-456-789012" />
+                </Label>
               </div>
             </>
           )}
           <div className="form-group">
-            <label className="form-row wide">
+            <Label className="form-row wide">
               <span>메모 (선택)</span>
-              <textarea
+              <Textarea className=""
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 rows={2}
                 maxLength={500}
                 placeholder={card ? "예: 전월 실적 30만 원, 통신비 할인" : "예: 비상금은 여기서 꺼내 쓰지 않기"}
               />
-            </label>
+            </Label>
           </div>
           <p className="help">
             공동 지출을 개인 카드·통장으로 내면 정산 대상이 돼요.

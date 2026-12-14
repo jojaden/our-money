@@ -1,12 +1,21 @@
 # 한지붕 디자인 시스템 작업자에게
 
-## 다음 작업은 PR 5 폼
+## 다음 작업은 PR 6 겹 화면과 피드백
 
-2026-12-14 기준 [PR 1 조사 #186](https://github.com/jojaden/our-money/pull/186), [PR 2 구조 #187](https://github.com/jojaden/our-money/pull/187), [PR 3 값 전환 #198](https://github.com/jojaden/our-money/pull/198)이 main에 머지됐다. PR 4 기본 부품은 [#200](https://github.com/jojaden/our-money/pull/200)(`feat/ds-primitives`)으로 올렸다. 머지는 사용자가 결정하고, 배포 여부는 따로 확인한다.
+[PR 4 기본 부품 #200](https://github.com/jojaden/our-money/pull/200)은 머지됐다. PR 5 폼(`feat/ds-forms`)의 머지를 확인한 뒤 최신 origin/main에서 `feat/ds-overlays`를 만든다. 미머지라면 PR 5 위에서 시작할지 먼저 묻는다.
 
-1. PR 4가 main에 머지됐는지 확인한다. 머지됐으면 최신 main에서 `feat/ds-forms`를 만든다. 아직이면 PR 4 브랜치를 기준으로 삼지 말고 사용자에게 먼저 묻는다. 기존 작업이 있으면 별도 worktree를 쓴다.
-2. 저장소 작업 규칙, [디자인 규칙](design-system/README.md), [토큰 원본](design-system/tokens.json), [이관표](design-system/migration-map.md)의 §8 Form과 "PR 4 이후 남은 것", [참고 자료](design-system/research.md)를 읽는다. 새 부품은 `apps/web/src/components/ds/`에 둔다(아래 PR 4 기준).
-3. 변경 전 데모를 촬영하고, 폼 부품과 실제 사용처를 함께 바꾼다. 검증 결과와 미완료 항목을 이 문서에 이어 적고 PR을 연다. 운영 배포는 하지 않는다.
+1. 작업 규칙과 [설계 기준](design-system/README.md), [토큰](design-system/tokens.json), [이관표](design-system/migration-map.md) §8 Feedback을 읽고 아래 재현 명령에서 출력 경로를 PR 6용으로 바꿔 촬영한다.
+2. 겹 화면의 최상단 닫기·초점 복귀와 진행률·오늘 기준선을 확인한다. 저장 성공, 오프라인 대기, 거절, 충돌, 복구를 구분하고 가져오기·월 마감·체크 보내기 실패를 안내한다.
+3. 기존 스테이징과 미추적 자료를 보존하고, 인수 결과를 기록해 PR을 연다. 머지와 운영 배포는 사용자가 결정한다.
+
+### PR 5 폼 결과 (2026-12-14)
+
+- **입력과 오류** — Input·Label·Textarea·AmountInput·DateField·SearchField를 실제 폼에 적용했다. better-accessibility의 설명 연결과 오류 초점, better-writing의 구체적인 한도 문구를 적용했다. 금액은 붙여 넣은 쉼표와 원 단위를 받아들이고, 미설정·0·불러오는 중을 구분한다. 한도는 `ds/logic.ts`에 모았다. 지출 1억, 일반 10억, 목표 100억 원이며 나눠 내기는 각 저장 행에 일반 한도를 적용한다.
+- **선택과 탐색** — Checkbox·RadioGroup·Segmented·Switch를 적용했다. better-colors로 체크·스위치의 윤곽과 상태를 점검했다. 나가는 곳 칩은 PersonMark 옆에 주인 이름을 표시한다. 단순 목록은 운영체제의 select를 유지하고 복합 선택은 SourcePicker와 PayeePicker를 쓴다. 새 선택 시트는 초점 복귀와 겹 화면 구조까지 바뀌어 보류했다. 전용 Slider는 보류했고 설정에서 네이티브 range를 쓴다.
+- **화면과 키보드** — Android 전용 Skill 호출 도구가 없어 로컬 지침을 직접 참조했다. adaptive는 달력의 한 탭 진입점·방향키·Home/End와 검색 지우기 44px, edge-to-edge는 visualViewport와 하단 버튼 복귀, navigation-event·navigation-3는 기존 뒤로 가기와 단계 전환 후 오류 초점, jetpack-compose-performance는 화면 크기 변경을 프레임당 한 번 처리하는 데 적용했다.
+- **검사** — 데모 빌드·웹 테스트 63개·tsc·생성물·비밀값·모바일 core 테스트와 디버그 빌드 모두 종료 코드 0. ESLint는 main과 같은 8오류·2경고로 1. 전후 기본 각 128장(skipped 없음) 중 기록 버튼 8장·1024 설정 2장이 달라졌다. 별도 폼 각 34장 중 30장이 달라졌다. 양 테마에서 첫 오류 초점·하단 버튼 복귀·검색 지우기·달력과 시간 키보드·빠른 일정 제목과 역전 시간 오류를 확인했다.
+- **추가 수정과 재검증** — 설정 분담률은 네이티브 range를 복원했다. 1024px 양 테마에서 슬라이더 높이 16px, 페이지 높이 4586px를 확인했고 방향키와 클릭으로 값을 변경했다. 새 일정의 생활비 예약 설명은 라벨에서 분리해 금액 행 아래에 두었다. 320·360·390·600·1024px 양 테마에서 잘림과 겹침이 없고 오류가 나도 도움말이 연결된다.
+- **남은 확인** — Chromium 모바일 모드로 360×740 → 360×440 → 원래 높이를 재현했다. 실제 Android WebView·iOS 키보드, 화면 읽기 기기, 실서버 지연 중 편집은 검증하지 않았다. 실기기에서 IME를 열고 닫은 뒤 하단 버튼과 스크롤을 다시 확인한다. 저장 거절과 복구 안내는 PR 6 범위다.
 
 ### PR 3·4에서 확정한 기준
 
@@ -37,7 +46,7 @@
 
 ### PR 4에서 남긴 문제
 
-- **색만으로 갈리는 곳 1곳:** 항목 시트의 나가는 곳 칩(`ItemSheet` SourcePicker) 모서리 16px 표시는 보이는 이름이 없다. 화면 읽기에는 `sr-only` 이름이 있지만 색을 구분하기 어려운 사람에게는 현빈·예진이 갈리지 않는다. 폼 부품이므로 PR 5에서 칩 구성과 함께 정한다.
+- **PR 5에서 해결한 칩 표시:** 항목 시트의 나가는 곳 칩(`ItemSheet` SourcePicker) 모서리 16px 표시는 보이는 이름이 없다. 화면 읽기에는 `sr-only` 이름이 있지만 색을 구분하기 어려운 사람에게는 현빈·예진이 갈리지 않는다. PR 5에서 모서리 표시를 주인 이름 옆으로 옮겼다.
 - **PR 6:** `Button`은 `onClick` Promise가 거절되면 잠금을 풀고 거절을 다시 던진다(PR 4 전의 `void`와 같이 콘솔에 남는다). 사용자 안내는 CSV 내보내기에만 붙였다. 다른 잠금 사이트(가져오기·월 마감·체크 보내기 등)의 실패 안내는 저장·거절 피드백을 다루는 PR 6에서 함께 정한다.
 - **PR 7:** 360px 200%에서 목록 줄 금액(`.row .r .money`)과 분류 줄이 넘친다. 가계부 분류 줄은 기본 배율에서도 9자리 금액이면 9px 넘친다. 줄 안 금액은 기본 모양을 지키려고 `nowrap`을 유지했다.
 - **PR 8:** 체크·설정 화면 360px의 떠 있는 버튼(`.fab-btn`)에 접근 가능한 이름이 없다(PR 4 전부터). 설정 두 사람 머리의 "배우자아래에서 사람을 바꿔 고쳐요"처럼 간격 없이 붙는 글도 PR 4 전부터다.

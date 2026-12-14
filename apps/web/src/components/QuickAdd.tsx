@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Input } from "./ds/Input";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Clock, X } from "lucide-react";
 import { cutTime, findTime, timeText, type TimeHit } from "@/lib/calendar";
@@ -47,9 +48,13 @@ export function QuickAdd({
   onMore: () => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const titleErrorId = useId();
+  const timeErrorId = useId();
+  const [titleTried, setTitleTried] = useState(false);
   /** 시간 시트: 열렸나, 그 안에서 고르는 중인 값(완료를 눌러야 알약에 들어간다) */
   const [picking, setPicking] = useState(false);
   const [pick, setPick] = useState({ start: "", end: "" });
+  const [timeFocusRequest, setTimeFocusRequest] = useState(0);
   const mirror = useRef<HTMLSpanElement>(null);
   const caret = useRef<number | null>(null);
   /** 오전·오후를 안 쓴 시간을 정할 기준 (막대를 그린 때) */
@@ -104,10 +109,38 @@ export function QuickAdd({
 
   // 누른 그 순간에 입력칸으로 옮겨야 폰 키보드가 바로 올라온다 — 펼친 상태를 먼저 그리고(inert 해제) 바로 포커스
   const expand = () => {
-    flushSync(() => onOpenChange(true));
+    flushSync(() => {
+      setTitleTried(false);
+      onOpenChange(true);
+    });
     input.current?.focus({ preventScroll: true });
   };
-  const title = draft.title.trim();
+  const titleError = titleTried && !draft.title.trim() ? "제목을 적어 주세요." : null;
+  const showTime = (start: string, end: string, focusError = false) => {
+    setPick({ start, end });
+    setTimeFocusRequest(focusError ? 1 : 0);
+    setPicking(true);
+  };
+  const reversed = (start: string, end: string) => Boolean(start && end) && toMin(end) < toMin(start);
+  const add = () => {
+    if (!draft.title.trim()) {
+      setTitleTried(true);
+      if (draft.title) onDraft({ ...draft, title: "" });
+      input.current?.focus({ preventScroll: true });
+      return;
+    }
+    if (reversed(draft.time, draft.end ?? "")) {
+      showTime(draft.time, draft.end ?? "", true);
+      return;
+    }
+    // 제목에서 뗄 수 있는 시간도 같은 규칙으로 검사한다.
+    if (!draft.time && live?.start && live.until && reversed(live.start, live.until) && cutTime(draft.title, live).text.trim()) {
+      takeTime(draft.title, live);
+      showTime(live.start, live.until, true);
+      return;
+    }
+    onAdd(draft);
+  };
   // 제목 추천: 고르면 그 일정의 시간까지 (없으면 고른 시간 그대로)
   const { data } = useData();
   const ideas = suggest(eventTitles(data), draft.title, { limit: 4, keepExact: true });
@@ -127,7 +160,7 @@ export function QuickAdd({
         aria-label={hint}
         onSubmit={(e) => {
           e.preventDefault();
-          if (title) onAdd(draft);
+          add();
         }}
         onKeyDown={(e) => {
           if (e.key === "Escape") onOpenChange(false);
@@ -147,7 +180,7 @@ export function QuickAdd({
               </span>
             </span>
           )}
-          <input
+          <Input
             ref={input}
             className="input"
             value={draft.title}
@@ -155,7 +188,8 @@ export function QuickAdd({
             onCompositionEnd={(e) => change(e.currentTarget, false)}
             onScroll={syncMirror}
             onSelect={syncMirror}
-            placeholder={hint}
+            placeholder={titleError ?? hint}
+            error={titleError ? titleErrorId : undefined}
             aria-label="일정 제목"
             enterKeyHint="done"
             autoComplete="off"
@@ -163,16 +197,14 @@ export function QuickAdd({
           />
         </div>
         </Suggest>
+        {titleError && <span id={titleErrorId} className="sr-only">{titleError}</span>}
         <div className="fab-compose-row">
           {/* 시간 알약: 누르면 시간 시트(바퀴 + 얼마나)가 뜨고, 고르면 "오후 3시~4시" — × 로 지운다(비면 하루 종일) */}
           <div className={`fab-time ${draft.time ? "has" : ""}`}>
             <button
               type="button"
               className="fab-time-pick"
-              onClick={() => {
-                setPick({ start: draft.time || nextHour(new Date()), end: draft.end ?? "" });
-                setPicking(true);
-              }}
+              onClick={() => showTime(draft.time || nextHour(new Date()), draft.end ?? "")}
             >
               <Clock aria-hidden="true" />
               {draft.time ? timeText({ start_time: draft.time, end_time: draft.end || null }) : "시간"}
@@ -186,7 +218,7 @@ export function QuickAdd({
           <Button variant="plain" onClick={onMore}>
             자세히
           </Button>
-          <Button type="submit" size="sm" disabled={!title}>
+          <Button type="submit" size="sm">
             추가
           </Button>
         </div>
@@ -209,8 +241,11 @@ export function QuickAdd({
             <Button
               size="lg"
               block
-              disabled={Boolean(pick.end) && toMin(pick.end) < toMin(pick.start)}
               onClick={() => {
+                if (reversed(pick.start, pick.end)) {
+                  setTimeFocusRequest((n) => n + 1);
+                  return;
+                }
                 onDraft({ ...draft, time: pick.start, end: pick.end });
                 setPicking(false);
               }}
@@ -220,7 +255,14 @@ export function QuickAdd({
           </>
         }
       >
-        <TimePanel start={pick.start} end={pick.end} fallback={pick.start} onChange={(start, end) => setPick({ start, end })} />
+        <TimePanel
+          start={pick.start}
+          end={pick.end}
+          fallback={pick.start}
+          errorId={timeErrorId}
+          focusRequest={timeFocusRequest}
+          onChange={(start, end) => setPick({ start, end })}
+        />
       </Sheet>
     </>
   );

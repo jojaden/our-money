@@ -5,7 +5,10 @@ import type { MonthItem } from "@/lib/types";
 import { useData } from "@/lib/store";
 import { actualAmount } from "@/lib/calc";
 import { num } from "@/lib/format";
-import { MAX_AMOUNT, Sheet } from "./ui";
+import { Sheet } from "./ui";
+import { amountError, MAX_AMOUNT } from "./ds/logic";
+import { AmountInput } from "./ds/AmountInput";
+import { Label } from "./ds/Label";
 import { Button } from "./ds/Button";
 
 /**
@@ -14,13 +17,16 @@ import { Button } from "./ds/Button";
  */
 export function PaidAmountSheet({ open, onOpenChange, item }: { open: boolean; onOpenChange: (v: boolean) => void; item: MonthItem }) {
   const { upsert, toast } = useData();
-  const [amount, setAmount] = useState(() => actualAmount(item));
-  // 비운 채 저장하려 했는지 — 0원으로 저장하지 않고 칸 아래에서 알려 준다
-  const [empty, setEmpty] = useState(false);
+  const [amount, setAmount] = useState<number | null>(() => actualAmount(item));
+  const [tried, setTried] = useState(false);
+  const error = amountError(amount, MAX_AMOUNT) ?? (amount === null ? "낸 금액을 적어 주세요. 플랜과 같으면 ‘플랜대로’를 눌러요." : null);
 
   const save = async () => {
-    // 플랜이 0원인 항목은 비워 둔 것(0원)이 곧 플랜대로라 그대로 저장한다
-    if (!amount && item.amount !== 0) return setEmpty(true);
+    if (error) {
+      setTried(true);
+      requestAnimationFrame(() => document.getElementById("paid-amount")?.focus());
+      return;
+    }
     onOpenChange(false);
     // 플랜과 같으면 비워 둔다 (플랜 금액을 나중에 고쳐도 따라가게)
     const ok = await upsert("month_items", [{ ...item, paid_amount: amount === item.amount ? null : amount }]);
@@ -42,31 +48,25 @@ export function PaidAmountSheet({ open, onOpenChange, item }: { open: boolean; o
       <p className="sheet-lead">
         {item.name} · 플랜 <span className="num">{num(item.amount)}원</span>
       </p>
-      <label className="sr-only" htmlFor="paid-amount">
-        실제로 낸 금액
-      </label>
+      <Label className="sr-only" htmlFor="paid-amount">
+        실제로 낸 금액 (원)
+      </Label>
       <div className="bigamount">
-        <input
+        <AmountInput
+          bare
+          className=""
           id="paid-amount"
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder="0"
           enterKeyHint="done"
-          value={amount ? num(amount) : ""}
-          aria-invalid={empty && !amount}
-          aria-describedby={empty && !amount ? "paid-empty" : undefined}
-          onChange={(e) => setAmount(Math.min(MAX_AMOUNT, Number(e.target.value.replace(/[^\d]/g, "")) || 0))}
+          value={amount}
+          error={tried && error ? "paid-error" : undefined}
+          onChange={setAmount}
           onKeyDown={(e) => {
             if (e.key === "Enter") void save();
           }}
         />
-        <span className="unit">원</span>
+        <span className="unit" aria-hidden="true">원</span>
       </div>
-      {empty && !amount && (
-        <p className="help" id="paid-empty" role="alert">
-          낸 금액을 적어 주세요. 플랜과 같으면 ‘플랜대로’를 눌러요.
-        </p>
-      )}
+      {tried && error && <p className="cap-hint" id="paid-error">{error}</p>}
       {amount !== item.amount && (
         <div className="quick">
           <button type="button" onClick={() => setAmount(item.amount)}>

@@ -12,7 +12,7 @@
 
 
 ## 키보드
-- 하나만 고르는 묶음(`radiogroup`)은 Tab 한 번으로 들어갑니다 — 고른 보기(없으면 첫 보기)만 탭 정지이고, 안에서는 ←→↑↓·Home·End 로 옮기며 바로 고릅니다(APG 라디오). 묶음에 `onKeyDown={radioKeys}`, 보기마다 `tabIndex={radioTab(…)}`(`components/ui.tsx`).
+- 하나만 고르는 묶음(`radiogroup`)은 Tab 한 번으로 들어갑니다 — 고른 보기(없으면 첫 보기)만 탭 정지이고, 안에서는 ←→↑↓·Home·End 로 옮기며 바로 고릅니다(APG 라디오). `components/ds/RadioGroup.tsx`의 `RadioGroup`과 `radioTab`을 씁니다.
 
 ## 하지 말 것
 - 선택지를 다섯 개 넘게 두지 않습니다. 그때는 칩을 씁니다.

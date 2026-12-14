@@ -1,5 +1,8 @@
 "use client";
 
+import { Label } from "@/components/ds/Label";
+import { Input } from "@/components/ds/Input";
+
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -11,7 +14,11 @@ import { cycleOf, holidayShiftOf, itemsOf, monthRow, nameOf, other, paydayDate, 
 import { dateWithDay, iga, monthLabel, num, shortDate } from "@/lib/format";
 import { resetDemo, signOut } from "@/lib/repo";
 import { appCan, toApp, useInApp, useNotifyOn } from "@/lib/native";
-import { AmountInput, Money, Seg, Toggle } from "@/components/ui";
+import { Money } from "@/components/ui";
+import { Segmented } from "@/components/ds/Segmented";
+import { Switch } from "@/components/ds/Switch";
+import { amountError, MAX_AMOUNT } from "@/components/ds/logic";
+import { AmountInput } from "@/components/ds/AmountInput";
 import { CategorySheet } from "@/components/SettingsSheets";
 import { AddPass } from "@/components/AddPass";
 import { Wallet } from "@/components/Wallet";
@@ -47,7 +54,7 @@ function csv(rows: (string | number)[][]) {
 }
 
 export default function SettingsPage() {
-  const { data, month, upsert, toast, auth, me, setMe, reload, exportSpendings, setMyName, unsent } = useData();
+  const { data, month, upsert, toast, auth, me, setMe, reload, exportSpendings, setMyName, unsent, loaded } = useData();
   const s = data.settings;
   const router = useRouter();
   const q = useSearchParams().get("s");
@@ -56,6 +63,13 @@ export default function SettingsPage() {
   const secIds = SEC_IDS.filter((id) => id !== "notify" || canRemind);
   const sec = secIds.find((id) => id === q) ?? null;
   const [draft, setDraft] = useState<Settings>(s);
+  const [salaryInput, setSalaryInput] = useState<Partial<Record<Person, number | null>>>({});
+  const [salaryTried, setSalaryTried] = useState(false);
+  const salaryValues = {
+    a: salaryInput.a === undefined ? s.salary_a : salaryInput.a,
+    b: salaryInput.b === undefined ? s.salary_b : salaryInput.b,
+  };
+  const salaryErrors = { a: amountError(salaryValues.a, MAX_AMOUNT), b: amountError(salaryValues.b, MAX_AMOUNT) };
   // 남는 돈 비율이면 지금 보고 있는 달 플랜으로 얼마가 되는지
   const residualPct = Math.round(ratioA({ ...draft, split_mode: "residual" }, monthRow(data, month) ?? blankMonth(data, month), itemsOf(data, month)) * 100);
   const myName = nameOf(s, me);
@@ -98,10 +112,28 @@ export default function SettingsPage() {
   }, [s]);
 
   const save = async (patch: Partial<Settings>) => {
-    const next = { ...draft, ...patch };
+    const next = { ...draft, salary_a: s.salary_a, salary_b: s.salary_b, ...patch };
     setDraft(next);
     if (!(await upsert("settings", [next]))) return;
     toast("저장했어요");
+  };
+  const saveSalaries = async () => {
+    const first = (["a", "b"] as const).find((person) => salaryErrors[person]);
+    if (first) {
+      setSalaryTried(true);
+      requestAnimationFrame(() => document.getElementById(`s-${first}`)?.focus());
+      return;
+    }
+    const salary_a = salaryValues.a ?? 0;
+    const salary_b = salaryValues.b ?? 0;
+    if ((salary_a !== s.salary_a || salary_b !== s.salary_b) && !(await upsert("settings", [{ ...s, salary_a, salary_b }]))) return;
+    // 응답을 기다리는 사이 다시 적은 값은 지우지 않는다.
+    setSalaryInput((current) => ({
+      a: current.a === salaryInput.a ? undefined : current.a,
+      b: current.b === salaryInput.b ? undefined : current.b,
+    }));
+    setSalaryTried(false);
+    if (salary_a !== s.salary_a || salary_b !== s.salary_b) toast("저장했어요");
   };
   const commit = (key: keyof Settings) => {
     if (draft[key] !== s[key]) void save({});
@@ -303,7 +335,6 @@ export default function SettingsPage() {
           </div>
           <div className="card">
             {(["a", "b"] as Person[]).map((p, idx) => {
-              const salKey = p === "a" ? "salary_a" : "salary_b";
               const accKey = p === "a" ? "salary_account_a" : "salary_account_b";
               // 006 전 DB 에는 사람별 월급날 칸이 없다 → 공통 월급날을 고친다
               const payKey = !perPerson ? "payday" : p === "a" ? "payday_a" : "payday_b";
@@ -320,9 +351,9 @@ export default function SettingsPage() {
                   </div>
                   <div className="inline-fields">
                     <div className="field">
-                      <label htmlFor={`n-${p}`}>{p === me ? "내 이름" : "이름"}</label>
+                      <Label htmlFor={`n-${p}`}>{p === me ? "내 이름" : "이름"}</Label>
                       {p === me ? (
-                        <input
+                        <Input
                           id={`n-${p}`}
                           className="input"
                           value={nameDraft}
@@ -333,17 +364,18 @@ export default function SettingsPage() {
                           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
                         />
                       ) : (
-                        <input id={`n-${p}`} className="input" value={nameOf(s, p)} readOnly aria-describedby={`n-${p}-hint`} title="이름은 본인이 바꿔요" />
+                        <Input id={`n-${p}`} className="input" value={nameOf(s, p)} readOnly aria-describedby={`n-${p}-hint`} title="이름은 본인이 바꿔요" />
                       )}
                     </div>
                     <div className="field" style={{ marginTop: 0 }}>
-                      <label htmlFor={`s-${p}`}>월급</label>
-                      <AmountInput id={`s-${p}`} value={draft[salKey]} onChange={(v) => setDraft({ ...draft, [salKey]: v })} />
+                      <Label htmlFor={`s-${p}`}>월급</Label>
+                      <AmountInput id={`s-${p}`} value={salaryValues[p]} loading={!loaded} onChange={(value) => setSalaryInput((values) => ({ ...values, [p]: value === (p === "a" ? s.salary_a : s.salary_b) ? undefined : value }))} error={salaryTried && salaryErrors[p] ? `s-${p}-error` : undefined} />
+                      {salaryTried && salaryErrors[p] && <p className="help error" id={`s-${p}-error`}>{salaryErrors[p]}</p>}
                     </div>
                   </div>
                   <div className="inline-fields" style={{ marginTop: 18 }}>
                     <div className="field">
-                      <label htmlFor={`a-${p}`}>월급통장</label>
+                      <Label htmlFor={`a-${p}`}>월급통장</Label>
                       <select id={`a-${p}`} className="select" value={draft[accKey] ?? ""} onChange={(e) => void save({ [accKey]: e.target.value || null })} style={{ scrollMarginTop: "calc(env(safe-area-inset-top, 0px) + 96px)" }}>
                         <option value="">선택</option>
                         {banks
@@ -356,7 +388,7 @@ export default function SettingsPage() {
                       </select>
                     </div>
                     <div className="field" style={{ marginTop: 0 }}>
-                      <label htmlFor={`pd-${p}`}>월급날</label>
+                      <Label htmlFor={`pd-${p}`}>월급날</Label>
                       <select id={`pd-${p}`} className="select" value={paydayOf(draft, p)} onChange={(e) => void save({ [payKey]: Number(e.target.value) })}>
                         {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
                           <option key={d} value={d}>
@@ -375,7 +407,7 @@ export default function SettingsPage() {
                           {holidayShiftOf(draft, p) ? "주말·공휴일이면 그 전 영업일에 들어와요" : "주말·공휴일이어도 정한 날에 그대로 들어와요"} · 이번 달 {dateWithDay(paydayDate(month, draft, p))}
                         </div>
                       </div>
-                      <Toggle on={holidayShiftOf(draft, p)} onChange={(v) => void save({ [p === "a" ? "payday_holiday_a" : "payday_holiday_b"]: v })} label={`${nameOf(s, p)} 주말·공휴일이면 앞 영업일에 받기`} />
+                      <Switch on={holidayShiftOf(draft, p)} onChange={(v) => void save({ [p === "a" ? "payday_holiday_a" : "payday_holiday_b"]: v })} label={`${nameOf(s, p)} 주말·공휴일이면 앞 영업일에 받기`} />
                     </div>
                   )}
                   {/* 023 전 DB 에는 칸이 없다(보내면 저장이 거절된다) → 숨기고 예전대로 공동 기간 안의 월급날로 본다 */}
@@ -385,7 +417,7 @@ export default function SettingsPage() {
             })}
             <div className="card-foot">
               <span />
-              <Button size="sm" disabled={draft.salary_a === s.salary_a && draft.salary_b === s.salary_b} onClick={() => void save({})}>
+              <Button size="sm" disabled={!loaded} onClick={saveSalaries}>
                 저장
               </Button>
             </div>
@@ -399,7 +431,7 @@ export default function SettingsPage() {
           </div>
           {/* 정한 비율 ↔ 월급 비율: 바뀌는 칸이 겹쳐 바뀌고 높이가 따라간다 (Morph) */}
           <Morph className="card" track=":scope > *">
-            <Seg
+            <Segmented
               label="분담 방식"
               value={draft.split_mode}
               onChange={(v) => void save({ split_mode: v })}
@@ -411,9 +443,9 @@ export default function SettingsPage() {
             />
             {draft.split_mode === "fixed" ? (
               <div className="field" style={{ marginTop: 18 }}>
-                <label htmlFor="ratio">
+                <Label htmlFor="ratio">
                   {nameOf(draft, "a")} {draft.ratio_a}% · {nameOf(draft, "b")} {100 - draft.ratio_a}%
-                </label>
+                </Label>
                 <input
                   id="ratio"
                   type="range"
@@ -447,7 +479,7 @@ export default function SettingsPage() {
           </div>
           <div className="card">
             <div className="field" style={{ marginTop: 0 }}>
-                <label htmlFor="cycle">공동 기준 (공동 생활비·정산·플랜)</label>
+                <Label htmlFor="cycle">공동 기준 (공동 생활비·정산·플랜)</Label>
                 <select id="cycle" className="select" value={draft.cycle_start} onChange={(e) => void save({ cycle_start: Number(e.target.value) })}>
                   {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
                     <option key={d} value={d}>
@@ -466,7 +498,7 @@ export default function SettingsPage() {
                   const win = salaryCycle(draft, p).period(month);
                   return (
                     <div className="field cycle-own" key={p}>
-                      <label>{nameOf(s, p)} 용돈·내 지출</label>
+                      <Label>{nameOf(s, p)} 용돈·내 지출</Label>
                       <p className="help">
                         월급날부터 다음 월급 전날까지 ({monthLabel(month)} {shortDate(win.start)} ~ {shortDate(win.last)}) · 두 사람 › 월급으로 낼 달에서 바꿔요
                       </p>
@@ -478,7 +510,7 @@ export default function SettingsPage() {
                 const pay = paydayOf(draft, p);
                 return (
                   <div className="field cycle-own" key={p}>
-                    <label htmlFor={`cycle-${p}`}>{nameOf(s, p)} 용돈·내 지출</label>
+                    <Label htmlFor={`cycle-${p}`}>{nameOf(s, p)} 용돈·내 지출</Label>
                     <div className="cycle-row">
                       <select id={`cycle-${p}`} className="select" value={own ?? ""} onChange={(e) => void save({ [key]: e.target.value ? Number(e.target.value) : null })}>
                         <option value="">공동 기준과 같게</option>
@@ -565,14 +597,14 @@ export default function SettingsPage() {
           <div className="card">
             <div className="field" style={{ marginTop: 0 }}>
               <span className="label">테마</span>
-              <Seg label="테마" value={theme} onChange={setTheme} options={THEMES} />
+              <Segmented label="테마" value={theme} onChange={setTheme} options={THEMES} />
             </div>
             <div className="switchrow" style={{ marginTop: 14 }}>
               <div>
                 <div className="t">상대가 기록하면 알려 주기</div>
                 <div className="s">앱이 켜져 있을 때 “{iga(nameOf(s, other(me)))} 방금 기록했어요”만 보여 줘요. 금액과 가게는 안 보여요.</div>
               </div>
-              <Toggle on={partnerPing} onChange={setPartnerPing} label="상대가 기록하면 알려 주기" />
+              <Switch on={partnerPing} onChange={setPartnerPing} label="상대가 기록하면 알려 주기" />
             </div>
           </div>
         </section>
@@ -629,7 +661,7 @@ export default function SettingsPage() {
               <>
                 <div className="field">
                   <span className="label">지금 사용하는 사람</span>
-                  <Seg label="지금 사용하는 사람" value={me} onChange={setMe} options={[{ value: "a", label: nameOf(s, "a") }, { value: "b", label: nameOf(s, "b") }]} />
+                  <Segmented label="지금 사용하는 사람" value={me} onChange={setMe} options={[{ value: "a", label: nameOf(s, "a") }, { value: "b", label: nameOf(s, "b") }]} />
                 </div>
                 <div className="card-foot" style={{ justifyContent: "flex-start", flexWrap: "wrap" }}>
                   <Button ref={resetBtn} variant="tinted" size="sm" aria-expanded={askReset} onClick={() => setAskReset(true)}>
@@ -730,8 +762,8 @@ function PayMonth({ draft, p, month, onChange }: { draft: Settings; p: Person; m
   const win = chosen === null ? null : salaryCycle(draft, p).period(month);
   return (
     <div className="field" style={{ marginTop: 12 }}>
-      <label>월급으로 낼 달</label>
-      <Seg
+      <Label>월급으로 낼 달</Label>
+      <Segmented
         label={`${nameOf(draft, p)} 월급이 드는 플랜`}
         value={chosen === null ? "" : chosen ? "next" : "same"}
         onChange={(v) => onChange(v === "next")}

@@ -24,3 +24,48 @@ export function institutionInitial(name: string): string {
 export function amountGroups(formatted: string): string[] {
   return formatted.split(",");
 }
+
+/** 장부에서 쓰는 금액 범위 (DB migrations/005, 011, 028). */
+export const MAX_AMOUNT = 1_000_000_000;
+export const MAX_SPENDING = 100_000_000;
+export const MAX_GOAL = 10_000_000_000;
+
+export function parseAmount(text: string): number | null | undefined {
+  const cleaned = text.trim().replace(/[\s,]/g, "").replace(/원$/, "").replace(/^−/, "-");
+  if (!cleaned) return null;
+  if (!/^[+-]?\d+$/.test(cleaned)) return undefined;
+  const number = Number(cleaned);
+  if (Number.isSafeInteger(number)) return number;
+  return Math.sign(number) * Number.MAX_SAFE_INTEGER;
+}
+
+export function amountError(value: number | null, max: number, min = 0): string | null {
+  if (value === null) return null;
+  if (value < min) return `${min.toLocaleString("ko-KR")}원 이상 적어 주세요.`;
+  if (value > max) return `${max.toLocaleString("ko-KR")}원까지 적을 수 있어요.`;
+  return null;
+}
+
+const RADIO_STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+
+export function radioIndex(key: string, current: number, length: number): number | null {
+  if (current < 0 || length < 1) return null;
+  if (key === "Home") return 0;
+  if (key === "End") return length - 1;
+  const step = RADIO_STEP[key];
+  return typeof step === "number" ? (current + step + length) % length : null;
+}
+
+/** 방향키는 보이는 격자 안에서만 움직이고 Home·End는 같은 주의 양 끝으로 간다. */
+export function calendarGridIndex(key: string, current: number, length: number): number | null {
+  if (current < 0 || current >= length) return null;
+  const columns = 7;
+  const first = current - (current % columns);
+  const steps: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns };
+  let next = current;
+  if (key === "Home") next = first;
+  else if (key === "End") next = Math.min(first + columns - 1, length - 1);
+  else if (typeof steps[key] === "number") next += steps[key];
+  else return null;
+  return next < 0 || next >= length ? current : next;
+}
