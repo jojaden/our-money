@@ -287,3 +287,95 @@ test("type 기본은 button, 아이콘 단독 버튼은 label 이 aria-label 이
   assert.equal(icon.props["aria-label"], "닫기");
   assert.equal(icon.props.className, "iconbtn");
 });
+
+test("금액 입력은 빈 값·0원·부호·쉼표가 든 붙여넣기를 구분한다", () => {
+  assert.equal(logic.parseAmount(""), null);
+  assert.equal(logic.parseAmount("0"), 0);
+  assert.equal(logic.parseAmount("1,010,000 원"), 1_010_000);
+  assert.equal(logic.parseAmount("−1,000원"), -1_000);
+  assert.equal(logic.parseAmount("12.50"), undefined);
+  assert.equal(logic.parseAmount("12만원"), undefined);
+});
+
+test("DB 한도는 경계값을 받아들이고, 초과 입력을 한도 금액으로 바꾸지 않는다", () => {
+  for (const [max, min] of [[logic.MAX_SPENDING, 1], [logic.MAX_AMOUNT, 0], [logic.MAX_GOAL, 0]]) {
+    assert.equal(logic.amountError(min, max, min), null);
+    assert.equal(logic.amountError(max, max, min), null);
+    assert.equal(logic.parseAmount(String(max + 1)), max + 1);
+    assert.ok(logic.amountError(max + 1, max, min));
+    assert.ok(logic.amountError(min - 1, max, min));
+    assert.ok(logic.amountError(logic.parseAmount("9".repeat(400)), max, min));
+  }
+});
+
+test("라디오 묶음은 화살표로 순환하고 Home·End로 첫째·마지막 보기로 간다", () => {
+  assert.equal(logic.radioIndex("ArrowLeft", 0, 3), 2);
+  assert.equal(logic.radioIndex("ArrowDown", 2, 3), 0);
+  assert.equal(logic.radioIndex("Home", 1, 3), 0);
+  assert.equal(logic.radioIndex("End", 1, 3), 2);
+  assert.equal(logic.radioIndex("ArrowRight", -1, 3), null);
+  assert.equal(logic.radioIndex("Tab", 1, 3), null);
+});
+
+test("Input은 도움말과 오류를 함께 읽고, 지우기 버튼에 이름을 준다", () => {
+  const { Input } = load("Input.tsx", { react: { useRef: () => ({ current: null }) }, "lucide-react": { X: () => null } });
+  let cleared = false;
+  const tree = expand(Input({ id: "memo", value: "장보기", "aria-describedby": "hint", error: "err", clear: { label: "메모 지우기", onClear: () => { cleared = true; } } }));
+  const [field] = find(tree, (n) => n.type === "input");
+  assert.equal(field.props["aria-invalid"], true);
+  assert.equal(field.props["aria-describedby"], "hint err");
+  const [button] = find(tree, (n) => n.type === "button");
+  assert.equal(button.props["aria-label"], "메모 지우기");
+  button.props.onClick();
+  assert.equal(cleared, true);
+  const empty = expand(Input({ value: "", clear: { label: "메모 지우기", onClear() {} } }));
+  assert.equal(find(empty, (n) => n.type === "button")[0].props.hidden, true);
+});
+
+test("AmountInput은 미설정·0원·불러오는 중을 구분하고 숫자 자판을 요청한다", () => {
+  const { Input } = load("Input.tsx", { react: { useRef: () => ({ current: null }) }, "lucide-react": { X: () => null } });
+  const { AmountInput } = load("AmountInput.tsx", { "@/lib/format": format, "./Input": { Input }, "./logic": logic });
+  const values = [];
+  const field = (props) => find(expand(AmountInput({ id: "amount", onChange: (value) => values.push(value), ...props })), (n) => n.type === "input")[0];
+  assert.equal(field({ value: null }).props.value, "");
+  assert.equal(field({ value: 0 }).props.value, "0");
+  assert.equal(field({ value: -1_200 }).props.value, "-1,200");
+  assert.equal(field({ value: 500, loading: true }).props.placeholder, "불러오는 중");
+  assert.equal(field({ value: 500, loading: true }).props.value, "");
+  assert.equal(field({ value: 500, loading: true }).props.disabled, true);
+  assert.equal(field({ value: 500 }).props.inputMode, "numeric");
+  assert.equal(field({ value: 500, "aria-describedby": "help" }).props["aria-describedby"], "help amount-unit");
+  field({ value: 500 }).props.onChange({ target: { value: "100,000,001원" } });
+  assert.deepEqual(values, [100_000_001]);
+});
+
+test("완료 체크와 스위치는 이름이 고정된 두 상태 컨트롤이다", () => {
+  const { Checkbox } = load("Checkbox.tsx");
+  const { Switch } = load("Switch.tsx");
+  const check = expand(Checkbox({ on: true, label: "수도요금 완료", onToggle() {} }));
+  assert.equal(check.props.role, "checkbox");
+  assert.equal(check.props["aria-checked"], true);
+  assert.equal(check.props.className, "check");
+  const toggle = expand(Switch({ on: false, label: "D-day 세기", onChange() {} }));
+  assert.equal(toggle.props.role, "switch");
+  assert.equal(toggle.props["aria-checked"], false);
+  assert.equal(toggle.props.className, "toggle");
+});
+
+test("달력 격자는 하루·한 주씩 움직이고 보이는 날짜 밖으로 나가지 않는다", () => {
+  const move = (key, current, length = 35) => logic.calendarGridIndex(key, current, length);
+  assert.equal(move("ArrowRight", 13), 14);
+  assert.equal(move("ArrowLeft", 14), 13);
+  assert.equal(move("ArrowDown", 13), 20);
+  assert.equal(move("ArrowUp", 20), 13);
+  assert.equal(move("Home", 13), 7);
+  assert.equal(move("End", 13), 13);
+  assert.equal(move("ArrowUp", 6), 6);
+  assert.equal(move("ArrowLeft", 0), 0);
+  assert.equal(move("ArrowRight", 34), 34);
+  assert.equal(move("ArrowDown", 28), 28);
+  assert.equal(move("End", 29, 32), 31);
+  assert.equal(move("ArrowUp", -1), null);
+  assert.equal(move("Enter", 12), null);
+  assert.equal(move(" ", 12), null);
+});

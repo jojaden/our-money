@@ -4,7 +4,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { clockText } from "@/lib/calendar";
 import { clockParts, durationText, followEnd, fromMin, joinClock, minuteSteps, toMin } from "@/lib/clock";
-import { radioKeys, radioTab } from "./ui";
+import { RadioGroup, radioTab } from "./ds/RadioGroup";
 import { still } from "./Morph";
 
 /**
@@ -14,7 +14,7 @@ import { still } from "./Morph";
  * 키보드: 위·아래 화살표 한 칸, Page Up·Down 다섯 칸, Home·End 처음·끝 (spinbutton). 키로 옮길 때는 굴리지 않고 바로 간다.
  * 밖에서 값이 바뀌면(제목 속 "3시", 길이 칩) 그 칸으로 바로 옮긴다. 시트를 끌어내리는 몸짓과 겹치지 않게 data-vaul-no-drag.
  */
-function Wheel({ label, items, index, onPick, unit }: { label: string; items: string[]; index: number; onPick: (i: number) => void; unit?: string }) {
+function Wheel({ label, items, index, onPick, unit, id, error }: { label: string; items: string[]; index: number; onPick: (i: number) => void; unit?: string; id?: string; error?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   /** 손가락이 닿아 있는 동안은 값을 정하지도, 밖의 값으로 되돌리지도 않는다 */
   const finger = useRef(false);
@@ -74,6 +74,9 @@ function Wheel({ label, items, index, onPick, unit }: { label: string; items: st
     <div className="wheel-col">
       <div
         ref={ref}
+        id={id}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error}
         className="wheel"
         data-vaul-no-drag=""
         role="spinbutton"
@@ -121,13 +124,13 @@ const HOURS = Array.from({ length: 12 }, (_, i) => i + 1);
 const LENGTHS = [0, 30, 60, 90, 120, 180];
 
 /** 바퀴 세 줄(오전·오후 | 시 | 분)로 시각 하나 — 오전·오후가 늘 같이 보인다 */
-function ClockWheels({ value, onChange, label }: { value: string; onChange: (hm: string) => void; label: string }) {
+function ClockWheels({ value, onChange, label, hourId, error }: { value: string; onChange: (hm: string) => void; label: string; hourId?: string; error?: string }) {
   const { pm, h12, m } = clockParts(value);
   const mins = minuteSteps(m);
   return (
     <div className="wheels" role="group" aria-label={label}>
       <Wheel label="오전 오후" items={["오전", "오후"]} index={pm ? 1 : 0} onPick={(i) => onChange(joinClock(i === 1, h12, m))} />
-      <Wheel label="시" unit="시" items={HOURS.map(String)} index={h12 - 1} onPick={(i) => onChange(joinClock(pm, HOURS[i], m))} />
+      <Wheel id={hourId} error={error} label="시" unit="시" items={HOURS.map(String)} index={h12 - 1} onPick={(i) => onChange(joinClock(pm, HOURS[i], m))} />
       <Wheel label="분" unit="분" items={mins.map((x) => String(x).padStart(2, "0"))} index={mins.indexOf(m)} onPick={(i) => onChange(joinClock(pm, h12, mins[i]))} />
     </div>
   );
@@ -139,8 +142,17 @@ function ClockWheels({ value, onChange, label }: { value: string; onChange: (hm:
  * 시작을 옮기면 끝도 같은 길이로 따라간다. 기간 일정(ranged)이면 끝은 마지막 날의 시각이라 길이 칩을 두지 않고 앞뒤도 따지지 않는다.
  * 시작이 비어 있으면 바퀴는 fallback(제안 시각)을 흐리게 보여 주고, 돌리거나 가운데 칸·길이 칩을 누르면 값이 된다.
  */
-export function TimePanel({ start, end, onChange, fallback, ranged = false }: { start: string; end: string; onChange: (start: string, end: string) => void; fallback: string; ranged?: boolean }) {
-  const [field, setField] = useState<"start" | "end">(start || !end ? "start" : "end");
+export function TimePanel({ start, end, onChange, fallback, ranged = false, errorId, focusRequest = 0 }: { start: string; end: string; onChange: (start: string, end: string) => void; fallback: string; ranged?: boolean; errorId?: string; focusRequest?: number }) {
+  const [selection, setSelection] = useState<{ request: number; field: "start" | "end" }>({
+    request: focusRequest,
+    field: focusRequest || (!start && end) ? "end" : "start",
+  });
+  const field = selection.field;
+  if (focusRequest && focusRequest !== selection.request) setSelection({ request: focusRequest, field: "end" });
+  const hourId = errorId ? `${errorId}-hour` : undefined;
+  useLayoutEffect(() => {
+    if (focusRequest && hourId) document.getElementById(hourId)?.focus();
+  }, [focusRequest, hourId]);
   const lenId = useId();
   const len = start && end ? toMin(end) - toMin(start) : 0;
   const bad = !ranged && len < 0;
@@ -155,19 +167,19 @@ export function TimePanel({ start, end, onChange, fallback, ranged = false }: { 
 
   return (
     <div className="time-panel">
-      <div className="time-ends" role="radiogroup" aria-label="고칠 시각" onKeyDown={radioKeys}>
+      <RadioGroup className="time-ends" aria-label="고칠 시각">
         {ends.map((x, i) => (
-          <button key={x.key} type="button" role="radio" aria-checked={field === x.key} tabIndex={radioTab(field === x.key, i, true)} onClick={() => setField(x.key)}>
+          <button key={x.key} type="button" role="radio" aria-checked={field === x.key} tabIndex={radioTab(field === x.key, i, true)} onClick={() => setSelection({ request: focusRequest, field: x.key })}>
             <span className="k">{x.label}</span>
             {x.value ? <span className="v">{clockText(x.value)}</span> : <span className="v none">{field === x.key ? clockText(shown) : "없음"}</span>}
             {x.key === "end" && len > 0 && <span className="d">{durationText(len)}</span>}
           </button>
         ))}
         <ArrowRight className="time-ends-arrow" aria-hidden="true" />
-      </div>
-      <ClockWheels key={field} value={shown} onChange={pick} label={field === "start" ? ends[0].label : ends[1].label} />
+      </RadioGroup>
+      <ClockWheels key={field} hourId={hourId} error={bad && field === "end" ? errorId : undefined} value={shown} onChange={pick} label={field === "start" ? ends[0].label : ends[1].label} />
       {bad && (
-        <p className="help error" role="alert">
+        <p className="help error" role="alert" id={errorId}>
           끝 시간은 시작 시간보다 앞일 수 없어요
         </p>
       )}
@@ -176,7 +188,7 @@ export function TimePanel({ start, end, onChange, fallback, ranged = false }: { 
           <span className="label" id={lenId}>
             얼마나
           </span>
-          <div className="chips scroll" role="radiogroup" aria-labelledby={lenId} onKeyDown={radioKeys}>
+          <RadioGroup className="chips scroll" aria-labelledby={lenId}>
             {LENGTHS.map((d, i) => {
               const on = d === 0 ? !end : len === d;
               return (
@@ -190,14 +202,14 @@ export function TimePanel({ start, end, onChange, fallback, ranged = false }: { 
                   disabled={d > 0 && toMin(base) + d > 1439}
                   onClick={() => {
                     onChange(base, d ? fromMin(toMin(base) + d) : "");
-                    if (!d) setField("start");
+                    if (!d) setSelection({ request: focusRequest, field: "start" });
                   }}
                 >
                   {d ? durationText(d) : "끝 없음"}
                 </button>
               );
             })}
-          </div>
+          </RadioGroup>
         </div>
       )}
     </div>

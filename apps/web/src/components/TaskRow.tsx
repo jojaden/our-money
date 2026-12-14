@@ -5,7 +5,8 @@ import Link from "next/link";
 import { ArrowRight, ChevronDown, Copy } from "lucide-react";
 import { useData } from "@/lib/store";
 import { nameOf } from "@/lib/calc";
-import { CheckButton, Money } from "./ui";
+import { Money } from "./ui";
+import { Checkbox } from "./ds/Checkbox";
 import { MiniCard } from "./pass";
 import { PaidAmountSheet } from "./PaidAmountSheet";
 import { asking, dueState, dueText, isAutoPay, waiting, type RouteFix, type Task } from "./tasks";
@@ -40,7 +41,7 @@ export function TaskRow({ task, expandable = false, fix }: { task: Task; expanda
   const editable = task.kind === "pay" && task.done && task.item;
   const state = dueState(task.due, today, task.done);
   const auto = isAutoPay(task);
-  const label = `${task.title} ${task.done ? "완료 취소" : "완료로 표시"}`;
+  const label = `${task.title} 완료`;
   // 옮길 곳을 모르는 항목들 — 끝낸 줄은 두지 않는다(정하면 이체 id 가 바뀌어 체크가 '옮길 돈이 없어졌어요' 줄로 떨어진다)
   // 남의 항목을 대신 낼 때 도착(주인의 월급통장)을 모르면 항목이 아니라 그 사람의 월급통장을 정해야 한다
   const needSalary = fix && !task.done && task.transfer && task.transfer.to === null ? task.transfer.viaSalaryOf ?? null : null;
@@ -67,7 +68,7 @@ export function TaskRow({ task, expandable = false, fix }: { task: Task; expanda
   return (
     <>
       <div className={`row ${task.done ? "done" : ""}`}>
-        <CheckButton on={task.done} onToggle={task.toggle} label={label} />
+        <Checkbox on={task.done} onToggle={task.toggle} label={label} />
         <div style={{ minWidth: 0 }}>
           {task.kind === "transfer" ? (
             <div className="t flow">

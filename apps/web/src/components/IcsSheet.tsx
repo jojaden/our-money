@@ -1,12 +1,16 @@
 "use client";
 
+import { Label } from "./ds/Label";
+import { DateField } from "./ds/DateField";
+
 import { useState } from "react";
 import { Share2, Download } from "lucide-react";
 import { useData } from "@/lib/store";
 import { occurrences, type Range } from "@/lib/calendar";
 import { eventKind, toIcs } from "@/lib/ics";
 import { appCan, toApp, useInApp } from "@/lib/native";
-import { Seg, Sheet } from "./ui";
+import { Sheet } from "./ui";
+import { Segmented } from "./ds/Segmented";
 import { Button } from "./ds/Button";
 
 /**
@@ -51,7 +55,7 @@ export function IcsSheet({ open, onOpenChange }: { open: boolean; onOpenChange: 
     >
       <p className="sheet-lead">달력의 일정·할 일·D-day를 .ics 파일로 꺼내요. 구글·애플·삼성 캘린더가 모두 가져올 수 있어요. 앱에는 그대로 남아요.</p>
       <div className="field" style={{ marginTop: 14 }}>
-        <Seg
+        <Segmented
           label="내보낼 범위"
           value={scope}
           onChange={setScope}
@@ -64,12 +68,12 @@ export function IcsSheet({ open, onOpenChange }: { open: boolean; onOpenChange: 
       {scope === "range" && (
         <div className="inline-fields field">
           <div className="field" style={{ marginTop: 0 }}>
-            <label htmlFor="ics-from">시작</label>
-            <input id="ics-from" type="date" className="input" value={range.from} max={range.to} onChange={(e) => e.target.value && setRange((r) => ({ from: e.target.value, to: r.to < e.target.value ? e.target.value : r.to }))} />
+            <Label htmlFor="ics-from">시작</Label>
+            <DateField id="ics-from" className="input" value={range.from} max={range.to} onChange={(e) => e.target.value && setRange((r) => ({ from: e.target.value, to: r.to < e.target.value ? e.target.value : r.to }))} />
           </div>
           <div className="field" style={{ marginTop: 0 }}>
-            <label htmlFor="ics-to">끝 (그날까지)</label>
-            <input id="ics-to" type="date" className="input" value={range.to} min={range.from} onChange={(e) => e.target.value && setRange((r) => ({ from: r.from > e.target.value ? e.target.value : r.from, to: e.target.value }))} />
+            <Label htmlFor="ics-to">끝 (그날까지)</Label>
+            <DateField id="ics-to" className="input" value={range.to} min={range.from} onChange={(e) => e.target.value && setRange((r) => ({ from: r.from > e.target.value ? e.target.value : r.from, to: e.target.value }))} />
           </div>
         </div>
       )}

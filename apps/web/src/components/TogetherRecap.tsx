@@ -6,7 +6,8 @@ import { FIRST_SPENDING_DATE } from "@/lib/ledger";
 import { useData } from "@/lib/store";
 import { recapMonths, togetherMonthRecap, togetherYearRecap } from "@/lib/together-recap";
 import type { Data, Spending } from "@/lib/types";
-import { EmptyState, Money, Seg, Sheet } from "./ui";
+import { EmptyState, Money, Sheet } from "./ui";
+import { Segmented } from "./ds/Segmented";
 import { Button } from "./ds/Button";
 
 type View = "month" | "year";
@@ -38,7 +39,7 @@ function RecapPicker({ month }: { month: string }) {
 
   return (
     <>
-      <Seg label="돌아보기 단위" value={view} onChange={setView} options={[
+      <Segmented label="돌아보기 단위" value={view} onChange={setView} options={[
         { value: "month", label: "월간" },
         { value: "year", label: "연간" },
       ]} />

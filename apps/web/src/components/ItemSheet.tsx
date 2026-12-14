@@ -1,6 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Label } from "./ds/Label";
+import { Input } from "./ds/Input";
+import { DateField } from "./ds/DateField";
+
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Plus, Trash2 } from "lucide-react";
 import type { Account, Group, Method, Month, MonthItem, Owner, Person, PlanItem } from "@/lib/types";
 import { GROUP_LABEL, METHOD_LABEL } from "@/lib/types";
@@ -13,7 +17,12 @@ import { itemNames, itemNotes, suggest } from "@/lib/suggest";
 import { Suggest } from "./Suggest";
 import { AddPass } from "./AddPass";
 import { PayeePicker } from "./PayeePicker";
-import { AmountInput, MAX_GOAL, radioKeys, Seg, Sheet, Toggle, useBackToClose } from "./ui";
+import { Sheet, useBackToClose } from "./ui";
+import { Segmented } from "./ds/Segmented";
+import { Switch } from "./ds/Switch";
+import { RadioGroup } from "./ds/RadioGroup";
+import { AmountInput } from "./ds/AmountInput";
+import { amountError as rangeError, MAX_AMOUNT, MAX_GOAL } from "./ds/logic";
 import { StepTrack } from "./StepTrack";
 import { Button } from "./ds/Button";
 import { InstitutionLogo } from "./ds/InstitutionLogo";
@@ -92,7 +101,7 @@ export function SourcePicker({
       <span className="label" id={id}>
         {label}
       </span>
-      <div className="chips src-chips" role="radiogroup" aria-labelledby={id} onKeyDown={radioKeys}>
+      <RadioGroup className="chips src-chips" aria-labelledby={id}>
         {/* 처음 고른 뒤 다시 모르겠을 때 풀 수 있게 (라디오는 다시 눌러도 풀리지 않는다) */}
         <button type="button" role="radio" aria-checked={!pickedAcc} tabIndex={!pickedAcc ? 0 : -1} className="chip" onClick={unpick}>
           모름
@@ -103,11 +112,10 @@ export function SourcePicker({
             <button key={a.id} type="button" role="radio" aria-checked={picked === a.id} tabIndex={pickedAcc?.id === a.id ? 0 : -1} className="chip" onClick={() => pick(a)}>
               {logo && <InstitutionLogo name={a.institution} size={18} />}
               {a.name}
-              {/* 누구 것인지 — 칩 오른쪽 위 모서리의 작은 사람 표시 (공동은 겹친 두 원). 화면 읽기에는 이름으로 */}
-              <span className="chip-owner" aria-hidden="true">
+              <span className="src-owner">
                 <PersonMark owner={a.owner} size={16} />
+                {nameOf(data.settings, a.owner)}
               </span>
-              <span className="sr-only"> · {nameOf(data.settings, a.owner)}</span>
             </button>
           );
         })}
@@ -121,10 +129,10 @@ export function SourcePicker({
           <Plus aria-hidden="true" />
           카드·통장 넣기
         </button>
-      </div>
+      </RadioGroup>
       {value.method !== "card_auto" && (
         <div className="src-method">
-          <Seg label={`${label} 방식`} value={value.method} onChange={(m) => onChange({ ...value, method: m })} options={BANK_METHODS.map((m) => ({ value: m, label: METHOD_LABEL[m] }))} />
+          <Segmented label={`${label} 방식`} value={value.method} onChange={(m) => onChange({ ...value, method: m })} options={BANK_METHODS.map((m) => ({ value: m, label: METHOD_LABEL[m] }))} />
         </div>
       )}
       <p className="help">
@@ -168,7 +176,8 @@ export function ItemSheet({
 
   const [name, setName] = useState("");
   const [group, setGroup] = useState<Group>("fixed");
-  const [amount, setAmount] = useState(0);
+  const [amountValue, setAmount] = useState<number | null>(null);
+  const amount = amountValue ?? 0;
   const [payer, setPayer] = useState<Owner>("joint");
   // 누구 월급에서 낼지 (funded_by, migrations/025): 비우면 공동은 비율대로, 개인은 그 사람. 나눠 낸 항목은 두 사람 몫이 따로라 쓰지 않는다
   const [fundedBy, setFundedBy] = useState<Person | null>(null);
@@ -184,8 +193,8 @@ export function ItemSheet({
   const [toAcc, setToAcc] = useState<string | null>(null);
   const [toName, setToName] = useState("");
   const [note, setNote] = useState("");
-  const [goal, setGoal] = useState(0);
-  const [goalStart, setGoalStart] = useState(0);
+  const [goal, setGoal] = useState<number | null>(null);
+  const [goalStart, setGoalStart] = useState<number | null>(null);
   const [forward, setForward] = useState(true);
   // 기간: 시작·끝 달 (YYYY-MM, 비우면 제한 없음)
   const [ranged, setRanged] = useState(false);
@@ -216,7 +225,7 @@ export function ItemSheet({
       const dm: Method = g === "living" || g === "allowance" ? "manual" : "account_auto";
       setName(item?.name ?? "");
       setGroup(g);
-      setAmount(paired ? ia!.amount + ib!.amount : item?.amount ?? 0);
+      setAmount(paired ? ia!.amount + ib!.amount : item?.amount ?? null);
       setTotalLed(Boolean(item));
       setPayer(paired ? "joint" : item?.payer ?? "joint");
       setFundedBy(paired ? null : item?.funded_by ?? null);
@@ -231,8 +240,8 @@ export function ItemSheet({
       setToAcc(item?.to_account_id ?? null);
       setToName(item?.to_name ?? "");
       setNote(item?.note ?? "");
-      setGoal(plan?.goal_amount ?? 0);
-      setGoalStart(plan?.goal_start ?? 0);
+      setGoal(plan?.goal_amount ?? null);
+      setGoalStart(plan?.goal_start ?? null);
       setForward(true);
       setRanged(Boolean(plan?.start_month || plan?.end_month));
       setStartM(plan?.start_month ?? month);
@@ -303,8 +312,9 @@ export function ItemSheet({
     }
   };
   // 합계를 바꾸면 a 몫은 (합계 안에서) 그대로, 나머지가 b 몫 — 나눠 내기가 꺼져 있어도 맞춰 둔다(다시 켜거나 공동으로 돌아올 때 어긋나지 않게)
-  const setTotal = (v: number) => {
-    setAmount(v);
+  const setTotal = (value: number | null) => {
+    setAmount(value);
+    const v = Math.max(value ?? 0, 0);
     setTotalLed(v > 0);
     setParts((x) => ({ a: { ...x.a, amount: Math.min(x.a.amount, v) }, b: { ...x.b, amount: v - Math.min(x.a.amount, v) } }));
   };
@@ -313,9 +323,10 @@ export function ItemSheet({
   // 이번 달에 이미 있는 항목은 이번 달이 기간 안이어야 한다. 새 항목은 나중 달부터 시작할 수 있다
   const periodOn = forward && ranged;
   const later = periodOn && !item && Boolean(startM) && startM > month;
+  const startBad = Boolean(item && startM && startM > month);
   const periodError = !periodOn
     ? null
-    : item && startM && startM > month
+    : startBad
       ? `이번 달 항목이라 시작 달은 ${monthLabel(month)}이나 그 전이어야 해요`
       : endM && endM < (startM && startM > month ? startM : month)
         ? "끝 달은 시작 달과 이번 달보다 앞일 수 없어요"
@@ -324,31 +335,49 @@ export function ItemSheet({
   const splitError = item && !forward && splitOn !== paired ? "나눠 내기를 켜고 끄는 건 ‘다음 달부터도 적용’을 켰을 때만 돼요" : null;
   // 칸마다 틀린 이유 (저장을 눌러 본 뒤에만 보인다)
   const nameError = name.trim().length === 0 ? "이름을 적어 주세요" : null;
-  const amountError = amount > 0 ? null : "매달 금액을 적어 주세요";
-  const partsError =
-    splitOn && amount > 0 && !(parts.a.amount > 0 && parts.b.amount > 0 && parts.a.amount + parts.b.amount === amount)
-      ? `두 사람 몫을 모두 적고, 더하면 매달 금액 ${num(amount)}원이 되게 해 주세요`
-      : null;
+  const amountError = rangeError(amountValue, splitOn ? MAX_AMOUNT * 2 : MAX_AMOUNT, 1) ?? (amountValue === null ? "매달 금액을 적어 주세요." : null);
+  const goalError = group === "saving" && forward ? rangeError(goal, MAX_GOAL) : null;
+  const goalStartError = group === "saving" && forward ? rangeError(goalStart, MAX_GOAL) : null;
+  const shareErrors = { a: rangeError(parts.a.amount, MAX_AMOUNT, 1), b: rangeError(parts.b.amount, MAX_AMOUNT, 1) };
+  const partsError = splitOn && amount > 0
+    ? shareErrors.a ?? shareErrors.b ?? (parts.a.amount + parts.b.amount === amount ? null : `두 사람 몫을 더하면 매달 금액 ${num(amount)}원이 되게 해 주세요.`)
+    : null;
   const sourceError = (x: Source) => (sourceOk(x) ? null : "카드를 골라 주세요");
-  const valid = !nameError && !amountError && !partsError && (splitOn ? !sourceError(parts.a) && !sourceError(parts.b) : !sourceError(source) && !(perPerson && sourceError(sourceOfB))) && !periodError && !splitError;
+  const sourceIssue = splitOn
+    ? (["a", "b"] as const).find((p) => sourceError(parts[p]))
+    : sourceError(source) ? (perPerson ? "a" : "one") : perPerson && sourceError(sourceOfB) ? "b" : null;
+  const firstError = nameError ? "it-name"
+    : amountError ? "it-amount"
+    : partsError ? (shareErrors.a || !shareErrors.b ? "it-amt-a" : "it-amt-b")
+    : sourceIssue ? `it-source-error-${sourceIssue}`
+    : goalError ? "it-goal"
+    : goalStartError ? "it-goal-start"
+    : splitError ? "it-split-error"
+    : periodError ? (startBad ? "it-start" : "it-end")
+    : null;
   const shown = (e: string | null) => (tried ? e : null);
   const sheetBody = useRef<HTMLDivElement>(null);
+  const pendingFocus = useRef<string | null>(null);
+  const focusError = () => {
+    if (!pendingFocus.current) return;
+    const el = document.getElementById(pendingFocus.current);
+    if (!el || !sheetBody.current?.contains(el)) return;
+    pendingFocus.current = null;
+    el.scrollIntoView({ block: "center" });
+    el.focus({ preventScroll: true });
+  };
+  // 단계 뒤로가기는 popstate 뒤에 반영된다. 오류 칸이 다시 그려졌을 때 초점을 옮긴다.
+  useLayoutEffect(focusError);
 
   const save = async () => {
-    if (!valid) {
-      // 꺼 두지 않고, 누르면 틀린 칸 아래에 이유를 보이고 첫 칸으로 초점을 옮긴다.
-      // 단계로 넣는 중이면 틀린 칸이 있는 단계로 돌아가고, 기간처럼 접힌 칸이면 펼친다
+    if (firstError) {
+      pendingFocus.current = firstError;
+      setTried(true);
       if (stepped && nameError) goBackTo(1);
       else if (stepped && amountError) goBackTo(2);
-      else if (stepped) setMore(true);
-      // 고칠 때는 틀린 칸이 든 탭으로 간다
-      else setTab(nameError ? "what" : amountError ? "money" : periodError || splitError ? "more" : "money");
-      setTried(true);
-      requestAnimationFrame(() => {
-        const el = sheetBody.current?.closest(".sheet")?.querySelector<HTMLElement>('[aria-invalid="true"], [role="alert"]');
-        el?.scrollIntoView({ block: "center" });
-        if (el?.matches("input, select")) el.focus({ preventScroll: true });
-      });
+      else if (stepped && (periodError || splitError)) setMore(true);
+      else if (!stepped) setTab(nameError ? "what" : firstError === "it-split-error" || firstError === "it-start" || firstError === "it-end" ? "more" : "money");
+      requestAnimationFrame(focusError);
       return;
     }
     // 받는 곳은 두 사람 몫 줄에 똑같이 (받는 곳은 하나)
@@ -386,8 +415,8 @@ export function ItemSheet({
           ...base,
           ...fields,
           active: true,
-          goal_amount: group === "saving" && goal > 0 ? goal : null,
-          goal_start: group === "saving" && goal > 0 ? goalStart : null,
+          goal_amount: group === "saving" && (goal ?? 0) > 0 ? goal : null,
+          goal_start: group === "saving" && (goal ?? 0) > 0 ? goalStart ?? 0 : null,
           start_month: periodOn && startM ? startM : null,
           end_month: periodOn && endM ? endM : null,
           // 직접 나눈 두 줄에는 누가 낼지를 두지 않는다 (DB CHECK, migrations/025)
@@ -524,7 +553,7 @@ export function ItemSheet({
   const typeField = (
     <div className="field">
       <span className="label">종류</span>
-      <Seg
+      <Segmented
         label="종류"
         value={group}
         onChange={pickGroup}
@@ -535,7 +564,7 @@ export function ItemSheet({
   const whoField = (
     <div className="field">
       <span className="label">누구 것인가요</span>
-      <Seg
+      <Segmented
         label="누구 것"
         value={payer}
         onChange={(v) => {
@@ -553,7 +582,7 @@ export function ItemSheet({
   const fundField = !splitOn && group !== "allowance" && (
     <div className="field">
       <span className="label">누가 낼까요</span>
-      <Seg<Person | "ratio">
+      <Segmented<Person | "ratio">
         label="누가 낼지"
         value={fundValue}
         onChange={(v) => setFundedBy(v === "ratio" ? null : v)}
@@ -581,7 +610,7 @@ export function ItemSheet({
             <div className="t">직접 나누기</div>
             <div className="s">{splitLocked ? "켜고 끄는 건 ‘다음 달부터도 적용’을 켰을 때만 돼요." : "이 항목만 비율 대신 사람마다 금액과 나가는 곳을 정해요."}</div>
           </div>
-          <Toggle on={split} onChange={toggleSplit} label="직접 나누기" disabled={splitLocked} />
+          <Switch on={split} onChange={toggleSplit} label="직접 나누기" disabled={splitLocked} />
         </div>
       )}
       {!splitOn && !fundedBy && amount > 0 && (
@@ -594,9 +623,9 @@ export function ItemSheet({
   );
   const nameField = (
     <div className="field">
-      <label htmlFor="it-name">이름</label>
+      <Label htmlFor="it-name">이름</Label>
       <Suggest items={ideas} onPick={(x) => pickName(x.item)} label="이름 추천">
-        <input
+        <Input
           id="it-name"
           className="input"
           value={name}
@@ -618,8 +647,8 @@ export function ItemSheet({
   const amountFields = (
     <div className="inline-fields field">
       <div className="field">
-        <label htmlFor="it-amount">{splitOn ? "매달 금액 (합계)" : "매달 금액"}</label>
-        <AmountInput id="it-amount" value={amount} onChange={setTotal} error={shown(amountError) ? "it-amount-err" : undefined} />
+        <Label htmlFor="it-amount">{splitOn ? "매달 금액 (합계)" : "매달 금액"}</Label>
+        <AmountInput id="it-amount" value={amountValue} onChange={setTotal} error={shown(amountError) ? "it-amount-err" : undefined} />
         {shown(amountError) && (
           <p className="help error" id="it-amount-err">
             {amountError}
@@ -627,7 +656,7 @@ export function ItemSheet({
         )}
       </div>
       <div className="field" style={{ marginTop: 0 }}>
-        <label htmlFor="it-due">{group === "living" || group === "allowance" ? "이체일 (선택)" : "결제·이체일"}</label>
+        <Label htmlFor="it-due">{group === "living" || group === "allowance" ? "이체일 (선택)" : "결제·이체일"}</Label>
         <select id="it-due" className="select" value={dueDay ?? ""} onChange={(e) => setDueDay(e.target.value ? Number(e.target.value) : null)}>
           <option value="">없음</option>
           {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
@@ -644,8 +673,8 @@ export function ItemSheet({
       <div className="split-part" key={p}>
         <div className="split-head">
           <PersonMark owner={p} size={24} />
-          <label htmlFor={`it-amt-${p}`}>{nameOf(s, p)} 몫</label>
-          <AmountInput id={`it-amt-${p}`} value={parts[p].amount} onChange={(v) => setShare(p, v)} error={shown(partsError) ? "it-parts-err" : undefined} />
+          <Label htmlFor={`it-amt-${p}`}>{nameOf(s, p)} 몫</Label>
+          <AmountInput id={`it-amt-${p}`} value={parts[p].amount} onChange={(v) => setShare(p, v ?? 0)} error={shown(partsError) && (!shareErrors.a && !shareErrors.b || shareErrors[p]) ? "it-parts-err" : undefined} />
         </div>
         {p === "b" && shown(partsError) && (
           <p className="help error" id="it-parts-err">
@@ -662,7 +691,7 @@ export function ItemSheet({
           saving={group === "saving"}
           onAdd={() => openAdd(p)}
         />
-        {shown(sourceError(parts[p])) && <p className="help error">{nameOf(s, p)} 몫: {sourceError(parts[p])}</p>}
+        {shown(sourceError(parts[p])) && <p className="help error" tabIndex={-1} id={`it-source-error-${p}`}>{nameOf(s, p)} 몫: {sourceError(parts[p])}</p>}
       </div>
     ))
       ) : perPerson ? (
@@ -686,14 +715,14 @@ export function ItemSheet({
             saving={group === "saving"}
             onAdd={() => openAdd(p === "a" ? "one" : "second")}
           />
-          {shown(sourceError(v)) && <p className="help error">{nameOf(s, p)} 몫: {sourceError(v)}</p>}
+          {shown(sourceError(v)) && <p className="help error" tabIndex={-1} id={`it-source-error-${p}`}>{nameOf(s, p)} 몫: {sourceError(v)}</p>}
         </div>
       );
     })
   ) : (
     <>
       <SourcePicker id="it-src" label={sourceLabel} value={source} onChange={setSource} accounts={wallet} person={payer} saving={group === "saving"} onAdd={() => openAdd("one")} />
-      {shown(sourceError(source)) && <p className="help error">{sourceError(source)}</p>}
+      {shown(sourceError(source)) && <p className="help error" tabIndex={-1} id="it-source-error-one">{sourceError(source)}</p>}
     </>
   );
   // 받는 곳: 칸을 누르면 위에 고르기 화면(PayeePicker) — 내 카드·통장, 최근 적은 곳, 은행·증권을 고르고 계좌번호
@@ -731,20 +760,22 @@ export function ItemSheet({
   const goalFields = group === "saving" && (
     <div className="inline-fields field">
       <div className="field">
-        <label htmlFor="it-goal">목표 금액 (선택)</label>
-        <AmountInput id="it-goal" value={goal} onChange={setGoal} max={MAX_GOAL} />
+        <Label htmlFor="it-goal">목표 금액 (선택)</Label>
+        <AmountInput id="it-goal" value={goal} onChange={setGoal} error={shown(goalError) ? "it-goal-error" : undefined} />
+        {shown(goalError) && <p className="help error" id="it-goal-error">{goalError}</p>}
       </div>
       <div className="field" style={{ marginTop: 0 }}>
-        <label htmlFor="it-goal-start">지금까지 모은 돈</label>
-        <AmountInput id="it-goal-start" value={goalStart} onChange={setGoalStart} max={MAX_GOAL} />
+        <Label htmlFor="it-goal-start">지금까지 모은 돈</Label>
+        <AmountInput id="it-goal-start" value={goalStart} onChange={setGoalStart} error={shown(goalStartError) ? "it-goal-start-error" : undefined} />
+        {shown(goalStartError) && <p className="help error" id="it-goal-start-error">{goalStartError}</p>}
       </div>
     </div>
   );
   const noteField = (
     <div className="field">
-      <label htmlFor="it-note">메모</label>
+      <Label htmlFor="it-note">메모</Label>
       <Suggest items={noteIdeas} onPick={(x) => setNote(x.text)} label="메모 추천">
-        <input id="it-note" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="예: 급여통장에서 연금저축으로 자동이체" maxLength={60} autoComplete="off" />
+        <Input id="it-note" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="예: 급여통장에서 연금저축으로 자동이체" maxLength={60} autoComplete="off" />
       </Suggest>
     </div>
   );
@@ -755,15 +786,15 @@ export function ItemSheet({
           <div className="t">다음 달부터도 적용</div>
           <div className="s">끄면 {item ? "이번 달만 바뀌어요" : "이번 달에만 들어가요"}.</div>
         </div>
-        <Toggle on={forward} onChange={setForward} label="다음 달부터도 적용" />
+        <Switch on={forward} onChange={setForward} label="다음 달부터도 적용" />
       </div>
       {splitError && (
-        <p className="help" role="alert">
+        <p className="help" id="it-split-error" role="alert" tabIndex={-1}>
           {splitError}
         </p>
       )}
       {/* 목표는 플랜 항목에만 저장된다 — 이번 달만 바꾸면 적은 목표가 말없이 버려지지 않게 */}
-      {group === "saving" && !forward && (goal !== (plan?.goal_amount ?? 0) || goalStart !== (plan?.goal_start ?? 0)) && (
+      {group === "saving" && !forward && (goal !== (plan?.goal_amount ?? null) || goalStart !== (plan?.goal_start ?? null)) && (
         <p className="help" role="alert">
           목표 금액은 ‘다음 달부터도 적용’을 켰을 때만 저장돼요
         </p>
@@ -777,22 +808,22 @@ export function ItemSheet({
           <div className="t">기간 정하기</div>
           <div className="s">대출·보험처럼 끝이 있거나 몇 달만 내는 항목</div>
         </div>
-        <Toggle on={ranged} onChange={setRanged} label="기간 정하기" />
+        <Switch on={ranged} onChange={setRanged} label="기간 정하기" />
       </div>
       {ranged && (
         <div className="inline-fields" style={{ marginTop: 8 }}>
           <div className="field" style={{ marginTop: 0 }}>
-            <label htmlFor="it-start">시작 달</label>
-            <input id="it-start" type="month" className="input" value={startM} onChange={(e) => setStartM(e.target.value)} />
+            <Label htmlFor="it-start">시작 달</Label>
+            <DateField id="it-start" error={periodError && startBad ? "it-period-error" : undefined} type="month" className="input" value={startM} onChange={(e) => setStartM(e.target.value)} />
           </div>
           <div className="field" style={{ marginTop: 0 }}>
-            <label htmlFor="it-end">끝 달 (선택)</label>
-            <input id="it-end" type="month" className="input" value={endM} min={startM || undefined} onChange={(e) => setEndM(e.target.value)} />
+            <Label htmlFor="it-end">끝 달 (선택)</Label>
+            <DateField id="it-end" error={periodError && !startBad ? "it-period-error" : undefined} type="month" className="input" value={endM} min={startM || undefined} onChange={(e) => setEndM(e.target.value)} />
           </div>
         </div>
       )}
       {periodError ? (
-        <p className="help" role="alert">
+        <p className="help error" id="it-period-error" role="alert">
           {periodError}
         </p>
       ) : (
@@ -929,7 +960,7 @@ export function ItemSheet({
           <div className="it-edit">
             <p className="it-sub">{editSub}</p>
             <div className="it-tabs">
-              <Seg
+              <Segmented
                 label="고치는 곳"
                 value={tab}
                 onChange={setTab}
@@ -993,9 +1024,10 @@ export function IncomeSheet({ open, onOpenChange }: { open: boolean; onOpenChang
   const saved = data.months.find((x) => x.id === month);
   // 빈 플랜이면 지난달(없으면 설정) 월급으로 채운 새 달 — 저장하면 그 달이 시작된다
   const m = useMemo(() => saved ?? blankMonth(data, month), [saved, data, month]);
-  const [a, setA] = useState(0);
-  const [b, setB] = useState(0);
-  const [extra, setExtra] = useState(0);
+  const [a, setA] = useState<number | null>(null);
+  const [b, setB] = useState<number | null>(null);
+  const [extra, setExtra] = useState<number | null>(null);
+  const [tried, setTried] = useState(false);
   const [note, setNote] = useState("");
   // 열 때만 채운다 — 다른 앱에 다녀와 다시 불러오거나 상대가 그 달을 고쳐도 적던 값이 되돌아가지 않게
   const [wasOpen, setWasOpen] = useState(false);
@@ -1003,6 +1035,7 @@ export function IncomeSheet({ open, onOpenChange }: { open: boolean; onOpenChang
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
+      setTried(false);
       setA(m.income_a);
       setB(m.income_b);
       setExtra(m.extra_income);
@@ -1011,9 +1044,25 @@ export function IncomeSheet({ open, onOpenChange }: { open: boolean; onOpenChang
     }
   }
   // 연 뒤 고친 칸만 — 저장은 지금 줄 위에 이것만 얹어, 그사이 상대가 바꾼 다른 칸을 연 때 값으로 되돌리지 않는다
-  const form: Income = { income_a: a, income_b: b, extra_income: extra, extra_note: note.trim() };
+  const form: Income = { income_a: a ?? 0, income_b: b ?? 0, extra_income: extra ?? 0, extra_note: note.trim() };
   const changed = Object.fromEntries((Object.keys(form) as (keyof Income)[]).filter((k) => form[k] !== base[k]).map((k) => [k, form[k]])) as Partial<Income>;
   const dirty = Object.keys(changed).length > 0;
+  const errors = { a: rangeError(a, MAX_AMOUNT), b: rangeError(b, MAX_AMOUNT), x: rangeError(extra, MAX_AMOUNT) };
+
+  const saveIncome = async () => {
+    const first = (["a", "b", "x"] as const).find((key) => errors[key]);
+    if (first) {
+      setTried(true);
+      requestAnimationFrame(() => document.getElementById(`in-${first}`)?.focus());
+      return;
+    }
+    onOpenChange(false);
+    const ok = saved
+      ? await batch([{ table: "months", op: "upsert", rows: [{ id: saved.id, rev: saved.rev, ...changed }] }])
+      : await upsert("months", [{ ...m, ...changed }]);
+    if (!ok) return;
+    toast("수입을 저장했어요");
+  };
 
   return (
     <Sheet
@@ -1026,32 +1075,28 @@ export function IncomeSheet({ open, onOpenChange }: { open: boolean; onOpenChang
         <Button
           size="lg"
           block
-          onClick={async () => {
-            onOpenChange(false);
-            const ok = saved
-              ? await batch([{ table: "months", op: "upsert", rows: [{ id: saved.id, rev: saved.rev, ...changed }] }])
-              : await upsert("months", [{ ...m, ...changed }]);
-            if (!ok) return;
-            toast("수입을 저장했어요");
-          }}
+          onClick={() => void saveIncome()}
         >
           저장
         </Button>
       }
     >
       <div className="field">
-        <label htmlFor="in-a">{nameOf(s, "a")} 월급 (실수령)</label>
-        <AmountInput id="in-a" value={a} onChange={setA} />
+        <Label htmlFor="in-a">{nameOf(s, "a")} 월급 (실수령)</Label>
+        <AmountInput id="in-a" value={a} onChange={setA} error={tried && errors.a ? "in-a-error" : undefined} />
+        {tried && errors.a && <p className="help error" id="in-a-error">{errors.a}</p>}
       </div>
       <div className="field">
-        <label htmlFor="in-b">{nameOf(s, "b")} 월급 (실수령)</label>
-        <AmountInput id="in-b" value={b} onChange={setB} />
+        <Label htmlFor="in-b">{nameOf(s, "b")} 월급 (실수령)</Label>
+        <AmountInput id="in-b" value={b} onChange={setB} error={tried && errors.b ? "in-b-error" : undefined} />
+        {tried && errors.b && <p className="help error" id="in-b-error">{errors.b}</p>}
       </div>
       <div className="field">
-        <label htmlFor="in-x">기타 수입</label>
-        <AmountInput id="in-x" value={extra} onChange={setExtra} />
-        <input className="input" aria-label="기타 수입 메모" placeholder="예: 명절 상여금" value={note} onChange={(e) => setNote(e.target.value)} maxLength={40} />
-        <p className="help">기타 수입은 합계에만 더해지고 이체 목록에는 들어가지 않아요.</p>
+        <Label htmlFor="in-x">기타 수입</Label>
+        <AmountInput id="in-x" value={extra} onChange={setExtra} error={tried && errors.x ? "in-x-error" : undefined} aria-describedby="in-x-help" />
+        {tried && errors.x && <p className="help error" id="in-x-error">{errors.x}</p>}
+        <Input className="input" aria-label="기타 수입 메모" placeholder="예: 명절 상여금" value={note} onChange={(e) => setNote(e.target.value)} maxLength={40} />
+        <p className="help" id="in-x-help">기타 수입은 합계에만 더해지고 이체 목록에는 들어가지 않아요.</p>
       </div>
     </Sheet>
   );

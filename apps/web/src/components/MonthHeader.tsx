@@ -4,7 +4,7 @@ import { useData } from "@/lib/store";
 import { itemsFromMonth, itemsOf, latestMonthBefore, monthRow, periodOf, periodProgress, salaryAccount } from "@/lib/calc";
 import { useState } from "react";
 import { monthLabel, parseYmd } from "@/lib/format";
-import { Toggle } from "./ui";
+import { Switch } from "./ds/Switch";
 import Link from "next/link";
 import { PrimaryIcon, usePrimary } from "./Shell";
 import { Button } from "./ds/Button";
@@ -101,7 +101,7 @@ export function FirstRun({ inPlan = false }: { inPlan?: boolean }) {
             <div className="t">‘이번 달만’ 항목도 가져오기</div>
             <div className="s">{monthLabel(from)}에만 넣었던 항목 {oneOffCount}개</div>
           </div>
-          <Toggle on={oneOffs} onChange={setOneOffs} label="이번 달만 항목도 가져오기" />
+          <Switch on={oneOffs} onChange={setOneOffs} label="이번 달만 항목도 가져오기" />
         </div>
       )}
       <div className="firstrun-actions">

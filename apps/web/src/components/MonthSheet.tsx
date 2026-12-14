@@ -8,7 +8,8 @@ import { addMonths, currentMonth } from "@/lib/calc";
 import { calendarMonth, monthGrid, rangeDays, rangeText, summaryHref, weekOf, type Range } from "@/lib/calendar";
 import { monthLabel } from "@/lib/format";
 import { enterSummary, leaveSummary } from "@/lib/summaryNav";
-import { afterSheet, Seg, TextTabs } from "./ui";
+import { afterSheet, TextTabs } from "./ui";
+import { Segmented } from "./ds/Segmented";
 import { CenterPop } from "./CenterPop";
 import { Button } from "./ds/Button";
 import { Badge } from "./ds/Badge";
@@ -74,7 +75,7 @@ export function MonthSheet({ open, onOpenChange, range }: { open: boolean; onOpe
     >
       {onCalendar && (
         <div className="field" style={{ marginTop: 0 }}>
-          <Seg
+          <Segmented
             label="달 또는 기간"
             value={tab}
             onChange={setTab}

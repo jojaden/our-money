@@ -94,22 +94,6 @@ export function EmptyState({ title, body, action, onAction, error = false }: { t
   );
 }
 
-export function CheckButton({ on, onToggle, label, disabled }: { on: boolean; onToggle: () => void; label: string; disabled?: boolean }) {
-  return (
-    <button type="button" className="check" aria-pressed={on} aria-label={label} onClick={onToggle} disabled={disabled}>
-      <span className="ring">
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M3.5 8.5 6.5 11.5 12.5 4.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </span>
-    </button>
-  );
-}
-
-export function Toggle({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
-  return <button type="button" role="switch" aria-checked={on} aria-label={label} className="toggle" disabled={disabled} onClick={() => onChange(!on)} />;
-}
-
 /**
  * 라디오 묶음 키보드(APG): 묶음은 Tab 한 번(고른 보기, 없으면 첫 보기 — radioTab), 안에서는 ←→↑↓·Home·End 로 옮기며 고른다(radioKeys).
  * 묶음 div 에 onKeyDown={radioKeys}, 보기마다 tabIndex={radioTab(고름, 순번, 고른 것이 있나)}.
@@ -127,23 +111,6 @@ export function radioKeys(e: React.KeyboardEvent<HTMLElement>) {
   next.click();
 }
 export const radioTab = (on: boolean, i: number, any: boolean) => (on || (!any && i === 0) ? 0 : -1);
-
-export function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
-  const idx = Math.max(0, options.findIndex((o) => o.value === value));
-  const n = options.length;
-  const any = options.some((o) => o.value === value);
-  return (
-    <div className="seg" role="radiogroup" aria-label={label} onKeyDown={radioKeys}>
-      {/* 아직 아무것도 고르지 않았으면(값이 선택지에 없음) 고른 것처럼 보이지 않게 손잡이를 그리지 않는다 */}
-      {any && <span className="thumb" aria-hidden="true" style={{ width: `calc((100% - 6px) / ${n})`, transform: `translateX(${idx * 100}%)` }} />}
-      {options.map((o, i) => (
-        <button key={o.value} type="button" role="radio" aria-checked={value === o.value} tabIndex={radioTab(value === o.value, i, any)} onClick={() => onChange(o.value)}>
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 /** 같은 자료를 다른 범위로 보는 글자 탭 — 고른 칸만 옅은 인디고 알약 (docs/design-system/components/TextTabs) */
 export function TextTabs<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
@@ -253,11 +220,13 @@ function usePageViewport(on: boolean, ref: React.RefObject<HTMLElement | null>) 
     if (!on || !vv) return;
     let base = 0;
     let width = 0;
+    let raf = 0;
     const fit = () => {
+      raf = 0;
       const el = ref.current;
       if (!el) return;
-      if (vv.width !== width) {
-        width = vv.width;
+      if (window.innerWidth !== width) {
+        width = window.innerWidth;
         base = 0;
       }
       base = Math.max(base, vv.height);
@@ -267,15 +236,18 @@ function usePageViewport(on: boolean, ref: React.RefObject<HTMLElement | null>) 
       el.toggleAttribute("data-kb", kb);
       // 키보드가 올라오면 적던 칸이 가려지지 않게 본문 안에서만 당겨 온다
       const at = document.activeElement;
-      if (kb && at instanceof HTMLElement && el.contains(at)) at.scrollIntoView({ block: "nearest" });
+      if (kb && (at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement) && el.contains(at)) at.scrollIntoView({ block: "nearest" });
     };
-    const raf = requestAnimationFrame(fit);
-    vv.addEventListener("resize", fit);
-    vv.addEventListener("scroll", fit);
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(fit);
+    };
+    fit();
+    vv.addEventListener("resize", schedule);
+    vv.addEventListener("scroll", schedule);
     return () => {
       cancelAnimationFrame(raf);
-      vv.removeEventListener("resize", fit);
-      vv.removeEventListener("scroll", fit);
+      vv.removeEventListener("resize", schedule);
+      vv.removeEventListener("scroll", schedule);
     };
   }, [on, ref]);
 }
@@ -477,38 +449,3 @@ function ToastItem({ t, dismiss }: { t: Toast; dismiss: (id: number) => void }) 
 }
 
 /** DB 한도와 같은 금액 상한 (migrations/005) */
-export const MAX_AMOUNT = 1_000_000_000;
-export const MAX_SPENDING = 100_000_000;
-export const MAX_GOAL = 10_000_000_000;
-
-export function AmountInput({
-  value,
-  onChange,
-  id,
-  placeholder = "0",
-  max = MAX_AMOUNT,
-  error,
-}: {
-  value: number;
-  onChange: (n: number) => void;
-  id?: string;
-  placeholder?: string;
-  max?: number;
-  /** 틀렸을 때 이유 글의 id — 있으면 aria-invalid 로 알리고 그 글을 읽게 한다 */
-  error?: string;
-}) {
-  return (
-    <input
-      id={id}
-      className="input amount"
-      aria-invalid={error ? true : undefined}
-      aria-describedby={error}
-      inputMode="numeric"
-      autoComplete="off"
-      placeholder={placeholder}
-      value={value ? num(value) : ""}
-      onChange={(e) => onChange(Math.min(max, Number(e.target.value.replace(/[^\d]/g, "")) || 0))}
-    />
-  );
-}
-

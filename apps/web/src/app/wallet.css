@@ -194,10 +194,12 @@ button.pass:focus-visible .face { outline: 2px solid var(--focus-ring); outline-
 .ap-choice-text .s { color: var(--muted); font: 400 13.5px/19px var(--font-text); }
 .ap-chev { flex: none; width: 20px; height: 20px; color: var(--faint); }
 /* 2단계: 어느 은행·카드사 — 찾기 + 로고 격자(묶음별) */
-.ap-search { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 14px; border-radius: var(--radius-control); background: var(--well); color: var(--faint); }
+.ap-search { display: flex; align-items: center; gap: var(--space-8); height: var(--size-search); padding: 0 var(--space-12); border-radius: var(--radius-control); background: var(--well); color: var(--faint); }
 .ap-search:focus-within { box-shadow: 0 0 0 2px var(--focus-ring); }
 .ap-search svg { flex: none; width: 18px; height: 18px; }
-.ap-search input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; color: var(--text); font: 500 16px/20px var(--font-text); outline: none; }
+.ap-search .input-clear-wrap { flex: 1; height: 100%; }
+.ap-search .input-clear { inset-inline-end: calc(-1 * var(--space-12)); }
+.ap-search input { width: 100%; padding-inline-end: var(--size-row-sm); flex: 1; min-width: 0; height: 100%; border: 0; background: none; color: var(--text); font: 500 16px/20px var(--font-text); outline: none; }
 .ap-group { margin: 18px 2px 8px; color: var(--muted); font: 600 13px/18px var(--font-text); }
 .ap-inst > .ap-search + div .ap-grid { margin-top: 14px; }
 .ap-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }

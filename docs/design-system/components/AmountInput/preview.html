@@ -1,0 +1,17 @@
+<!-- @dsCard group="폼" height=240 subtitle="빈 값과 0원, 오류 상태" -->
+<style>
+  body{box-sizing:border-box;margin:0;padding:var(--space-16);background:var(--surface);color:var(--label-1);font:500 16px/1.4 var(--font-text)}
+  label{display:block;margin:var(--space-8) 0 var(--space-4);color:var(--label-2)}
+  .input{box-sizing:border-box;width:100%;min-width:0;height:var(--size-control-md);padding:0 var(--space-12);border:0;border-radius:var(--radius-control);background:var(--fill-1);color:inherit;font:inherit}
+  .input:focus-visible,button:focus-visible{outline:var(--border-2) solid var(--focus-ring);outline-offset:var(--focus-offset)}
+  .input[aria-invalid="true"]{box-shadow:inset 0 0 0 var(--border-2) var(--negative)}
+  .help{margin:var(--space-4) 0;font-size:13px;color:var(--label-2)}
+  .error{color:var(--negative-ink)}
+</style>
+<style>.sample{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-12)} .amount{text-align:right;font-family:var(--font-display)}</style>
+<div class="sample">
+  <div><label for="unset">미설정</label><input id="unset" class="input amount" inputmode="numeric" placeholder="–"></div>
+  <div><label for="zero">0원</label><input id="zero" class="input amount" inputmode="numeric" value="0"></div>
+  <div><label for="loading">월급</label><input id="loading" class="input" placeholder="불러오는 중" disabled aria-busy="true"></div>
+  <div><label for="limit">지출 (원)</label><input id="limit" class="input amount" inputmode="numeric" value="100,000,001" aria-invalid="true" aria-describedby="limit-error"><p id="limit-error" class="help error">100,000,000원까지 적을 수 있어요.</p></div>
+</div>

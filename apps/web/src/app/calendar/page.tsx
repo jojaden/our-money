@@ -14,7 +14,9 @@ import { ddayText, eventTodo, marksIn, monthGrid, nextOccurrence, rangeDays, ran
 import { leaveSummary, resetSummary } from "@/lib/summaryNav";
 import { dateWithDay, dayLabel, monthLabel, parseYmd, short, shortDate } from "@/lib/format";
 import { MonthHeader } from "@/components/MonthHeader";
-import { afterSheet, CategoryIcon, CheckButton, Money, Seg, Sheet } from "@/components/ui";
+import { afterSheet, CategoryIcon, Money, Sheet } from "@/components/ui";
+import { Segmented } from "@/components/ds/Segmented";
+import { Checkbox } from "@/components/ds/Checkbox";
 import { EventSheet, quickEvent } from "@/components/EventSheet";
 import type { QuickDraft } from "@/components/QuickAdd";
 import { MonthTodo } from "@/components/MonthTodo";
@@ -59,7 +61,7 @@ function CheckMark({ m, hold }: { m: Mark; hold: HoldActions }) {
   return (
     <HoldMenu label={`${m.title} 메뉴`} actions={hold.forCheck(st.done, st.toggle, m.item)}>
       <div className={`row cal-mark ${st.done ? "done" : ""}`}>
-        <CheckButton on={st.done} onToggle={st.toggle} label={`${m.title} ${st.done ? "완료 취소" : "완료로 표시"}`} />
+        <Checkbox on={st.done} onToggle={st.toggle} label={`${m.title} 완료`} />
         <Link href="/check" className="row-open">
           <div className="t">{m.title}</div>
           <div className="s">
@@ -136,10 +138,10 @@ function EventRow({ m, onOpen }: { m: Mark; onOpen: () => void }) {
         )}
       </button>
       {todo && (
-        <CheckButton
+        <Checkbox
           on={done}
           onToggle={() => void toggleCheck({ id: todo.id, month: todo.month, kind: "event", amount: e.amount ?? 0 }, !done)}
-          label={`${m.title} ${done ? "완료 취소" : "완료로 표시"}`}
+          label={`${m.title} 완료`}
         />
       )}
     </div>
@@ -344,7 +346,7 @@ function CalendarMonth() {
           <div className="group-head">
             <h2 id="cal-more-h">{monthLabel(month)} 모아 보기</h2>
           </div>
-          <Seg label="달력 모아 보기" value={moreTab} onChange={setMoreTab} options={[{ value: "month", label: "할 일·일정" }, { value: "dday", label: "D-day" }]} />
+          <Segmented label="달력 모아 보기" value={moreTab} onChange={setMoreTab} options={[{ value: "month", label: "할 일·일정" }, { value: "dday", label: "D-day" }]} />
           {/* 탭을 바꾸면 옛 목록은 흐려지며 빠지고 새 목록이 떠오르며 높이가 따라간다 (Morph) */}
           <Morph className="cal-overview" track=":scope > *">
             {moreTab === "dday" ? <DdayList onOpenEvent={openEvent} hold={moreHold} /> : <MonthTodo month={month} onOpenEvent={openEvent} hold={moreHold} />}

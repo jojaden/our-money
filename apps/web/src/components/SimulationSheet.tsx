@@ -5,6 +5,8 @@ import { itemsOf, nameOf, ratioA } from "@/lib/calc";
 import { shortDate } from "@/lib/format";
 import { simulatePlan } from "@/lib/simulation";
 import type { Data, Month } from "@/lib/types";
+import { Input } from "./ds/Input";
+import { Label } from "./ds/Label";
 import { Money, Sheet } from "./ui";
 
 export function SimulationSheet({ open, onOpenChange, data, month, today }: {
@@ -38,16 +40,16 @@ function SimulationBody({ data, month, today }: { data: Data; month: Month; toda
     <>
       <p className="help field-alone">공동 생활비 구매와 분담률을 미리 계산해요. 입력한 내용은 시트를 닫으면 사라져요.</p>
       <div className="field" style={{ marginTop: 18 }}>
-        <label htmlFor="simulation-purchase">공동 생활비 일시불 구매 금액 (원)</label>
-        <input id="simulation-purchase" className="input" inputMode="numeric" value={purchase} placeholder="0" onChange={(e) => setPurchase(e.target.value)} aria-invalid={!validAmount} />
-        {!validAmount && <span className="help error">구매 금액을 원 단위 숫자로 입력해 주세요.</span>}
+        <Label htmlFor="simulation-purchase">공동 생활비 일시불 구매 금액 (원)</Label>
+        <Input id="simulation-purchase" className="input" inputMode="numeric" value={purchase} placeholder="0" onChange={(e) => setPurchase(e.target.value)} error={!validAmount ? "simulation-purchase-error" : undefined} />
+        {!validAmount && <span className="help error" id="simulation-purchase-error">구매 금액을 원 단위 숫자로 입력해 주세요.</span>}
       </div>
       <div className="field">
-        <label htmlFor="simulation-ratio">{nameA}의 공동 분담률 (%)</label>
-        <input id="simulation-ratio" className="input" inputMode="numeric" value={ratio} placeholder="현재 분담률 유지" onChange={(e) => setRatio(e.target.value)} aria-invalid={!validRatio} />
-        <span className="help">현재 약 {Math.round(currentRatio * 1000) / 10}%예요. 값을 넣으면 고정 분담률로 계산해요.</span>
+        <Label htmlFor="simulation-ratio">{nameA}의 공동 분담률 (%)</Label>
+        <Input id="simulation-ratio" className="input" inputMode="numeric" value={ratio} placeholder="현재 분담률 유지" onChange={(e) => setRatio(e.target.value)} aria-describedby="simulation-ratio-help" error={!validRatio ? "simulation-ratio-error" : undefined} />
+        <span className="help" id="simulation-ratio-help">현재 약 {Math.round(currentRatio * 1000) / 10}%예요. 값을 넣으면 고정 분담률로 계산해요.</span>
         {fixedRatio !== null && validRatio && <span className="help">{nameB}의 몫은 {100 - fixedRatio}%예요.</span>}
-        {!validRatio && <span className="help error">0부터 100까지의 정수를 입력해 주세요.</span>}
+        {!validRatio && <span className="help error" id="simulation-ratio-error">0부터 100까지의 정수를 입력해 주세요.</span>}
       </div>
 
       {result && (

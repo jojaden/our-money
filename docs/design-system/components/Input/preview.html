@@ -1,0 +1,14 @@
+<!-- @dsCard group="폼" height=195 subtitle="라벨과 도움말이 붙는 한 줄 입력" -->
+<style>
+  body{box-sizing:border-box;margin:0;padding:var(--space-16);background:var(--surface);color:var(--label-1);font:500 16px/1.4 var(--font-text)}
+  label{display:block;margin:var(--space-8) 0 var(--space-4);color:var(--label-2)}
+  .input{box-sizing:border-box;width:100%;min-width:0;height:var(--size-control-md);padding:0 var(--space-12);border:0;border-radius:var(--radius-control);background:var(--fill-1);color:inherit;font:inherit}
+  .input:focus-visible,button:focus-visible{outline:var(--border-2) solid var(--focus-ring);outline-offset:var(--focus-offset)}
+  .input[aria-invalid="true"]{box-shadow:inset 0 0 0 var(--border-2) var(--negative)}
+  .help{margin:var(--space-4) 0;font-size:13px;color:var(--label-2)}
+  .error{color:var(--negative-ink)}
+</style>
+<label for="name">항목 이름</label>
+<input id="name" class="input" placeholder="예: 월세" aria-invalid="true" aria-describedby="name-help name-error">
+<p id="name-help" class="help">플랜과 체크에서 이 이름을 보여 줘요.</p>
+<p id="name-error" class="help error">이름을 적어 주세요.</p>

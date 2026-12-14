@@ -5,7 +5,8 @@ import { categoryName } from "@/lib/categories";
 import { monthLabel, shortDate } from "@/lib/format";
 import { houseAchievements } from "@/lib/house";
 import type { Data } from "@/lib/types";
-import { Money, Seg, Sheet } from "./ui";
+import { Money, Sheet } from "./ui";
+import { Segmented } from "./ds/Segmented";
 
 const ROOFS = {
   clay: { fill: "#a85444", label: "벽돌색" },
@@ -99,7 +100,7 @@ function HouseBody({ data, month }: { data: Data; month: string }) {
         </p>
         <div className="field">
           <span className="help">지붕 색</span>
-          <Seg label="지붕 색" value={style.roof} onChange={(roof) => decorate({ ...style, roof })} options={[
+          <Segmented label="지붕 색" value={style.roof} onChange={(roof) => decorate({ ...style, roof })} options={[
             { value: "clay", label: ROOFS.clay.label },
             { value: "moss", label: ROOFS.moss.label },
             { value: "blue", label: ROOFS.blue.label },
@@ -107,7 +108,7 @@ function HouseBody({ data, month }: { data: Data; month: string }) {
         </div>
         <div className="field">
           <span className="help">정원 소품</span>
-          <Seg label="정원 소품" value={style.ornament} onChange={(ornament) => decorate({ ...style, ornament })} options={[
+          <Segmented label="정원 소품" value={style.ornament} onChange={(ornament) => decorate({ ...style, ornament })} options={[
             { value: "plant", label: "화분" },
             { value: "stone", label: "디딤돌" },
           ]} />

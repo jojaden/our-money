@@ -9,7 +9,8 @@ import { nameOf, sourceFor, withSource } from "@/lib/calc";
 import { num } from "@/lib/format";
 import { AddPass } from "./AddPass";
 import { SourcePicker, sourceFields, type Source } from "./ItemSheet";
-import { radioKeys, Sheet } from "./ui";
+import { Sheet } from "./ui";
+import { RadioGroup } from "./ds/RadioGroup";
 import { Button } from "./ds/Button";
 
 const byId = <T extends { id: string }>(rows: T[]) => [...rows].sort((x, y) => x.id.localeCompare(y.id));
@@ -21,7 +22,7 @@ function BankChips({ id, label, banks, value, onChange, help, onAdd }: { id: str
       <span className="label" id={id}>
         {label}
       </span>
-      <div className="chips src-chips" role="radiogroup" aria-labelledby={id} onKeyDown={radioKeys}>
+      <RadioGroup className="chips src-chips" aria-labelledby={id}>
         {banks.map((b, i) => (
           <button key={b.id} type="button" role="radio" aria-checked={value === b.id} tabIndex={value === b.id || (!value && i === 0) ? 0 : -1} className="chip" onClick={() => onChange(b.id)}>
             {b.name}
@@ -33,7 +34,7 @@ function BankChips({ id, label, banks, value, onChange, help, onAdd }: { id: str
             통장 넣기
           </button>
         )}
-      </div>
+      </RadioGroup>
       {help && <p className="help">{help}</p>}
     </div>
   );

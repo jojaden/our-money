@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { Mark } from "@/lib/calendar";
 import { isCheckOn, markDone } from "@/lib/calendar";
 import { useData } from "@/lib/store";
 import { dateWithDay, num } from "@/lib/format";
 import { holidayName, specialDayName } from "@/lib/holidays";
 import type { CalLayer } from "@/lib/calendarLayer";
+
+import { calendarGridIndex } from "./ds/logic";
 
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -123,6 +125,8 @@ export function CalendarCard({
 }) {
   const { data } = useData();
   const grid = useRef<HTMLDivElement>(null);
+  const [lastFocus, setLastFocus] = useState<{ month: string; date: string } | null>(null);
+  const focusDate = lastFocus?.month === month && cells.includes(lastFocus.date) ? lastFocus.date : day;
   // 그릴 때마다 다시 재고, 칸 크기가 바뀌면(화면 회전·창 크기) 또 잰다
   useLayoutEffect(() => fitCells(grid.current));
   useEffect(() => {
@@ -150,95 +154,114 @@ export function CalendarCard({
         ))}
       </div>
       <div className="cal-grid" role="grid" aria-label={`${Number(month.slice(5))}월`} ref={grid} data-month-slide="">
-        {cells.map((d, i) => {
-          const ms = marks.get(d) ?? [];
-          // 이 칸을 지나는 기간 막대만큼 빈자리(맨 위), 그 아래 하루 일정 → 체크
-          const spans = showChecks ? [] : weeks[Math.floor(i / 7)].filter((s) => s.c0 <= i % 7 && i % 7 <= s.c1);
-          const used = Math.min(LINES, spans.reduce((n, s) => Math.max(n, s.lane + 1), 0));
-          // 하루 종일이 먼저, 그다음 시작 시각 순
-          const allSingles = ms
-            .filter((m) => m.event && !(m.occ && m.occ.start !== m.occ.end))
-            .sort((a, b) => (a.event!.start_time ?? "").localeCompare(b.event!.start_time ?? ""));
-          // 체크만 볼 때는 일정 중 할 일만 남기고, 나머지 일정은 아래 점으로
-          const singles = showChecks ? allSingles.filter((m) => m.event!.todo) : allSingles;
-          const plainCount = showChecks ? ms.filter((m) => m.event && !m.event.todo && !(ranged(m) && m.occ!.end !== d)).length : 0;
-          const plainOwners = showChecks ? [...new Set(ms.filter((m) => m.event && !m.event.todo).map((m) => m.event!.owner))].slice(0, 3) : [];
-          // 체크: 카드값·이체·납부, 그리고 그날 끝낼 할 일 일정(기간이면 끝나는 날) — 위젯과 같은 기준
-          const checks = ms.filter((m) => m.kind === "card" || m.kind === "item");
-          const checkMarks = ms.filter((m) => isCheckOn(m, d));
-          const doneCount = checkMarks.filter(done).length;
-          // 긴 기간 일정이 끝나는 날: 칸에 "마감 이름" (선만으로는 무엇인지 모르니 끝날에만 이름을 적는다)
-          const dues = ms.filter((m) => isLong(m) && m.occ!.end === d && (showEvents || m.event!.todo));
-          const amount = spent.get(d) ?? 0;
-          const income = ms.reduce((a, m) => a + (m.kind === "payday" ? (m.amount ?? 0) : 0), 0);
-          // 월급 금액을 아직 안 적은 월급날도 표시는 남긴다
-          const payday = ms.some((m) => m.kind === "payday");
-          // 공휴일(설·추석·크리스마스·대체공휴일…): 날짜를 일요일처럼 빨갛게, 칸 첫 줄에 이름
-          const hol = holidayName(d);
-          // 쉬는 날은 아니지만 챙기는 날(크리스마스 이브·빼빼로데이…): 초록으로
-          const sp = hol ? null : specialDayName(d);
-          const label = [dateWithDay(d), hol ?? sp ?? "", income ? `들어올 돈 ${num(income)}원` : "", amount ? `쓴 돈 ${num(amount)}원` : "", ...ms.map((m) => m.title), checkMarks.length ? `체크 ${checkMarks.length}개 중 ${doneCount}개 끝냄` : ""].filter(Boolean).join(", ");
-          return (
-            <button
-              key={d}
-              type="button"
-              className={`cal-day ${inMonth(d) ? "" : "out"} ${d === today ? "today" : ""} ${d === day ? "picked" : ""} ${i % 7 === 0 ? "sun" : i % 7 === 6 ? "sat" : ""} ${hol ? "hol" : sp ? "sp" : ""}`}
-              style={{ gridRow: Math.floor(i / 7) + 1, gridColumn: (i % 7) + 1 }}
-              aria-label={label}
-              aria-pressed={d === day}
-              onClick={() => onPick(d, true)}
-            >
-              <span className="n">{Number(d.slice(8))}</span>
-              <span className="cal-events" aria-hidden="true" data-extra={spans.filter((s) => s.lane >= LINES).length}>
-                {used > 0 && <span className="cal-lanes" style={{ "--n": used } as CSSProperties} />}
-                {hol && <span className="cal-item hol">{hol}</span>}
-                {sp && <span className="cal-item sp">{sp}</span>}
-                {dues.map((m) => (
-                  <span key={`due:${m.event!.id}`} className={`cal-item due o-${m.event!.owner} ${m.event!.todo && done(m) ? "done" : ""}`}>
-                    {m.event!.todo && <i className="ring" />}
-                    <b>마감</b> {m.title}
-                  </span>
-                ))}
-                {singles.map((m) => {
-                  const e = m.event!;
-                  return (
-                    <span key={e.id} className={`cal-item ev o-${e.owner} ${e.start_time ? "timed" : "fill"} ${e.todo && done(m) ? "done" : ""}`}>
-                      {e.todo && <i className="ring" />}
-                      {m.title}
+        {weekCells.map((week, row) => (
+          <div key={week[0]} className="cal-grid-row" role="row">
+            {week.map((d, column) => {
+              const i = row * WEEK.length + column;
+              const ms = marks.get(d) ?? [];
+              // 이 칸을 지나는 기간 막대만큼 빈자리(맨 위), 그 아래 하루 일정 → 체크
+              const spans = showChecks ? [] : weeks[Math.floor(i / 7)].filter((s) => s.c0 <= i % 7 && i % 7 <= s.c1);
+              const used = Math.min(LINES, spans.reduce((n, s) => Math.max(n, s.lane + 1), 0));
+              // 하루 종일이 먼저, 그다음 시작 시각 순
+              const allSingles = ms
+                .filter((m) => m.event && !(m.occ && m.occ.start !== m.occ.end))
+                .sort((a, b) => (a.event!.start_time ?? "").localeCompare(b.event!.start_time ?? ""));
+              // 체크만 볼 때는 일정 중 할 일만 남기고, 나머지 일정은 아래 점으로
+              const singles = showChecks ? allSingles.filter((m) => m.event!.todo) : allSingles;
+              const plainCount = showChecks ? ms.filter((m) => m.event && !m.event.todo && !(ranged(m) && m.occ!.end !== d)).length : 0;
+              const plainOwners = showChecks ? [...new Set(ms.filter((m) => m.event && !m.event.todo).map((m) => m.event!.owner))].slice(0, 3) : [];
+              // 체크: 카드값·이체·납부, 그리고 그날 끝낼 할 일 일정(기간이면 끝나는 날) — 위젯과 같은 기준
+              const checks = ms.filter((m) => m.kind === "card" || m.kind === "item");
+              const checkMarks = ms.filter((m) => isCheckOn(m, d));
+              const doneCount = checkMarks.filter(done).length;
+              // 긴 기간 일정이 끝나는 날: 칸에 "마감 이름" (선만으로는 무엇인지 모르니 끝날에만 이름을 적는다)
+              const dues = ms.filter((m) => isLong(m) && m.occ!.end === d && (showEvents || m.event!.todo));
+              const amount = spent.get(d) ?? 0;
+              const income = ms.reduce((a, m) => a + (m.kind === "payday" ? (m.amount ?? 0) : 0), 0);
+              // 월급 금액을 아직 안 적은 월급날도 표시는 남긴다
+              const payday = ms.some((m) => m.kind === "payday");
+              // 공휴일(설·추석·크리스마스·대체공휴일…): 날짜를 일요일처럼 빨갛게, 칸 첫 줄에 이름
+              const hol = holidayName(d);
+              // 쉬는 날은 아니지만 챙기는 날(크리스마스 이브·빼빼로데이…): 초록으로
+              const sp = hol ? null : specialDayName(d);
+              const label = [dateWithDay(d), hol ?? sp ?? "", income ? `들어올 돈 ${num(income)}원` : "", amount ? `쓴 돈 ${num(amount)}원` : "", ...ms.map((m) => m.title), checkMarks.length ? `체크 ${checkMarks.length}개 중 ${doneCount}개 끝냄` : ""].filter(Boolean).join(", ");
+              return (
+                <div key={d} className="cal-grid-cell" role="gridcell" aria-selected={d === day}>
+                  <button
+                    type="button"
+                    className={`cal-day ${inMonth(d) ? "" : "out"} ${d === today ? "today" : ""} ${d === day ? "picked" : ""} ${i % 7 === 0 ? "sun" : i % 7 === 6 ? "sat" : ""} ${hol ? "hol" : sp ? "sp" : ""}`}
+                    style={{ gridRow: Math.floor(i / 7) + 1, gridColumn: (i % 7) + 1 }}
+                    aria-label={label}
+                    aria-pressed={d === day}
+                    aria-current={d === today ? "date" : undefined}
+                    tabIndex={d === focusDate ? 0 : -1}
+                    onFocus={() => setLastFocus({ month, date: d })}
+                    onKeyDown={(event) => {
+                      if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+                      const next = calendarGridIndex(event.key, i, cells.length);
+                      if (next === null) return;
+                      event.preventDefault();
+                      if (next !== i) grid.current?.querySelectorAll<HTMLButtonElement>(".cal-day")[next]?.focus();
+                    }}
+                    onClick={() => {
+                      setLastFocus({ month, date: d });
+                      onPick(d, true);
+                    }}
+                  >
+                    <span className="n">{Number(d.slice(8))}</span>
+                    <span className="cal-events" aria-hidden="true" data-extra={spans.filter((s) => s.lane >= LINES).length}>
+                      {used > 0 && <span className="cal-lanes" style={{ "--n": used } as CSSProperties} />}
+                      {hol && <span className="cal-item hol">{hol}</span>}
+                      {sp && <span className="cal-item sp">{sp}</span>}
+                      {dues.map((m) => (
+                        <span key={`due:${m.event!.id}`} className={`cal-item due o-${m.event!.owner} ${m.event!.todo && done(m) ? "done" : ""}`}>
+                          {m.event!.todo && <i className="ring" />}
+                          <b>마감</b> {m.title}
+                        </span>
+                      ))}
+                      {singles.map((m) => {
+                        const e = m.event!;
+                        return (
+                          <span key={e.id} className={`cal-item ev o-${e.owner} ${e.start_time ? "timed" : "fill"} ${e.todo && done(m) ? "done" : ""}`}>
+                            {e.todo && <i className="ring" />}
+                            {m.title}
+                          </span>
+                        );
+                      })}
+                      {showChecks &&
+                        checks.map((m, k) => (
+                          <span key={`${m.kind}:${k}`} className={`cal-item chk ${done(m) ? "done" : ""}`}>
+                            <i className="ring" />
+                            {m.title}
+                          </span>
+                        ))}
+                      <span className="cal-over" hidden />
                     </span>
-                  );
-                })}
-                {showChecks &&
-                  checks.map((m, k) => (
-                    <span key={`${m.kind}:${k}`} className={`cal-item chk ${done(m) ? "done" : ""}`}>
-                      <i className="ring" />
-                      {m.title}
-                    </span>
-                  ))}
-                <span className="cal-over" hidden />
-              </span>
-              {/* 체크 고리 띠 (전체) / 일정 점 (체크만) — 이름 줄과 자리를 다투지 않는 고정 한 줄 */}
-              {layer === "all" && checkMarks.length > 0 && (
-                <span className="cal-chk" aria-hidden="true">
-                  {checkMarks.slice(0, 3).map((m, k) => (
-                    <i key={k} className={`r ${done(m) ? "on" : ""}`} />
-                  ))}
-                  {checkMarks.length > 3 && <b>+{checkMarks.length - 3}</b>}
-                </span>
-              )}
-              {showChecks && plainCount > 0 && (
-                <span className="cal-chk" aria-hidden="true">
-                  {plainOwners.map((o) => (
-                    <i key={o} className={`dot o-${o}`} />
-                  ))}
-                  {plainCount > 1 && <b>{plainCount}</b>}
-                </span>
-              )}
-              {payday && <span className="amt in">{income > 0 ? `+${short(income)}` : "월급"}</span>}
-              {amount > 0 && <span className="amt">{short(amount)}</span>}
-            </button>
-          );
-        })}
+                    {/* 체크 고리 띠 (전체) / 일정 점 (체크만) — 이름 줄과 자리를 다투지 않는 고정 한 줄 */}
+                    {layer === "all" && checkMarks.length > 0 && (
+                      <span className="cal-chk" aria-hidden="true">
+                        {checkMarks.slice(0, 3).map((m, k) => (
+                          <i key={k} className={`r ${done(m) ? "on" : ""}`} />
+                        ))}
+                        {checkMarks.length > 3 && <b>+{checkMarks.length - 3}</b>}
+                      </span>
+                    )}
+                    {showChecks && plainCount > 0 && (
+                      <span className="cal-chk" aria-hidden="true">
+                        {plainOwners.map((o) => (
+                          <i key={o} className={`dot o-${o}`} />
+                        ))}
+                        {plainCount > 1 && <b>{plainCount}</b>}
+                      </span>
+                    )}
+                    {payday && <span className="amt in">{income > 0 ? `+${short(income)}` : "월급"}</span>}
+                    {amount > 0 && <span className="amt">{short(amount)}</span>}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        ))}
         {/* 기간 일정: 걸친 칸을 잇는 칠한 막대에 이름. 칸 위에 겹치고 누르기는 아래 칸이 받는다 */}
         {(showChecks ? [] : weeks).flatMap((spans, w) =>
           spans

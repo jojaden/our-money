@@ -10,7 +10,8 @@ import { iga, num } from "@/lib/format";
 import { useData } from "@/lib/store";
 import { upsertOp } from "@/lib/repo";
 import { haptic } from "@/lib/native";
-import { radioKeys, radioTab, Seg } from "./ui";
+import { Segmented } from "./ds/Segmented";
+import { RadioGroup, radioTab } from "./ds/RadioGroup";
 import { PersonMark } from "./ds/PersonMark";
 
 type Mode = Settings["split_mode"];
@@ -94,7 +95,7 @@ export function ShareCalc({ s, m, items, onOpenItem }: { s: Settings; m: Month; 
         누가 낼지 안 정한 공동 항목{" "}
         <b className="num">{num(byRatio)}원</b>을 어떻게 나눌까요?
       </p>
-      <div className="share-modes" role="radiogroup" aria-label="공동비 나누는 방법" onKeyDown={radioKeys}>
+      <RadioGroup className="share-modes" aria-label="공동비 나누는 방법">
         {modes.map((o, i) => {
           const on = o.value === s.split_mode;
           const r = ratioA({ ...s, split_mode: o.value }, m, items);
@@ -118,7 +119,7 @@ export function ShareCalc({ s, m, items, onOpenItem }: { s: Settings; m: Month; 
             </button>
           );
         })}
-      </div>
+      </RadioGroup>
       <p className="share-note">
         {m.id >= ROUND_FROM ? `${nameOf(s, "a")} 몫을 5천 원(5만 원 미만 항목은 1천 원) 단위로 끊고 나머지가 ${nameOf(s, "b")} 몫이에요. ` : ""}
         {s.split_mode === "fixed" && <Link href="/settings/?s=split">비율 바꾸기</Link>}
@@ -218,7 +219,7 @@ export function ShareCalc({ s, m, items, onOpenItem }: { s: Settings; m: Month; 
                   <ChevronRight aria-hidden="true" />
                 </button>
               ) : (
-                <Seg<Who>
+                <Segmented<Who>
                   label={`${item.name} 누가 낼지`}
                   value={item.funded_by ?? (item.payer === "joint" ? "ratio" : item.payer)}
                   options={[

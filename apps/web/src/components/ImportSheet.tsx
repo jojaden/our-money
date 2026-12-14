@@ -5,7 +5,9 @@ import { fresh, useData } from "@/lib/store";
 import { itemsOf, missingFromMonth, nameOf } from "@/lib/calc";
 import { GROUP_LABEL } from "@/lib/types";
 import { monthLabel } from "@/lib/format";
-import { Money, radioKeys, radioTab, Sheet, Toggle } from "./ui";
+import { Money, Sheet } from "./ui";
+import { Switch } from "./ds/Switch";
+import { RadioGroup, radioTab } from "./ds/RadioGroup";
 import { Button } from "./ds/Button";
 import { Badge } from "./ds/Badge";
 import { PersonMark } from "./ds/PersonMark";
@@ -52,13 +54,13 @@ export function ImportSheet({ open, onOpenChange }: { open: boolean; onOpenChang
         <>
           <div className="field">
             <span className="label">어느 달에서 가져올까요</span>
-            <div className="chips" role="radiogroup" aria-label="가져올 달" onKeyDown={radioKeys}>
+            <RadioGroup className="chips" aria-label="가져올 달">
               {others.map((id, i) => (
                 <button key={id} type="button" className="chip" role="radio" aria-checked={from === id} tabIndex={radioTab(from === id, i, others.includes(from ?? ""))} onClick={() => setFrom(id)}>
                   {monthLabel(id)} <Badge count={itemsOf(data, id).length} />
                 </button>
               ))}
-            </div>
+            </RadioGroup>
           </div>
           <div className="field">
             <div className="switchrow">
@@ -66,7 +68,7 @@ export function ImportSheet({ open, onOpenChange }: { open: boolean; onOpenChang
                 <div className="t">‘이번 달만’ 항목도 포함</div>
                 <div className="s">반복하지 않는 일회성 항목도 같이 가져와요</div>
               </div>
-              <Toggle on={oneOffs} onChange={setOneOffs} label="이번 달만 항목도 포함" />
+              <Switch on={oneOffs} onChange={setOneOffs} label="이번 달만 항목도 포함" />
             </div>
           </div>
           <div className="field">

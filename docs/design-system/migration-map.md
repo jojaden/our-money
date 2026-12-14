@@ -194,21 +194,22 @@ iOS Dynamic Type을 참고해 한글 행간을 조정한 PR 3 값이다. 각 사
 | Primitive | Button | 수정 — **PR 4 완료** | filled·tinted·gray·plain(iOS 4종) + danger, sm·md·lg, block, loading(`aria-disabled`, 중복 제출 방지). `.btn` 클래스 그대로 출력. 링크형 `.btn` 4곳은 `<Link>`로 둠 |
 | | Icon | 신규 — **PR 4 완료(일부)** | `components/ds/Icon.tsx`(16·20·24, 굵기 2). 버튼 안에서만 씀. 화면의 lucide 직접 사용 수백 곳과 "고르면 채운 형태"는 PR 9 |
 | | Text | 신규 — **PR 4 완료(클래스만)** | `design_preview.py`가 `tokens.css`에 `.t-<스타일>`을 생성. React 부품은 없음. 화면별 글자 전환은 PR 5~8 |
-| | Label | 신규 — **보류(PR 5)** | 쓰는 곳이 폼 칸(Input)뿐이라 PR 5에서 Input과 함께 만든다. 지금 만들면 호출부를 두 번 고친다 |
+| | Label | 신규 — **PR 5 적용** | Label의 htmlFor와 입력칸 id 연결 |
 | | Badge | 통합 — **PR 4 완료** | `count`(+`variant="alert"` 벨 개수, `max`)·`dot`. 상태 알약 `.pill`은 Tag(PR 7) |
 | | Avatar | 신규 설계 — **PR 4 완료** | PersonMark + InstitutionLogo(프로필 사진은 별도 PR) |
 | | Divider | 신규 — **PR 4 완료(칩 줄 분리선)** | 헤어라인·inset·vertical. 목록 `.row::before`·`.ruled` 구분선은 PR 7 |
 | | Spinner | 보류 | 버튼 loading 안에서만 |
 | | Skeleton | 수정 — **PR 4 완료** | row·text·block. 쓰는 곳은 HistorySheet 하나뿐 |
-| Form | Input | 수정 | 라벨·도움말·오류·지우기(iOS clear) |
-| | Textarea | 신규 | 메모 |
-| | Select | 통합 | 바닥 시트 Picker |
-| | Checkbox | 수정 | 완료 체크 원 |
-| | Radio | 통합 | RadioGroup 훅 + Segmented·Chip 외형 |
-| | Switch | 수정 | 51×31 |
-| | Slider | 보류 | 쓰는 화면 없음 |
-| | Date Picker | 수정 | Calendar·TimeWheel |
-| | Search Field | 신규 | 높이 36 |
+| Form | Input | PR 5 적용 | Label·도움말·오류·지우기(44px) |
+| | AmountInput | PR 5 적용 | 원 단위·부호·빈 값·0·불러오는 중, 저장 때 한도 검사 |
+| | Textarea | PR 5 적용 | 일정 메모 |
+| | Select | 일부 보류 | SourcePicker·PayeePicker 유지. 단순 선택은 네이티브 select로 두어 중첩 시트 추가를 피함 |
+| | Checkbox | PR 5 적용 | 완료 체크 원·aria-checked |
+| | Radio | PR 5 적용 | RadioGroup + Segmented·Chip 외형 |
+| | Switch | PR 5 적용 | 51×31 |
+| | Slider | 보류 | 설정 분담률은 네이티브 range를 유지한다. 기본 높이 16px와 방향키·포인터 조작 확인 |
+| | Date Picker | PR 5 적용 | DateField와 CalendarCard·TimeWheel 키보드 조작 |
+| | Search Field | PR 5 적용 | 높이 36·지우기 44 |
 | Navigation | Navbar | 수정 | Large Title 접힘, 머티리얼 |
 | | Sidebar | 수정 | 데스크톱 NavRail |
 | | Tabs | 역할 분리 유지 | TabBar / Segmented / TextTabs |
@@ -236,15 +237,15 @@ iOS Dynamic Type을 참고해 한글 행간을 조정한 PR 3 값이다. 각 사
 1. `docs/ds-audit-research` — 이 문서들, 시안 페이지, 스크린샷 도구 → **#186 머지 · C와 P1 선택 완료**
 2. `feat/ds-tokens-structure` — 새 구조·생성기(CSS·legacy·Android), 값 유지 **#187 머지**
 3. `feat/ds-tokens-values` — 시안 C 값 전환 **#198 머지**
-4. `feat/ds-primitives` — **이번 PR**. Button·Icon·Text(`.t-*`)·Badge·PersonMark·InstitutionLogo·Divider·Skeleton(Label은 PR 5로 보류)
-5. `feat/ds-forms`
+4. `feat/ds-primitives` — **완료**. Button·Icon·Text(`.t-*`)·Badge·PersonMark·InstitutionLogo·Divider·Skeleton(Label은 PR 5로 보류)
+5. `feat/ds-forms` — [PR 5 결과](../DESIGN-HANDOFF.md)
 6. `feat/ds-overlays`
 7. `feat/ds-data`
 8. `feat/ds-screens-<탭>` — 패턴과 화면 적용
 9. `feat/ds-cleanup` — 별칭·옛 클래스 삭제, 스크린샷 재촬영
 
-## PR 4 이후 남은 것
+## PR 5 이후 남은 것
 
-- **PR 5(forms):** Label(Input과 함께).
+- **PR 6(overlays):** 중첩 시트에서 초점 복귀·실패 안내를 확인한다. 단순 선택의 네이티브 select는 유지한다.
 - **PR 7(data):** 목록 줄·카드 배치의 큰 글자 넘침. 360px에서 모든 글자를 200%로 키우면 목록 줄 금액(`.row .r .money`)이 37~141px, 가계부 분류 줄(`row catrow`)은 기본 배율에서도 9자리 금액이면 9px 넘칩니다. PR 4는 큰 금액 `hero-amt` 4곳(SplitBar·SpendCurve·WeekReport·MonthReport, `BreakableAmount`)만 쉼표 뒤 줄바꿈으로 고쳤고, 줄 안 금액은 `.money`의 `nowrap`을 유지했습니다(기본 배율 모양 유지).
 - **PR 9(cleanup):** 옛 클래스(`.who`·`.who-dot`·`.chip-logo`·`.chip-sep`·`.btn` 별칭 그대로)·옛 `chip-owner` 모서리 틀 정리, 화면의 lucide 직접 사용을 `Icon`으로, `glass-btn`·`back-btn`·`cal-close` 같은 아이콘 단독 버튼의 `IconButton` 통합(이름은 이미 모두 있음), `.btn`이 아닌 `<Link className="btn">` 4곳, `StatTiles` 등에 남은 글자 하드코딩의 `.t-*` 전환.

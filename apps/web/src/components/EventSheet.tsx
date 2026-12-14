@@ -1,5 +1,9 @@
 "use client";
 
+import { Label } from "./ds/Label";
+import { Input } from "./ds/Input";
+import { DateField } from "./ds/DateField";
+
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Bell, CalendarDays, ChevronDown, Clock, Coins, Copy, Hourglass, NotebookPen, Pin, Repeat as RepeatIcon, Share, Trash2, UsersRound } from "lucide-react";
 import type { CalEvent, Owner, Repeat } from "@/lib/types";
@@ -9,7 +13,12 @@ import { nameOf } from "@/lib/calc";
 import { dateWithDay, eul, parseYmd, ro } from "@/lib/format";
 import { addDays, cutTime, findTime, occurrences, timeText, type TimeHit } from "@/lib/calendar";
 import { durationText, nextHour, toMin } from "@/lib/clock";
-import { AmountInput, MAX_GOAL, radioKeys, radioTab, Seg, Sheet, Toggle } from "./ui";
+import { Sheet } from "./ui";
+import { Segmented } from "./ds/Segmented";
+import { Switch } from "./ds/Switch";
+import { RadioGroup, radioTab } from "./ds/RadioGroup";
+import { AmountInput } from "./ds/AmountInput";
+import { amountError, MAX_GOAL } from "./ds/logic";
 import type { QuickDraft } from "./QuickAdd";
 import { useShareEvent } from "./holdActions";
 import { TimePanel } from "./TimeWheel";
@@ -114,10 +123,12 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
   const [dday, setDday] = useState(tpl?.todo ? tpl.dday : false);
   const [pin, setPin] = useState(base?.pin ?? false);
   const [remind, setRemind] = useState(tpl?.remind_days == null ? "" : String(tpl.remind_days));
-  const [amount, setAmount] = useState(tpl?.amount ?? 0);
-  const [reserve, setReserve] = useState(event?.living_reserve ?? 0);
+  const [amount, setAmount] = useState<number | null>(tpl?.amount ?? null);
+  const [reserve, setReserve] = useState<number | null>(event?.living_reserve ?? null);
   const canReserve = kind === "event" && owner === "joint" && repeat === "none";
-  const livingReserve = canReserve && reserve > 0 ? reserve : null;
+  const livingReserve = canReserve && (reserve ?? 0) > 0 ? reserve : null;
+  const [tried, setTried] = useState(false);
+  const [timeFocusRequest, setTimeFocusRequest] = useState(0);
   const [note, setNote] = useState(base?.note ?? "");
   const [startTime, setStartTime] = useState(base?.start_time ?? draft?.time ?? "");
   const [endTime, setEndTime] = useState(base?.end_time ?? draft?.end ?? "");
@@ -155,7 +166,11 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
   const endBad = isRange && Boolean(end) && end < start;
   const timed = kind !== "dday";
   const timeBad = timed && !isRange && Boolean(startTime) && Boolean(endTime) && endTime < startTime;
-  const valid = title.trim().length > 0 && Boolean(start) && (!isRange || Boolean(end)) && !endBad && !timeBad;
+  const titleError = title.trim() ? null : "제목을 적어 주세요.";
+  const startError = start ? null : "날짜를 골라 주세요.";
+  const endError = !isRange ? null : !end ? "끝 날을 골라 주세요." : endBad ? "끝 날은 시작 날과 같거나 뒤여야 해요." : null;
+  const payError = kind === "todo" ? amountError(amount, MAX_GOAL) : null;
+  const reserveError = canReserve ? amountError(reserve, MAX_GOAL, 1) : null;
 
   // 띄어 쓰기 전의 시간 (제목 속 카드로 보여 준다)
   const live = timed ? findTime(title, now) : null;
@@ -221,7 +236,18 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
   }, [title]);
 
   const save = async () => {
-    if (!valid) return;
+    const first = titleError ? "ev-title" : startError ? "ev-start" : endError ? "ev-end" : timeBad ? "ev-time-trigger" : reserveError ? "ev-living-reserve" : payError ? "ev-amount" : null;
+    if (first) {
+      setTried(true);
+      if (first === "ev-time-trigger") {
+        setUnfold("time");
+        setTimeFocusRequest((n) => n + 1);
+        return;
+      }
+      if (first === "ev-start" || first === "ev-end") setUnfold("date");
+      requestAnimationFrame(() => document.getElementById(first)?.focus());
+      return;
+    }
     // 띄어 쓰기 전에 저장하면 그때 넣는다 (떼면 제목이 비면 그대로 둔다)
     const rest = live ? `${title.slice(0, live.index)} ${title.slice(live.end)}`.replace(/\s+/g, " ").trim() : "";
     const hit = live && rest ? live : null;
@@ -239,7 +265,7 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
       dday: kind === "dday" || (kind === "todo" && dday),
       pin: kind === "todo" && isRange && pin,
       remind_days: remind === "" ? null : Number(remind),
-      amount: kind === "todo" && amount > 0 ? amount : null,
+      amount: kind === "todo" ? amount : null,
       ...(livingReserve !== null || event?.living_reserve != null ? { living_reserve: livingReserve } : {}),
       start_time: timed ? st : null,
       end_time: timed ? et : null,
@@ -260,7 +286,10 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
 
   /** 펼친 줄 하나 (한 번에 하나만) — 고치던 내용(dirty)에는 넣지 않는다 */
   const [unfold, setUnfold] = useState<"date" | "time" | "remind" | null>(null);
-  const toggle = (k: "date" | "time" | "remind") => setUnfold((u) => (u === k ? null : k));
+  const toggle = (k: "date" | "time" | "remind") => {
+    setTimeFocusRequest(0);
+    setUnfold((u) => (u === k ? null : k));
+  };
   // 펼친 칸이 시트 아래로 숨지 않게 — 높이가 다 자란 뒤(Morph, dur-tab) 그 칸의 아래 끝이 보이도록 시트 본문을 올린다(줄 머리는 넘기지 않게)
   useEffect(() => {
     if (!unfold) return;
@@ -295,17 +324,17 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
       }
       footer={
         // 닫기는 위 막대 ×·‹ 가 맡는다 — 버튼 줄에는 저장 하나
-        <Button size="lg" block disabled={!valid} onClick={() => void save()}>
+        <Button size="lg" block onClick={() => void save()}>
           저장
         </Button>
       }
     >
       <div className="field">
-        <Seg label="무엇을 만들까요" value={kind} onChange={setKind} options={KIND.map((x) => ({ value: x.value, label: x.label }))} />
+        <Segmented label="무엇을 만들까요" value={kind} onChange={setKind} options={KIND.map((x) => ({ value: x.value, label: x.label }))} />
       </div>
 
       <div className="field">
-        <label htmlFor="ev-title">제목</label>
+        <Label htmlFor="ev-title">제목</Label>
         <Suggest items={titleIdeas} onPick={(x) => pickTitle(x.item)} label="제목 추천">
         <div className={`title-field ${live ? "has-time" : ""}`}>
           {live && (
@@ -320,12 +349,13 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
               </span>
             </span>
           )}
-          <input ref={titleRef} id="ev-title" className="input" value={title} onChange={(e) => setTitle(timed && !(e.nativeEvent as InputEvent).isComposing ? take(e.target) : e.target.value)}
+          <Input ref={titleRef} id="ev-title" error={tried && titleError ? "ev-title-error" : undefined} aria-describedby="ev-title-help" className="input" value={title} onChange={(e) => setTitle(timed && !(e.nativeEvent as InputEvent).isComposing ? take(e.target) : e.target.value)}
             onCompositionEnd={(e) => timed && setTitle(take(e.currentTarget))}
             onScroll={syncMirror} onSelect={syncMirror} placeholder={k.hint} maxLength={40} autoComplete="off" />
         </div>
         </Suggest>
-        <p className="help" role="status">
+        {tried && titleError && <p className="help error" id="ev-title-error">{titleError}</p>}
+        <p className="help" id="ev-title-help" role="status">
           {live ? `띄어 쓰거나 시간을 누르면 ${ro(timeText({ start_time: live.start, end_time: live.until }))} 시간에 넣어요` : k.help}
         </p>
       </div>
@@ -344,7 +374,7 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
           {unfold === "date" && (
             <div className="prop-panel" id="ev-date-panel">
               {kind !== "dday" && (
-                <Seg
+                <Segmented
                   label="하루 또는 기간"
                   value={ranged ? "range" : "day"}
                   onChange={(v) => setRanged(v === "range")}
@@ -356,28 +386,26 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
               )}
               <div className="inline-fields">
                 <div className="field">
-                  <label htmlFor="ev-start">{isRange ? "시작" : "날짜"}</label>
-                  <input id="ev-start" type="date" className="input" value={start} onChange={(e) => e.target.value && setStart(e.target.value)} />
+                  <Label htmlFor="ev-start">{isRange ? "시작" : "날짜"}</Label>
+                  <DateField id="ev-start" error={tried && startError ? "ev-start-error" : undefined} className="input" value={start} onChange={(e) => e.target.value && setStart(e.target.value)} />
+                  {tried && startError && <p className="help error" id="ev-start-error">{startError}</p>}
                 </div>
                 {isRange && (
                   <div className="field">
-                    <label htmlFor="ev-end">끝 (그날까지)</label>
-                    <input id="ev-end" type="date" className="input" value={end} min={start} onChange={(e) => setEnd(e.target.value)} />
+                    <Label htmlFor="ev-end">끝 (그날까지)</Label>
+                    <DateField id="ev-end" error={endBad || (tried && endError) ? "ev-end-error" : undefined} className="input" value={end} min={start} onChange={(e) => setEnd(e.target.value)} />
+                    {(endBad || tried) && endError && <p className="help error" id="ev-end-error">{endError}</p>}
                   </div>
                 )}
               </div>
             </div>
           )}
-          {endBad && (
-            <p className="help error prop-note" role="alert">
-              끝 날은 시작 날보다 앞일 수 없어요
-            </p>
-          )}
+          {endBad && unfold !== "date" && <p className="help error prop-note" role="alert">{endError}</p>}
         </div>
 
         {timed && (
           <div className="prop-item">
-            <button type="button" className="prop-row" aria-expanded={unfold === "time"} aria-controls="ev-time-panel" onClick={() => toggle("time")}>
+            <button type="button" className="prop-row" aria-describedby={timeBad ? "ev-time-error" : undefined} aria-expanded={unfold === "time"} aria-controls="ev-time-panel" onClick={() => toggle("time")}>
               <Clock aria-hidden="true" />
               <span className="k">시간</span>
               <span className={`v ${startTime || endTime ? "set" : ""}`}>
@@ -391,6 +419,8 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
                   start={startTime}
                   end={endTime}
                   ranged={isRange}
+                  errorId="ev-time-error"
+                  focusRequest={timeFocusRequest}
                   fallback={nextHour(now)}
                   onChange={(a, b) => {
                     setStartTime(a);
@@ -413,7 +443,7 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
               </div>
             )}
             {timeBad && unfold !== "time" && (
-              <p className="help error prop-note" role="alert">
+              <p className="help error prop-note" id="ev-time-error" role="alert">
                 끝 시간은 시작 시간보다 앞일 수 없어요
               </p>
             )}
@@ -424,7 +454,7 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
           <div className="prop-row">
             <RepeatIcon aria-hidden="true" />
             <span className="k">반복</span>
-            <Seg label="반복" value={repeat} onChange={setRepeat} options={(["none", "monthly", "yearly"] as Repeat[]).map((r) => ({ value: r, label: REPEAT_LABEL[r] }))} />
+            <Segmented label="반복" value={repeat} onChange={setRepeat} options={(["none", "monthly", "yearly"] as Repeat[]).map((r) => ({ value: r, label: REPEAT_LABEL[r] }))} />
           </div>
           {kind === "todo" && repeat === "yearly" && <p className="help prop-note">1년에 두 번 내는 세금(재산세 등)은 매년 할 일을 두 개 만들어요. 반복하면 회차마다 따로 체크해요.</p>}
           {kind === "dday" && repeat === "none" && <p className="help prop-note">기념일은 매년으로 두면 해마다 다시 세요.</p>}
@@ -437,7 +467,7 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
           <div className="prop-row">
             <UsersRound aria-hidden="true" />
             <span className="k">누구</span>
-            <Seg
+            <Segmented
               label="누구"
               value={owner}
               onChange={setOwner}
@@ -460,13 +490,13 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
           </button>
           {unfold === "remind" && (
             <div className="prop-panel" id="ev-remind-panel">
-              <div className="chips" role="radiogroup" aria-label="미리 알림" onKeyDown={radioKeys}>
+              <RadioGroup className="chips" aria-label="미리 알림">
                 {REMIND.map((r, i) => (
                   <button key={r.value} type="button" className="chip" role="radio" aria-checked={remind === r.value} tabIndex={radioTab(remind === r.value, i, REMIND.some((x) => x.value === remind))} onClick={() => setRemind(r.value)}>
                     {r.label}
                   </button>
                 ))}
-              </div>
+              </RadioGroup>
               <p className="help">안드로이드 앱이 그날 아침에 알려 줘요</p>
             </div>
           )}
@@ -478,13 +508,13 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
           <div className="prop-item">
             <div className="prop-row">
               <Coins aria-hidden="true" />
-              <label className="k" htmlFor="ev-living-reserve">
-                생활비 예약<span className="sub">일정 시작일이 속한 달의 생활비에서 남겨 둬요</span>
-              </label>
+              <Label className="k" htmlFor="ev-living-reserve">생활비 예약</Label>
               <div className="amount-wrap">
-                <AmountInput id="ev-living-reserve" value={reserve} onChange={setReserve} max={MAX_GOAL} placeholder="선택" />
+                <AmountInput id="ev-living-reserve" value={reserve} onChange={setReserve} aria-describedby="ev-reserve-help" error={tried && reserveError ? "ev-reserve-error" : undefined} placeholder="선택" />
               </div>
             </div>
+            <p className="help prop-note" id="ev-reserve-help" style={{ marginTop: "var(--space-4)" }}>일정 시작일이 속한 달의 생활비에서 남겨 둬요</p>
+            {tried && reserveError && <p className="help error prop-note" id="ev-reserve-error">{reserveError}</p>}
           </div>
         </div>
       )}
@@ -494,13 +524,14 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
           <div className="prop-item">
             <div className="prop-row">
               <Coins aria-hidden="true" />
-              <label className="k" htmlFor="ev-amount">
+              <Label className="k" htmlFor="ev-amount">
                 낼 돈
-              </label>
+              </Label>
               <div className="amount-wrap">
-                <AmountInput id="ev-amount" value={amount} onChange={setAmount} max={MAX_GOAL} placeholder="선택" />
+                <AmountInput id="ev-amount" value={amount} onChange={setAmount} error={tried && payError ? "ev-amount-error" : undefined} placeholder="선택" />
               </div>
             </div>
+            {tried && payError && <p className="help error prop-note" id="ev-amount-error">{payError}</p>}
           </div>
           <div className="prop-item">
             <div className="prop-row sw">
@@ -508,7 +539,7 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
               <span className="k">
                 D-day 세기<span className="sub">D-day 목록에도 남은 날을 보여 줘요</span>
               </span>
-              <Toggle on={dday} onChange={setDday} label="D-day 세기" />
+              <Switch on={dday} onChange={setDday} label="D-day 세기" />
             </div>
           </div>
           {isRange && (
@@ -518,7 +549,7 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
                 <span className="k">
                   기간 동안 알림 모음에 고정<span className="sub">예: 5월 내내 종 알림 맨 위에 &quot;양도소득세 신고 기간&quot;</span>
                 </span>
-                <Toggle on={pin} onChange={setPin} label="기간 동안 알림 모음에 고정" />
+                <Switch on={pin} onChange={setPin} label="기간 동안 알림 모음에 고정" />
               </div>
             </div>
           )}
@@ -529,10 +560,10 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
         <div className="prop-item">
           <div className="prop-row">
             <NotebookPen aria-hidden="true" />
-            <label className="k" htmlFor="ev-note">
+            <Label className="k" htmlFor="ev-note">
               메모
-            </label>
-            <input id="ev-note" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder={kind === "todo" ? "예: 홈택스에서 신고" : "예: 장소, 준비물"} maxLength={500} />
+            </Label>
+            <Input id="ev-note" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder={kind === "todo" ? "예: 홈택스에서 신고" : "예: 장소, 준비물"} maxLength={500} />
           </div>
         </div>
       </div>

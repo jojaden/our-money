@@ -1,5 +1,9 @@
 "use client";
 
+import { Label } from "./ds/Label";
+import { Input } from "./ds/Input";
+import { DateField } from "./ds/DateField";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, Trash2 } from "lucide-react";
 import type { Account, Data, Owner, PayKind, Spending } from "@/lib/types";
@@ -12,7 +16,11 @@ import { spendingMemos, suggest } from "@/lib/suggest";
 import { Suggest } from "./Suggest";
 import { num, parseYmd, rase, shortDate, ymd } from "@/lib/format";
 import { haptic } from "@/lib/native";
-import { afterSheet, CategoryIcon, MAX_SPENDING, radioKeys, radioTab, Seg, Sheet } from "./ui";
+import { afterSheet, CategoryIcon, Sheet } from "./ui";
+import { Segmented } from "./ds/Segmented";
+import { RadioGroup, radioTab } from "./ds/RadioGroup";
+import { amountError, MAX_SPENDING } from "./ds/logic";
+import { AmountInput } from "./ds/AmountInput";
 import { still, tokens } from "./Morph";
 import { MiniCard } from "./pass";
 import { useReceipt } from "./Receipt";
@@ -48,7 +56,8 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
   const categories = useMemo(() => [...data.categories].sort((a, b) => a.sort - b.sort), [data.categories]);
   const presets = useMemo(() => presetsOf(data, today), [data, today]);
 
-  const [amount, setAmount] = useState(0);
+  const [amountValue, setAmount] = useState<number | null>(null);
+  const amount = amountValue ?? 0;
   const [category, setCategory] = useState<string | null>(null);
   const [payKind, setPayKind] = useState<PayKind>("card");
   const [account, setAccount] = useState<string | null>(null);
@@ -69,26 +78,14 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
   const [failed, setFailed] = useState(false);
   // 저장 버튼이 잠깐 ✓ 로 바뀐 뒤 닫힌다 (토스 송금 완료처럼 — 네트워크를 기다리지 않는다)
   const [saved, setSaved] = useState(false);
-  // 금액 상한(MAX_SPENDING)에 닿으면 칸이 짧게 흔들리고 안내가 남는다
-  const [capHint, setCapHint] = useState(false);
+  const [tried, setTried] = useState(false);
   const big = useRef<HTMLDivElement>(null);
+  const invalid = amountError(amountValue, MAX_SPENDING, 1) ?? (amountValue === null ? "금액을 적어 주세요." : null);
   // 저장이 끝나기를 기다리는 사이 적은 내용 (하나 더 → 실패했을 때 지우지 않으려고)
   const live = useRef({ amount: 0, memo: "" });
   useEffect(() => {
     live.current = { amount, memo };
   });
-  const setCapped = (v: number) => {
-    if (v > MAX_SPENDING) {
-      setCapHint(true);
-      haptic([8, 40, 8]);
-      if (!still())
-        big.current?.animate(
-          [{ transform: "translateX(0)" }, { transform: "translateX(-6px)" }, { transform: "translateX(5px)" }, { transform: "translateX(-3px)" }, { transform: "translateX(0)" }],
-          { duration: tokens().swap, easing: tokens().out },
-        );
-    } else setCapHint(false);
-    setAmount(Math.min(MAX_SPENDING, v));
-  };
 
   /** 결제수단으로 누구 돈인지 추측: 공동 카드·공동 통장이면 공동, 아니면 그 사람(내 지갑은 나) */
   const inferOwner = (kind: PayKind, acc: string | null): Owner => {
@@ -118,7 +115,7 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
     if (filled.current) return;
     filled.current = true;
     setSaved(false);
-    setCapHint(false);
+    setTried(false);
     setFailed(Boolean(restore));
     if (restore) {
       setAmount(restore.amount);
@@ -160,7 +157,8 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
     const mine = cards.find((c) => c.owner === me);
     const lastCard = cards.find((c) => c.id === last);
     const card = mine ?? lastCard ?? cards[0];
-    setAmount(0);
+    setAmount(null);
+      setTried(false);
     setCategory(null);
     setPayKind("card");
     setAccount(card?.id ?? null);
@@ -308,7 +306,21 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
 
   /** more: 저장하고 시트를 닫지 않는다 — 카드·날짜·누구 돈은 그대로 두고 금액·메모·분류만 비운다 (몰아서 적을 때) */
   const save = async (more = false) => {
-    if (amount <= 0 || saved) return;
+    if (saved) return;
+    if (invalid) {
+      setTried(true);
+      if (amount > MAX_SPENDING) {
+        haptic([8, 40, 8]);
+        if (!still()) {
+          big.current?.animate(
+            [{ transform: "translateX(0)" }, { transform: "translateX(-6px)" }, { transform: "translateX(5px)" }, { transform: "translateX(-3px)" }, { transform: "translateX(0)" }],
+            { duration: tokens().swap, easing: tokens().out },
+          );
+        }
+      }
+      requestAnimationFrame(() => document.getElementById("sp-amount")?.focus());
+      return;
+    }
     const row = buildRow();
     if (payKind === "card" && row.account_id) {
       try {
@@ -317,7 +329,8 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
     }
     haptic(14);
     if (more && !editing) {
-      setAmount(0);
+      setAmount(null);
+      setTried(false);
       setMemo("");
       setCategory(null);
       setAutoCat(false);
@@ -394,11 +407,11 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
         <>
           {/* 장보기처럼 몰아서 적을 때: 저장하고 시트를 그대로 둔다 */}
           {!editing && (
-            <Button variant="tinted" disabled={amount <= 0 || saved} onClick={() => void save(true)}>
+            <Button variant="tinted" disabled={saved} onClick={() => void save(true)}>
               하나 더
             </Button>
           )}
-        <Button size="lg" block className={saved ? "saved" : undefined} disabled={amount <= 0} aria-live="polite" onClick={() => void save()}>
+        <Button size="lg" block className={saved ? "saved" : undefined} disabled={saved} aria-live="polite" onClick={() => void save()}>
           {saved ? (
             <>
               <Check aria-hidden="true" /> {editing ? "저장했어요" : "기록했어요"}
@@ -426,32 +439,29 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
           <span>{reviewText(editing.review)}</span>
         </div>
       ) : null}
-      <label className="sr-only" htmlFor="sp-amount">
-        금액
-      </label>
+      <Label className="sr-only" htmlFor="sp-amount">
+        금액 (원)
+      </Label>
       <div className="bigamount" ref={big}>
-        <input
+        <AmountInput
+          bare
+          className=""
           id="sp-amount"
-          inputMode="numeric"
-          autoComplete="off"
           placeholder="0"
           enterKeyHint="done"
-          value={amount ? num(amount) : ""}
-          onChange={(e) => setCapped(Number(e.target.value.replace(/[^\d]/g, "")) || 0)}
+          value={amountValue}
+          onChange={setAmount}
+          error={tried && invalid ? "sp-amount-error" : undefined}
           onKeyDown={(e) => {
             if (e.key === "Enter") void save();
           }}
         />
-        <span className="unit">원</span>
+        <span className="unit" aria-hidden="true">원</span>
       </div>
-      {capHint && (
-        <p className="cap-hint" role="status">
-          한 번에 {MAX_SPENDING / 100_000_000}억 원까지 적을 수 있어요
-        </p>
-      )}
+      {tried && invalid && <p className="cap-hint" id="sp-amount-error">{invalid}</p>}
       <div className="quick">
         {[10_000, 50_000, 100_000].map((v) => (
-          <button key={v} type="button" onClick={() => setCapped(amount + v)}>
+          <button key={v} type="button" onClick={() => setAmount(amount + v)}>
             +{v / 10_000}만
           </button>
         ))}
@@ -487,9 +497,9 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
       )}
 
       <div className="field" style={{ marginTop: 22 }}>
-        <label htmlFor="sp-memo">어디에 썼나요</label>
+        <Label htmlFor="sp-memo">어디에 썼나요</Label>
         <Suggest items={memoIdeas} onPick={(x) => pickMemo(x.item)} label="메모 추천">
-          <input id="sp-memo" className="input" placeholder="예: 이마트, 배달의민족, 커피" value={memo} onChange={(e) => onMemo(e.target.value)} maxLength={60} autoComplete="off" enterKeyHint="done" />
+          <Input id="sp-memo" className="input" placeholder="예: 이마트, 배달의민족, 커피" value={memo} onChange={(e) => onMemo(e.target.value)} clear={{ label: "메모 지우기", onClear: () => onMemo("") }} maxLength={60} autoComplete="off" enterKeyHint="done" />
         </Suggest>
       </div>
 
@@ -498,7 +508,7 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
           분류
           {autoCat && category && <span className="auto-tag">메모 보고 자동으로 골랐어요</span>}
         </span>
-        <div className="chips" role="radiogroup" aria-label="분류" onKeyDown={radioKeys}>
+        <RadioGroup className="chips" aria-label="분류">
           {categories.map((c, i) => (
             <button
               key={c.id}
@@ -518,12 +528,12 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
               {c.name}
             </button>
           ))}
-        </div>
+        </RadioGroup>
       </div>
 
       <div className="field">
         <span className="label">결제수단</span>
-        <Seg
+        <Segmented
           label="결제수단"
           value={payKind}
           onChange={changeKind}
@@ -534,14 +544,14 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
           ]}
         />
         {accountOptions.length > 0 && (
-          <div className="chips" role="radiogroup" aria-label={payKind === "card" ? "카드" : "계좌"} onKeyDown={radioKeys}>
+          <RadioGroup className="chips" aria-label={payKind === "card" ? "카드" : "계좌"}>
             {accountOptions.map((o, i) => (
               <button key={o.value} type="button" className="chip" role="radio" aria-checked={(account ?? MINE) === o.value} tabIndex={radioTab((account ?? MINE) === o.value, i, accountOptions.some((x) => x.value === (account ?? MINE)))} onClick={() => changeAccount(o.value)}>
                 {o.card && <MiniCard account={o.card} />}
                 {o.label}
               </button>
             ))}
-          </div>
+          </RadioGroup>
         )}
         {payKind === "card" && cards.length === 0 && <p className="help">설정에서 카드를 먼저 추가해 주세요.</p>}
       </div>
@@ -549,13 +559,13 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
       {payKind === "card" && cards.length > 0 && (
         <div className="field">
           <span className="label">할부</span>
-          <div className="chips scroll" role="radiogroup" aria-label="할부 개월" onKeyDown={radioKeys}>
+          <RadioGroup className="chips scroll" aria-label="할부 개월">
             {[...new Set([...INSTALLMENTS, months])].sort((a, b) => a - b).map((n) => (
               <button key={n} type="button" className="chip" role="radio" aria-checked={months === n} tabIndex={months === n ? 0 : -1} onClick={() => setMonths(n)}>
                 {n === 1 ? "일시불" : `${n}개월`}
               </button>
             ))}
-          </div>
+          </RadioGroup>
           {months > 1 && amount > 0 && (
             <p className="help">
               {installmentShare(amount, months, 1) === installmentShare(amount, months, 2)
@@ -572,7 +582,7 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
           누구 돈인가요
           {autoOwner && owner === "joint" && ownerAcc && <span className="auto-tag">{rase(ownerAcc.name)} 공동으로 골랐어요</span>}
         </span>
-        <Seg
+        <Segmented
           label="누구 돈인가요"
           value={owner}
           onChange={changeOwner}
@@ -599,12 +609,12 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
               {label}
             </button>
           ))}
-          <input type="date" className="input" style={{ width: 168, height: 38 }} aria-label="날짜 직접 선택" value={date} max={shiftDay(today, 60)} onChange={(e) => e.target.value && setDate(e.target.value)} />
+          <DateField className="input" style={{ width: 168, height: 38 }} aria-label="날짜 직접 선택" value={date} max={shiftDay(today, 60)} onChange={(e) => e.target.value && setDate(e.target.value)} />
         </div>
       </div>
       {owner === "joint" && (reserveEvents.length > 0 || linkedEventId !== null) && (
         <div className="field">
-          <label htmlFor="sp-event">일정 예약 연결</label>
+          <Label htmlFor="sp-event">일정 예약 연결</Label>
           <select id="sp-event" className="input" value={linkedEventId ?? ""} onChange={(e) => setEventId(e.target.value || null)}>
             <option value="">연결 안 함</option>
             {linkedEventId && !eventAvailable && <option value={linkedEventId}>현재 적용되는 예약 없음</option>}

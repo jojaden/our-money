@@ -7,14 +7,14 @@
 - **고른 칩:** `accent-soft` 바탕, `accent-ink` 글자, 1.5px 옅은 `accent` 안쪽 링입니다(전체 / 공동 / 현빈 / 예진).
 - **앞 표시:** 사람이나 카테고리 칩은 16px `PersonMark`(원 안 사람 모양)나 카테고리 동그라미를 앞에 둡니다.
 - **누름:** 0.95로 줄었다가 스프링으로 돌아옵니다.
-- **하나 고르기(나가는 곳):** 플랜 항목의 "어디서 나가요"는 지갑의 카드·통장을 18px 로고(`InstitutionLogo`) + 이름 칩으로 늘어놓은 `radiogroup`입니다(`role="radio"`, `aria-checked`). 그 사람 것·공동 것을 먼저 보이고, 다른 사람 것은 "다른 N개" 칩을 눌러야 나옵니다. 끝의 "카드·통장 넣기" 칩은 바탕 없이 `border` 링 + `accent-ink` 글자이며, 지갑에 넣는 시트(AddPass)를 위에 겹쳐 열고 넣고 나면 그 칩이 골라져 있습니다.
+- **하나 고르기(나가는 곳):** 플랜 항목의 "어디서 나가요"는 지갑의 카드·통장을 18px 로고(`InstitutionLogo`), 수단 이름, `PersonMark` 옆에 보이는 주인 이름을 담은 칩으로 늘어놓은 `radiogroup`입니다(`role="radio"`, `aria-checked`). 그 사람 것·공동 것을 먼저 보이고, 다른 사람 것은 "다른 N개" 칩을 눌러야 나옵니다. 끝의 "카드·통장 넣기" 칩은 바탕 없이 `border` 링 + `accent-ink` 글자이며, 지갑에 넣는 시트(AddPass)를 위에 겹쳐 열고 넣고 나면 그 칩이 골라져 있습니다.
 
 ## 쓰는 쪽이 줄 것
 - 칩 이름, 고름 상태(`aria-pressed`), 필요하면 앞 표시
 
 
 ## 키보드
-- 하나만 고르는 묶음(`radiogroup`)은 Tab 한 번으로 들어갑니다 — 고른 보기(없으면 첫 보기)만 탭 정지이고, 안에서는 ←→↑↓·Home·End 로 옮기며 바로 고릅니다(APG 라디오). 묶음에 `onKeyDown={radioKeys}`, 보기마다 `tabIndex={radioTab(…)}`(`components/ui.tsx`).
+- 하나만 고르는 묶음(`radiogroup`)은 Tab 한 번으로 들어갑니다 — 고른 보기(없으면 첫 보기)만 탭 정지이고, 안에서는 ←→↑↓·Home·End 로 옮기며 바로 고릅니다(APG 라디오). `components/ds/RadioGroup.tsx`의 `RadioGroup`과 `radioTab`을 씁니다.
 
 ## 하지 말 것
 - 고른 칩을 `primary`로 꽉 채우지 않습니다. 꽉 찬 노랑은 누르는 버튼의 모양입니다.
