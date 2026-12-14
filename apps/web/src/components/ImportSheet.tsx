@@ -2,10 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { fresh, useData } from "@/lib/store";
-import { itemsOf, missingFromMonth } from "@/lib/calc";
+import { itemsOf, missingFromMonth, nameOf } from "@/lib/calc";
 import { GROUP_LABEL } from "@/lib/types";
 import { monthLabel } from "@/lib/format";
-import { Money, radioKeys, radioTab, Sheet, Toggle, Who } from "./ui";
+import { Money, radioKeys, radioTab, Sheet, Toggle } from "./ui";
+import { Button } from "./ds/Button";
+import { Badge } from "./ds/Badge";
+import { PersonMark } from "./ds/PersonMark";
 
 /** 다른 달 플랜에서 이 달에 빠진 항목만 골라 가져온다. 이미 있는 항목은 건드리지 않는다. */
 export function ImportSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
@@ -28,9 +31,9 @@ export function ImportSheet({ open, onOpenChange }: { open: boolean; onOpenChang
       onOpenChange={onOpenChange}
       title="다른 달에서 가져오기"
       footer={
-        <button
-          type="button"
-          className="btn block"
+        <Button
+          size="lg"
+          block
           disabled={missing.length === 0}
           onClick={async () => {
             const added = missing.map(fresh);
@@ -40,7 +43,7 @@ export function ImportSheet({ open, onOpenChange }: { open: boolean; onOpenChang
           }}
         >
           {missing.length > 0 ? `${missing.length}개 항목 가져오기` : "가져올 항목이 없어요"}
-        </button>
+        </Button>
       }
     >
       {others.length === 0 ? (
@@ -52,7 +55,7 @@ export function ImportSheet({ open, onOpenChange }: { open: boolean; onOpenChang
             <div className="chips" role="radiogroup" aria-label="가져올 달" onKeyDown={radioKeys}>
               {others.map((id, i) => (
                 <button key={id} type="button" className="chip" role="radio" aria-checked={from === id} tabIndex={radioTab(from === id, i, others.includes(from ?? ""))} onClick={() => setFrom(id)}>
-                  {monthLabel(id)} <span className="count">{itemsOf(data, id).length}</span>
+                  {monthLabel(id)} <Badge count={itemsOf(data, id).length} />
                 </button>
               ))}
             </div>
@@ -74,7 +77,7 @@ export function ImportSheet({ open, onOpenChange }: { open: boolean; onOpenChang
               <div className="rows" style={{ ["--inset" as string]: "40px" }}>
                 {missing.map((i) => (
                   <div className="row" key={i.id}>
-                    <Who owner={i.payer} s={data.settings} size="sm" />
+                    <PersonMark owner={i.payer} size={24} label={nameOf(data.settings, i.payer)} className="pm-box" />
                     <div style={{ minWidth: 0 }}>
                       <div className="t">{i.name}</div>
                       <div className="s">

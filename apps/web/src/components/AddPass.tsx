@@ -9,8 +9,11 @@ import { nameOf } from "@/lib/calc";
 import { eul } from "@/lib/format";
 import { haptic } from "@/lib/native";
 import { BANKS, CARD_ISSUERS, canonicalInstitution, logoOf, suggestInstitutions } from "@/lib/institutions";
-import { InstLogo, InstMark, passArt, useRemovePass } from "./pass";
-import { PersonGlyph, radioKeys, radioTab, Sheet, useBackToClose } from "./ui";
+import { passArt, useRemovePass } from "./pass";
+import { radioKeys, radioTab, Sheet, useBackToClose } from "./ui";
+import { Button } from "./ds/Button";
+import { InstitutionLogo } from "./ds/InstitutionLogo";
+import { PersonMark } from "./ds/PersonMark";
 
 function newId(prefix: string) {
   return `${prefix}-${typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().slice(0, 8) : Date.now().toString(36)}`;
@@ -201,16 +204,16 @@ export function AddPass({
       title={title}
       headerAction={
         account && (
-          <button type="button" className="btn ghost sm" onClick={archive}>
+          <Button variant="plain" size="sm" onClick={archive}>
             <Trash2 aria-hidden="true" /> 삭제
-          </button>
+          </Button>
         )
       }
       footer={
         step === "detail" && (
-          <button type="button" className="btn block" disabled={!finalName} onClick={() => void save()}>
+          <Button size="lg" block disabled={!finalName} onClick={() => void save()}>
             {account ? "저장" : dropping ? "지갑에 넣었어요" : "지갑에 넣기"}
-          </button>
+          </Button>
         )
       }
     >
@@ -270,7 +273,7 @@ export function AddPass({
                   <div className="ap-grid">
                     {list.map((n) => (
                       <button key={n} type="button" className="ap-tile" onClick={() => pickInst(n)}>
-                        <InstLogo name={n} />
+                        <InstitutionLogo name={n} size={36} />
                         <span>{n}</span>
                       </button>
                     ))}
@@ -294,7 +297,7 @@ export function AddPass({
         <div key="detail">
           {isNew && (
             <button type="button" className="ap-summary" onClick={() => setStep("inst")}>
-              <InstLogo name={institution || (card ? "카드" : "통장")} />
+              <InstitutionLogo name={institution || (card ? "카드" : "통장")} size={36} />
               <span className="t">
                 {institution || "기관 없음"} · {card ? "신용·체크카드" : "통장·증권 계좌"}
               </span>
@@ -313,7 +316,7 @@ export function AddPass({
                   <span className="face">
                     <span className="sheen" />
                     <span className="top">
-                      <InstMark institution={institution} owner={owner} />
+                      <InstitutionLogo name={institution} size={28} owner={owner} />
                       <span className={`nm ${shownName ? "" : "ph"}`}>{shownName || (side === "card" ? "카드 이름" : "통장 이름")}</span>
                     </span>
                     <span className="bot">
@@ -332,7 +335,7 @@ export function AddPass({
               <div className="owner-pills" role="radiogroup" aria-labelledby="ap-owner" onKeyDown={radioKeys}>
                 {owners.map((o, i) => (
                   <button key={o} type="button" role="radio" aria-checked={owner === o} tabIndex={radioTab(owner === o, i, owners.includes(owner))} className="chip" onClick={() => setOwner(o)}>
-                    <PersonGlyph owner={o} />
+                    <PersonMark owner={o} size={16} />
                     {nameOf(s, o)}
                   </button>
                 ))}
@@ -410,8 +413,7 @@ export function AddPass({
                           setInstFocus(false);
                         }}
                       >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        {logoOf(n) && <img className="chip-logo" src={logoOf(n)!} alt="" width={18} height={18} />}
+                        {logoOf(n) && <InstitutionLogo name={n} size={18} />}
                         {n}
                       </button>
                     ))}

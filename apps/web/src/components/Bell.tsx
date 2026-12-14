@@ -17,6 +17,8 @@ import { TaskRow } from "./TaskRow";
 import { afterSheet, EmptyState, Sheet } from "./ui";
 import { usePendingClose } from "./ClosePrompt";
 import { WeekReport, weekSummary } from "./WeekReport";
+import { Badge } from "./ds/Badge";
+import { Button, IconButton } from "./ds/Button";
 
 const SEEN_KEY = "our-money-bell-seen";
 /** 월급날은 며칠 전부터 알리나 */
@@ -197,11 +199,7 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
       <button type="button" className={rail ? "rail-btn bell" : "sq bell"} aria-haspopup="dialog" aria-label={unseen > 0 ? `알림 ${unseen}개 새로 있음` : "알림"} onClick={show}>
         <Bell aria-hidden="true" />
         {rail && <span className="tip">알림</span>}
-        {unseen > 0 && (
-          <span className="badge num" key={unseen} aria-hidden="true">
-            {unseen > 9 ? "9+" : unseen}
-          </span>
-        )}
+        {unseen > 0 && <Badge key={unseen} count={unseen} max={9} variant="alert" />}
       </button>
       <Sheet open={open} onOpenChange={setOpen} title="알림">
         {empty ? (
@@ -231,9 +229,9 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                       <div className="s">{close.summary}</div>
                     </div>
                     <div className="r">
-                      <button type="button" className="btn sm" onClick={() => void close.close()}>
+                      <Button size="sm" onClick={() => void close.close()}>
                         마감하기
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 </div>
@@ -338,9 +336,9 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                           </div>
                         </div>
                         <div className="r">
-                          <button type="button" className="btn sm" aria-label={`${t.title} 나갔어요, 완료로 표시`} onClick={t.toggle}>
+                          <Button size="sm" aria-label={`${t.title} 나갔어요, 완료로 표시`} onClick={t.toggle}>
                             나갔어요
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     );
@@ -403,9 +401,9 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                         <div className="s">일정·월급날·나갈 돈 미리 알림과 아침 요약이 오지 않아요</div>
                       </div>
                       <div className="r">
-                        <button type="button" className="btn sm" onClick={() => toApp({ type: "notify-ask" })}>
+                        <Button size="sm" onClick={() => toApp({ type: "notify-ask" })}>
                           켜기
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   )}
@@ -419,12 +417,10 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                         <div className="s">주소창 없이 앱처럼 바로 열려요</div>
                       </div>
                       <div className="r" style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                        <button type="button" className="btn sm" onClick={() => void install.install()}>
+                        <Button size="sm" onClick={() => install.install()}>
                           설치
-                        </button>
-                        <button type="button" className="iconbtn" aria-label="설치 안내 닫기" onClick={install.dismiss}>
-                          <X aria-hidden="true" />
-                        </button>
+                        </Button>
+                        <IconButton icon={X} label="설치 안내 닫기" onClick={install.dismiss} />
                       </div>
                     </div>
                   )}

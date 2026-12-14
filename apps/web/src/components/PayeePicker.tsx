@@ -7,8 +7,9 @@ import { useData } from "@/lib/store";
 import { BANKS, canonicalInstitution } from "@/lib/institutions";
 import { MAX_PAYEE } from "@/lib/payee";
 import { itemPayees } from "@/lib/suggest";
-import { InstLogo } from "./pass";
 import { Sheet, useBackToClose } from "./ui";
+import { Button } from "./ds/Button";
+import { InstitutionLogo } from "./ds/InstitutionLogo";
 
 /** 고른 받는 곳: 내 카드·통장(toAcc) 또는 글(toName, "받는 분 · 은행 계좌번호") — 하나만 */
 export interface Payee {
@@ -109,12 +110,12 @@ export function PayeePicker({
       footer={
         step === "number" && (
           <>
-            <button type="button" className="btn secondary" onClick={() => window.history.back()}>
+            <Button variant="tinted" onClick={() => window.history.back()}>
               이전
-            </button>
-            <button type="button" className="btn block" onClick={save}>
+            </Button>
+            <Button size="lg" block onClick={save}>
               넣기
-            </button>
+            </Button>
           </>
         )
       }
@@ -139,7 +140,7 @@ export function PayeePicker({
               <div className="ap-grid">
                 {mine.map((a) => (
                   <button key={a.id} type="button" className="ap-tile" onClick={() => pick({ toAcc: a.id, toName: "" })}>
-                    <InstLogo name={a.institution || a.name} />
+                    <InstitutionLogo name={a.institution || a.name} size={36} />
                     <span>{a.name}</span>
                   </button>
                 ))}
@@ -158,7 +159,7 @@ export function PayeePicker({
                   <div className="ap-grid">
                     {list.map((n) => (
                       <button key={n} type="button" className="ap-tile" onClick={() => pickInst(n)}>
-                        <InstLogo name={n} />
+                        <InstitutionLogo name={n} size={36} />
                         <span>{n}</span>
                       </button>
                     ))}

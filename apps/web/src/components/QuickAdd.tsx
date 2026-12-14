@@ -11,6 +11,7 @@ import { Suggest } from "./Suggest";
 import type { CalEvent } from "@/lib/types";
 import { useData } from "@/lib/store";
 import { eventTitles, suggest } from "@/lib/suggest";
+import { Button } from "./ds/Button";
 
 /** 바로 쓰기에 쓰던 것 — 제목과 시간(비면 하루 종일), 제목에서 "3시~5시"처럼 뗀 끝 시간 */
 export interface QuickDraft {
@@ -182,12 +183,12 @@ export function QuickAdd({
               </button>
             )}
           </div>
-          <button type="button" className="btn ghost" onClick={onMore}>
+          <Button variant="plain" onClick={onMore}>
             자세히
-          </button>
-          <button type="submit" className="btn sm" disabled={!title}>
+          </Button>
+          <Button type="submit" size="sm" disabled={!title}>
             추가
-          </button>
+          </Button>
         </div>
       </form>
       <Sheet
@@ -196,19 +197,18 @@ export function QuickAdd({
         title="시간"
         footer={
           <>
-            <button
-              type="button"
-              className="btn secondary"
+            <Button
+              variant="tinted"
               onClick={() => {
                 onDraft({ ...draft, time: "", end: "" });
                 setPicking(false);
               }}
             >
               하루 종일
-            </button>
-            <button
-              type="button"
-              className="btn block"
+            </Button>
+            <Button
+              size="lg"
+              block
               disabled={Boolean(pick.end) && toMin(pick.end) < toMin(pick.start)}
               onClick={() => {
                 onDraft({ ...draft, time: pick.start, end: pick.end });
@@ -216,7 +216,7 @@ export function QuickAdd({
               }}
             >
               완료
-            </button>
+            </Button>
           </>
         }
       >

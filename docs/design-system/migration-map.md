@@ -179,8 +179,8 @@ iOS Dynamic Type을 참고해 한글 행간을 조정한 PR 3 값이다. 각 사
 | BudgetCard·MonthReport·Nudges·Bell | 재구성 | Summary Widget·Detail Panel·List 패턴 |
 | ItemSheet·AddPass·EventSheet·SpendingSheet | 재구성 | Form Section 패턴 |
 | TaskRow | 수정 | ListRow + Checkbox |
-| PersonGlyph | 교체 | PR 4 PersonMark P1(개인 실루엣·공동 겹친 두 원) |
-| 기관 로고(`logoOf`, `public/inst/`, `components/pass.tsx` `InstMark`) | 수정 | 이미 있는 `InstMark`를 넓혀 InstitutionLogo로 만들고 모든 사용처 통일 |
+| PersonGlyph | 교체 — **PR 4 완료** | `components/ds/PersonMark.tsx` P1(개인 실루엣·공동 겹친 두 원). `PersonGlyph`·`Who` 삭제. 옛 `.who`·`.chip-owner` CSS는 PR 9 |
+| 기관 로고(`logoOf`, `public/inst/`, `components/pass.tsx` `InstMark`) | 수정 — **PR 4 완료** | `components/ds/InstitutionLogo.tsx`로 `InstMark`·`InstLogo`·`chip-logo`를 통합. 옛 `.who-dot`·`.chip-logo` CSS는 PR 9 |
 | CategoryIcon·Money·Arrange·Morph·PageTransition | 유지 | 크기·색·시간만 새 토큰 |
 | Wallet·ShareCalc·Suggest·Login·Loading·Celebrate | 유지 | 새 토큰으로 다시 칠함(특별 화면) |
 | Cover | 수정 | 미리보기 표지 — 새 시스템으로 다시 그림 |
@@ -191,15 +191,15 @@ iOS Dynamic Type을 참고해 한글 행간을 조정한 PR 3 값이다. 각 사
 
 | 범주 | 컴포넌트 | 판정 | 핵심 |
 |---|---|---|---|
-| Primitive | Button | 수정 | filled·tinted·gray·plain(iOS 4종) + danger, sm·md·lg, block, loading |
-| | Icon | 신규 | lucide 래퍼, 크기·선 굵기 고정, 고르면 채운 형태 |
-| | Text | 신규 | `.t-*` 유틸 |
-| | Label | 신규 | 필수·도움말·오류 |
-| | Badge | 통합 | count·dot |
-| | Avatar | 신규 설계 | PersonMark + InstitutionLogo |
-| | Divider | 신규 | 헤어라인, inset·full |
+| Primitive | Button | 수정 — **PR 4 완료** | filled·tinted·gray·plain(iOS 4종) + danger, sm·md·lg, block, loading(`aria-disabled`, 중복 제출 방지). `.btn` 클래스 그대로 출력. 링크형 `.btn` 4곳은 `<Link>`로 둠 |
+| | Icon | 신규 — **PR 4 완료(일부)** | `components/ds/Icon.tsx`(16·20·24, 굵기 2). 버튼 안에서만 씀. 화면의 lucide 직접 사용 수백 곳과 "고르면 채운 형태"는 PR 9 |
+| | Text | 신규 — **PR 4 완료(클래스만)** | `design_preview.py`가 `tokens.css`에 `.t-<스타일>`을 생성. React 부품은 없음. 화면별 글자 전환은 PR 5~8 |
+| | Label | 신규 — **보류(PR 5)** | 쓰는 곳이 폼 칸(Input)뿐이라 PR 5에서 Input과 함께 만든다. 지금 만들면 호출부를 두 번 고친다 |
+| | Badge | 통합 — **PR 4 완료** | `count`(+`variant="alert"` 벨 개수, `max`)·`dot`. 상태 알약 `.pill`은 Tag(PR 7) |
+| | Avatar | 신규 설계 — **PR 4 완료** | PersonMark + InstitutionLogo(프로필 사진은 별도 PR) |
+| | Divider | 신규 — **PR 4 완료(칩 줄 분리선)** | 헤어라인·inset·vertical. 목록 `.row::before`·`.ruled` 구분선은 PR 7 |
 | | Spinner | 보류 | 버튼 loading 안에서만 |
-| | Skeleton | 수정 | row·text·block |
+| | Skeleton | 수정 — **PR 4 완료** | row·text·block. 쓰는 곳은 HistorySheet 하나뿐 |
 | Form | Input | 수정 | 라벨·도움말·오류·지우기(iOS clear) |
 | | Textarea | 신규 | 메모 |
 | | Select | 통합 | 바닥 시트 Picker |
@@ -236,9 +236,15 @@ iOS Dynamic Type을 참고해 한글 행간을 조정한 PR 3 값이다. 각 사
 1. `docs/ds-audit-research` — 이 문서들, 시안 페이지, 스크린샷 도구 → **#186 머지 · C와 P1 선택 완료**
 2. `feat/ds-tokens-structure` — 새 구조·생성기(CSS·legacy·Android), 값 유지 **#187 머지**
 3. `feat/ds-tokens-values` — 시안 C 값 전환 **#198 머지**
-4. `feat/ds-primitives` — **다음 작업**. Button·Icon·Text·Label·Badge·PersonMark·InstitutionLogo·Divider·Skeleton
+4. `feat/ds-primitives` — **이번 PR**. Button·Icon·Text(`.t-*`)·Badge·PersonMark·InstitutionLogo·Divider·Skeleton(Label은 PR 5로 보류)
 5. `feat/ds-forms`
 6. `feat/ds-overlays`
 7. `feat/ds-data`
 8. `feat/ds-screens-<탭>` — 패턴과 화면 적용
 9. `feat/ds-cleanup` — 별칭·옛 클래스 삭제, 스크린샷 재촬영
+
+## PR 4 이후 남은 것
+
+- **PR 5(forms):** Label(Input과 함께).
+- **PR 7(data):** 목록 줄·카드 배치의 큰 글자 넘침. 360px에서 모든 글자를 200%로 키우면 목록 줄 금액(`.row .r .money`)이 37~141px, 가계부 분류 줄(`row catrow`)은 기본 배율에서도 9자리 금액이면 9px 넘칩니다. PR 4는 큰 금액 `hero-amt` 5곳(SplitBar·SpendCurve·WeekReport·MonthReport·`Money breakable`)만 쉼표 뒤 줄바꿈으로 고쳤고, 줄 안 금액은 `.money`의 `nowrap`을 유지했습니다(기본 배율 모양 유지).
+- **PR 9(cleanup):** 옛 클래스(`.who`·`.who-dot`·`.chip-logo`·`.chip-sep`·`.btn` 별칭 그대로)·옛 `chip-owner` 모서리 틀 정리, 화면의 lucide 직접 사용을 `Icon`으로, `glass-btn`·`back-btn`·`cal-close` 같은 아이콘 단독 버튼의 `IconButton` 통합(이름은 이미 모두 있음), `.btn`이 아닌 `<Link className="btn">` 4곳, `StatTiles` 등에 남은 글자 하드코딩의 `.t-*` 전환.

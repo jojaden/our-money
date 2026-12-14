@@ -434,3 +434,21 @@
     --elevation-2: 0 1px 4px 0 #00000066, 0 4px 20px 0 #00000080;
   }
 }
+.t-celebrate { font-size: var(--t-celebrate-size); line-height: var(--t-celebrate-lh); font-weight: var(--t-celebrate-weight); letter-spacing: var(--t-celebrate-ls); }
+.t-large-title { font-size: var(--t-large-title-size); line-height: var(--t-large-title-lh); font-weight: var(--t-large-title-weight); letter-spacing: var(--t-large-title-ls); }
+.t-figure-xl { font-size: var(--t-figure-xl-size); line-height: var(--t-figure-xl-lh); font-weight: var(--t-figure-xl-weight); letter-spacing: var(--t-figure-xl-ls); }
+.t-figure-l { font-size: var(--t-figure-l-size); line-height: var(--t-figure-l-lh); font-weight: var(--t-figure-l-weight); }
+.t-figure-m { font-size: var(--t-figure-m-size); line-height: var(--t-figure-m-lh); font-weight: var(--t-figure-m-weight); }
+.t-figure-s { font-size: var(--t-figure-s-size); line-height: var(--t-figure-s-lh); font-weight: var(--t-figure-s-weight); }
+.t-figure-row { font-size: var(--t-figure-row-size); line-height: var(--t-figure-row-lh); font-weight: var(--t-figure-row-weight); }
+.t-figure-caption { font-size: var(--t-figure-caption-size); line-height: var(--t-figure-caption-lh); font-weight: var(--t-figure-caption-weight); }
+.t-title-1 { font-size: var(--t-title-1-size); line-height: var(--t-title-1-lh); font-weight: var(--t-title-1-weight); }
+.t-title-2 { font-size: var(--t-title-2-size); line-height: var(--t-title-2-lh); font-weight: var(--t-title-2-weight); }
+.t-title-3 { font-size: var(--t-title-3-size); line-height: var(--t-title-3-lh); font-weight: var(--t-title-3-weight); }
+.t-headline { font-size: var(--t-headline-size); line-height: var(--t-headline-lh); font-weight: var(--t-headline-weight); }
+.t-body { font-size: var(--t-body-size); line-height: var(--t-body-lh); font-weight: var(--t-body-weight); }
+.t-callout { font-size: var(--t-callout-size); line-height: var(--t-callout-lh); font-weight: var(--t-callout-weight); }
+.t-subhead { font-size: var(--t-subhead-size); line-height: var(--t-subhead-lh); font-weight: var(--t-subhead-weight); }
+.t-footnote { font-size: var(--t-footnote-size); line-height: var(--t-footnote-lh); font-weight: var(--t-footnote-weight); }
+.t-caption-1 { font-size: var(--t-caption-1-size); line-height: var(--t-caption-1-lh); font-weight: var(--t-caption-1-weight); }
+.t-caption-2 { font-size: var(--t-caption-2-size); line-height: var(--t-caption-2-lh); font-weight: var(--t-caption-2-weight); }

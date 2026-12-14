@@ -7,6 +7,7 @@ import { monthLabel, parseYmd } from "@/lib/format";
 import { Toggle } from "./ui";
 import Link from "next/link";
 import { PrimaryIcon, usePrimary } from "./Shell";
+import { Button } from "./ds/Button";
 
 function rangeText(month: string, cycle: number) {
   const p = periodOf(month, cycle);
@@ -52,9 +53,9 @@ function HeadAction() {
   if (!p) return null;
   return (
     // 글에 "추가"가 이미 있으면(일정 추가) + 그림을 겹쳐 두지 않는다
-    <button type="button" className="btn head-action" onClick={() => p.run()}>
+    <Button className="head-action" onClick={() => p.run()}>
       {p.icon === "spending" && <PrimaryIcon icon={p.icon} />} {p.label}
-    </button>
+    </Button>
   );
 }
 
@@ -110,16 +111,14 @@ export function FirstRun({ inPlan = false }: { inPlan?: boolean }) {
           </Link>
         )}
         {source && (
-          <button
-            type="button"
-            className="btn"
+          <Button
             onClick={async () => {
               if (!(await startMonth(month, { from, oneOffs }))) return;
               toast(from ? `${monthLabel(from)} 플랜을 가져왔어요` : `반복 항목 ${activeCount}개를 가져왔어요`);
             }}
           >
             {source} 가져오기
-          </button>
+          </Button>
         )}
         {!inPlan && (
           <Link className="btn secondary" href="/plan">

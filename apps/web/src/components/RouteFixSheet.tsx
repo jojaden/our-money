@@ -10,6 +10,7 @@ import { num } from "@/lib/format";
 import { AddPass } from "./AddPass";
 import { SourcePicker, sourceFields, type Source } from "./ItemSheet";
 import { radioKeys, Sheet } from "./ui";
+import { Button } from "./ds/Button";
 
 const byId = <T extends { id: string }>(rows: T[]) => [...rows].sort((x, y) => x.id.localeCompare(y.id));
 
@@ -99,9 +100,9 @@ export function RouteFixSheet({ open, onOpenChange, items, person }: { open: boo
         title="어디서 나가는지 정하기"
         keep={changed.length > 0 || Object.keys(billing).length > 0}
         footer={
-          <button type="button" className="btn block" onClick={() => void save()}>
+          <Button size="lg" block onClick={() => void save()}>
             저장
-          </button>
+          </Button>
         }
       >
         <p className="sheet-lead">정하면 옮길 통장이 나오고, 다음 달부터도 그대로 써요.</p>
@@ -170,9 +171,9 @@ export function SalaryFixSheet({ open, onOpenChange, person }: { open: boolean; 
         title={`${name} 월급통장`}
         keep={pick !== null}
         footer={
-          <button type="button" className="btn block" onClick={() => void save()}>
+          <Button size="lg" block onClick={() => void save()}>
             저장
-          </button>
+          </Button>
         }
       >
         <p className="sheet-lead">정하면 월급날에 이 통장에서 옮길 돈이 나와요.</p>

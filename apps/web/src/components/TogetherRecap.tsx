@@ -7,6 +7,7 @@ import { useData } from "@/lib/store";
 import { recapMonths, togetherMonthRecap, togetherYearRecap } from "@/lib/together-recap";
 import type { Data, Spending } from "@/lib/types";
 import { EmptyState, Money, Seg, Sheet } from "./ui";
+import { Button } from "./ds/Button";
 
 type View = "month" | "year";
 type MonthRecap = ReturnType<typeof togetherMonthRecap>;
@@ -15,7 +16,7 @@ export function TogetherRecapButton({ month }: { month: string }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="card-foot">
-      <button type="button" className="btn secondary sm" onClick={() => setOpen(true)}>월간·연간 돌아보기</button>
+      <Button variant="tinted" size="sm" onClick={() => setOpen(true)}>월간·연간 돌아보기</Button>
       <Sheet open={open} onOpenChange={setOpen} title="함께 돌아보기">
         {open && <RecapPicker month={month} />}
       </Sheet>

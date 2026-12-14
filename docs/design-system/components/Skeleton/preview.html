@@ -1,0 +1,28 @@
+<!-- @dsCard group="Cards" height=420 subtitle="row(목록 줄) · text · block — opacity 로만 숨 쉬고 동작 줄이기에서 멈춤" -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alan+Sans:wght@300..900&family=Noto+Sans+KR:wght@400..800&display=swap">
+<style>
+  body { margin: 0; background: var(--ground); color: var(--text); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
+  .stage { display: grid; gap: 12px; max-width: 420px; padding: 16px 20px 20px; }
+  .card { padding: 16px 18px 18px; border-radius: var(--radius-card); background: var(--surface-card); box-shadow: var(--shadow-card); }
+  .card h2 { margin: 0 0 10px; font: 700 15px/22px var(--font-text); }
+  .line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .cap { margin: 8px 0 0; color: var(--faint); font: 400 12.5px/18px var(--font-text); }
+  .pm { display: block; flex: none; }
+</style>
+<style>
+  .sk { display: block; background: var(--well); animation: b var(--dur-breathe) var(--ease-breathe) calc(var(--i) * 160ms) infinite; }
+  .row { display: flex; align-items: center; gap: 14px; padding: 12px 0; }
+  .row .sk { border-radius: var(--radius-chip); } .dot { flex: none; width: 36px; height: 36px; } .lines { display: grid; flex: 1; gap: 8px; } .t { width: 58%; height: 14px; } .s { width: 36%; height: 11px; }
+  .texts { display: grid; gap: 8px; } .text { height: 14px; border-radius: var(--radius-chip); } .text:last-child { width: 62%; }
+  .block { height: 96px; border-radius: var(--radius-inner); }
+  @keyframes b { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+  @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+</style>
+<div class="stage">
+  <section class="card"><h2>row</h2><div role="status" aria-label="변경 이력을 불러오는 중">
+    <span class="row" style="--i:0" aria-hidden="true"><span class="sk dot"></span><span class="lines"><span class="sk t"></span><span class="sk s"></span></span></span>
+    <span class="row" style="--i:1" aria-hidden="true"><span class="sk dot"></span><span class="lines"><span class="sk t"></span><span class="sk s"></span></span></span>
+    <span class="row" style="--i:2" aria-hidden="true"><span class="sk dot"></span><span class="lines"><span class="sk t"></span><span class="sk s"></span></span></span></div></section>
+  <section class="card"><h2>text</h2><div class="texts" role="status" aria-label="설명을 불러오는 중"><span class="sk text" style="--i:0" aria-hidden="true"></span><span class="sk text" style="--i:1" aria-hidden="true"></span><span class="sk text" style="--i:2" aria-hidden="true"></span></div></section>
+  <section class="card"><h2>block</h2><div role="status" aria-label="카드를 불러오는 중"><span class="sk block" aria-hidden="true"></span></div></section>
+</div>

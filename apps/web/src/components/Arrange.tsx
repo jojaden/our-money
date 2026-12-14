@@ -8,6 +8,7 @@ import { useMatch } from "@/lib/media";
 import { haptic } from "@/lib/native";
 import { still } from "./Morph";
 import { useBackToClose } from "./ui";
+import { Button } from "./ds/Button";
 
 /** 폰·태블릿(한 줄로 쌓인 화면)에서만 옮긴다 — 데스크톱 두 열은 그대로 */
 const PHONE = "(max-width: 1023px)";
@@ -393,13 +394,13 @@ export function Arrange({ page, defaults, children }: { page: ArrangePage; defau
       {editing &&
         createPortal(
           <div className="arrange-bar" role="toolbar" aria-label="카드 옮기기">
-            <button type="button" className="btn ghost" onClick={() => void setCardOrder(page, null)} disabled={!cardOrder[page]}>
+            <Button variant="plain" onClick={() => void setCardOrder(page, null)} disabled={!cardOrder[page]}>
               처음 순서
-            </button>
+            </Button>
             <span className="arrange-hint">끌어서 옮겨요</span>
-            <button type="button" className="btn sm" onClick={() => setEditing(false)}>
+            <Button size="sm" onClick={() => setEditing(false)}>
               완료
-            </button>
+            </Button>
           </div>,
           document.body,
         )}

@@ -16,6 +16,9 @@ import { SpendingDays } from "@/components/SpendingDays";
 import { Morph } from "@/components/Morph";
 import { usePrimaryAction, useSheets } from "@/components/Shell";
 import { FIRST_SPENDING_DATE, LAST_SPENDING_DATE, searchSpendings, type SpendingQuery } from "@/lib/ledger";
+import { Button } from "@/components/ds/Button";
+import { Badge } from "@/components/ds/Badge";
+import { Divider } from "@/components/ds/Divider";
 
 type KindFilter = "all" | PayKind;
 type OwnerFilter = "all" | Owner;
@@ -84,17 +87,17 @@ function SpendingsList({ review: needsReview, search, from }: { review: boolean;
             {(needsReview || reviewCount > 0) && (
               <>
                 <button type="button" className="chip" aria-pressed={needsReview} onClick={() => setNeedsReview(!needsReview)}>
-                  확인 필요 <span className="count">{reviewCount}</span>
+                  확인 필요 <Badge count={reviewCount} />
                 </button>
-                <span className="chip-sep" aria-hidden="true" />
+                <Divider vertical />
               </>
             )}
             {(["all", "card", "cash", "transfer"] as KindFilter[]).map((k) => (
               <button key={k} type="button" className="chip" aria-pressed={kind === k} onClick={() => setKind(k)}>
-                {k === "all" ? "전체" : PAY_KIND_LABEL[k]} <span className="count">{count(k, owner)}</span>
+                {k === "all" ? "전체" : PAY_KIND_LABEL[k]} <Badge count={count(k, owner)} />
               </button>
             ))}
-            <span className="chip-sep" aria-hidden="true" />
+            <Divider vertical />
             {(["all", "joint", "a", "b"] as OwnerFilter[]).map((o) => (
               <button key={o} type="button" className="chip" aria-pressed={owner === o} onClick={() => setOwner(o)}>
                 {o === "all" ? "모두" : o === "joint" ? "공동" : nameOf(s, o)}
@@ -186,7 +189,7 @@ function SpendingSearch() {
           </div>
         </div>
         {Object.values(query).some(Boolean) && (
-          <button className="btn ghost sm" type="button" onClick={() => { setQuery(EMPTY_QUERY); setLimit(60); }}>검색 조건 지우기</button>
+          <Button variant="plain" size="sm" onClick={() => { setQuery(EMPTY_QUERY); setLimit(60); }}>검색 조건 지우기</Button>
         )}
         {failed ? (
           <EmptyState title="전체 기간 기록을 불러오지 못했어요" action={loaded === "full" ? "다시 불러오기" : undefined} onAction={() => setAttempt((n) => n + 1)} />

@@ -8,6 +8,7 @@ import { TextTabs, useRolling } from "./ui";
 import { Meter } from "./Meter";
 import { Morph } from "./Morph";
 import { useRevealOnce } from "./reveal";
+import { BreakableAmount } from "./ds/BreakableAmount";
 
 export interface CurveBucket {
   key: "living" | "allowance";
@@ -145,8 +146,7 @@ export function SpendCurve({
       <h2 id="curve-h" className="curve-title">
         <span className="hero-label">이번 달 누적 지출</span>
         <span className="hero-amt">
-          {num(spentShown)}
-          <small>원</small>
+          <BreakableAmount value={spentShown} unit={<small>원</small>} />
         </span>
       </h2>
       {upto >= 0 && then.length > 0 && (

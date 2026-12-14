@@ -15,6 +15,7 @@ import { Morph } from "./Morph";
 import { Meter } from "./Meter";
 import { HoldMenu } from "./HoldMenu";
 import type { HoldActions } from "./holdActions";
+import { Button } from "./ds/Button";
 
 /** 접었을 때 보이는 남은 할 일·다가오는 일정 수 */
 const BRIEF = 4;
@@ -132,9 +133,9 @@ export function MonthTodo({ month, onOpenEvent, hold, className = "" }: { month:
         )}
         <div className="card-foot">
           {more > 0 || open ? (
-            <button type="button" className="btn ghost sm" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+            <Button variant="plain" size="sm" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
               {open ? "접기" : `모두 보기 (${more})`}
-            </button>
+            </Button>
           ) : (
             <span />
           )}

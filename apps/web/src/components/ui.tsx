@@ -4,20 +4,28 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CatVisual } from "@/lib/categories";
 import { CatGlyph } from "./CatGlyphs";
 import { Drawer } from "vaul";
-import type { Owner, Settings } from "@/lib/types";
 import { num } from "@/lib/format";
-import { nameOf } from "@/lib/calc";
 import { useStore, type Toast } from "@/lib/store";
 import { Morph, still, tokens } from "./Morph";
 import { ChevronLeft, X } from "lucide-react";
+import { BreakableAmount } from "./ds/BreakableAmount";
+import { Button } from "./ds/Button";
 
-export function Money({ value, className = "", sign = false, animate = false }: { value: number | null | undefined; className?: string; sign?: boolean; animate?: boolean }) {
+export function Money({ value, className = "", sign = false, animate = false, breakable = false }: { value: number | null | undefined; className?: string; sign?: boolean; animate?: boolean; breakable?: boolean }) {
   const shown = useRolling(value ?? 0, animate);
   if (value === null || value === undefined) return <span className={`money dash ${className}`}>–</span>;
   const v = animate ? shown : value;
   const s = sign && v > 0 ? "+" : v < 0 ? "−" : "";
+  const label = animate ? `${num(value)}원` : undefined;
+  if (breakable) {
+    return (
+      <span className={`money breakable ${className}`} aria-label={label}>
+        <BreakableAmount value={v} sign={s} unit={<span className="unit">원</span>} />
+      </span>
+    );
+  }
   return (
-    <span className={`money ${className}`} aria-label={animate ? `${num(value)}원` : undefined}>
+    <span className={`money ${className}`} aria-label={label}>
       {s}
       {num(Math.abs(v))}
       <span className="unit">원</span>
@@ -87,55 +95,11 @@ export function EmptyState({ title, body, action, onAction, error = false }: { t
       <p className="es-title">{title}</p>
       {body && <p className="es-body">{body}</p>}
       {action && onAction && (
-        <button type="button" className="btn secondary sm" onClick={onAction}>
+        <Button variant="tinted" size="sm" onClick={onAction}>
           {action}
-        </button>
+        </Button>
       )}
     </div>
-  );
-}
-
-/** 불러오는 동안 줄 모양 자리 (실제 줄과 같은 높이, 숨 쉬듯 옅어졌다 짙어짐 — opacity 만) */
-export function SkeletonRows({ count = 3, label }: { count?: number; label: string }) {
-  return (
-    <div className="skeleton-rows" role="status" aria-label={label}>
-      {Array.from({ length: count }, (_, i) => (
-        <span className="skeleton-row" key={i} style={{ ["--i" as string]: i }} aria-hidden="true">
-          <span className="sk sk-dot" />
-          <span className="sk-lines">
-            <span className="sk sk-t" />
-            <span className="sk sk-s" />
-          </span>
-        </span>
-      ))}
-    </div>
-  );
-}
-
-/**
- * 사람 아이콘 — 동전 하나를 반으로 나눴다. 현빈는 왼쪽 반, 예진는 오른쪽 반, 공동은 전체.
- * 두 이름이 모두 '현'으로 시작해서 글자 이니셜 대신 그림으로 구분한다.
- */
-export function PersonGlyph({ owner }: { owner: Owner }) {
-  const color = owner === "a" ? "var(--a)" : owner === "b" ? "var(--b)" : "var(--accent)";
-  const left = owner === "a" || owner === "joint";
-  const right = owner === "b" || owner === "joint";
-  const L = "M11.2 4.6a7.4 7.4 0 0 0 0 14.8Z";
-  const R = "M12.8 4.6a7.4 7.4 0 0 1 0 14.8Z";
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      {left ? <path d={L} fill={color} /> : <path d={L} fill="none" stroke="var(--control)" strokeWidth="1.4" />}
-      {right ? <path d={R} fill={color} /> : <path d={R} fill="none" stroke="var(--control)" strokeWidth="1.4" />}
-    </svg>
-  );
-}
-
-export function Who({ owner, s, size = "" }: { owner: Owner; s: Settings; size?: "" | "sm" }) {
-  const name = nameOf(s, owner);
-  return (
-    <span className={`who ${owner} ${size}`} role="img" aria-label={name} title={name}>
-      <PersonGlyph owner={owner} />
-    </span>
   );
 }
 

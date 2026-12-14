@@ -1,4 +1,4 @@
-<!-- @dsCard group="Actions" height=380 subtitle="블록 · 주 · 보조 · 고스트 · 위험 · 떠 있는 버튼, 그리고 지갑의 둥근 유리 버튼 · 유리 캡슐 · 회색 알약" -->
+<!-- @dsCard group="Actions" height=560 subtitle="블록 · 주 · 보조 · 고스트 · 위험 · 떠 있는 버튼, 지갑의 유리 버튼 · 회색 알약, 그리고 처리 중 · 비활성 · 키보드 포커스 상태" -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alan+Sans:wght@300..900&family=Noto+Sans+KR:wght@400..800&display=swap">
 <style>
   body { margin: 0; background: var(--ground); color: var(--text); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
@@ -29,6 +29,16 @@
   .tonal { height: 44px; padding: 0 22px; border: 0; border-radius: var(--radius-chip); background: var(--tab-active-bg); color: var(--text); font: 600 16px/44px var(--font-text); cursor: pointer; transition: transform var(--dur-press) var(--ease-press); }
   .tonal:active { transform: scale(.96); }
   @media (prefers-reduced-motion: reduce) { .btn, .ico, .tonal { transition: none; } }
+  /* 상태: 처리 중(aria-busy)은 글만 투명하게 두어 폭과 이름이 그대로고 가운데에서 원이 돈다. 진짜 못 쓰는 상태만 disabled */
+  .btn { position: relative; }
+  .btn:disabled { opacity: 0.45; cursor: default; transform: none; }
+  .btn[aria-busy="true"] { cursor: default; transform: none; }
+  .btn[aria-busy="true"] .face { opacity: 0; }
+  .face { display: inline-flex; align-items: center; justify-content: center; gap: inherit; }
+  .spin { position: absolute; inset: 0; width: 18px; height: 18px; margin: auto; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin calc(var(--dur-slow) * 2) linear infinite; }
+  @keyframes spin { to { transform: rotate(1turn); } }
+  .focus { outline: var(--border-2) solid var(--focus-ring); outline-offset: var(--focus-offset); }
+  .lbl { color: var(--faint); font: 400 12.5px/18px var(--font-text); }
 </style>
 <div class="stage">
   <button type="button" class="btn primary block">점심&nbsp;<b>12,000원</b>&nbsp;기록하기</button>
@@ -47,4 +57,10 @@
     <button type="button" class="tonal">결제했어요</button>
     <button type="button" class="btn primary fab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>지출 기록</button>
   </div>
+  <div class="row">
+    <button type="button" class="btn primary" aria-busy="true" aria-disabled="true"><span class="face">저장</span><span class="spin" aria-hidden="true"></span></button>
+    <button type="button" class="btn primary" disabled>저장</button>
+    <button type="button" class="btn primary focus">포커스</button>
+  </div>
+  <p class="lbl">처리 중(글은 투명, 폭 그대로) · 비활성(<code>disabled</code>, 입력이 모자랄 때) · 키보드 포커스(<code>focus-ring</code> 링 2px, 간격 2px)</p>
 </div>

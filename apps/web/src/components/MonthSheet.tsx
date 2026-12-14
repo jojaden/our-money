@@ -10,6 +10,8 @@ import { monthLabel } from "@/lib/format";
 import { enterSummary, leaveSummary } from "@/lib/summaryNav";
 import { afterSheet, Seg, TextTabs } from "./ui";
 import { CenterPop } from "./CenterPop";
+import { Button } from "./ds/Button";
+import { Badge } from "./ds/Badge";
 
 type Tab = "month" | "period";
 type Preset = "week" | "month" | "three" | "year" | "custom";
@@ -64,9 +66,9 @@ export function MonthSheet({ open, onOpenChange, range }: { open: boolean; onOpe
       title={tab === "month" ? "달 고르기" : "기간 모아 보기"}
       footer={
         tab === "period" && (
-          <button type="button" className="btn block" disabled={!chosen} onClick={() => chosen && show(chosen)}>
+          <Button size="lg" block disabled={!chosen} onClick={() => chosen && show(chosen)}>
             {chosen ? "모아 보기" : "끝 날을 골라 주세요"}
-          </button>
+          </Button>
         )
       }
     >
@@ -103,7 +105,7 @@ export function MonthSheet({ open, onOpenChange, range }: { open: boolean; onOpe
               return (
                 <button key={id} type="button" className="month-cell" aria-pressed={id === month && !range} aria-current={id === now ? "date" : undefined} onClick={() => pickMonth(id)}>
                   <span className="num">{i + 1}월</span>
-                  {id === now ? <small>이번 달</small> : started.has(id) ? <i className="dot" aria-label="플랜 있음" /> : null}
+                  {id === now ? <small>이번 달</small> : started.has(id) ? <Badge dot label="플랜 있음" /> : null}
                 </button>
               );
             })}

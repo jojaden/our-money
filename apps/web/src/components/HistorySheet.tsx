@@ -7,7 +7,10 @@ import { useData } from "@/lib/store";
 import { nameOf } from "@/lib/calc";
 import { dayLabel, monthLabel, num, shortDate, ymd } from "@/lib/format";
 import { HISTORY_PAGE } from "@/lib/repo";
-import { EmptyState, PersonGlyph, SkeletonRows, Sheet } from "./ui";
+import { EmptyState, Sheet } from "./ui";
+import { Button } from "./ds/Button";
+import { Skeleton } from "./ds/Skeleton";
+import { PersonMark } from "./ds/PersonMark";
 
 const TABLE: Record<string, string> = {
   spendings: "지출",
@@ -198,7 +201,7 @@ export function HistorySheet({ open, onOpenChange }: { open: boolean; onOpenChan
           }}
         />
       ) : rows.length === 0 ? (
-        state === "loading" ? <SkeletonRows label="변경 이력을 불러오는 중" /> : <EmptyState title="아직 바뀐 기록이 없어요" body="누가 언제 무엇을 바꿨는지 여기에 쌓여요." />
+        state === "loading" ? <Skeleton label="변경 이력을 불러오는 중" /> : <EmptyState title="아직 바뀐 기록이 없어요" body="누가 언제 무엇을 바꿨는지 여기에 쌓여요." />
       ) : (
         days.map(([d, list]) => (
           <div className="daygroup" key={d}>
@@ -211,7 +214,7 @@ export function HistorySheet({ open, onOpenChange }: { open: boolean; onOpenChan
                 const at = new Date(h.at);
                 return (
                   <div className="row hist" key={h.id}>
-                    {h.person ? <PersonGlyph owner={h.person} /> : <span className="hist-dot" aria-hidden="true" />}
+                    {h.person ? <PersonMark owner={h.person} size={24} label={nameOf(data.settings, h.person)} /> : <span className="hist-dot" aria-hidden="true" />}
                     <div style={{ minWidth: 0 }}>
                       <div className="t">{title}</div>
                       {lines.map((l) => (
@@ -239,9 +242,9 @@ export function HistorySheet({ open, onOpenChange }: { open: boolean; onOpenChan
       )}
       {state === "more" && (
         <div className="card-foot" style={{ justifyContent: "center" }}>
-          <button type="button" className="btn ghost" onClick={() => void page(rows[rows.length - 1]?.id ?? null)}>
+          <Button variant="plain" onClick={() => void page(rows[rows.length - 1]?.id ?? null)}>
             더 보기
-          </button>
+          </Button>
         </div>
       )}
     </Sheet>
