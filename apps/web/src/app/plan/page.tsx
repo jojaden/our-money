@@ -100,7 +100,7 @@ export default function PlanPage() {
     const prefix = showOwner && owner !== "joint" && !sub.includes(who) ? `${who} · ` : "";
     return (
       <button type="button" className="row" key={i.id} onClick={() => setSheet({ open: true, item: i })}>
-        <PersonMark owner={owner} size={24} label={showOwner && owner === "joint" ? who : undefined} className="pm-box" />
+        <PersonMark owner={owner} size={24} label={showOwner && !prefix ? who : undefined} className="pm-box" />
         <div style={{ minWidth: 0 }}>
           <div className="t">{i.name}</div>
           <div className="s">

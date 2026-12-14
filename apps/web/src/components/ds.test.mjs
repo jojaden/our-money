@@ -246,19 +246,37 @@ test("동기 onClick 은 처리 중으로 바뀌지 않고, 실패한 Promise �
   tree = h.render({ onClick: () => {}, children: "확인" });
   assert.equal(tree.props["aria-busy"], undefined);
 
-  // 실패해도 잠금은 풀리고, 오류는 삼키지 않고 다시 던진다(옛 `void save()` 와 같게 콘솔에 남는다)
-  let thrown;
-  const failing = () => ({ then: (_ok, fail) => { try { fail(new Error("x")); } catch (err) { thrown = err; } } });
-  tree = h.render({ onClick: failing, children: "확인" });
+});
+
+test("거절된 Promise: 거절 전에는 잠겨 있고, 거절이 끝나면 풀려 다음 클릭을 받는다(오류는 다시 던진다)", async () => {
+  const h = buttonHarness();
+  let calls = 0;
+  let reject;
+  const rethrown = [];
+  // Button 이 거절을 다시 던져 생기는 거절은 여기서 받아 미처리 거절 경고를 막는다
+  const onClick = () => {
+    calls++;
+    const deferred = new Promise((_, rej) => (reject = rej));
+    return { then: (ok, fail) => deferred.then(ok, fail).catch((err) => rethrown.push(err)) };
+  };
+  let tree = h.render({ onClick, children: "확인" });
   tree.props.onClick(click());
-  tree = h.render({ onClick: failing, children: "확인" });
-  assert.equal(tree.props["aria-disabled"], undefined);
+  tree = h.render({ onClick, children: "확인" });
+  assert.equal(tree.props["aria-busy"], true);
+  const blocked = click();
+  tree.props.onClick(blocked);
+  assert.equal(blocked.prevented, true);
+  assert.equal(calls, 1);
+
+  reject(new Error("x"));
+  await new Promise((r) => setTimeout(r, 0));
+  tree = h.render({ onClick, children: "확인" });
   assert.equal(tree.props["aria-busy"], undefined);
-  assert.equal(thrown.message, "x");
-  let again = 0;
-  tree = h.render({ onClick: () => { again++; }, children: "확인" });
+  assert.equal(tree.props["aria-disabled"], undefined);
+  assert.equal(rethrown.length, 1);
+  assert.equal(rethrown[0].message, "x");
   tree.props.onClick(click());
-  assert.equal(again, 1);
+  assert.equal(calls, 2);
 });
 
 test("type 기본은 button, 아이콘 단독 버튼은 label 이 aria-label 이 된다", () => {

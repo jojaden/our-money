@@ -182,7 +182,17 @@ export default function SettingsPage() {
   // 이 묶음을 그릴지 — 폰에서는 고른 묶음만, 데스크톱은 CSS 가 모두 보인다
   const on = (id: SecId) => `set-sec${sec === id ? " on" : ""}`;
 
+  const exporting = useRef(false);
   const exportCsv = async () => {
+    if (exporting.current) return;
+    exporting.current = true;
+    try {
+      await runExport();
+    } finally {
+      exporting.current = false;
+    }
+  };
+  const runExport = async () => {
     let all;
     try {
       all = await exportSpendings();

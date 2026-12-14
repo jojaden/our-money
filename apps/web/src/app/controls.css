@@ -305,7 +305,7 @@ button.row:active, a.row:active { background: var(--well); transform: scale(0.98
 .btn .bt-face { display: inline-flex; align-items: center; justify-content: center; gap: inherit; }
 .btn[aria-busy="true"] { position: relative; cursor: default; transform: none; }
 .btn[aria-busy="true"] .bt-face { opacity: 0; }
-/* 돌아가는 원은 transform 회전뿐(합성 단계). 동작 줄이기에서도 처리 중임을 전해야 해서 멈추지 않는다 */
+/* 돌아가는 원은 transform 회전뿐(합성 단계) — 동작 줄이기에서는 아래 규칙대로 멈춘 호로 처리 중임을 전한다 */
 .btn .bt-spin { position: absolute; inset: 0; width: 18px; height: 18px; margin: auto; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: bt-spin calc(var(--dur-slow) * 2) linear infinite; }
 @keyframes bt-spin { to { transform: rotate(1turn); } }
 /* 전역 동작 줄이기 규칙이 길이만 0.01ms 로 줄여 무한 회전이 프레임마다 다른 각도로 깜빡인다 — 멈춘 호로 처리 중임을 보인다 */
