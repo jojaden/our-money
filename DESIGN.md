@@ -49,5 +49,5 @@ description: 두 사람의 한 달 돈 흐름을 보여 주는 가계부. 화면
 
 - **값:** 색이나 움직임 값을 바꿀 때는 `tokens.json`만 고치고 `python3 scripts/design_preview.py`를 돌립니다.
 - **새 컴포넌트:** 컴포넌트 폴더에 `README.md`와 `preview.html`을 먼저 만들고 앱에 옮깁니다.
-- **사람 표시:** 동전 반쪽(`PersonGlyph`)으로만 합니다. 이니셜은 쓰지 않습니다.
+- **사람 표시:** 현재 동전 반쪽(`PersonGlyph`)을 쓰며 이니셜은 쓰지 않습니다. [PR 4 전환 계획](docs/DESIGN-HANDOFF.md)을 확인하세요.
 - **레이아웃·움직임·뒤로 가기:** 이런 것을 바꿀 때는 맞는 `android-skills`를 먼저 불러 그 원리를 웹에 옮깁니다. 어떤 스킬을 쓸지는 [`CLAUDE.md`](CLAUDE.md) "Design work"에 있습니다.
