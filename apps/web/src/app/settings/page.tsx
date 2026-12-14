@@ -183,7 +183,13 @@ export default function SettingsPage() {
   const on = (id: SecId) => `set-sec${sec === id ? " on" : ""}`;
 
   const exportCsv = async () => {
-    const all = await exportSpendings();
+    let all;
+    try {
+      all = await exportSpendings();
+    } catch {
+      toast("내보내지 못했어요. 연결을 확인하고 다시 시도해 주세요", undefined, { error: true });
+      return;
+    }
     const accName = (id: string | null) => data.accounts.find((a) => a.id === id)?.name ?? "";
     const catName = (id: string | null) => data.categories.find((c) => c.id === id)?.name ?? "";
     const body = csv([

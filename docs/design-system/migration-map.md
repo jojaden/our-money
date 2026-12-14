@@ -246,5 +246,5 @@ iOS Dynamic Type을 참고해 한글 행간을 조정한 PR 3 값이다. 각 사
 ## PR 4 이후 남은 것
 
 - **PR 5(forms):** Label(Input과 함께).
-- **PR 7(data):** 목록 줄·카드 배치의 큰 글자 넘침. 360px에서 모든 글자를 200%로 키우면 목록 줄 금액(`.row .r .money`)이 37~141px, 가계부 분류 줄(`row catrow`)은 기본 배율에서도 9자리 금액이면 9px 넘칩니다. PR 4는 큰 금액 `hero-amt` 5곳(SplitBar·SpendCurve·WeekReport·MonthReport·`Money breakable`)만 쉼표 뒤 줄바꿈으로 고쳤고, 줄 안 금액은 `.money`의 `nowrap`을 유지했습니다(기본 배율 모양 유지).
+- **PR 7(data):** 목록 줄·카드 배치의 큰 글자 넘침. 360px에서 모든 글자를 200%로 키우면 목록 줄 금액(`.row .r .money`)이 37~141px, 가계부 분류 줄(`row catrow`)은 기본 배율에서도 9자리 금액이면 9px 넘칩니다. PR 4는 큰 금액 큰 금액 `hero-amt` 4곳(SplitBar·SpendCurve·WeekReport·MonthReport, `BreakableAmount`)만 쉼표 뒤 줄바꿈으로 고쳤고, 줄 안 금액은 `.money`의 `nowrap`을 유지했습니다(기본 배율 모양 유지).
 - **PR 9(cleanup):** 옛 클래스(`.who`·`.who-dot`·`.chip-logo`·`.chip-sep`·`.btn` 별칭 그대로)·옛 `chip-owner` 모서리 틀 정리, 화면의 lucide 직접 사용을 `Icon`으로, `glass-btn`·`back-btn`·`cal-close` 같은 아이콘 단독 버튼의 `IconButton` 통합(이름은 이미 모두 있음), `.btn`이 아닌 `<Link className="btn">` 4곳, `StatTiles` 등에 남은 글자 하드코딩의 `.t-*` 전환.

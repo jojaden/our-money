@@ -253,7 +253,12 @@ test("동기 onClick 은 처리 중으로 바뀌지 않고, 실패한 Promise �
   tree.props.onClick(click());
   tree = h.render({ onClick: failing, children: "확인" });
   assert.equal(tree.props["aria-disabled"], undefined);
+  assert.equal(tree.props["aria-busy"], undefined);
   assert.equal(thrown.message, "x");
+  let again = 0;
+  tree = h.render({ onClick: () => { again++; }, children: "확인" });
+  tree.props.onClick(click());
+  assert.equal(again, 1);
 });
 
 test("type 기본은 button, 아이콘 단독 버튼은 label 이 aria-label 이 된다", () => {

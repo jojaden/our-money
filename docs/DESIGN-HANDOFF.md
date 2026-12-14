@@ -2,7 +2,7 @@
 
 ## 다음 작업은 PR 5 폼
 
-2026-12-14 기준 [PR 1 조사 #186](https://github.com/jojaden/our-money/pull/186), [PR 2 구조 #187](https://github.com/jojaden/our-money/pull/187), [PR 3 값 전환 #198](https://github.com/jojaden/our-money/pull/198)이 main에 머지됐다. PR 4 기본 부품은 `feat/ds-primitives` 브랜치의 PR로 올렸다(PR_LINK). 머지는 사용자가 결정하고, 배포 여부는 따로 확인한다.
+2026-12-14 기준 [PR 1 조사 #186](https://github.com/jojaden/our-money/pull/186), [PR 2 구조 #187](https://github.com/jojaden/our-money/pull/187), [PR 3 값 전환 #198](https://github.com/jojaden/our-money/pull/198)이 main에 머지됐다. PR 4 기본 부품은 [#200](https://github.com/jojaden/our-money/pull/200)(`feat/ds-primitives`)으로 올렸다. 머지는 사용자가 결정하고, 배포 여부는 따로 확인한다.
 
 1. PR 4가 main에 머지됐는지 확인한다. 머지됐으면 최신 main에서 `feat/ds-forms`를 만든다. 아직이면 PR 4 브랜치를 기준으로 삼지 말고 사용자에게 먼저 묻는다. 기존 작업이 있으면 별도 worktree를 쓴다.
 2. 저장소 작업 규칙, [디자인 규칙](design-system/README.md), [토큰 원본](design-system/tokens.json), [이관표](design-system/migration-map.md)의 §8 Form과 "PR 4 이후 남은 것", [참고 자료](design-system/research.md)를 읽는다. 새 부품은 `apps/web/src/components/ds/`에 둔다(아래 PR 4 기준).
@@ -21,15 +21,16 @@
 
 | 부품 | 결과 |
 |---|---|
-| Button · IconButton · Icon | 버튼 72곳 전환. 결과를 기다리는 14곳만 잠그고 낙관적 저장 22곳은 `void` 유지. 링크형 `<Link className="btn">` 4곳은 링크로 둠. `.iconbtn`은 보이는 원 40px에 누르는 자리 44px. Icon은 버튼 안에서만 쓰고 화면의 lucide 직접 사용은 PR 9 |
+| Button · IconButton · Icon | 버튼 72곳 전환. 결과를 기다리는 곳(내보내기·가져오기·다시 불러오기·월 마감·체크 보내기·설치·이력 더 보기)만 잠그고 낙관적 저장은 `void`로 둔다. 잠금은 중복 실행 방지용이라 버튼이 곧 사라지는 곳(가져오기·월 마감·분류 저장)에서는 처리 중 표시가 안 보일 수 있다. 동작 줄이기에서는 스피너가 멈춘 호로 보인다. 링크형 `<Link className="btn">` 4곳은 링크로 둠. `.iconbtn`은 보이는 원 40px에 누르는 자리 44px. Icon은 버튼 안에서만 쓰고 화면의 lucide 직접 사용은 PR 9 |
 | Text | 생성기가 글자 스타일마다 `.t-*` 클래스 생성. React 부품은 만들지 않음 |
 | Label | 보류. 쓰는 곳이 폼 칸뿐이라 PR 5에서 Input과 함께 만든다 |
 | Badge | 개수 4곳·벨 개수 1곳·월 점 1곳(`role="img"`로 이름이 읽히게) |
-| PersonMark | PersonGlyph 12곳·Who 8곳 교체, 두 함수 삭제. 규칙 문서(CLAUDE.md·DESIGN.md·디자인 규칙·사용처 문서·tokens.json 설명) 정리 |
+| PersonMark | PersonGlyph 12곳·Who 8곳 교체, 두 함수 삭제. 보이는 이름이 없던 곳(가져오기 목록, 항목 시트 요약, 플랜의 고정비 밖 항목 줄)은 보조 글에 이름을 붙였다. 규칙 문서(CLAUDE.md·DESIGN.md·디자인 규칙·사용처 문서·tokens.json 설명) 정리 |
 | InstitutionLogo | InstMark·InstLogo·raw `chip-logo` 통합. 로고·미등록 기관 첫 글자(둥근 사각형 타일)·기관 없음(주인 사람 표시) |
 | Divider · Skeleton | 칩 줄 구분선 2곳(`line-strong` → `line`, 구분선 역할에 맞춤), 기록 이력 스켈레톤 1곳(opacity만, 동작 줄이기에서 정지) |
-| 긴 금액 | `BreakableAmount`로 큰 금액(`hero-amt` 4곳, `Money breakable`)이 쉼표 뒤에서만 줄을 바꾼다. 부호는 첫 묶음, 단위는 마지막 묶음에 붙는다 |
+| 긴 금액 | `BreakableAmount`로 큰 금액(`hero-amt` 4곳)이 쉼표 뒤에서만 줄을 바꾼다. 부호는 첫 묶음, 단위는 마지막 묶음에 붙는다 |
 
+- **Codex 최종 점검(gpt-6.3-astra, 보통):** 이력 더 보기 연타 중복, 색만으로 갈리는 사람 표시 3곳, CSV 내보내기 실패 안내 없음, 동작 줄이기 스피너 깜빡임, 처리 중 표시 문구, 쓰는 곳 없는 `Money breakable`, 이름 중복 낭독 7건을 반영했다. 고정비 묶음 안 항목 줄은 묶음 머리에 이름이 보여서 이름을 붙이지 않았다.
 - **검증:** 웹 테스트 55개, `tsc`, 생성물 `--check`, 비밀값 검사, 모바일 core 테스트·디버그 빌드가 모두 종료 코드 0이다. eslint는 main과 같은 기존 8오류·2경고다. 전후 각 128장을 같은 데모 시각으로 찍었고 건너뜀은 없다. 바뀐 캡처는 28장이다. 플랜·플랜 항목·설정 지갑 각 8장은 사람 표시와 기관 로고, 1024 설정 2장은 두 사람 머리 줄의 높이 3px, 1024 가정 계산 2장은 시트 뒤로 비친 사람 표시다. 그 밖의 화면은 픽셀이 같다.
 - **360px 200% 모의 시험:** 모든 요소의 계산된 글자 크기·줄 높이를 2배로 덮어써 재현했다(앱 글자가 px라 루트 배율은 효과가 없다). 기준 글자 높이가 42→84px로 2배가 된 것을 먼저 확인했다. 큰 금액은 전에 187~203px 넘쳤고 지금은 세 줄로 나뉘어 넘치지 않는다. 남은 넘침은 목록 줄 금액(홈 6·플랜 2·가계부 분류 줄 9개)이다.
 - **미검증:** 실제 Android 글자 확대(OS 설정), 실기기 위젯·시스템 막대, 실제 화면 읽기 프로그램(TalkBack·VoiceOver), 느린 네트워크에서의 처리 중 스피너 체감. 키보드 포커스 링은 대비만 계산했다(라이트 링 대 둘레 5.4~6.9:1, 다크 14.1~17.0:1).

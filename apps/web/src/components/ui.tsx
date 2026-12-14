@@ -8,24 +8,15 @@ import { num } from "@/lib/format";
 import { useStore, type Toast } from "@/lib/store";
 import { Morph, still, tokens } from "./Morph";
 import { ChevronLeft, X } from "lucide-react";
-import { BreakableAmount } from "./ds/BreakableAmount";
 import { Button } from "./ds/Button";
 
-export function Money({ value, className = "", sign = false, animate = false, breakable = false }: { value: number | null | undefined; className?: string; sign?: boolean; animate?: boolean; breakable?: boolean }) {
+export function Money({ value, className = "", sign = false, animate = false }: { value: number | null | undefined; className?: string; sign?: boolean; animate?: boolean }) {
   const shown = useRolling(value ?? 0, animate);
   if (value === null || value === undefined) return <span className={`money dash ${className}`}>–</span>;
   const v = animate ? shown : value;
   const s = sign && v > 0 ? "+" : v < 0 ? "−" : "";
-  const label = animate ? `${num(value)}원` : undefined;
-  if (breakable) {
-    return (
-      <span className={`money breakable ${className}`} aria-label={label}>
-        <BreakableAmount value={v} sign={s} unit={<span className="unit">원</span>} />
-      </span>
-    );
-  }
   return (
-    <span className={`money ${className}`} aria-label={label}>
+    <span className={`money ${className}`} aria-label={animate ? `${num(value)}원` : undefined}>
       {s}
       {num(Math.abs(v))}
       <span className="unit">원</span>

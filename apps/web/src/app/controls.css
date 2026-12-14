@@ -66,8 +66,7 @@
 /* 들어오는 돈은 +와 positive(초록), 나가는 돈은 −와 기본 글자색 (토스·은행 앱처럼) */
 .money.in, .row .r .money.in { color: var(--positive-ink); }
 .money .unit { margin-left: 1px; }
-/* 큰 금액만 쉼표 뒤(<wbr>)에서 줄을 바꾼다. 부호·단위는 묶음에 붙은 채 (.nb) — 목록 줄의 금액은 그대로 한 줄 */
-.money.breakable { white-space: normal; word-break: keep-all; }
+/* 큰 금액(BreakableAmount)은 쉼표 뒤(<wbr>)에서만 줄을 바꾼다. 부호·단위는 묶음에 붙은 채(.nb) */
 .nb { white-space: nowrap; }
 .neg { color: var(--negative-ink); }
 .dash { color: var(--faint); }
@@ -309,6 +308,8 @@ button.row:active, a.row:active { background: var(--well); transform: scale(0.98
 /* 돌아가는 원은 transform 회전뿐(합성 단계). 동작 줄이기에서도 처리 중임을 전해야 해서 멈추지 않는다 */
 .btn .bt-spin { position: absolute; inset: 0; width: 18px; height: 18px; margin: auto; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: bt-spin calc(var(--dur-slow) * 2) linear infinite; }
 @keyframes bt-spin { to { transform: rotate(1turn); } }
+/* 전역 동작 줄이기 규칙이 길이만 0.01ms 로 줄여 무한 회전이 프레임마다 다른 각도로 깜빡인다 — 멈춘 호로 처리 중임을 보인다 */
+@media (prefers-reduced-motion: reduce) { .btn .bt-spin { animation: none; } }
 @media (hover: hover) and (pointer: fine) {
   .btn:not(:disabled):not([aria-busy="true"]):hover { background: var(--primary-press); }
   .btn.secondary:not(:disabled):not([aria-busy="true"]):hover { background: color-mix(in srgb, var(--accent-soft), var(--accent) 8%); }

@@ -197,7 +197,7 @@ export function HistorySheet({ open, onOpenChange }: { open: boolean; onOpenChan
           action="다시 시도"
           onAction={() => {
             setState("loading");
-            void page(null);
+            return page(null);
           }}
         />
       ) : rows.length === 0 ? (
@@ -214,7 +214,7 @@ export function HistorySheet({ open, onOpenChange }: { open: boolean; onOpenChan
                 const at = new Date(h.at);
                 return (
                   <div className="row hist" key={h.id}>
-                    {h.person ? <PersonMark owner={h.person} size={24} label={nameOf(data.settings, h.person)} /> : <span className="hist-dot" aria-hidden="true" />}
+                    {h.person ? <PersonMark owner={h.person} size={24} /> : <span className="hist-dot" aria-hidden="true" />}
                     <div style={{ minWidth: 0 }}>
                       <div className="t">{title}</div>
                       {lines.map((l) => (
@@ -238,11 +238,11 @@ export function HistorySheet({ open, onOpenChange }: { open: boolean; onOpenChan
       )}
       {/* 더 보기를 받다 실패하면 받은 것은 두고 그 아래에서 다시 시도 */}
       {state === "error" && rows.length > 0 && (
-        <EmptyState error title="더 불러오지 못했어요" action="다시 시도" onAction={() => void page(rows[rows.length - 1]?.id ?? null)} />
+        <EmptyState error title="더 불러오지 못했어요" action="다시 시도" onAction={() => page(rows[rows.length - 1]?.id ?? null)} />
       )}
       {state === "more" && (
         <div className="card-foot" style={{ justifyContent: "center" }}>
-          <Button variant="plain" onClick={() => void page(rows[rows.length - 1]?.id ?? null)}>
+          <Button variant="plain" onClick={() => page(rows[rows.length - 1]?.id ?? null)}>
             더 보기
           </Button>
         </div>

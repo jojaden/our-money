@@ -82,7 +82,7 @@ export default function PlanPage() {
   });
 
   // 플랜 한 줄 (나눠 내는 공동 항목은 두 사람 몫이 한 줄)
-  const renderRow = ({ item: i, partner: p }: { item: MonthItem; partner?: MonthItem }) => {
+  const renderRow = ({ item: i, partner: p }: { item: MonthItem; partner?: MonthItem }, showOwner: boolean) => {
     const whereOf = (x: PaySource) => (x.method === "card_auto" ? accName(x.card_id) : accName(x.account_id));
     // 나눠 내면 사람마다 나가는 곳 ("현빈 급여통장 · 예진 공동 신용카드"), 아니면 방식 · 나가는 곳
     // 비율로 나누는 공동 항목에서 B 몫을 따로 정했으면 사람마다 ("현빈 급여통장 · 예진 공동 신용카드")
@@ -95,11 +95,11 @@ export default function PlanPage() {
     const to = i.method !== "card_auto" || (p && p.method !== "card_auto") || (i.method_b && i.method_b !== "card_auto") ? payeeOf(i, data.accounts) : null;
     return (
       <button type="button" className="row" key={i.id} onClick={() => setSheet({ open: true, item: i })}>
-        <PersonMark owner={p ? "joint" : i.payer} size={24} label={nameOf(s, p ? "joint" : i.payer)} className="pm-box" />
+        <PersonMark owner={p ? "joint" : i.payer} size={24} className="pm-box" />
         <div style={{ minWidth: 0 }}>
           <div className="t">{i.name}</div>
           <div className="s">
-            {[i.due_day ? `${i.due_day}일` : null, ...how].filter(Boolean).join(" · ")}
+            {[showOwner ? nameOf(s, p ? "joint" : i.payer) : null, i.due_day ? `${i.due_day}일` : null, ...how].filter(Boolean).join(" · ")}
             {!i.plan_item_id ? " · 이번 달만" : periodText(data.plan_items.find((x) => x.id === i.plan_item_id))}
           </div>
           {/* 받는 곳은 한 줄 따로 (앞줄에 붙이면 폰에서 잘린다) */}
@@ -181,7 +181,7 @@ export default function PlanPage() {
                       )}
                       {opened && part.length > 0 && (
                         <div className="rows" id={`owner-${o}`}>
-                          {part.map(renderRow)}
+                          {part.map((r) => renderRow(r, false))}
                         </div>
                       )}
                     </div>
@@ -203,7 +203,7 @@ export default function PlanPage() {
                 </span>
               </button>
             )}
-            {!isFixed && open && <div className="rows">{rows.map(renderRow)}</div>}
+            {!isFixed && open && <div className="rows">{rows.map((r) => renderRow(r, true))}</div>}
             </>
           )}
         </Morph>

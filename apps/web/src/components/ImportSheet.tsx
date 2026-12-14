@@ -77,11 +77,11 @@ export function ImportSheet({ open, onOpenChange }: { open: boolean; onOpenChang
               <div className="rows" style={{ ["--inset" as string]: "40px" }}>
                 {missing.map((i) => (
                   <div className="row" key={i.id}>
-                    <PersonMark owner={i.payer} size={24} label={nameOf(data.settings, i.payer)} className="pm-box" />
+                    <PersonMark owner={i.payer} size={24} className="pm-box" />
                     <div style={{ minWidth: 0 }}>
                       <div className="t">{i.name}</div>
                       <div className="s">
-                        {GROUP_LABEL[i.group]}
+                        {GROUP_LABEL[i.group]} · {nameOf(data.settings, i.payer)}
                         {i.plan_item_id ? "" : " · 이번 달만"}
                       </div>
                     </div>
