@@ -10,7 +10,7 @@
 - **바탕:** `sky-50` 한 색, `radius-card`, 안쪽 `pad`입니다. 그라데이션과 그림자는 없습니다.
 - **제목:** `headline`입니다.
 - **단계 점:**
-  - 끝난 회차는 7px `step-done`, 남은 회차는 7px `step-todo`입니다.
+  - 끝난 회차는 7px `positive`, 남은 회차는 7px `control-outline`입니다.
   - 지금 회차는 12px `accent`에 4px 옅은 후광을 두고, `dur-breathe` 박자로 후광이 넓어졌다 줄어듭니다.
   - 점 앞에는 늘 "4회차" 글자를 둡니다.
 - **금액 줄:** `display` 20px/700 금액과 `faint` 설명입니다.

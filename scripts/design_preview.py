@@ -22,6 +22,8 @@ import sys
 from pathlib import Path
 from typing import Optional
 
+from brand_proposals import CHECKS, _rgb, contrast
+
 ROOT = Path(__file__).resolve().parent.parent
 DS = ROOT / "docs" / "design-system"
 APP_TOKENS = ROOT / "apps" / "web" / "src" / "app" / "tokens.css"
@@ -29,8 +31,54 @@ WEB_GEN = ROOT / "apps" / "web" / "src" / "lib" / "tokens.gen.ts"
 MANIFEST = ROOT / "apps" / "web" / "public" / "manifest.webmanifest"
 ANDROID = ROOT / "apps" / "mobile" / "androidApp" / "src" / "main"
 DS_KT = ANDROID / "kotlin" / "com" / "jojaden" / "ourmoney" / "DsColors.kt"
+PREVIEW_PUBLIC = "../../apps/web/public"
 FAMILIES = ("color", "spacing", "radius", "shadow", "easing", "duration")
 REF = re.compile(r"\{([\w-]+)\}")
+PROPOSAL_ROLES = {
+    "label1": "label-1", "label2": "label-2",
+    "grouped": "bg-grouped", "elevated": "bg-elevated",
+}
+# 노랑 단색 채움은 글자·상태 표식 또는 경계로 판별한다. 그래픽은 실제 윤곽색을 검사한다.
+CONTRAST_CHECKS = [
+    (PROPOSAL_ROLES.get(fg, fg.replace("_", "-")), PROPOSAL_ROLES.get(bg, bg.replace("_", "-")), need)
+    for _, fg, bg, need in CHECKS if (fg, bg) != ("brand", "elevated")
+] + [
+    ("label-1", "bg-grouped", 4.5),
+    ("label-2", "fill-2", 4.5),
+    ("positive-ink", "bg-grouped", 4.5),
+    ("positive-ink", "fill-2", 4.5),
+    ("positive-ink", "positive-soft", 4.5),
+    ("negative-ink", "bg-elevated", 4.5),
+    ("negative-ink", "bg-grouped", 4.5),
+    ("negative-ink", "fill-2", 4.5),
+    ("negative-ink", "negative-soft", 4.5),
+    ("warning-ink", "warning-soft", 4.5),
+    ("on-brand", "brand-press", 4.5),
+    ("on-negative", "negative", 4.5),
+    ("on-positive", "positive", 4.5),
+    ("calendar-saturday", "bg-grouped", 4.5),
+    ("control-outline", "bg-elevated", 3),
+    ("control-outline", "bg-grouped", 3),
+    ("control-outline", "fill-1", 3),
+    ("chart-comparison", "bg-elevated", 3),
+    ("brand-line", "bg-elevated", 3),
+    ("brand-line", "fill-1", 3),
+    ("brand-line", "fill-2", 3),
+    ("negative", "fill-2", 3),
+    ("focus-ring", "bg-grouped", 3),
+    ("focus-ring", "bg-elevated", 3),
+    ("focus-ring", "fill-2", 3),
+    ("focus-ring", "brand-soft", 3),
+]
+MATERIAL_CHECKS = [
+    ("label-1", "material-chrome", "bg-grouped", 4.5),
+    ("label-2", "material-chrome", "bg-grouped", 4.5),
+    ("focus-ring", "material-chrome", "bg-grouped", 3),
+    ("label-1", "material-chrome", "bg-elevated", 4.5),
+    ("label-2", "material-chrome", "bg-elevated", 4.5),
+    ("on-dark", "material-thick", "bg-grouped", 4.5),
+    ("toast-action", "material-thick", "bg-elevated", 4.5),
+]
 
 
 def token_decls(tokens: dict) -> list[str]:
@@ -54,9 +102,15 @@ def legacy_decls(tokens: dict) -> list[str]:
     return [f"--{old}: var(--{t['name']})" for fam in FAMILIES for t in tokens[fam]["tokens"] for old in t.get("legacy", [])]
 
 
-def css_vars(tokens: dict) -> str:
-    """미리보기 iframe 에 넣는 한 줄짜리 :root."""
-    return ":root{" + ";".join(token_decls(tokens)) + "}"
+def font_faces(tokens: dict, prefix: str = "") -> str:
+    """같은 자체 호스팅 서체를 앱과 로컬 미리보기에서 읽는다."""
+    return "".join(
+        f'@font-face {{\n  font-family: "{font["family"]}";\n'
+        f'  src: url("{prefix}{font["src"]}") format("woff2");\n'
+        f'  font-weight: {font["weight"]};\n  font-style: normal;\n'
+        f'  font-display: swap;\n  unicode-range: {font["unicodeRange"]};\n}}\n'
+        for font in tokens["type"]["fonts"]
+    )
 
 
 def dark_decls(tokens: dict) -> list[str]:
@@ -76,6 +130,7 @@ def tokens_css(tokens: dict) -> str:
     dark_in_media = "".join(f"    {d};\n" for d in dark_decls(tokens))
     return ("/* docs/design-system/tokens.json 에서 만든 파일. 손으로 고치지 말고 tokens.json 을 고친 뒤\n"
             "   python3 scripts/design_preview.py 를 돌린다 (CI 가 --check 로 어긋남을 막는다). */\n"
+            f"{font_faces(tokens)}"
             f":root {{\n  color-scheme: light;\n{body}}}\n"
             f":root[data-theme=\"dark\"] {{\n  color-scheme: dark;\n{dark}}}\n"
             "@media (prefers-color-scheme: dark) {\n"
@@ -92,6 +147,37 @@ def colors(tokens: dict, theme: str) -> dict[str, str]:
         m = REF.fullmatch(v)
         return value(m.group(1)) if m else v
     return {n: value(n) for n in raw}
+
+
+def composite(color: str, behind: str) -> tuple[float, float, float]:
+    """CSS의 sRGB 성분에서 실제 뒤 배경 위로 합성한다."""
+    if re.fullmatch(r"#[\da-fA-F]{8}", color):
+        channels, alpha = _rgb(color[:7]), int(color[7:], 16) / 255
+    else:
+        match = re.fullmatch(r"rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([.\d]+)\s*\)", color)
+        if not match:
+            return _rgb(color)
+        channels = tuple(int(n) / 255 for n in match.groups()[:3])
+        alpha = float(match[4])
+    return tuple(top * alpha + back * (1 - alpha) for top, back in zip(channels, _rgb(behind)))
+
+
+def check_contrast(tokens: dict) -> None:
+    """최종 테마의 실제 글자·그래픽 대비를 반올림 전에 검사한다."""
+    failures = []
+    for theme in ("light", "dark"):
+        resolved = colors(tokens, theme)
+        pairs = [(fg, bg, resolved[bg], need) for fg, bg, need in CONTRAST_CHECKS]
+        pairs += [
+            (fg, f"{bg} ({behind} 위)", composite(resolved[bg], resolved[behind]), need)
+            for fg, bg, behind, need in MATERIAL_CHECKS
+        ]
+        for fg, bg, base, minimum in pairs:
+            measured = contrast(resolved[fg], base)
+            if measured < minimum:
+                failures.append(f"{theme} {fg} / {bg}: {measured:.6f}:1 (최소 {minimum:g}:1)")
+    if failures:
+        sys.exit("디자인 토큰 대비 미달\n" + "\n".join(failures))
 
 
 def argb(hex_color: str) -> Optional[str]:
@@ -154,7 +240,7 @@ def card(path: Path, root: str) -> tuple[str, str]:
     body = path.read_text(encoding="utf-8")
     attr = {k: a or b for k, a, b in re.findall(r'(\w+)=(?:"([^"]*)"|(\d+))', body.split("\n", 1)[0])}
     name = path.parent.name
-    doc = f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>{root}</style></head><body>{body}</body></html>'
+    doc = f'<!doctype html><html lang="ko"><head><meta charset="utf-8">{preview_font_link()}<style>{root}</style></head><body>{body}</body></html>'
     link = f' · <a href="components/{name}/README.md">규칙</a>' if (path.parent / "README.md").exists() else ""
     return attr.get("group", "표지"), (
         f'<figure><figcaption><b>{name}</b>{link}<span>{html.escape(attr.get("subtitle", ""))}</span></figcaption>'
@@ -171,8 +257,13 @@ def swatches(tokens: dict) -> str:
     )
 
 
+def preview_font_link() -> str:
+    return f'<link rel="stylesheet" href="{PREVIEW_PUBLIC}/fonts/pretendard/pretendard.css">'
+
+
 def main() -> None:
     tokens = json.loads((DS / "tokens.json").read_text(encoding="utf-8"))
+    check_contrast(tokens)
     out = generated(tokens)
     if "--check" in sys.argv:
         stale = [p.relative_to(ROOT) for p, text in out.items() if not p.exists() or p.read_text(encoding="utf-8") != text]
@@ -182,14 +273,14 @@ def main() -> None:
         return
     for p, text in out.items():
         p.write_text(text, encoding="utf-8")
-    root = css_vars(tokens)
+    root = font_faces(tokens, PREVIEW_PUBLIC) + ":root{" + ";".join(token_decls(tokens)) + "}"
     groups: dict[str, list[str]] = {}
     for p in sorted(DS.glob("components/*/preview.html")):
         g, html_card = card(p, root)
         groups.setdefault(g, []).append(html_card)
     sections = "".join(f"<h2>{g}</h2><div class='grid'>{''.join(cs)}</div>" for g, cs in sorted(groups.items(), key=lambda x: x[0] != "표지"))
     page = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>우리 집 가계부 디자인 시스템</title><style>{root}
+<title>우리 집 가계부 디자인 시스템</title>{preview_font_link()}<style>{root}
 body{{margin:0;padding:24px 20px 60px;background:var(--ground);color:var(--text);font-family:var(--font-text);word-break:keep-all}}
 h1{{margin:0;font-size:28px}} h2{{margin:40px 0 12px;font-size:18px}} p.lead{{color:var(--muted);margin:8px 0 0}}
 a{{color:var(--accent-ink)}} code{{font-size:12px;color:var(--faint)}}

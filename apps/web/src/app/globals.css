@@ -3,16 +3,6 @@
    셸은 shell.css, 공통 컨트롤은 controls.css, 카드·게이지는 cards.css, 지갑은 wallet.css, 축하·로그인·로딩은 moments.css.
    그리드: 폰은 한 열. 1024px 이상은 56px 레일 + 최대 1152px 캔버스, 캔버스 안 12열(7 + 5). */
 
-@font-face {
-  font-family: "Alan Sans";
-  src: url("/fonts/alan-sans/alan-sans.woff2") format("woff2");
-  font-weight: 300 900;
-  font-style: normal;
-  font-display: swap;
-  /* 숫자·영문·돈 기호만 남긴 파일 (한글은 Pretendard 가 그린다) */
-  unicode-range: U+0020-007E, U+00A0, U+00B7, U+00D7, U+2013-2014, U+2019, U+2026, U+2212;
-}
-
 :root { color-scheme: light; }
 
 * { box-sizing: border-box; }
@@ -36,7 +26,7 @@ input, select, textarea { font-size: max(16px, 1em); }
 button { cursor: pointer; }
 a { color: inherit; text-decoration: none; }
 h1, h2, h3, p { margin: 0; }
-:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; border-radius: 6px; }
+:focus-visible { outline: var(--border-2) solid var(--focus-ring); outline-offset: var(--focus-offset); border-radius: var(--radius-xs); }
 button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
   touch-action: manipulation;
   user-select: none;
@@ -182,10 +172,10 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
   align-items: baseline;
   gap: 6px;
   padding: 4px 0 12px;
-  border-bottom: 2px solid var(--control);
+  border-bottom: 2px solid var(--control-outline);
   transition: border-color 200ms ease;
 }
-.cap-hint { margin: 4px 0 0; color: var(--negative); font: 500 13px/18px var(--font-text); text-align: center; }
+.cap-hint { margin: 4px 0 0; color: var(--negative-ink); font: 500 13px/18px var(--font-text); text-align: center; }
 .bigamount:focus-within { border-color: var(--accent-ink); }
 .bigamount input {
   flex: 1;
@@ -281,11 +271,11 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 /* 칸 안쪽 여백, 날짜 숫자 높이, 기간 막대 높이·사이 — 기간 막대(.cal-line)가 칸의 빈자리(.cal-lanes)와 같은 자리에 오도록 함께 쓴다 */
 .cal-grid { --cal-pad-t: 4px; --cal-pad-x: 2px; --cal-num: 22px; --cal-num-gap: 3px; --ln-h: 15px; --ln-gap: 2px; gap: 3px 2px; }
 .cal-week span { padding: 2px 0 8px; color: var(--faint); font: 600 12px/16px var(--font-text); text-align: center; }
-.cal-week .sun, .cal-day.sun .n { color: var(--negative); }
+.cal-week .sun, .cal-day.sun .n { color: var(--negative-ink); }
 .cal-week .sat, .cal-day.sat .n { color: var(--saturday); }
 /* 기념일은 초록(일요일은 쉬는 날 빨강 그대로), 공휴일은 토요일이어도 빨강 (토요일 줄보다 뒤에 둔다) */
 .cal-day.sp:not(.sun) .n { color: var(--positive); }
-.cal-day.hol .n { color: var(--negative); }
+.cal-day.hol .n { color: var(--negative-ink); }
 .cal-day {
   position: relative;
   display: flex;
@@ -308,7 +298,7 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 .cal-day.out .cal-item:is(.hol, .sp) { background: var(--well); }
 .cal-day .n { display: grid; flex: none; place-items: center; width: var(--cal-num); height: var(--cal-num); border-radius: 50%; font: 600 13px/1 var(--font-display); font-variant-numeric: tabular-nums; }
 .cal-day.today .n { background: var(--primary); color: var(--on-primary); }
-.cal-day.picked { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent-ink); }
+.cal-day.picked { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--brand-line); }
 /* 칸 안 목록: 남는 높이를 다 쓰고, 넘치는 것은 그린 뒤 재서 숨기고 "+N"(.cal-over)으로 접는다 (CalendarCard fitCells) */
 .cal-events { position: relative; display: flex; flex: 1; flex-direction: column; gap: 2px; width: 100%; min-width: 0; min-height: 0; overflow: hidden; }
 .cal-events > [hidden] { display: none; }
@@ -322,10 +312,10 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 .cal-item.timed { padding-left: 4px; background: var(--who-soft); box-shadow: inset 2px 0 0 var(--who); }
 /* 체크(카드값·이체·납부, 할 일 일정): 앞에 빈 동그라미, 끝내면 채운 동그라미(완료 체크 원과 같은 primary)와 옅은 글자 */
 .cal-item.chk { padding-inline: 1px; color: var(--muted); font-weight: 500; }
-.cal-item .ring { display: inline-block; width: 8px; height: 8px; margin-right: 3px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--control); vertical-align: -0.5px; }
+.cal-item .ring { display: inline-block; width: 8px; height: 8px; margin-right: 3px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--control-outline); vertical-align: -0.5px; }
 .cal-item.fill .ring { box-shadow: inset 0 0 0 1.5px currentColor; }
 .cal-item.done { opacity: 0.55; text-decoration: line-through; }
-.cal-item.done .ring { background: var(--primary); box-shadow: inset 0 0 0 1.5px var(--accent-ink); }
+.cal-item.done .ring { background: var(--primary); box-shadow: inset 0 0 0 1.5px var(--brand-line); }
 /* 공휴일 이름: 날짜와 같은 빨강으로 칠한 칸 한 줄 (하루 종일 일정처럼), 위 글자는 on-negative */
 /* 공휴일·기념일 이름 칸: "크리스마스"·"대체공휴일" 다섯 글자가 한 줄에 들어가게 글자를 살짝 좁힌다 */
 /* 두 줄까지: 띄어쓰기에서 먼저 바꾸고("크리스마스 / 이브"), 한 단어가 칸보다 길면 그 안에서 ("밸런타인데 / 이") */
@@ -351,14 +341,14 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
    "체크만"에서는 같은 자리에 일정 점(owner 색)과 개수 */
 .cal-chk { display: flex; flex: none; align-items: center; justify-content: center; gap: 3px; height: 10px; margin-top: 2px; color: var(--muted); font: 600 9.5px/10px var(--font-display); font-variant-numeric: tabular-nums; }
 .cal-chk i { display: block; flex: none; width: 8px; height: 8px; border-radius: 50%; }
-.cal-chk i.r { box-shadow: inset 0 0 0 1.5px var(--control); }
-.cal-chk i.r.on { background: var(--primary); box-shadow: inset 0 0 0 1.5px var(--accent-ink); }
+.cal-chk i.r { box-shadow: inset 0 0 0 1.5px var(--control-outline); }
+.cal-chk i.r.on { background: var(--primary); box-shadow: inset 0 0 0 1.5px var(--brand-line); }
 .cal-chk i.dot { width: 6px; height: 6px; background: var(--who, var(--joint)); }
 .cal-chk b { font-weight: 600; }
 .cal-day.out .cal-chk { opacity: 0.7; }
 .cal-day .amt { flex: none; margin-top: 2px; }
 .cal-day .amt.in + .amt { margin-top: 0; }
-.cal-day .amt.in { color: var(--positive); }
+.cal-day .amt.in { color: var(--positive-ink); }
 .cal-day .amt { color: var(--muted); font: 600 10.5px/13px var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; white-space: nowrap; }
 .mark-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--primary); }
 /* 날짜 패널의 점: 월급날은 그 사람 색, 카드 결제일·이체일은 고정비 색, 일정은 입력한 사람 색. k- 를 붙인다: .card 같은 공용 이름과 겹치지 않게 */
@@ -452,9 +442,9 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 /* 지우기는 굵은 틈으로 떼어 맨 아래에 (애플 메뉴의 묶음 사이) */
 .hold-menu button.split { border-top: 6px solid var(--well); box-shadow: none; }
 .hold-menu button svg { flex: none; width: 20px; height: 20px; stroke-width: 2; }
-.hold-menu button.danger { color: var(--negative); }
+.hold-menu button.danger { color: var(--negative-ink); }
 .hold-menu button:active, .hold-menu button.hot { background: var(--well); }
-.hold-menu button:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
+.hold-menu button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 @media (hover: hover) and (pointer: fine) { .hold-menu button:hover { background: var(--well); } }
 @media (prefers-reduced-transparency: reduce) {
   .hold-dim { background: var(--scrim); -webkit-backdrop-filter: none; backdrop-filter: none; }

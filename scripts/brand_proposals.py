@@ -7,6 +7,8 @@
 노랑의 온도·감도, 회색의 온도, 숫자 글꼴, 스위치 색만 다르다. 대비는 여기서 계산해 함께 적는다.
 고른 시안의 값은 PR 3 에서 tokens.json 으로 옮긴다.
 """
+from __future__ import annotations
+
 import html
 import re
 from pathlib import Path
@@ -67,14 +69,14 @@ def _rgb(hexc: str) -> tuple[float, float, float]:
     return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
 
 
-def _lum(hexc: str) -> float:
+def _lum(color: str | tuple[float, float, float]) -> float:
     def ch(c: float) -> float:
         return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
-    r, g, b = (ch(c) for c in _rgb(hexc))
+    r, g, b = (ch(c) for c in (_rgb(color) if isinstance(color, str) else color))
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
-def contrast(fg: str, bg: str) -> float:
+def contrast(fg: str, bg: str | tuple[float, float, float]) -> float:
     a, b = sorted((_lum(fg), _lum(bg)), reverse=True)
     return (a + 0.05) / (b + 0.05)
 

@@ -1,6 +1,6 @@
 <!-- docs/design-system/tokens.json 에서 만든 파일. 손으로 고치지 말고 python3 scripts/design_preview.py 를 돌린다. -->
 <resources>
-    <color name="page">#17171C</color>
-    <color name="widget_surface">#202027</color>
-    <color name="widget_rule">#32323B</color>
+    <color name="page">#000000</color>
+    <color name="widget_surface">#181A1F</color>
+    <color name="widget_rule">#30333A</color>
 </resources>
