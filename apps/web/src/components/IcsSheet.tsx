@@ -7,6 +7,7 @@ import { occurrences, type Range } from "@/lib/calendar";
 import { eventKind, toIcs } from "@/lib/ics";
 import { appCan, toApp, useInApp } from "@/lib/native";
 import { Seg, Sheet } from "./ui";
+import { Button } from "./ds/Button";
 
 /**
  * 일정 내보내기 — 달력의 일정·할 일·D-day 를 .ics 파일로. 구글·애플·삼성 캘린더로 옮길 때 쓴다.
@@ -42,10 +43,10 @@ export function IcsSheet({ open, onOpenChange }: { open: boolean; onOpenChange: 
       onOpenChange={onOpenChange}
       title="일정 내보내기"
       footer={
-        <button type="button" className="btn block" disabled={events.length === 0 || (app && !share)} onClick={save}>
+        <Button size="lg" block disabled={events.length === 0 || (app && !share)} onClick={save}>
           {share ? <Share2 aria-hidden="true" /> : <Download aria-hidden="true" />}{" "}
           {events.length === 0 ? "내보낼 일정이 없어요" : app && !share ? "앱을 새로 받으면 공유할 수 있어요" : share ? "공유하기" : ".ics 파일 내려받기"}
-        </button>
+        </Button>
       }
     >
       <p className="sheet-lead">달력의 일정·할 일·D-day를 .ics 파일로 꺼내요. 구글·애플·삼성 캘린더가 모두 가져올 수 있어요. 앱에는 그대로 남아요.</p>

@@ -68,7 +68,7 @@ The `astryx` CLI (design-system catalog on this machine) is a **reference** for 
 Without the user's approval: no `@astryxdesign/*` or StyleX in `apps/web`, no `astryx init`, no `astryx template … <path>` scaffolding into the repo, no swapping an existing component for an Astryx one — explain scope, benefit and cost first.
 
 ## Rules
-- UI work follows `docs/design-system/`: its token names (CSS variables from the generated `tokens.css`; change values only in `tokens.json`) and component rules. Mark people with the half-coin `PersonGlyph`, never initials (both names can start with the same syllable).
+- UI work follows `docs/design-system/`: its token names (CSS variables from the generated `tokens.css`; change values only in `tokens.json`) and component rules. Mark people with `PersonMark` (P1: a person silhouette in a circle; joint = two overlapping circles; person colors; never initials). Put it next to a visible name or give it an accessible `label` (a/b differ by color only).
 - Keep calc logic identical in `apps/web/src/lib/calc.ts` and `apps/mobile/core/.../calc/Calc.kt`; add a `core` test for any change.
 - Schema changes: add a new file in `supabase/migrations/` and mirror it in `schema.sql` (PR check enforces). `schema.sql` is a clean fresh-install definition: edit the table/function in place, never append `alter`s.
 - Membership is bound to the auth account: `is_member()`/`current_person()` check `members.user_id = auth.uid()` (never the JWT email claim). `ensure_user()` binds on first login only for a confirmed account whose Google identity (`auth.identities`) has the member's email. anon has no table privileges; keep it that way for new tables (`revoke all … from anon`).

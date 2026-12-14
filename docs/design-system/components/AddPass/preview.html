@@ -93,13 +93,17 @@
   </div>
 </div>
 <script>
-  const L = "M11.2 4.6a7.4 7.4 0 0 0 0 14.8Z", R = "M12.8 4.6a7.4 7.4 0 0 1 0 14.8Z";
-  const glyph = (o) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path class="${o !== "b" ? "on" : "off"}" d="${L}"/><path class="${o !== "a" ? "on" : "off"}" d="${R}"/></svg>`;
+  const glyph = (o, size = 24) => {
+    const person = (w, x, y, d) => `<g transform="translate(${x} ${y}) scale(${d / 24})"><circle cx="12" cy="12" r="12" fill="var(--person-${w}-soft)"/><circle cx="12" cy="9.2" r="3.6" fill="var(--person-${w}-ink)"/><path d="M4.8 20.4c.9-3.7 3.8-5.6 7.2-5.6s6.3 1.9 7.2 5.6z" fill="var(--person-${w}-ink)"/></g>`;
+    const d = size * 0.62;
+    const body = o === "joint" ? person("a", 0, 0, d) + `<circle cx="${size - d / 2}" cy="${size - d / 2}" r="${d / 2 + 1.5}" fill="var(--mark-ring, var(--bg-elevated))"/>` + person("b", size - d, size - d, d) : person(o, 0, 0, size);
+    return `<svg viewBox="0 0 ${size} ${size}" style="display:block;width:${size}px;height:${size}px" aria-hidden="true">${body}</svg>`;
+  };
   const OWNER = { joint: ["공동", "var(--joint)"], a: ["현빈", "var(--a)"], b: ["예진", "var(--b)"] };
   const sheet = document.getElementById("sheet"), preview = document.getElementById("preview");
   const $ = (id) => document.getElementById(id);
   let kind = "card", owner = "joint";
-  $("owners").innerHTML = Object.entries(OWNER).map(([k, [n]]) => `<button type="button" class="own" role="radio" data-o="${k}" style="--p: ${OWNER[k][1]}" aria-checked="${k === owner}">${glyph(k)}${n}</button>`).join("");
+  $("owners").innerHTML = Object.entries(OWNER).map(([k, [n]]) => `<button type="button" class="own" role="radio" data-o="${k}" style="--p: ${OWNER[k][1]}" aria-checked="${k === owner}">${glyph(k, 16)}${n}</button>`).join("");
 
   // 적는 대로 카드가 바뀐다. 비어 있으면 자리 글자를 옅게 보여 준다
   const paint = () => {

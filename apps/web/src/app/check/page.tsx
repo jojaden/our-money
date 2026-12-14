@@ -19,6 +19,7 @@ import { MonthClose } from "@/components/MonthClose";
 import { Morph, still, tokens, useMorphFlip } from "@/components/Morph";
 import { Arrange, Slot } from "@/components/Arrange";
 import { TaskMeter } from "@/components/BudgetCard";
+import { Button } from "@/components/ds/Button";
 
 /** 체크에서 옮길 수 있는 카드와 처음 순서 (폰) */
 const CHECK_CARDS = ["payday", "summary", "saving", "cards", "settle", "todos", "close"];
@@ -239,10 +240,7 @@ function CheckSummary({ label, done, total, parts }: { label: string; done: numb
  */
 function NudgeFoot({ g, name, month, count, amount }: { g: PaydayGroup; name: string; month: string; count: number; amount: number }) {
   const { data, me, upsert, toast } = useData();
-  const [busy, setBusy] = useState(false);
   const send = async () => {
-    if (busy) return;
-    setBusy(true);
     haptic(10);
     const title = `${name} 월급날 옮길 돈 ${count}건 · ${num(amount)}원이 남았어요`;
     const again = sentRecently(data.nudges, me, g.person, month, Date.now());
@@ -250,7 +248,6 @@ function NudgeFoot({ g, name, month, count, amount }: { g: PaydayGroup; name: st
     const saving = again ? Promise.resolve(true) : upsert("nudges", [{ id: nudgeId(), to_person: g.person, month, title }]);
     const r = await shareText(`[한지붕] ${title}`);
     const ok = await saving;
-    setBusy(false);
     // 저장이 거절되면(019 전 DB 등) 스토어가 이미 "저장하지 못했어요"를 띄운다 — 알렸다고 하지 않는다
     if (!ok) return;
     toast(again ? "오늘은 앱 알림을 이미 보냈어요" : r === "copied" ? `${name}에게 알렸어요 · 보낼 글을 복사했어요` : `${name}에게 알렸어요`);
@@ -258,9 +255,9 @@ function NudgeFoot({ g, name, month, count, amount }: { g: PaydayGroup; name: st
   return (
     <div className="card-foot">
       <span className="s">앱 알림과 함께 카톡으로도 보낼 수 있어요</span>
-      <button type="button" className="btn" disabled={busy} onClick={() => void send()}>
+      <Button onClick={send}>
         <BellRing aria-hidden="true" /> 콕 찌르기
-      </button>
+      </Button>
     </div>
   );
 }
@@ -367,9 +364,9 @@ function PaydaySection({
               <span>{name} 월급통장을 정하면 어디서 옮길지 나와요</span>
               {/* 손으로 체크한 '계좌 미지정' 줄이 있으면 정할 때 그 체크가 흐트러진다 — 설정에서 고르게 둔다 */}
               {salaryFix ? (
-                <button type="button" className="btn sm secondary" onClick={onSalary}>
+                <Button variant="tinted" size="sm" onClick={onSalary}>
                   월급통장 정하기
-                </button>
+                </Button>
               ) : (
                 <Link href={`/settings/?s=people#a-${g.person}`} className="btn sm secondary">
                   설정에서 정하기

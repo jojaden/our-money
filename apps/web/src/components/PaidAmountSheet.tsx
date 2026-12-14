@@ -6,6 +6,7 @@ import { useData } from "@/lib/store";
 import { actualAmount } from "@/lib/calc";
 import { num } from "@/lib/format";
 import { MAX_AMOUNT, Sheet } from "./ui";
+import { Button } from "./ds/Button";
 
 /**
  * 납부한 항목이 플랜 금액과 다르게 나갔을 때(관리비·통신비 등) 실제 금액을 적는다.
@@ -33,9 +34,9 @@ export function PaidAmountSheet({ open, onOpenChange, item }: { open: boolean; o
       onOpenChange={onOpenChange}
       title="실제로 낸 금액"
       footer={
-        <button type="button" className="btn block" onClick={() => void save()}>
+        <Button size="lg" block onClick={() => void save()}>
           저장
-        </button>
+        </Button>
       }
     >
       <p className="sheet-lead">

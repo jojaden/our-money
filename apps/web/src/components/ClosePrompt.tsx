@@ -8,6 +8,7 @@ import { monthLabel } from "@/lib/format";
 import { haptic } from "@/lib/native";
 import { useTasks } from "./tasks";
 import { MonthReportSheet } from "./MonthReport";
+import { Button } from "./ds/Button";
 
 const LATER_KEY = "our-money-close-later";
 /** "나중에"를 누르면 홈 카드를 며칠 숨기나 (종에는 그대로 남는다) */
@@ -75,12 +76,12 @@ export function ClosePrompt() {
       </div>
       <p className="s">{c.summary}</p>
       <div className="close-prompt-actions">
-        <button type="button" className="btn secondary" onClick={snooze}>
+        <Button variant="tinted" onClick={snooze}>
           나중에
-        </button>
-        <button type="button" className="btn" onClick={() => void c.close()}>
+        </Button>
+        <Button onClick={() => c.close()}>
           {c.label} 마감하기
-        </button>
+        </Button>
       </div>
       <MonthReportSheet month={c.month} open={report} onOpenChange={setReport} />
     </section>

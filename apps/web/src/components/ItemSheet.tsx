@@ -13,9 +13,11 @@ import { itemNames, itemNotes, suggest } from "@/lib/suggest";
 import { Suggest } from "./Suggest";
 import { AddPass } from "./AddPass";
 import { PayeePicker } from "./PayeePicker";
-import { InstLogo } from "./pass";
-import { AmountInput, MAX_GOAL, PersonGlyph, radioKeys, Seg, Sheet, Toggle, useBackToClose } from "./ui";
+import { AmountInput, MAX_GOAL, radioKeys, Seg, Sheet, Toggle, useBackToClose } from "./ui";
 import { StepTrack } from "./StepTrack";
+import { Button } from "./ds/Button";
+import { InstitutionLogo } from "./ds/InstitutionLogo";
+import { PersonMark } from "./ds/PersonMark";
 
 function newId(prefix: string) {
   return `${prefix}-${typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().slice(0, 8) : Date.now().toString(36)}`;
@@ -99,12 +101,11 @@ export function SourcePicker({
           const logo = logoOf(a.institution);
           return (
             <button key={a.id} type="button" role="radio" aria-checked={picked === a.id} tabIndex={pickedAcc?.id === a.id ? 0 : -1} className="chip" onClick={() => pick(a)}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {logo && <img className="chip-logo" src={logo} alt="" width={18} height={18} />}
+              {logo && <InstitutionLogo name={a.institution} size={18} />}
               {a.name}
-              {/* 누구 것인지 — 칩 오른쪽 위 모서리의 작은 동전 반쪽 (공동은 전체). 화면 읽기에는 이름으로 */}
+              {/* 누구 것인지 — 칩 오른쪽 위 모서리의 작은 사람 표시 (공동은 겹친 두 원). 화면 읽기에는 이름으로 */}
               <span className="chip-owner" aria-hidden="true">
-                <PersonGlyph owner={a.owner} />
+                <PersonMark owner={a.owner} size={16} />
               </span>
               <span className="sr-only"> · {nameOf(data.settings, a.owner)}</span>
             </button>
@@ -642,7 +643,7 @@ export function ItemSheet({
     (["a", "b"] as Person[]).map((p) => (
       <div className="split-part" key={p}>
         <div className="split-head">
-          <PersonGlyph owner={p} />
+          <PersonMark owner={p} size={24} />
           <label htmlFor={`it-amt-${p}`}>{nameOf(s, p)} 몫</label>
           <AmountInput id={`it-amt-${p}`} value={parts[p].amount} onChange={(v) => setShare(p, v)} error={shown(partsError) ? "it-parts-err" : undefined} />
         </div>
@@ -671,7 +672,7 @@ export function ItemSheet({
       return (
         <div className="split-part" key={p}>
           <div className="split-head">
-            <PersonGlyph owner={p} />
+            <PersonMark owner={p} size={24} />
             <span className="split-name">{nameOf(s, p)} 몫</span>
             {amount > 0 && <span className="split-amt num">{num(partsOf(month, amount, rA)[p])}원</span>}
           </div>
@@ -705,15 +706,15 @@ export function ItemSheet({
       </span>
       <div className="payee-row">
         <button type="button" className="input payee-btn" aria-labelledby="it-to" aria-describedby="it-to-v" onClick={() => setPayeeOpen(true)}>
-          {payeeAcc && <InstLogo name={payeeAcc.institution || payeeAcc.name} />}
+          {payeeAcc && <InstitutionLogo name={payeeAcc.institution || payeeAcc.name} size={36} />}
           <span id="it-to-v" className={payeeText ? "" : "ph"}>
             {payeeText || "받는 곳·계좌번호 고르기"}
           </span>
         </button>
         {payeeText && (
-          <button
-            type="button"
-            className="btn ghost sm"
+          <Button
+            variant="plain"
+            size="sm"
             aria-label="받는 곳 지우기"
             onClick={() => {
               setToAcc(null);
@@ -721,7 +722,7 @@ export function ItemSheet({
             }}
           >
             지우기
-          </button>
+          </Button>
         )}
       </div>
       <p className="help">계좌번호를 적어 두면 체크에서 눌러 복사할 수 있어요.</p>
@@ -841,22 +842,22 @@ export function ItemSheet({
       title={stepped ? question : item!.name}
       headerAction={
         item && (
-          <button type="button" className="btn danger sm" onClick={() => void del()}>
+          <Button variant="danger" size="sm" onClick={() => void del()}>
             {/* 범위는 맨 아래 "다음 달부터도 적용"이 정한다 — 버튼 글에도 적는다 */}
             <Trash2 aria-hidden="true" /> {delForward ? "다음 달부터도 빼기" : "이번 달만 빼기"}
-          </button>
+          </Button>
         )
       }
       footer={
         stepped ? (
           // 이전은 위 막대의 ‹ 가 맡는다 — 같은 일을 하는 버튼을 아래에 또 두지 않는다
-          <button type="button" className="btn block" onClick={step < 3 ? next : () => void save()}>
+          <Button size="lg" block onClick={step < 3 ? next : () => void save()}>
             {step < 3 ? "다음" : saveLabel}
-          </button>
+          </Button>
         ) : (
-          <button type="button" className="btn block" onClick={() => void save()}>
+          <Button size="lg" block onClick={() => void save()}>
             저장
-          </button>
+          </Button>
         )
       }
     >
@@ -897,9 +898,9 @@ export function ItemSheet({
               <>
                 {/* 1·2단계에서 적은 것 — 누르면 처음 단계로 돌아가 고친다 */}
                 <button type="button" className="it-summary" onClick={() => goBackTo(1)}>
-                  <PersonGlyph owner={payer} />
+                  <PersonMark owner={payer} size={24} />
                   <span className="t">
-                    {name.trim()} · {num(amount)}원{dueDay ? ` · 매달 ${dueDay}일` : ""}
+                    {nameOf(s, payer)} · {name.trim()} · {num(amount)}원{dueDay ? ` · 매달 ${dueDay}일` : ""}
                   </span>
                   <span className="r">바꾸기</span>
                 </button>
@@ -1022,9 +1023,9 @@ export function IncomeSheet({ open, onOpenChange }: { open: boolean; onOpenChang
       keep={dirty}
       title="이번 달 수입"
       footer={
-        <button
-          type="button"
-          className="btn block"
+        <Button
+          size="lg"
+          block
           onClick={async () => {
             onOpenChange(false);
             const ok = saved
@@ -1035,7 +1036,7 @@ export function IncomeSheet({ open, onOpenChange }: { open: boolean; onOpenChang
           }}
         >
           저장
-        </button>
+        </Button>
       }
     >
       <div className="field">

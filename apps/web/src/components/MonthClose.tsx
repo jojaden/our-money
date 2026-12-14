@@ -8,6 +8,7 @@ import { monthLabel, parseYmd } from "@/lib/format";
 import { Morph } from "./Morph";
 import { MonthReportSheet } from "./MonthReport";
 import { haptic } from "@/lib/native";
+import { Button } from "./ds/Button";
 
 /**
  * 체크 화면 맨 아래 — 그달 마감. 마감은 표시만 하고 잠그지 않는다(고치기는 그대로, 다시 열 수 있다).
@@ -48,14 +49,14 @@ export function MonthClose({ month }: { month: string }) {
               <span className="s">
                 {closed.getMonth() + 1}월 {closed.getDate()}일에 마감했어요
               </span>
-              <button type="button" className="btn ghost" onClick={() => void setClosed(false)}>
+              <Button variant="plain" onClick={() => setClosed(false)}>
                 다시 열기
-              </button>
+              </Button>
             </>
           ) : ended ? (
-            <button type="button" className="btn block" onClick={() => void setClosed(true)}>
+            <Button size="lg" block onClick={() => setClosed(true)}>
               {label} 마감하기
-            </button>
+            </Button>
           ) : (
             <span className="s">
               {opens.getMonth() + 1}월 {opens.getDate()}일부터 마감할 수 있어요

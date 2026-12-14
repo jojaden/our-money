@@ -11,7 +11,7 @@ import { cycleOf, holidayShiftOf, itemsOf, monthRow, nameOf, other, paydayDate, 
 import { dateWithDay, iga, monthLabel, num, shortDate } from "@/lib/format";
 import { resetDemo, signOut } from "@/lib/repo";
 import { appCan, toApp, useInApp, useNotifyOn } from "@/lib/native";
-import { AmountInput, Money, Seg, Toggle, Who } from "@/components/ui";
+import { AmountInput, Money, Seg, Toggle } from "@/components/ui";
 import { CategorySheet } from "@/components/SettingsSheets";
 import { AddPass } from "@/components/AddPass";
 import { Wallet } from "@/components/Wallet";
@@ -22,6 +22,8 @@ import { leaveDetail } from "@/lib/navigationMotion";
 import { Morph } from "@/components/Morph";
 import { setTheme, useTheme, type ThemeChoice } from "@/lib/theme";
 import { setPartnerPing, usePartnerPing } from "@/lib/partner";
+import { Button } from "@/components/ds/Button";
+import { PersonMark } from "@/components/ds/PersonMark";
 
 /** 설정 묶음 — 폰은 목록(/settings/)에서 하나를 눌러 그 묶음만(/settings/?s=…) 보고, 데스크톱은 모두 한 화면에 둔다 */
 type SecId = "people" | "split" | "cycle" | "wallet" | "categories" | "display" | "notify" | "account";
@@ -180,8 +182,24 @@ export default function SettingsPage() {
   // 이 묶음을 그릴지 — 폰에서는 고른 묶음만, 데스크톱은 CSS 가 모두 보인다
   const on = (id: SecId) => `set-sec${sec === id ? " on" : ""}`;
 
+  const exporting = useRef(false);
   const exportCsv = async () => {
-    const all = await exportSpendings();
+    if (exporting.current) return;
+    exporting.current = true;
+    try {
+      await runExport();
+    } finally {
+      exporting.current = false;
+    }
+  };
+  const runExport = async () => {
+    let all;
+    try {
+      all = await exportSpendings();
+    } catch {
+      toast("내보내지 못했어요. 연결을 확인하고 다시 시도해 주세요", undefined, { error: true });
+      return;
+    }
     const accName = (id: string | null) => data.accounts.find((a) => a.id === id)?.name ?? "";
     const catName = (id: string | null) => data.categories.find((c) => c.id === id)?.name ?? "";
     const body = csv([
@@ -292,7 +310,7 @@ export default function SettingsPage() {
               return (
                 <div key={p} style={{ marginTop: idx ? 24 : 0 }}>
                   <div className="lane-head" style={{ marginBottom: 12 }}>
-                    <Who owner={p} s={draft} size="sm" />
+                    <PersonMark owner={p} size={24} label={nameOf(draft, p)} className="pm-box" />
                     <span className="name">{p === me ? "나" : "배우자"}</span>
                     {p !== me && (
                       <span id={`n-${p}-hint`} className="help" style={{ marginLeft: "auto" }}>
@@ -367,9 +385,9 @@ export default function SettingsPage() {
             })}
             <div className="card-foot">
               <span />
-              <button type="button" className="btn sm" disabled={draft.salary_a === s.salary_a && draft.salary_b === s.salary_b} onClick={() => void save({})}>
+              <Button size="sm" disabled={draft.salary_a === s.salary_a && draft.salary_b === s.salary_b} onClick={() => void save({})}>
                 저장
-              </button>
+              </Button>
             </div>
           </div>
         </section>
@@ -505,9 +523,9 @@ export default function SettingsPage() {
                           <div className="t">{a.name}</div>
                           <div className="s">{[a.institution, nameOf(s, a.owner)].filter(Boolean).join(" · ")}</div>
                         </div>
-                        <button type="button" className="btn secondary sm" onClick={() => void upsert("accounts", [{ ...a, archived: false }])}>
+                        <Button variant="tinted" size="sm" onClick={() => void upsert("accounts", [{ ...a, archived: false }])}>
                           되살리기
-                        </button>
+                        </Button>
                       </div>
                     ))}
                   </div>
@@ -532,9 +550,9 @@ export default function SettingsPage() {
               ))}
             </div>
             <div className="card-foot" style={{ justifyContent: "flex-start" }}>
-              <button type="button" className="btn ghost" onClick={() => setCat({ open: true })}>
+              <Button variant="plain" onClick={() => setCat({ open: true })}>
                 분류 추가
-              </button>
+              </Button>
             </div>
           </div>
         </section>
@@ -587,13 +605,13 @@ export default function SettingsPage() {
                 <div className="card-head" style={{ marginBottom: 0, alignItems: "center" }}>
                   <span>{notifyOn ? "폰 알림이 켜져 있어요" : "폰 알림이 꺼져 있어요"}</span>
                   {notifyOn ? (
-                    <button type="button" className="btn secondary sm" onClick={() => toApp({ type: "notify-settings" })}>
+                    <Button variant="tinted" size="sm" onClick={() => toApp({ type: "notify-settings" })}>
                       알림 종류 고르기
-                    </button>
+                    </Button>
                   ) : (
-                    <button type="button" className="btn sm" onClick={() => toApp({ type: "notify-ask" })}>
+                    <Button size="sm" onClick={() => toApp({ type: "notify-ask" })}>
                       알림 켜기
-                    </button>
+                    </Button>
                   )}
                 </div>
               )}
@@ -614,17 +632,17 @@ export default function SettingsPage() {
                   <Seg label="지금 사용하는 사람" value={me} onChange={setMe} options={[{ value: "a", label: nameOf(s, "a") }, { value: "b", label: nameOf(s, "b") }]} />
                 </div>
                 <div className="card-foot" style={{ justifyContent: "flex-start", flexWrap: "wrap" }}>
-                  <button ref={resetBtn} type="button" className="btn secondary sm" aria-expanded={askReset} onClick={() => setAskReset(true)}>
+                  <Button ref={resetBtn} variant="tinted" size="sm" aria-expanded={askReset} onClick={() => setAskReset(true)}>
                     <RotateCcw aria-hidden="true" /> 예시 데이터로 초기화
-                  </button>
+                  </Button>
                   {askReset && (
                     <div role="group" aria-labelledby="reset-q" style={{ display: "flex", flexBasis: "100%", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
                       <p id="reset-q" className="help" style={{ flexBasis: "100%", margin: 0 }}>
                         이 브라우저에서 바꿔 둔 예시 데이터를 모두 지우고 처음 예시로 되돌릴까요? 되돌릴 수 없어요.
                       </p>
-                      <button
-                        type="button"
-                        className="btn ghost sm"
+                      <Button
+                        variant="plain"
+                        size="sm"
                         autoFocus
                         onClick={() => {
                           setAskReset(false);
@@ -632,10 +650,10 @@ export default function SettingsPage() {
                         }}
                       >
                         닫기
-                      </button>
-                      <button
-                        type="button"
-                        className="btn danger sm"
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="sm"
                         onClick={async () => {
                           setAskReset(false);
                           resetDemo();
@@ -645,24 +663,24 @@ export default function SettingsPage() {
                         }}
                       >
                         예시 데이터로 초기화
-                      </button>
+                      </Button>
                     </div>
                   )}
-                  <button type="button" className="btn secondary sm desk-only" onClick={() => void exportCsv()}>
+                  <Button variant="tinted" size="sm" className="desk-only" onClick={() => exportCsv()}>
                     <Download aria-hidden="true" /> 지출 CSV 내보내기
-                  </button>
-                  <button type="button" className="btn secondary sm desk-only" onClick={openIcs}>
+                  </Button>
+                  <Button variant="tinted" size="sm" className="desk-only" onClick={openIcs}>
                     <CalendarDays aria-hidden="true" /> 일정 내보내기
-                  </button>
-                  <button type="button" className="btn secondary sm desk-only" onClick={openHistory}>
+                  </Button>
+                  <Button variant="tinted" size="sm" className="desk-only" onClick={openHistory}>
                     <History aria-hidden="true" /> 변경 이력
-                  </button>
+                  </Button>
                 </div>
               </>
             ) : (
               <>
                 <div className="row" style={{ borderTop: 0 }}>
-                  <Who owner={me} s={s} />
+                  <PersonMark owner={me} size={40} />
                   <div>
                     <div className="t">{nameOf(s, me)}</div>
                     <div className="s">{auth.state === "member" ? auth.email : ""}</div>
@@ -670,23 +688,23 @@ export default function SettingsPage() {
                   <div className="r" />
                 </div>
                 <div className="card-foot" style={{ justifyContent: "flex-start", flexWrap: "wrap" }}>
-                  <button type="button" className="btn secondary sm desk-only" onClick={() => void exportCsv()}>
+                  <Button variant="tinted" size="sm" className="desk-only" onClick={() => exportCsv()}>
                     <Download aria-hidden="true" /> 지출 CSV 내보내기
-                  </button>
-                  <button type="button" className="btn secondary sm desk-only" onClick={openIcs}>
+                  </Button>
+                  <Button variant="tinted" size="sm" className="desk-only" onClick={openIcs}>
                     <CalendarDays aria-hidden="true" /> 일정 내보내기
-                  </button>
-                  <button type="button" className="btn secondary sm desk-only" onClick={openHistory}>
+                  </Button>
+                  <Button variant="tinted" size="sm" className="desk-only" onClick={openHistory}>
                     <History aria-hidden="true" /> 변경 이력
-                  </button>
+                  </Button>
                   {app && (
-                    <button type="button" className="btn secondary sm desk-only" onClick={() => toApp("card-notice")}>
+                    <Button variant="tinted" size="sm" className="desk-only" onClick={() => toApp("card-notice")}>
                       <BellRing aria-hidden="true" /> 카드 알림
-                    </button>
+                    </Button>
                   )}
-                  <button type="button" className="btn danger sm" onClick={logout}>
+                  <Button variant="danger" size="sm" onClick={logout}>
                     <LogOut aria-hidden="true" /> 로그아웃
-                  </button>
+                  </Button>
                 </div>
               </>
             )}

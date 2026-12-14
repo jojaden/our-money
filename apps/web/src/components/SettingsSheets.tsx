@@ -5,6 +5,7 @@ import { Trash2 } from "lucide-react";
 import type { Category } from "@/lib/types";
 import { useData } from "@/lib/store";
 import { AmountInput, MAX_SPENDING, Sheet } from "./ui";
+import { Button } from "./ds/Button";
 
 function newId(prefix: string) {
   return `${prefix}-${typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().slice(0, 8) : Date.now().toString(36)}`;
@@ -29,9 +30,9 @@ export function CategorySheet({ open, onOpenChange, category }: { open: boolean;
       title={category ? category.name : "분류 추가"}
       headerAction={
         category && (
-          <button
-            type="button"
-            className="btn danger sm"
+          <Button
+            variant="danger"
+            size="sm"
             onClick={async () => {
               const backup = category;
               onOpenChange(false);
@@ -40,13 +41,13 @@ export function CategorySheet({ open, onOpenChange, category }: { open: boolean;
             }}
           >
             <Trash2 aria-hidden="true" /> 삭제
-          </button>
+          </Button>
         )
       }
       footer={
-        <button
-          type="button"
-          className="btn block"
+        <Button
+          size="lg"
+          block
           disabled={!name.trim()}
           onClick={async () => {
             onOpenChange(false);
@@ -57,7 +58,7 @@ export function CategorySheet({ open, onOpenChange, category }: { open: boolean;
           }}
         >
           저장
-        </button>
+        </Button>
       }
     >
       <div className="field">

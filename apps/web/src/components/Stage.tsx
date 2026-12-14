@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { LogIn } from "lucide-react";
+import { Button } from "./ds/Button";
 
 /**
  * 따뜻한 무대 — 로그인·로딩·연결 실패가 같이 쓰는 화면 (docs/design-system/components/Login·Loading).
@@ -68,10 +69,10 @@ export function StageScreen({
         <p>{body}</p>
       </div>
       <div className="actions">
-        <button type="button" className={`btn block ${primary ? "" : "stage-secondary"}`} onClick={onAction}>
+        <Button size="lg" block className={primary ? undefined : "stage-secondary"} onClick={onAction}>
           {login && <LogIn aria-hidden="true" />}
           {action}
-        </button>
+        </Button>
         {fine && <p className="fine">{fine}</p>}
       </div>
     </main>

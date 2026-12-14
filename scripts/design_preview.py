@@ -69,6 +69,8 @@ CONTRAST_CHECKS = [
     ("focus-ring", "bg-elevated", 3),
     ("focus-ring", "fill-2", 3),
     ("focus-ring", "brand-soft", 3),
+    ("person-a-ink", "person-a-soft", 3),
+    ("person-b-ink", "person-b-soft", 3),
 ]
 MATERIAL_CHECKS = [
     ("label-1", "material-chrome", "bg-grouped", 4.5),
@@ -100,6 +102,17 @@ def token_decls(tokens: dict) -> list[str]:
 def legacy_decls(tokens: dict) -> list[str]:
     """옛 이름 → 새 이름 별칭. 화면 코드가 새 이름으로 옮겨 가는 동안만 둔다(재설계 마지막 PR 에서 지움)."""
     return [f"--{old}: var(--{t['name']})" for fam in FAMILIES for t in tokens[fam]["tokens"] for old in t.get("legacy", [])]
+
+
+def text_classes(tokens: dict) -> str:
+    """글자 스타일마다 .t-<이름> 한 줄 — 크기·줄 높이·굵기·자간을 --t-<이름>-* 변수에서 읽는다. 화면이 하드코딩 대신 이 클래스를 쓰도록 옮겨 간다."""
+    rows = []
+    for group in tokens["type"]["groups"]:
+        for st in group["styles"]:
+            n = st["name"]
+            ls = f" letter-spacing: var(--t-{n}-ls);" if "letterSpacing" in st else ""
+            rows.append(f".t-{n} {{ font-size: var(--t-{n}-size); line-height: var(--t-{n}-lh); font-weight: var(--t-{n}-weight);{ls} }}\n")
+    return "".join(rows)
 
 
 def font_faces(tokens: dict, prefix: str = "") -> str:
@@ -134,7 +147,8 @@ def tokens_css(tokens: dict) -> str:
             f":root {{\n  color-scheme: light;\n{body}}}\n"
             f":root[data-theme=\"dark\"] {{\n  color-scheme: dark;\n{dark}}}\n"
             "@media (prefers-color-scheme: dark) {\n"
-            f"  :root[data-theme=\"system\"] {{\n    color-scheme: dark;\n{dark_in_media}  }}\n}}\n")
+            f"  :root[data-theme=\"system\"] {{\n    color-scheme: dark;\n{dark_in_media}  }}\n}}\n"
+            f"{text_classes(tokens)}")
 
 
 def colors(tokens: dict, theme: str) -> dict[str, str]:

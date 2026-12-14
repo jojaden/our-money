@@ -10,7 +10,8 @@ import { iga, num } from "@/lib/format";
 import { useData } from "@/lib/store";
 import { upsertOp } from "@/lib/repo";
 import { haptic } from "@/lib/native";
-import { PersonGlyph, radioKeys, radioTab, Seg } from "./ui";
+import { radioKeys, radioTab, Seg } from "./ui";
+import { PersonMark } from "./ds/PersonMark";
 
 type Mode = Settings["split_mode"];
 /** 항목마다 고르는 값: 누가 다 낼지, 또는 비율로 나누기(공동 항목만) */
@@ -137,7 +138,7 @@ export function ShareCalc({ s, m, items, onOpenItem }: { s: Settings; m: Month; 
             {people.map((p) => (
               <th scope="col" key={p}>
                 <span className="share-who">
-                  <PersonGlyph owner={p} />
+                  <PersonMark owner={p} size={16} />
                   {nameOf(s, p)}
                 </span>
               </th>
@@ -183,7 +184,7 @@ export function ShareCalc({ s, m, items, onOpenItem }: { s: Settings; m: Month; 
       <div className="share-live" aria-live="polite">
         {people.map((p) => (
           <span key={p} className={c[p].left < 0 ? "neg" : undefined}>
-            <PersonGlyph owner={p} />
+            <PersonMark owner={p} size={16} />
             {nameOf(s, p)} <b className="num">{num(c[p].left)}</b>
           </span>
         ))}

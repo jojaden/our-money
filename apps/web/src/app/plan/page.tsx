@@ -11,7 +11,7 @@ import { goalProgress, groupTotals, incomeOf, itemRows, itemsOf, lanes, monthRow
 import { iga, monthLabel, num } from "@/lib/format";
 import { payeeOf } from "@/lib/payee";
 import { FirstRun, MonthHeader } from "@/components/MonthHeader";
-import { afterSheet, EmptyState, Money, Sheet, Who } from "@/components/ui";
+import { afterSheet, EmptyState, Money, Sheet } from "@/components/ui";
 import { SplitBar } from "@/components/SplitBar";
 import { ShareCalc } from "@/components/ShareCalc";
 import { GoalBar } from "@/components/GoalBar";
@@ -24,6 +24,7 @@ import { useMatch } from "@/lib/media";
 import { IncomeSheet, ItemSheet } from "@/components/ItemSheet";
 import { usePrimaryAction } from "@/components/Shell";
 import { Nudges, type Nudge } from "@/components/Nudges";
+import { PersonMark } from "@/components/ds/PersonMark";
 
 export default function PlanPage() {
   const { data, month, me, today } = useData();
@@ -81,7 +82,7 @@ export default function PlanPage() {
   });
 
   // 플랜 한 줄 (나눠 내는 공동 항목은 두 사람 몫이 한 줄)
-  const renderRow = ({ item: i, partner: p }: { item: MonthItem; partner?: MonthItem }) => {
+  const renderRow = ({ item: i, partner: p }: { item: MonthItem; partner?: MonthItem }, showOwner: boolean) => {
     const whereOf = (x: PaySource) => (x.method === "card_auto" ? accName(x.card_id) : accName(x.account_id));
     // 나눠 내면 사람마다 나가는 곳 ("현빈 급여통장 · 예진 공동 신용카드"), 아니면 방식 · 나가는 곳
     // 비율로 나누는 공동 항목에서 B 몫을 따로 정했으면 사람마다 ("현빈 급여통장 · 예진 공동 신용카드")
@@ -92,13 +93,19 @@ export default function PlanPage() {
         : [METHOD_LABEL[i.method], whereOf(i)];
     // 받는 곳 (카드 자동결제는 카드사로 나가니 없다)
     const to = i.method !== "card_auto" || (p && p.method !== "card_auto") || (i.method_b && i.method_b !== "card_auto") ? payeeOf(i, data.accounts) : null;
+    const owner = p ? "joint" : i.payer;
+    const who = nameOf(s, owner);
+    const sub = [i.due_day ? `${i.due_day}일` : null, ...how].filter(Boolean).join(" · ");
+    // 공동은 두 원 모양으로 갈리고, 보조 줄에 이름이 이미 보이면 되풀이하지 않는다
+    const prefix = showOwner && owner !== "joint" && !sub.includes(who) ? `${who} · ` : "";
     return (
       <button type="button" className="row" key={i.id} onClick={() => setSheet({ open: true, item: i })}>
-        <Who owner={p ? "joint" : i.payer} s={s} size="sm" />
+        <PersonMark owner={owner} size={24} label={showOwner && !prefix ? who : undefined} className="pm-box" />
         <div style={{ minWidth: 0 }}>
           <div className="t">{i.name}</div>
           <div className="s">
-            {[i.due_day ? `${i.due_day}일` : null, ...how].filter(Boolean).join(" · ")}
+            {prefix}
+            {sub}
             {!i.plan_item_id ? " · 이번 달만" : periodText(data.plan_items.find((x) => x.id === i.plan_item_id))}
           </div>
           {/* 받는 곳은 한 줄 따로 (앞줄에 붙이면 폰에서 잘린다) */}
@@ -158,7 +165,7 @@ export default function PlanPage() {
                   const opened = openOwners.includes(o);
                   const head = (
                     <>
-                      <Who owner={o} s={s} size="sm" />
+                      <PersonMark owner={o} size={24} className="pm-box" />
                       <div style={{ minWidth: 0 }}>
                         <div className="t">{ownerLabel(o)}</div>
                         <div className="s">{part.length ? `항목 ${part.length}개` : "없음"}</div>
@@ -180,7 +187,7 @@ export default function PlanPage() {
                       )}
                       {opened && part.length > 0 && (
                         <div className="rows" id={`owner-${o}`}>
-                          {part.map(renderRow)}
+                          {part.map((r) => renderRow(r, false))}
                         </div>
                       )}
                     </div>
@@ -202,7 +209,7 @@ export default function PlanPage() {
                 </span>
               </button>
             )}
-            {!isFixed && open && <div className="rows">{rows.map(renderRow)}</div>}
+            {!isFixed && open && <div className="rows">{rows.map((r) => renderRow(r, true))}</div>}
             </>
           )}
         </Morph>
@@ -294,7 +301,7 @@ export default function PlanPage() {
             <div className="rows">
               {(["a", "b"] as const).map((p) => (
                 <div className="row" key={p}>
-                  <Who owner={p} s={s} />
+                  <PersonMark owner={p} size={40} />
                   <div>
                     <div className="t">{nameOf(s, p)} 월급</div>
                     <div className="s">{accName(p === "a" ? s.salary_account_a : s.salary_account_b) ?? "월급통장 미지정"}</div>

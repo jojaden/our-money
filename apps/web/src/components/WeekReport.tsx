@@ -3,6 +3,7 @@
 import type { Data } from "@/lib/types";
 import { addDays, spentByDay, weekOf, type Range } from "@/lib/calendar";
 import { num, parseYmd } from "@/lib/format";
+import { BreakableAmount } from "./ds/BreakableAmount";
 
 /** 일요일·월요일·화요일에 지난주(일~토)를 돌아본다 */
 const SHOW_DAYS = 3;
@@ -55,8 +56,7 @@ export function WeekReport({ w, onOpen }: { w: WeekSummary; onOpen: () => void }
       <span className="wr-title">
         <span className="hero-label">지난주 쓴 돈</span>
         <span className="hero-amt">
-          {num(w.total)}
-          <small>원</small>
+          <BreakableAmount value={w.total} unit={<small>원</small>} />
         </span>
       </span>
       <span className="wr-sub">

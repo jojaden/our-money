@@ -10,6 +10,7 @@ import { monthLabel, num, shortDate } from "@/lib/format";
 import { monthReport } from "@/lib/report";
 import { Meter } from "./Meter";
 import { afterSheet, CategoryIcon, Money, Sheet } from "./ui";
+import { BreakableAmount } from "./ds/BreakableAmount";
 
 /**
  * 한 달 결산 한 장 (뱅크샐러드 머니리포트 참고) — 그달이 끝나면 홈 "10월이 끝났어요"의 돌아보기, 체크의 마무리에서 연다.
@@ -40,8 +41,7 @@ export function MonthReportSheet({ month, open, onOpenChange }: { month: string;
       <div className="report">
         <p className="hero-label">{label} 구매일 기준 기록</p>
         <p className="hero-amt">
-          {num(r.spent)}
-          <small>원</small>
+          <BreakableAmount value={r.spent} unit={<small>원</small>} />
         </p>
         <p className="report-sub">
           {diff === null ? `기록 ${r.count}건` : diff === 0 ? "지난달과 같아요" : (

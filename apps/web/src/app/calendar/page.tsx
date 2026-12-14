@@ -32,6 +32,7 @@ const noopSubscribe = () => () => {};
 const barSummarySlot = () => document.getElementById("bar-summary");
 import { holidayName, specialDayName } from "@/lib/holidays";
 import { useFirstHint } from "@/components/hints";
+import { Button } from "@/components/ds/Button";
 
 const ORDER: Record<Mark["kind"], number> = { event: 0, payday: 1, card: 2, item: 3 };
 const WEEKDAY = ["일", "월", "화", "수", "목", "금", "토"];
@@ -362,9 +363,9 @@ function CalendarMonth() {
         className="cal-panel"
         headerAction={<button type="button" className="cal-close" aria-label="달력 패널 닫기" onClick={() => setPanelOpen(false)}><X aria-hidden="true" /></button>}
         footer={
-          <button type="button" className="btn block cal-add" onClick={() => editEvent()}>
+          <Button size="lg" block className="cal-add" onClick={() => editEvent()}>
             {`${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일에 일정 추가`}
-          </button>
+          </Button>
         }
       >
         <div onClickCapture={(e) => {
@@ -447,9 +448,9 @@ function DayAgenda({ day, marks, onOpenEvent, onOpenSpending, hold }: { day: str
           <span className="cal-empty-icon" aria-hidden="true"><CalendarPlus /></span>
           <p className="t">비어 있는 날이에요</p>
           <p className="s">약속이나 할 일을 남겨 두면 달력에 바로 보여요.</p>
-          <button type="button" className="btn sm secondary" onClick={() => onOpenEvent()}>
+          <Button variant="tinted" size="sm" onClick={() => onOpenEvent()}>
             일정 추가
-          </button>
+          </Button>
         </div>
       ) : (
         <div className="cal-day-body" key={day}>

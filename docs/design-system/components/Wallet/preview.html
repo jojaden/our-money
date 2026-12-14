@@ -105,9 +105,13 @@
 <script>
   const won = (v) => v.toLocaleString("ko-KR");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const L = "M11.2 4.6a7.4 7.4 0 0 0 0 14.8Z", R = "M12.8 4.6a7.4 7.4 0 0 1 0 14.8Z";
   const PERSON = { a: "var(--a)", b: "var(--b)", joint: "var(--joint)" };
-  const glyph = (o) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path class="${o !== "b" ? "on" : "off"}" d="${L}"/><path class="${o !== "a" ? "on" : "off"}" d="${R}"/></svg>`;
+  const glyph = (o, size = 24) => {
+    const person = (w, x, y, d) => `<g transform="translate(${x} ${y}) scale(${d / 24})"><circle cx="12" cy="12" r="12" fill="var(--person-${w}-soft)"/><circle cx="12" cy="9.2" r="3.6" fill="var(--person-${w}-ink)"/><path d="M4.8 20.4c.9-3.7 3.8-5.6 7.2-5.6s6.3 1.9 7.2 5.6z" fill="var(--person-${w}-ink)"/></g>`;
+    const d = size * 0.62;
+    const body = o === "joint" ? person("a", 0, 0, d) + `<circle cx="${size - d / 2}" cy="${size - d / 2}" r="${d / 2 + 1.5}" fill="var(--mark-ring, var(--bg-elevated))"/>` + person("b", size - d, size - d, d) : person(o, 0, 0, size);
+    return `<svg viewBox="0 0 ${size} ${size}" style="display:block;width:${size}px;height:${size}px" aria-hidden="true">${body}</svg>`;
+  };
   const BUCKET = { living: "var(--g-living)", fixed: "var(--g-fixed)", allowance: "var(--g-allowance)", saving: "var(--g-saving)" };
   const ICON = {
     cart: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',

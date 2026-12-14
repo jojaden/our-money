@@ -12,6 +12,7 @@ import { afterSheet, CategoryIcon, Sheet } from "./ui";
 import { useSheets } from "./Shell";
 import { newId } from "./SpendingSheet";
 import { useReceipt } from "./Receipt";
+import { Button } from "./ds/Button";
 
 /**
  * 가계부 맨 위 "자주 쓰는 지출" — 칸을 누르면 "이 금액 그대로 기록할까요?"를 묻고,
@@ -99,12 +100,12 @@ export function QuickRecord() {
         footer={
           pick && payment && (
             <>
-              <button type="button" className="btn secondary" onClick={() => change(pick)}>
+              <Button variant="tinted" onClick={() => change(pick)}>
                 내용 바꾸기
-              </button>
-              <button type="button" className="btn block" onClick={() => void record(pick, payment)}>
+              </Button>
+              <Button size="lg" block onClick={() => void record(pick, payment)}>
                 {num(pick.amount)}원 기록하기
-              </button>
+              </Button>
             </>
           )
         }

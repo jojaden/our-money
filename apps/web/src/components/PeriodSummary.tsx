@@ -6,11 +6,14 @@ import { nameOf } from "@/lib/calc";
 import { ddayText, summarize, timeText, type Range } from "@/lib/calendar";
 import { categoryName, categoryVisual, spendingVisual } from "@/lib/categories";
 import { dateWithDay, num, parseYmd, shortDate } from "@/lib/format";
-import { CategoryIcon, Money, Who } from "./ui";
+import { CategoryIcon, Money } from "./ui";
 import { HighlightCard } from "./HighlightCard";
 import { Meter } from "./Meter";
 import { Morph } from "./Morph";
 import { useSheets } from "./Shell";
+import { Button } from "./ds/Button";
+import { Badge } from "./ds/Badge";
+import { PersonMark } from "./ds/PersonMark";
 
 type Part = "spent" | "done" | "events";
 
@@ -62,9 +65,9 @@ export function PeriodSummary({ range, className = "" }: { range: Range; classNa
   const more = (p: Part, total: number) =>
     total > BRIEF && (
       <div className="card-foot">
-        <button type="button" className="btn ghost sm" aria-expanded={open.has(p)} onClick={() => expand(p)}>
+        <Button variant="plain" size="sm" aria-expanded={open.has(p)} onClick={() => expand(p)}>
           {open.has(p) ? "접기" : `모두 보기 (${total})`}
-        </button>
+        </Button>
       </div>
     );
 
@@ -80,7 +83,7 @@ export function PeriodSummary({ range, className = "" }: { range: Range; classNa
             ] as const
           ).map(([p, label, n]) => (
             <button key={p} type="button" className="chip" aria-pressed={parts.has(p)} onClick={() => toggle(p)}>
-              {label} <span className="count">{n}</span>
+              {label} <Badge count={n} />
             </button>
           ))}
         </div>
@@ -97,7 +100,7 @@ export function PeriodSummary({ range, className = "" }: { range: Range; classNa
                   <ul className="sum-owners" aria-label="누구 돈">
                     {(["joint", "a", "b"] as const).map((o) => (
                       <li key={o}>
-                        <Who owner={o} s={s} size="sm" />
+                        <PersonMark owner={o} size={24} className="pm-box" />
                         <span className="s">{o === "joint" ? "공동" : `${nameOf(s, o)} 용돈`}</span>
                         <Money value={sum.byOwner[o]} />
                       </li>
@@ -156,7 +159,7 @@ export function PeriodSummary({ range, className = "" }: { range: Range; classNa
                 <div className="rows" style={{ ["--inset" as string]: "40px" }}>
                   {done.map((d, i) => (
                     <div className="row" key={`${d.date}${d.title}${i}`}>
-                      <Who owner={d.by ?? "joint"} s={s} size="sm" />
+                      <PersonMark owner={d.by ?? "joint"} size={24} label={nameOf(s, d.by ?? "joint")} className="pm-box" />
                       <div style={{ minWidth: 0 }}>
                         <div className="t">{d.title}</div>
                         <div className="s">{`${shortDate(d.date)}${d.by ? ` · ${nameOf(s, d.by)} 완료` : ""}`}</div>

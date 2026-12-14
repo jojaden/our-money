@@ -24,6 +24,7 @@ description: 두 사람의 한 달 돈 흐름을 보여 주는 가계부. 화면
 |---|---|
 | 셸 | [TopBar](docs/design-system/components/TopBar/README.md) · [TabBar](docs/design-system/components/TabBar/README.md) · [TextTabs](docs/design-system/components/TextTabs/README.md) · [Arrange](docs/design-system/components/Arrange/README.md) |
 | 컨트롤 | [Button](docs/design-system/components/Button/README.md) · [Chip](docs/design-system/components/Chip/README.md) · [Segmented](docs/design-system/components/Segmented/README.md) · [ListRow](docs/design-system/components/ListRow/README.md) · [TimeWheel](docs/design-system/components/TimeWheel/README.md) |
+| 기본 부품 | [PersonMark](docs/design-system/components/PersonMark/README.md) · [InstitutionLogo](docs/design-system/components/InstitutionLogo/README.md) · [Badge](docs/design-system/components/Badge/README.md) · [Divider](docs/design-system/components/Divider/README.md) · [Skeleton](docs/design-system/components/Skeleton/README.md) |
 | 홈 | [Nudges](docs/design-system/components/Nudges/README.md) · [BudgetCard](docs/design-system/components/BudgetCard/README.md) · [HighlightCard](docs/design-system/components/HighlightCard/README.md) |
 | 체크 | [StepTrack](docs/design-system/components/StepTrack/README.md) · [Celebrate](docs/design-system/components/Celebrate/README.md) |
 | 가계부 | [SpendCurve](docs/design-system/components/SpendCurve/README.md) · [StatTiles](docs/design-system/components/StatTiles/README.md) |
@@ -49,5 +50,5 @@ description: 두 사람의 한 달 돈 흐름을 보여 주는 가계부. 화면
 
 - **값:** 색이나 움직임 값을 바꿀 때는 `tokens.json`만 고치고 `python3 scripts/design_preview.py`를 돌립니다.
 - **새 컴포넌트:** 컴포넌트 폴더에 `README.md`와 `preview.html`을 먼저 만들고 앱에 옮깁니다.
-- **사람 표시:** 현재 동전 반쪽(`PersonGlyph`)을 쓰며 이니셜은 쓰지 않습니다. [PR 4 전환 계획](docs/DESIGN-HANDOFF.md)을 확인하세요.
+- **사람 표시:** 개인은 원 안의 사람 모양, 공동은 대각선으로 겹친 두 원(`PersonMark`, P1)이며 이니셜은 쓰지 않습니다. 곁에 이름이 보이거나 접근 가능한 이름(`label`)을 붙입니다. [PersonMark 규칙](docs/design-system/components/PersonMark/README.md)
 - **레이아웃·움직임·뒤로 가기:** 이런 것을 바꿀 때는 맞는 `android-skills`를 먼저 불러 그 원리를 웹에 옮깁니다. 어떤 스킬을 쓸지는 [`CLAUDE.md`](CLAUDE.md) "Design work"에 있습니다.

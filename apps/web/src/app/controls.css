@@ -66,6 +66,8 @@
 /* 들어오는 돈은 +와 positive(초록), 나가는 돈은 −와 기본 글자색 (토스·은행 앱처럼) */
 .money.in, .row .r .money.in { color: var(--positive-ink); }
 .money .unit { margin-left: 1px; }
+/* 큰 금액(BreakableAmount)은 쉼표 뒤(<wbr>)에서만 줄을 바꾼다. 부호·단위는 묶음에 붙은 채(.nb) */
+.nb { white-space: nowrap; }
 .neg { color: var(--negative-ink); }
 .dash { color: var(--faint); }
 
@@ -167,6 +169,9 @@ button.row:active, a.row:active { background: var(--well); transform: scale(0.98
 .who.b { background: var(--b-soft); }
 .who.joint { background: var(--joint-soft); }
 .who.blank { background: none; }
+/* 사람 표시(PersonMark): 크기는 svg 가 직접 갖는다. pm-box 는 옛 28px 앞 칸을 24px 표시가 그대로 채우게 둘레 2px */
+.pm { display: inline-block; flex: none; vertical-align: middle; }
+.pm-box { margin: 2px; }
 
 /* ---------- 체크 링 ---------- */
 
@@ -251,6 +256,11 @@ button.row:active, a.row:active { background: var(--well); transform: scale(0.98
 .chip-owner svg { width: 16px; height: 16px; }
 .chip .chip-logo { flex: none; width: 18px; height: 18px; margin-left: -4px; border-radius: var(--radius-logo); }
 .chip-sep { flex: none; align-self: center; width: 1px; height: 20px; background: var(--border); }
+/* 구분선(Divider): 늘 장식. 세로는 칩 줄처럼 한 줄 안에서, inset 은 앞 표시 뒤(글자 시작점)에서 시작 */
+.divider { display: block; flex: none; background: var(--line); }
+.divider:not(.v) { align-self: stretch; height: 1px; }
+.divider.inset { margin-left: var(--separator-inset); }
+.divider.v { align-self: center; width: 1px; height: 20px; }
 
 /* ---------- 세그먼트 (Segmented) ---------- */
 
@@ -280,7 +290,8 @@ button.row:active, a.row:active { background: var(--well); transform: scale(0.98
 .btn svg { width: 20px; height: 20px; stroke-width: 2; }
 .btn:active { transform: scale(0.96); }
 .btn:disabled { opacity: 0.45; cursor: default; transform: none; }
-.btn.block { width: 100%; height: 52px; font-size: 17px; }
+.btn.lg { height: 52px; font-size: 17px; }
+.btn.block { width: 100%; }
 /* 저장 ✓ — 글은 그대로 바뀌고 체크만 작게서 튀어나온다 (transform·opacity 만, components/SpendingSheet) */
 .btn.saved svg { animation: saved-pop var(--dur-swap) var(--ease-pop) both; }
 @keyframes saved-pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
@@ -290,17 +301,28 @@ button.row:active, a.row:active { background: var(--well); transform: scale(0.98
 .btn.ghost { height: 36px; padding: 0 8px; background: transparent; color: var(--accent-ink); }
 .btn.danger { background: transparent; color: var(--negative-ink); }
 .btn.tonal { height: 44px; padding: 0 22px; border-radius: var(--radius-chip); background: var(--tab-active-bg); color: var(--text); font-size: 16px; }
+/* 앞 아이콘과 글을 한 묶음으로 — 처리 중에는 이 묶음만 투명해져 폭과 접근 가능한 이름이 그대로다 */
+.btn .bt-face { display: inline-flex; align-items: center; justify-content: center; gap: inherit; }
+.btn[aria-busy="true"] { position: relative; cursor: default; transform: none; }
+.btn[aria-busy="true"] .bt-face { opacity: 0; }
+/* 돌아가는 원은 transform 회전뿐(합성 단계) — 동작 줄이기에서는 아래 규칙대로 멈춘 호로 처리 중임을 전한다 */
+.btn .bt-spin { position: absolute; inset: 0; width: 18px; height: 18px; margin: auto; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: bt-spin calc(var(--dur-slow) * 2) linear infinite; }
+@keyframes bt-spin { to { transform: rotate(1turn); } }
+/* 전역 동작 줄이기 규칙이 길이만 0.01ms 로 줄여 무한 회전이 프레임마다 다른 각도로 깜빡인다 — 멈춘 호로 처리 중임을 보인다 */
+@media (prefers-reduced-motion: reduce) { .btn .bt-spin { animation: none; } }
 @media (hover: hover) and (pointer: fine) {
-  .btn:not(:disabled):hover { background: var(--primary-press); }
-  .btn.secondary:not(:disabled):hover { background: color-mix(in srgb, var(--accent-soft), var(--accent) 8%); }
-  .btn.ghost:not(:disabled):hover, .btn.danger:not(:disabled):hover { background: var(--well); }
-  .btn.tonal:not(:disabled):hover { background: color-mix(in srgb, var(--tab-active-bg), var(--text) 6%); }
+  .btn:not(:disabled):not([aria-busy="true"]):hover { background: var(--primary-press); }
+  .btn.secondary:not(:disabled):not([aria-busy="true"]):hover { background: color-mix(in srgb, var(--accent-soft), var(--accent) 8%); }
+  .btn.ghost:not(:disabled):not([aria-busy="true"]):hover, .btn.danger:not(:disabled):not([aria-busy="true"]):hover { background: var(--well); }
+  .btn.tonal:not(:disabled):not([aria-busy="true"]):hover { background: color-mix(in srgb, var(--tab-active-bg), var(--text) 6%); }
 }
 
 /* 둥근 아이콘 버튼 (닫기 등) */
-.iconbtn { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--radius-chip); background: transparent; color: var(--muted); transition: transform var(--dur-press) var(--ease-press), background-color var(--dur-press) ease; }
+.iconbtn { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--radius-chip); background: transparent; color: var(--muted); transition: transform var(--dur-press) var(--ease-press), background-color var(--dur-press) ease; }
 .iconbtn svg { width: 20px; height: 20px; stroke-width: 2; }
 .iconbtn:active { transform: scale(0.94); }
+/* 보이는 원은 40px 그대로, 누르는 자리만 44px */
+.iconbtn::before { content: ""; position: absolute; inset: -2px; }
 @media (hover: hover) and (pointer: fine) { .iconbtn:hover { background: var(--well); } }
 
 /* ---------- 입력 ---------- */
@@ -397,8 +419,14 @@ button.row:active, a.row:active { background: var(--well); transform: scale(0.98
 .skeleton-row .sk-lines { display: grid; flex: 1; gap: 8px; }
 .skeleton-row .sk-t { width: 58%; height: 14px; }
 .skeleton-row .sk-s { width: 36%; height: 11px; }
+.skeleton-texts, .skeleton-blocks { display: grid; gap: 8px; }
+.skeleton-blocks { gap: 12px; }
+.sk-text, .sk-block { display: block; background: var(--well); animation: sk-breathe var(--dur-breathe) var(--ease-breathe) calc(var(--i) * 160ms) infinite; }
+.sk-text { height: 14px; border-radius: var(--radius-chip); }
+.sk-text:last-child { width: 62%; }
+.sk-block { height: 96px; border-radius: var(--radius-inner); }
 @keyframes sk-breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
-@media (prefers-reduced-motion: reduce) { .skeleton-row { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .skeleton-row, .sk-text, .sk-block { animation: none; } }
 
 /* ---------- 시트 (vaul) ---------- */
 

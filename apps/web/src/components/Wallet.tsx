@@ -4,18 +4,20 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeftRight, Check, ChevronRight, Pencil, Plus, Trash2, X } from "lucide-react";
 import type { Account, Data, Group, Owner, Spending } from "@/lib/types";
-import { BUCKET, InstMark, PERSON, cardMix, passArt, useRemovePass } from "./pass";
+import { BUCKET, PERSON, cardMix, passArt, useRemovePass } from "./pass";
 import { useData } from "@/lib/store";
 import { cardBills, checkId, findCheck, monthRow, nameOf, paydayDate, salaryAccount, spendingsIn } from "@/lib/calc";
 import { dDay, monthLabel, num, parseYmd, shortDate, ymd } from "@/lib/format";
 import { haptic } from "@/lib/native";
 import { cssTimeMs } from "@/lib/motion";
 import { spendingVisual } from "@/lib/categories";
-import { CategoryIcon, PersonGlyph, useBackToClose, useLayer } from "./ui";
+import { CategoryIcon, useBackToClose, useLayer } from "./ui";
 import { useSheets } from "./Shell";
 import { useTasks } from "./tasks";
 import { HoldMenu } from "./HoldMenu";
 import { useFirstHint } from "./hints";
+import { InstitutionLogo } from "./ds/InstitutionLogo";
+import { PersonMark } from "./ds/PersonMark";
 
 /** 손가락·마우스를 따라 빛이 옮겨 가고, tilt 면 최대 5°까지 기운다 */
 function follow(tilt: boolean) {
@@ -56,7 +58,7 @@ function Face({ p }: { p: PassInfo }) {
     <span className="face">
       <span className="sheen" />
       <span className="top">
-        <InstMark institution={a.institution} owner={a.owner} />
+        <InstitutionLogo name={a.institution} size={28} owner={a.owner} />
         <span className="nm">{a.name}</span>
         <span className={p.amount ? "amt" : "amt soft"}>{p.right}</span>
       </span>
@@ -138,7 +140,7 @@ export function Wallet({ onAdd, onEdit, active = true }: { onAdd: () => void; on
       {groups.map((g) => (
         <section key={g.owner} className="pass-group" aria-labelledby={`pass-g-${g.owner}`}>
           <h3 id={`pass-g-${g.owner}`} className="pass-group-head">
-            <PersonGlyph owner={g.owner} />
+            <PersonMark owner={g.owner} size={24} />
             <span>{nameOf(s, g.owner)}</span>
             <small>{countText(g.passes.filter((p) => p.account.kind === "card").length, g.passes.filter((p) => p.account.kind === "bank").length)}</small>
           </h3>

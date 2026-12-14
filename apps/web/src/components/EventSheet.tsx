@@ -16,6 +16,7 @@ import { TimePanel } from "./TimeWheel";
 import { still, tokens } from "./Morph";
 import { Suggest } from "./Suggest";
 import { eventTitles, suggest } from "@/lib/suggest";
+import { Button } from "./ds/Button";
 
 /** 무엇을 만드나 — 맨 위에서 고르면 그에 맞는 칸만 나온다 */
 type Kind = "todo" | "event" | "dday";
@@ -287,16 +288,16 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
       title={event ? event.title : `새 ${k.label}`}
       headerAction={
         event && (
-          <button type="button" className="btn danger sm" onClick={() => void del()}>
+          <Button variant="danger" size="sm" onClick={() => void del()}>
             <Trash2 aria-hidden="true" /> 삭제
-          </button>
+          </Button>
         )
       }
       footer={
         // 닫기는 위 막대 ×·‹ 가 맡는다 — 버튼 줄에는 저장 하나
-        <button type="button" className="btn block" disabled={!valid} onClick={() => void save()}>
+        <Button size="lg" block disabled={!valid} onClick={() => void save()}>
           저장
-        </button>
+        </Button>
       }
     >
       <div className="field">
@@ -397,9 +398,9 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
                   }}
                 />
                 {/* 늘 두어 시간을 정해도 패널 높이가 바뀌지 않게 (하루 종일이면 눌러도 할 일이 없어 막는다) */}
-                <button
-                  type="button"
-                  className="btn ghost sm"
+                <Button
+                  variant="plain"
+                  size="sm"
                   disabled={!startTime && !endTime}
                   onClick={() => {
                     setStartTime("");
@@ -408,7 +409,7 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
                   }}
                 >
                   하루 종일로 바꾸기
-                </button>
+                </Button>
               </div>
             )}
             {timeBad && unfold !== "time" && (
@@ -541,20 +542,20 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
         <div className="field">
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             {onCopy && (
-              <button type="button" className="btn secondary sm" disabled={dirty} aria-describedby={dirty ? "ev-more-help" : undefined} onClick={() => onCopy(event)}>
+              <Button variant="tinted" size="sm" disabled={dirty} aria-describedby={dirty ? "ev-more-help" : undefined} onClick={() => onCopy(event)}>
                 <Copy aria-hidden="true" /> 복사
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
-              className="btn secondary sm"
+            <Button
+              variant="tinted"
+              size="sm"
               disabled={dirty}
               aria-describedby={dirty ? "ev-more-help" : undefined}
               // 반복 일정은 처음 날짜가 아니라 오늘부터 가장 가까운 회차를 보낸다 (없으면 처음 날짜)
               onClick={() => share(occurrences(event, today, addDays(today, 400))[0] ?? { event, start: event.start_date, end: event.end_date ?? event.start_date })}
             >
               <Share aria-hidden="true" /> 공유
-            </button>
+            </Button>
           </div>
           {dirty && (
             <p className="help" id="ev-more-help">

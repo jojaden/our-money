@@ -8,6 +8,7 @@ import { nameOf, other, paydayDate, shareOf, type Lane } from "@/lib/calc";
 import { dateWithDay, num } from "@/lib/format";
 import { Morph } from "./Morph";
 import { Money, Seg, useRolling } from "./ui";
+import { BreakableAmount } from "./ds/BreakableAmount";
 
 type Bucket = Group | "left";
 type Scope = "both" | Person;
@@ -74,8 +75,7 @@ export function SplitBar({
       <p className="split-total">
         <span className="hero-label">{lane ? `${nameOf(s, lane.person)} 수입 · 월급날 ${dateWithDay(paydayDate(month, s, lane.person))}` : "두 사람 수입"}</span>
         <span className="hero-amt">
-          {num(incomeShown)}
-          <small>원</small>
+          <BreakableAmount value={incomeShown} unit={<small>원</small>} />
         </span>
       </p>
       <p className="split-sub">

@@ -12,6 +12,7 @@ import { asking, dueState, dueText, isAutoPay, waiting, type RouteFix, type Task
 import { useMorphFlip } from "./Morph";
 import { shortDate } from "@/lib/format";
 import { accountNumberRun } from "@/lib/payee";
+import { Button } from "./ds/Button";
 
 const accountLabelStyle = { minWidth: 0, whiteSpace: "normal", overflowWrap: "anywhere" } as const;
 
@@ -118,19 +119,18 @@ export function TaskRow({ task, expandable = false, fix }: { task: Task; expanda
                 플랜에서 정하기
               </Link>
             ) : (
-              <button
-                type="button"
-                className="btn sm secondary fix-btn"
+              <Button
+                variant="tinted" size="sm" className="fix-btn"
                 aria-label={`${fixItems.map((i) => i.name).join(", ")} 어디서 나가는지 정하기`}
                 onClick={() => fix!.open(fixItems, task.transfer!.person)}
               >
                 통장 정하기
-              </button>
+              </Button>
             ))}
           {needSalary && (
-            <button type="button" className="btn sm secondary fix-btn" onClick={() => fix!.salary(needSalary)}>
+            <Button variant="tinted" size="sm" className="fix-btn" onClick={() => fix!.salary(needSalary)}>
               월급통장 정하기
-            </button>
+            </Button>
           )}
           {task.drift && <div className="s warn">{task.drift}</div>}
         </div>

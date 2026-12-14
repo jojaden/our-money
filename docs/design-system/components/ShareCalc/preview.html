@@ -83,12 +83,10 @@
   </div>
 </div>
 <script>
-  // 사람 표시는 동전 반쪽 (ui.tsx PersonGlyph 와 같은 모양)
+  // 사람 표시는 PersonMark 와 같은 모양 (원 안 사람 모양: 바탕 -soft, 모양 -ink)
   const glyph = (o) => {
-    const c = o === "a" ? "var(--a)" : o === "b" ? "var(--b)" : "var(--accent)";
-    const L = "M11.2 4.6a7.4 7.4 0 0 0 0 14.8Z", R = "M12.8 4.6a7.4 7.4 0 0 1 0 14.8Z";
-    const half = (d, on) => on ? `<path d="${d}" fill="${c}"/>` : `<path d="${d}" fill="none" stroke="var(--control)" stroke-width="1.4"/>`;
-    return `<svg viewBox="0 0 24 24" aria-hidden="true">${half(L, o !== "b")}${half(R, o !== "a")}</svg>`;
+    const w = o === "b" ? "b" : "a";
+    return `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="var(--person-${w}-soft)"/><circle cx="12" cy="9.2" r="3.6" fill="var(--person-${w}-ink)"/><path d="M4.8 20.4c.9-3.7 3.8-5.6 7.2-5.6s6.3 1.9 7.2 5.6z" fill="var(--person-${w}-ink)"/></svg>`;
   };
   document.getElementById("ga").innerHTML = glyph("a") + "현빈";
   document.getElementById("gb").innerHTML = glyph("b") + "예진";

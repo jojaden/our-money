@@ -16,6 +16,7 @@ import { afterSheet, CategoryIcon, MAX_SPENDING, radioKeys, radioTab, Seg, Sheet
 import { still, tokens } from "./Morph";
 import { MiniCard } from "./pass";
 import { useReceipt } from "./Receipt";
+import { Button } from "./ds/Button";
 
 const LAST_CARD = "our-money-last-card";
 const MINE = "__mine";
@@ -384,20 +385,20 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
       title={editing ? "기록 수정" : "얼마 썼나요?"}
       headerAction={
         editing && (
-          <button type="button" className="btn danger sm" onClick={() => void del()}>
+          <Button variant="danger" size="sm" onClick={() => void del()}>
             <Trash2 aria-hidden="true" /> 삭제
-          </button>
+          </Button>
         )
       }
       footer={
         <>
           {/* 장보기처럼 몰아서 적을 때: 저장하고 시트를 그대로 둔다 */}
           {!editing && (
-            <button type="button" className="btn secondary" disabled={amount <= 0 || saved} onClick={() => void save(true)}>
+            <Button variant="tinted" disabled={amount <= 0 || saved} onClick={() => void save(true)}>
               하나 더
-            </button>
+            </Button>
           )}
-        <button type="button" className={`btn block${saved ? " saved" : ""}`} disabled={amount <= 0} aria-live="polite" onClick={() => void save()}>
+        <Button size="lg" block className={saved ? "saved" : undefined} disabled={amount <= 0} aria-live="polite" onClick={() => void save()}>
           {saved ? (
             <>
               <Check aria-hidden="true" /> {editing ? "저장했어요" : "기록했어요"}
@@ -409,7 +410,7 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
           ) : (
             "기록하기"
           )}
-        </button>
+        </Button>
         </>
       }
     >
