@@ -2,10 +2,8 @@
 
 지금 디자인 시스템의 모든 요소를 **유지 · 수정 · 통합 · 제거 · 신규 · 보류** 중 하나로 판정한다. 기준은 iOS 16 키트 인용([research.md](research.md)), 근거가 되는 현황은 [audit.md](audit.md).
 
-- **토큰 표**는 `tokens.legacy.css`(옛 이름 → 새 이름 별칭)의 원천이다.
-- **PR 2는 1:1 이름 바꾸기만 한다.** 옛 토큰 하나마다 새 이름 하나를 두고 지금 값을 그대로 넣는다(화면 차이 0). 값이 다른 옛 토큰 여럿을 한 이름으로 합치는 "통합" 줄(`muted`+`faint` → `label-2`, `row`+`prop-row` → `size-row-md`, `dur-press`+`dur-page` → `dur-fast`, `ease-press`+`ease-pop` → `ease-spring`, `surface-card` → `bg-elevated` 등)은 PR 2에서 임시 이름으로 따로 두고, **PR 3에서 하나로 합친다.**
-- **PR 3 완료.** 시안 C ‘맑은 레몬’으로 바꿨다. 최종 타이포와 적용 기준은 [디자인 시스템 규칙](README.md)을 따른다.
-- 새 값 칸의 "시안"은 브랜드 시안(A·B·C)에서 정한다는 뜻이다.
+- PR 2에서는 이름과 구조를 바꾸고 별칭을 유지했다. PR 3에서 중복 역할을 통합하고 시안 C 값을 적용했다. [토큰 원본](tokens.json)에서 별칭을 포함한 `apps/web/src/app/tokens.css`를 생성한다.
+- 아래 표는 초기 이관 판정이다. 색과 치수의 “시안”은 당시 후보이며 확정값은 [디자인 규칙](README.md)과 토큰을 따른다. [다음 작업과 검증](../DESIGN-HANDOFF.md)을 먼저 확인한다.
 
 ## 이름 규칙
 
@@ -42,9 +40,9 @@
 | `accent-soft` | `brand-soft` | 수정 | tinted 버튼·고른 칩 바탕(iOS tinted 15%) |
 | `accent-ink` | `brand-ink` | 수정 | iOS tint 자리(글자 버튼·링크·뒤로·포커스) |
 | `on-dark` | `on-dark` | 유지 | |
-| `a`·`a-soft`·`a-ink` | `person-a`·`person-a-soft`·`person-a-ink` | 수정 | 값·모양은 사람 표시 시안(P1·P2·P3) |
+| `a`·`a-soft`·`a-ink` | `person-a`·`person-a-soft`·`person-a-ink` | 수정 | 기존 사람 색 유지, 모양은 P1 확정 |
 | `b`·`b-soft`·`b-ink` | `person-b`·… | 수정 | 위와 같음 |
-| `joint`·`joint-soft`·`joint-ink` | `person-joint`·… | 수정 | 지금은 `accent` 별칭, 새 값은 시안 |
+| `joint`·`joint-soft`·`joint-ink` | `person-joint`·… | 수정 | 브랜드 계열 참조 |
 | `g-fixed`·`g-living`·`g-allowance`·`g-saving`·`g-left` | `bucket-fixed`·`bucket-living`·`bucket-allowance`·`bucket-saving`·`bucket-left` | 수정 | iOS 시스템 색 계열로 맞출지 시안 |
 | `kind-card`·`kind-cash`·`kind-transfer` | `method-card`·`method-cash`·`method-transfer` | 수정 | |
 | `warm-100`·`warm-50` | `stage-warm-100`·`stage-warm-50` | 보류 | 로그인·로딩 무대. 화면 단계(PR 8)에서 iOS What's New식으로 바꿀지 정함 |
@@ -100,7 +98,7 @@
 | `radius-card` | 24 | `radius-md` | 수정 | iOS 묶음 10 |
 | `radius-sheet` | 28 | `radius-sheet` / `radius-md` | 수정 | 떠 있는 시트 38, 바닥 시트 10 |
 | `radius-inner` | 16 | `radius-sm` | 통합 | |
-| `radius-control` | 16 | `radius-sm` / `radius-cta` | 통합 | 버튼 8, 큰 CTA 12–14(시트 CTA 12, What's New 14 — 시안에서 하나로) |
+| `radius-control` | 16 | `radius-sm` / `radius-cta` | 통합 | 버튼 8, 큰 CTA 12 |
 | `radius-small` | 12 | `radius-cta` | 통합 | |
 | `radius-pass` | 14 | `radius-pass` | 수정 | Wallet 카드 실측 12 |
 | `radius-logo` | 7 | `radius-icon` | 유지 | iOS 29pt 아이콘 타일 |
@@ -138,25 +136,28 @@
 
 ## 6. 글자
 
-iOS Dynamic Type 기본 단계를 쓴다. 크기 34·17은 키트 실측, 나머지는 HIG 값.
+iOS Dynamic Type을 참고해 한글 행간을 조정한 PR 3 값이다. 각 사용처 연결은 PR 4~8에서 진행한다.
 
 | 옛 스타일 | 옛 값 | 새 스타일 | 새 크기/줄 높이 |
 |---|---|---|---|
-| `large-title` | 32/36 | `large-title` | 34/41 |
+| `large-title` | 32/36 | `large-title` | 34/42 |
 | `moment-title` | 26/32 | `title-1` | 28/34 |
-| `sheet-title` | 22/28 | `title-2` | 22/28 |
+| `sheet-title` | 22/28 | `title-2` | 22/30 |
 | `headline` | 20/28 | `title-3` | 20/25 |
-| — | — | `headline` | 17/22 · 600 |
-| `body` · `row-title` | 16/24 | `body` | 17/22(한글 줄 높이는 시안에서 넓힘) |
+| — | — | `headline` | 17/24 · 600 |
+| `body` · `row-title` | 16/24 | `body` | 17/24 |
 | — | — | `callout` | 16/21 |
-| `subhead` · `small` | 14.5/20 | `subhead` | 15/20 |
-| `meta` | 12.5/16 | `footnote` | 13/18 |
-| `tab-label` | 12/16 | `caption-1` | 12/16 |
+| `subhead` · `small` | 14.5/20 | `subhead` | 15/22 |
+| `meta` | 12.5/16 | `footnote` | 13/19 |
+| `tab-label` | 12/16 | `caption-1` | 12/17 |
 | `caption` | 11/14 | `caption-2` | 11/13 |
-| `figure` · `amount-input` | 36/40 | `figure-xl` | 시안 |
-| `figure-compact` | 28/32 | `figure-l` | 시안 |
-| `row-amount` | 16/24 | `figure-row` | 17, 숫자 고정폭 |
-| `celebrate` | 120/120 | `figure-celebrate` | 유지 |
+| `figure` · `amount-input` | 36/40 | `figure-xl` | 40/48 |
+| `figure-compact` | 28/32 | `figure-l` | 32/40 |
+| — | — | `figure-m` | 24/32 |
+| — | — | `figure-s` | 20/26 |
+| — | — | `figure-caption` | 13/18 |
+| `row-amount` | 16/24 | `figure-row` | 17/24, 숫자 고정폭 |
+| `celebrate` | 120/120 | `celebrate` | 120/120 |
 
 ## 7. 기존 컴포넌트
 
@@ -178,7 +179,7 @@ iOS Dynamic Type 기본 단계를 쓴다. 크기 34·17은 키트 실측, 나머
 | BudgetCard·MonthReport·Nudges·Bell | 재구성 | Summary Widget·Detail Panel·List 패턴 |
 | ItemSheet·AddPass·EventSheet·SpendingSheet | 재구성 | Form Section 패턴 |
 | TaskRow | 수정 | ListRow + Checkbox |
-| PersonGlyph | 교체 | PersonMark(사람 표시 시안에서 고름) |
+| PersonGlyph | 교체 | PR 4 PersonMark P1(개인 실루엣·공동 겹친 두 원) |
 | 기관 로고(`logoOf`, `public/inst/`, `components/pass.tsx` `InstMark`) | 수정 | 이미 있는 `InstMark`를 넓혀 InstitutionLogo로 만들고 모든 사용처 통일 |
 | CategoryIcon·Money·Arrange·Morph·PageTransition | 유지 | 크기·색·시간만 새 토큰 |
 | Wallet·ShareCalc·Suggest·Login·Loading·Celebrate | 유지 | 새 토큰으로 다시 칠함(특별 화면) |
@@ -232,9 +233,12 @@ iOS Dynamic Type 기본 단계를 쓴다. 크기 34·17은 키트 실측, 나머
 
 ## PR 순서
 
-1. `docs/ds-audit-research` — 이 문서들, 시안 페이지, 스크린샷 도구 → **시안 선택 대기**
-2. `feat/ds-tokens-structure` — 새 구조·생성기(CSS·legacy·Android), 값은 그대로(스크린샷 차이 0)
-3. `feat/ds-tokens-values` — 시안 C 값 전환 **완료**
-4. `feat/ds-primitives` 5. `feat/ds-forms` 6. `feat/ds-overlays` 7. `feat/ds-data`
+1. `docs/ds-audit-research` — 이 문서들, 시안 페이지, 스크린샷 도구 → **#186 머지 · C와 P1 선택 완료**
+2. `feat/ds-tokens-structure` — 새 구조·생성기(CSS·legacy·Android), 값 유지 **#187 머지**
+3. `feat/ds-tokens-values` — 시안 C 값 전환 **#198 머지**
+4. `feat/ds-primitives` — **다음 작업**. Button·Icon·Text·Label·Badge·PersonMark·InstitutionLogo·Divider·Skeleton
+5. `feat/ds-forms`
+6. `feat/ds-overlays`
+7. `feat/ds-data`
 8. `feat/ds-screens-<탭>` — 패턴과 화면 적용
 9. `feat/ds-cleanup` — 별칭·옛 클래스 삭제, 스크린샷 재촬영

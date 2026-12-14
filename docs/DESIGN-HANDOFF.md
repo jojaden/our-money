@@ -1,8 +1,66 @@
 # 한지붕 디자인 시스템 작업자에게
 
-2026-12-12 · [제품 리뷰](PRODUCT-REVIEW.md) · [기존 점검](design-system/audit.md) · [현재 기준](design-system/README.md)
+## 다음 작업은 PR 4 기본 컴포넌트
 
-이 문서는 제품에서 필요한 경험을 전달한다. 색상과 크기 등 최종 토큰은 디자인 시스템 담당자가 결정한다.
+2026-12-14 기준 [PR 1 조사 #186](https://github.com/jojaden/our-money/pull/186), [PR 2 구조 #187](https://github.com/jojaden/our-money/pull/187), [PR 3 값 전환 #198](https://github.com/jojaden/our-money/pull/198)이 모두 main에 머지됐다. PR 3 머지 커밋은 `41079e5`다. 배포 여부는 별도로 확인한다.
+
+1. 최신 main에 #198이 포함됐는지 확인하고 `feat/ds-primitives`를 만든다. 기존 작업이 있으면 별도 worktree를 쓴다. 저장소 작업 규칙과 [디자인 규칙](design-system/README.md), [토큰 원본](design-system/tokens.json), [이관표](design-system/migration-map.md), [참고 자료](design-system/research.md)를 읽는다. [초기 점검](design-system/audit.md)과 [제품 리뷰](PRODUCT-REVIEW.md)는 당시 관찰이다.
+2. 변경 전 데모를 촬영한다. 기존 구현과 사용처를 조사해 아래 표에 따라 공통 부품과 실제 사용처를 함께 전환한다. 쓰지 않는 후보는 사유만 남긴다. 각 부품의 규칙과 preview.html도 함께 갱신한다.
+3. 검증 결과와 미완료 항목을 이 문서에 이어 적고 PR을 연다. 사용자가 머지를 결정한다. 운영 배포는 하지 않는다.
+
+### PR 3에서 확정한 기준
+
+- 시안 C ‘맑은 레몬’, 차가운 회색, 단색 카드, 켜진 스위치는 브랜드 노랑이다. 기존 별칭은 PR 9까지 유지한다. 값은 tokens.json에서 바꾸고 생성 CSS·TS·매니페스트·Android 색은 생성기로 맞춘다. 시안 생성기로 값을 덮어쓰지 않는다.
+- 숫자·기호는 자체 호스팅 Inter, 한글·원 단위는 Pretendard다. 금액 열에는 고정폭 숫자를 쓴다. 본문은 17/24, 핵심 금액은 40/48로 한글 줄 높이를 확보했다. 화면별 하드코딩 전환은 PR 4~8에 걸쳐 진행한다.
+- 라이트·다크 각 41쌍이 대비 검사를 통과했다. 합성 후 반올림 전에 본문 4.5:1, 필수 그래픽 3:1을 판정한다. 라이트 카드 위 노랑은 1.28:1이므로 글자·아이콘·윤곽·위치를 함께 쓴다. 장식은 `label-3`, 필수 조작 경계는 `control-outline`이다.
+- 웹 테스트 40개, 데모 빌드, 생성물 검사, 비밀값 검사, 모바일 테스트·디버그 빌드와 CI 4종이 통과했다. 전후 128장씩 파일명·폭을 대조하고 대표 화면을 육안 확인했다. 병렬 촬영에서 빠진 홈은 재촬영했다. 실기기 위젯·시스템 막대와 OS 글자 확대는 미검증이다. 상세 수치는 [#198 검증 기록](https://github.com/jojaden/our-money/pull/198)에 있다.
+
+### PR 4 구현과 인수 기준
+
+| 대상 | 확인할 동작 |
+|---|---|
+| Button · Icon | 기존 버튼의 클릭·제출 동작 유지, 처리 중 폭 유지와 중복 제출 방지, 누름·비활성·처리 중·키보드 포커스 구분, 아이콘 단독 버튼의 접근 가능한 이름과 44px 조작 영역 확인 |
+| Text · Label · Badge | 금액과 단위, 상태 문구, 긴 이름과 보조 설명의 줄바꿈 확인. 기존 Money의 표기·계산을 보존하고 색 없이 상태를 읽게 한다. |
+| PersonMark | 현재 반쪽 동전 PersonGlyph를 승인된 P1로 전환한다. 개인은 원 안 실루엣, 공동은 겹친 두 원이다. 기존 사람 색을 유지하며 이름·접근 가능한 설명으로 소유자를 구분한다. 같은 이니셜도 구분돼야 한다. |
+| InstitutionLogo | `apps/web/src/components/pass.tsx`의 InstMark와 `lib/institutions.ts`의 logoOf를 활용한다. 로컬 public/inst 자산, 미등록 기관의 첫 글자, 기관 미입력 시 소유자 표시를 확인한다. 사람 이니셜과 혼동하지 않는다. |
+| Divider · Skeleton | 구분선 시작점과 장식 요소의 화면 읽기 제외, 로딩 중 레이아웃 안정성, 동작 줄이기를 확인한다. |
+
+- P1 적용 시 작업 환경의 AGENTS.md와 CLAUDE.md, DESIGN.md, 디자인 규칙, Wallet·ItemSheet·ShareCalc 등 사용처 문서의 동전 규칙을 함께 정리한다. 로컬 전용 파일을 공개 PR에 추가하지 않는다. 상위 지침과 충돌하면 해당 전환 전에 사용자에게 알린다.
+- PR 4에는 DB 변경이 없다. 프로필 사진은 이후 별도 `feat/profile-photo`에서 다룬다. 사진이 없으면 P1을 쓴다. 028·029는 사용 중이므로 당시 최신 번호 다음을 사용하고 schema.sql에도 반영한다.
+- 360px에서 `−123,456,789원`은 기본 배율에 들어갔지만 CSS 글자 200% 모의 시험에서는 전후 모두 넘쳤다. 부호·숫자·단위를 생략하지 않고 긴 이름과 함께 테스트한다. 부품 안에서 해결한 부분과 PR 7 목록·카드 배치에 남은 문제를 구분한다.
+
+### 재현과 완료 조건
+
+저장소 루트에서 Python Playwright와 Chromium을 준비하고 아래 두 명령을 변경 전후 각각 실행한다. 변경 후에는 목적지를 `.shots/after-pr4`로 바꾼다. 데모 데이터만 쓰고 캡처와 외부 자료 원본은 커밋하지 않는다.
+
+```sh
+(cd apps/web && NEXT_PUBLIC_SUPABASE_URL= NEXT_PUBLIC_SUPABASE_ANON_KEY= npx next build)
+python3 apps/web/scripts/shots.py .shots/before-pr4 --now 2026-12-11T10:00:00+09:00
+```
+
+- 360×740, 390×844, 600×960, 1024×800 양 테마에서 6개 경로와 홈 첫 화면, 9개 추가 상태를 비교한다. captures.json에서 PNG와 390px 테마별 토큰 JSON 두 개를 구분하고 누락·건너뜀과 실제 이미지의 로딩·잘림을 확인한다. 이전 로컬 자료가 있으면 `.shots/pr3-comparison.html`에서 비교할 수 있다.
+- 미리보기 서버에서 /fonts가 apps/web/public/fonts를 가리키는지 확인한다. 16·24·40px 사람 표시와 지갑·항목 칩·분담표, 키보드·화면 읽기·동작 줄이기·큰 글자와 라이트·다크 대비를 점검하고 미검증 환경을 명시한다.
+
+```sh
+python3 scripts/design_preview.py --check
+python3 scripts/secret_check.py
+(cd apps/web && node --test src/lib/*.test.mjs src/components/*.test.mjs)
+(cd apps/mobile && source env.sh && ./gradlew :core:jvmTest :androidApp:assembleDebug)
+```
+
+CHANGELOG의 다음 버전에 사용자 변경을 적고 기존 DB 이전 안내를 유지한다. PR 본문에 적용한 android-skills와 영향, 전후 비교, 테스트 결과, 남은 문제를 적고 비밀값 검사·웹 빌드·모바일 테스트 및 빌드·PR 규칙 점검을 확인한다.
+
+### 이후 단계
+
+- **PR 5 폼** — 금액 입력 한도, 단위·부호, 미설정·로딩·0원 구분, 키보드와 고정 버튼.
+- **PR 6 겹 화면과 피드백** — 진행률과 오늘 기준선의 비색상 구분, 저장·오프라인 대기·거절·충돌·복구.
+- **PR 7 데이터 표시** — 긴 금액과 이름 확대, 카드 밀도, 목록 정렬, 기간·필터·합계와 범례.
+- **PR 8 화면** — 홈의 노란 선택 탭·기록 버튼·진행률 간 강조 조정. PR 3의 360px 데모에서 잔액과 하루 예산 하단은 213px·347px, 탭 시작은 670px이었다. 아래에 기록한 과거 알림 중첩은 재현하지 못했으므로 별도 조건으로 다시 확인한다.
+- **PR 9 정리** — 잔여 사용처 확인 후 별칭·옛 클래스 제거, 생성물·문서·화면 재검증.
+
+## 제품 검토 기록 (2026-12-12)
+
+아래는 PR 3 이전에 관찰한 제품 요구사항이다.
 
 ## 우선 확인할 장면
 
