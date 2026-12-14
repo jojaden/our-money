@@ -33,7 +33,7 @@
   position: absolute;
   inset: 0 0 -16px;
   z-index: -1;
-  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  background: var(--material-chrome);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   backdrop-filter: blur(20px) saturate(180%);
   content: "";
@@ -159,7 +159,7 @@
   height: var(--nav-h);
   padding: 0 4px;
   border-radius: var(--radius-chip);
-  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  background: var(--material-chrome);
   -webkit-backdrop-filter: blur(22px) saturate(180%);
   backdrop-filter: blur(22px) saturate(180%);
   box-shadow: var(--shadow-nav);
@@ -218,7 +218,7 @@
 .fab svg { width: 26px; height: 26px; stroke-width: 2; }
 .fab:has(> .fab-btn:active) { transform: scale(0.94); }
 /* 캡슐이 overflow: hidden 이라 바깥 링은 잘린다 — 안쪽에 그린다 */
-.fab-btn:focus-visible, .fab-prompt:focus-visible { outline-offset: -2px; border-radius: var(--radius-chip); }
+.fab-btn:focus-visible, .fab-prompt:focus-visible { outline-color: var(--on-brand); outline-offset: -2px; border-radius: var(--radius-chip); }
 /* 탭마다 주된 일이 다르면 아이콘이 살짝 커지며 바뀐다 (지출 기록 + / 일정 추가 달력+) */
 .fab-icon { display: grid; place-items: center; animation: fab-icon-in var(--dur-tab) var(--ease-pop) both; }
 .fab-icon > svg { grid-area: 1 / 1; transition: opacity var(--dur-tab) ease, scale var(--dur-tab) var(--ease-pop); }
@@ -248,7 +248,7 @@
     padding: 0;
     border: 0;
     border-radius: 50%;
-    background: color-mix(in srgb, var(--surface) 86%, transparent);
+    background: var(--material-chrome);
     -webkit-backdrop-filter: blur(22px) saturate(180%);
     backdrop-filter: blur(22px) saturate(180%);
     box-shadow: var(--shadow-nav);
@@ -267,6 +267,7 @@
     transition: opacity var(--dur-swap) var(--ease-out), transform var(--dur-swap) var(--ease-out), scale var(--dur-press) var(--ease-press), visibility 0s;
   }
   .nav-peek:active { scale: 0.94; }
+  :root[data-cal="focus"] :is(.fab-btn, .fab-prompt):focus-visible { outline-color: var(--focus-ring); }
   .nav-peek:focus-visible { border-radius: 50%; }
   .nav-peek svg { width: 22px; height: 22px; stroke-width: 2; }
   :root[data-cal="focus"] .tabbar { translate: 0 calc(100% + var(--nav-inset) + env(safe-area-inset-bottom, 0px)); opacity: 0; visibility: hidden; pointer-events: none; transition: translate var(--dur-tab) var(--ease-drawer), opacity var(--dur-tab) ease, visibility 0s linear var(--dur-tab); }
@@ -281,7 +282,7 @@
     margin-left: calc(var(--nav-h) - var(--w)); /* 왼쪽으로만 늘어나 줄에서 차지하는 자리는 동그라미 그대로 — 숨는 캡슐이 눌리지 않게 */
     translate: calc(var(--w) / 2 - 50cqw + var(--beside)) calc(var(--nav-inset) - var(--fab-clear)); /* 위(달력 마지막 줄)·아래(화면 끝) 여백을 fab-clear 로 같게 */
     border-radius: calc(var(--fab-wide-h) / 2);
-    background: color-mix(in srgb, var(--surface) 86%, transparent);
+    background: var(--material-chrome);
     -webkit-backdrop-filter: blur(22px) saturate(180%);
     backdrop-filter: blur(22px) saturate(180%);
     box-shadow: var(--shadow-nav);
@@ -345,7 +346,7 @@
   .fab-time-clear svg { width: 16px; height: 16px; }
   /* 진짜 시간 칸은 알약 뒤에 숨겨 두고 시간 고르기 창만 빌린다(그 창이 알약 자리에서 뜬다) */
   .fab-time input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
-  .fab-time-pick:focus-visible, .fab-time-clear:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
+  .fab-time-pick:focus-visible, .fab-time-clear:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
   .fab-compose-row .btn.sm { height: 40px; padding: 0 18px; }
   /* 펼친 동안 아래 화살표는 비킨다 */
   :root:has(.fab.composing) .cal-down { opacity: 0; pointer-events: none; }

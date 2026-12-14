@@ -1,6 +1,6 @@
 ---
 name: 한지붕 (OUR MONEY)
-description: 두 사람의 한 달 돈 흐름을 다정하고 차분하게 보여 주는 가계부. Pantone 2021의 두 색으로 짠다: Ultimate Gray를 옅게 푼 중성 회색 바탕에 흰 카드를 옅은 그림자로 띄우고, 누를 곳과 고른 곳은 Illuminating 노랑으로 밝히며, 금액은 Alan Sans로 쓴다.
+description: 두 사람의 한 달 돈 흐름을 보여 주는 가계부. 화면 규칙과 값은 docs/design-system에 있습니다.
 ---
 
 # 디자인 — 한지붕

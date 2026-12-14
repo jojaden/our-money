@@ -4,7 +4,7 @@
 
 - **토큰 표**는 `tokens.legacy.css`(옛 이름 → 새 이름 별칭)의 원천이다.
 - **PR 2는 1:1 이름 바꾸기만 한다.** 옛 토큰 하나마다 새 이름 하나를 두고 지금 값을 그대로 넣는다(화면 차이 0). 값이 다른 옛 토큰 여럿을 한 이름으로 합치는 "통합" 줄(`muted`+`faint` → `label-2`, `row`+`prop-row` → `size-row-md`, `dur-press`+`dur-page` → `dur-fast`, `ease-press`+`ease-pop` → `ease-spring`, `surface-card` → `bg-elevated` 등)은 PR 2에서 임시 이름으로 따로 두고, **PR 3에서 하나로 합친다.**
-- PR 3에서 고른 시안의 값으로 바꾼다.
+- **PR 3 완료.** 시안 C ‘맑은 레몬’으로 바꿨다. 최종 타이포와 적용 기준은 [디자인 시스템 규칙](README.md)을 따른다.
 - 새 값 칸의 "시안"은 브랜드 시안(A·B·C)에서 정한다는 뜻이다.
 
 ## 이름 규칙
@@ -22,13 +22,14 @@
 | `ground` | `bg-grouped` | 수정 | iOS grouped 바탕(라이트 #F2F2F7 계열, 다크 #000) — 시안 |
 | `surface` | `bg-elevated` | 수정 | 셀·카드·시트(라이트 #FFF, 다크 #1C1C1E) |
 | `surface-card` | `bg-elevated` | 통합 | 그라데이션 카드 폐지: iOS는 단색 층으로 깊이를 낸다 |
+| — | `chart-comparison` | 신규 | 누적 지출 비교선과 점, 그래픽 3:1. |
 | `raised` | `fill-3` | 통합 | 줄 hover·누름 채움 |
 | `well` | `fill-2` | 수정 | 입력·검색·세그먼트 트랙(iOS fill 12% 계열) |
 | — | `fill-1` | 신규 | 꺼진 스위치·진행 트랙(iOS fill 16% 계열) |
 | `border` | `line-strong` | 수정 | 차트 축·기준선 |
 | `rule` | `line` | 수정 | 헤어라인 구분선 |
 | `card-edge` | — | 제거 | 쓰는 곳 없음 |
-| `control` | `label-3` | 수정 | chevron·grabber·빈 체크 링(iOS tertiary label) |
+| `control` | `label-3` | 수정 | 장식용 chevron·grabber. 빈 체크 링과 꺼진 스위치는 `control-outline`. |
 | `text` | `label-1` | 수정 | 제목·금액·본문 |
 | `muted` | `label-2` | 통합 | iOS는 읽는 보조 글자가 한 단계(secondary)뿐 |
 | `faint` | `label-2` | 통합 | 위와 같음. iOS secondary(60%)는 흰 바탕 3.4:1이라 **4.5:1이 되도록 진하게 조정**(시안) |
@@ -53,10 +54,10 @@
 | `tab-active-bg` | — | 보류 | iOS 표준 탭 바에는 선택 바탕이 없음. 캡슐형을 남기면 유지 |
 | `glass` | `material-regular` | 수정 | iOS 바 머티리얼(라이트 #F9F9F9 계열 + blur) |
 | `scrim` | `scrim` | 수정 | iOS dim 검정 40% |
-| `toast`·`toast-action` | `material-thick`·`toast-action` | 수정 | iOS 알림 배너처럼 밝은 머티리얼로 갈지 시안 |
+| `toast`·`toast-action` | `material-thick`·`toast-action` | 수정 | 기존 메시지 배경을 진한 머티리얼로 참조 |
 | `cat-base`·`cat-tint` | `cat-base`·`cat-tint` | 유지 | 분류 색 16개는 `lib/categories.ts`에서 `palette-cat-*`로 옮김 |
 | `pass-*` (9개) | `palette-pass-*` | 유지 | 사용자가 고르는 지갑 카드 색(데이터 색). 화면이 직접 써도 되는 예외 |
-| `step-done`·`step-todo` | — | 제거 | 쓰는 곳 없음. 진행은 `brand`·`fill-1` |
+| `step-done`·`step-todo` | — | 제거 | 앱 참조 없음. 미리보기는 `positive`·`control-outline`, 진행은 `brand`·`fill-1` |
 | `saturday` | `calendar-saturday` | 유지 | |
 | `positive`·`on-positive` | `positive`·`on-positive` | 유지 | iOS green 계열로 조정(시안) |
 | `negative`·`on-negative` | `negative`·`on-negative` | 유지 | iOS red 계열로 조정(시안) |
@@ -80,7 +81,7 @@
 | `list-inset` | 52 | `separator-inset` | 수정 | 아이콘 없는 줄 16, 아이콘 줄은 글자 시작점 |
 | `control-height` | 48 | `size-control-lg` | 수정 | iOS 큰 CTA 50 |
 | `topbar-btn` | 44 | `size-control-md` | 통합 | 44 리듬 |
-| `row` | 64 | `size-row-md` | 수정 | iOS 실측: Settings 44 · 설명 셀 57 · Wallet 거래 줄 75 |
+| `row` | 64 | `size-row-md` | 수정 | 적용 57px. iOS 실측: Settings 44 · 설명 셀 57 · Wallet 거래 줄 75 |
 | `prop-row` | 56 | `size-row-md` | 통합 | |
 | `nav-h` | 60 | `size-tabbar` | 보류 | iOS 표준 49 + 안전 영역 vs 캡슐(화면 단계) |
 | `nav-inset`·`nav-gap` | 10·8 | — | 보류 | 캡슐을 남기면 유지 |
@@ -110,7 +111,7 @@
 
 | 옛 이름 | 새 이름 | 판정 | 메모 |
 |---|---|---|---|
-| `shadow-card` | `elevation-0` | 제거 | iOS 카드에는 그림자가 없다 |
+| `shadow-card` | `elevation-0` | 통합 | `none`을 참조. 옛 이름은 PR 9에서 정리 |
 | `shadow-raise` | `elevation-1` | 수정 | 세그먼트 선택 칸·스위치 손잡이 |
 | `shadow-float` | `elevation-2` | 수정 | 원형 버튼·메뉴·팝오버 |
 | `shadow-lift` | `elevation-3` | 수정 | 끌어서 옮길 때 |
@@ -233,7 +234,7 @@ iOS Dynamic Type 기본 단계를 쓴다. 크기 34·17은 키트 실측, 나머
 
 1. `docs/ds-audit-research` — 이 문서들, 시안 페이지, 스크린샷 도구 → **시안 선택 대기**
 2. `feat/ds-tokens-structure` — 새 구조·생성기(CSS·legacy·Android), 값은 그대로(스크린샷 차이 0)
-3. `feat/ds-tokens-values` — 고른 시안 값으로 전환
+3. `feat/ds-tokens-values` — 시안 C 값 전환 **완료**
 4. `feat/ds-primitives` 5. `feat/ds-forms` 6. `feat/ds-overlays` 7. `feat/ds-data`
 8. `feat/ds-screens-<탭>` — 패턴과 화면 적용
 9. `feat/ds-cleanup` — 별칭·옛 클래스 삭제, 스크린샷 재촬영

@@ -74,7 +74,7 @@ private class Pal(private val theme: String) {
         else -> ColorProvider(Color(day))
     }
     val text = c(DsColors.LABEL_1, DsColors.LABEL_1_DARK)
-    val faint = c(DsColors.LABEL_2_FAINT, DsColors.LABEL_2_FAINT_DARK)
+    val faint = c(DsColors.LABEL_2, DsColors.LABEL_2_DARK)
     val muted = c(DsColors.LABEL_2, DsColors.LABEL_2_DARK)
     val accentInk = c(DsColors.BRAND_INK, DsColors.BRAND_INK_DARK)
     val sunday = c(DsColors.NEGATIVE, DsColors.NEGATIVE_DARK)

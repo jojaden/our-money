@@ -8,13 +8,13 @@
    채움(.fill)은 트랙 폭만 한 둥근 띠라 translateX 로 밀어 넣으면 오른쪽 끝도 둥글게 남는다(합성만). */
 .meter { position: relative; display: block; height: 10px; margin: 12px 0 8px; }
 .meter.thin { height: 8px; }
-.meter .track { position: absolute; inset: 0; overflow: hidden; border-radius: var(--radius-chip); background: var(--well); }
-.meter .fill { position: absolute; inset: 0; border-radius: inherit; background: var(--c, var(--accent)); transform: translateX(-100%); will-change: transform; }
-.meter.over { --c: var(--negative); }
+.meter .track { position: absolute; inset: 0; overflow: hidden; border-radius: var(--radius-chip); background: var(--fill-1); }
+.meter .fill { position: absolute; inset: 0; border-radius: inherit; background: var(--c, var(--accent)); box-shadow: inset 0 0 0 1px var(--meter-line, var(--brand-line)); transform: translateX(-100%); will-change: transform; }
+.meter.over { --c: var(--negative); --meter-line: var(--negative-ink); }
 /* 정해진 값(value)으로 그리는 막대: CSS 전환으로 옮기고, 처음 한 번은 .flat 에서 자란다 */
 .meter .fill.css { transition: transform var(--dur-ring) var(--ease-out); }
 .flat .meter .fill.css { transform: translateX(-100%) !important; }
-.budget[data-over] { --c: var(--negative); }
+.budget[data-over] { --c: var(--negative); --meter-line: var(--negative-ink); }
 /* 이정표: 오늘까지 써도 되는 선. 막대 위아래로 4px 나오는 진한 눈금, 큰 카드는 위에 "오늘" */
 .meter .mile { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); }
 .meter .mile span { position: absolute; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%); color: var(--faint); font: 600 11px/14px var(--font-text); white-space: nowrap; }
@@ -29,9 +29,9 @@
 .budget-head .aside { color: var(--faint); font: 500 14.5px/20px var(--font-text); white-space: nowrap; }
 .budget > .empty { margin: 14px var(--pad) var(--pad); }
 .budget .cap { color: var(--faint); font: 500 14.5px/20px var(--font-text); }
-.budget .fig { font: 700 36px/42px var(--font-display); letter-spacing: -0.02em; }
+.budget .fig { font: 700 36px/42px var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .budget .fig .won { margin-left: 2px; color: var(--faint); font-size: 0.62em; font-weight: 600; }
-.budget[data-over] .fig { color: var(--negative); }
+.budget[data-over] .fig { color: var(--negative-ink); }
 .budget .used { color: var(--muted); font: 500 14.5px/20px var(--font-text); }
 .budget .daily { color: var(--muted); font: 500 14.5px/20px var(--font-text); }
 .budget .daily b { color: var(--text); font-weight: 700; }
@@ -65,7 +65,7 @@
 .check-sum .meter { margin: 14px 0 0; }
 /* 모두 끝낸 카드(체크 요약·홈 할 일): 큰 숫자·막대 대신 한 줄 — ✓ 11월 체크를 모두 끝냈어요 · 20 / 20 */
 .done-line { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font: 600 16px/22px var(--font-text); }
-.done-line svg { flex: none; width: 22px; height: 22px; color: var(--positive); stroke-width: 2.2; }
+.done-line svg { flex: none; width: 22px; height: 22px; color: var(--positive-ink); stroke-width: 2.2; }
 .done-line .num { margin-left: auto; color: var(--faint); font: 600 14px/20px var(--font-display); }
 .done-line + .more-row { margin-top: 12px; }
 .sum-left { margin: 16px 0 -8px; padding: 6px 0 0; border-top: 0.6px solid var(--rule); list-style: none; }
@@ -100,11 +100,11 @@
 .sheet-lead + .fix-sec { margin-top: 16px; }
 /* 칸(.field) 밖에 홀로 둔 도움말·오류 — 칸 안 도움말과 같은 모양 */
 .help.field-alone { margin: 12px 0 0; color: var(--faint); font-size: 12.5px; }
-.help.field-alone.error { color: var(--negative); }
+.help.field-alone.error { color: var(--negative-ink); }
 /* 칸 나눈 진행 막대: 칸마다 Meter 와 같은 트랙(well)·채움(accent). 채움은 칸 폭만 한 띠를 translateX 로 밀어 넣는다 */
 .step-track { display: flex; gap: 4px; height: 8px; margin: 10px 0; }
 .step-track i { position: relative; flex: 1; overflow: hidden; border-radius: var(--radius-chip); background: var(--well); }
-.step-track i::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--accent); transform: translateX(-100%); transition: transform var(--dur-value) var(--ease-value); }
+.step-track i::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--accent); box-shadow: inset 0 0 0 1px var(--brand-line); transform: translateX(-100%); transition: transform var(--dur-value) var(--ease-value); }
 .step-track i.done::after { transform: none; }
 .payday .rows { margin-top: 10px; }
 /* 상대 월급날의 콕 찌르기 줄 — 설명은 흐리게, 버튼은 오른쪽 */
@@ -127,7 +127,7 @@
 .curve-sub b { color: var(--text); font-weight: 600; }
 .curve-legend { display: flex; justify-content: flex-end; gap: 14px; margin-top: 14px; color: var(--faint); font: 500 12.5px/16px var(--font-text); }
 .curve-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.curve-legend span::before { content: ""; width: 14px; height: 3px; border-radius: 2px; background: var(--control); }
+.curve-legend span::before { content: ""; width: 14px; height: 3px; border-radius: 2px; background: var(--chart-comparison); }
 .curve-legend .now::before { background: var(--primary-line); }
 /* "누적 / 하루별" 글자 탭 — 알약 안 글자가 카드 글자 선에 맞게 들이고, 범례는 탭 줄 오른쪽에 */
 .curve .text-tabs { margin: 12px 0 0 -12px; }
@@ -143,15 +143,15 @@
 .curve-plot svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; }
 .curve-plot .grid { stroke: var(--rule); stroke-width: 1; }
 .curve-plot .ax { fill: var(--faint); font: 500 10.5px var(--font-text); font-variant-numeric: tabular-nums; }
-.curve-plot .today { stroke: var(--control); stroke-width: 1; stroke-dasharray: 3 3; }
+.curve-plot .today { stroke: var(--chart-comparison); stroke-width: 1; stroke-dasharray: 3 3; }
 .curve-plot path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.curve-plot path.then { stroke: var(--control); stroke-width: 2; }
+.curve-plot path.then { stroke: var(--chart-comparison); stroke-width: 2; }
 .curve-plot path.fill { fill: var(--primary); fill-opacity: 0.32; stroke: none; }
 .curve-plot path.now { stroke: var(--primary-line); stroke-width: 2.5; }
 .curve-plot .end { fill: var(--primary); stroke: var(--primary-line); stroke-width: 2; }
 .curve-plot .cross line { stroke: var(--muted); stroke-width: 1; }
 .curve-plot .cross circle { stroke: var(--surface); stroke-width: 2; }
-.curve-plot .cross .then { fill: var(--control); }
+.curve-plot .cross .then { fill: var(--chart-comparison); }
 .curve-plot .cross .now { fill: var(--primary-line); }
 .curve-unit { position: absolute; top: -18px; left: 6px; color: var(--faint); font: 500 11px/14px var(--font-text); }
 .curve-tip { position: absolute; z-index: 1; display: grid; gap: 1px; padding: 8px 12px; border-radius: var(--radius-small); background: var(--surface); box-shadow: var(--shadow-float); color: var(--text); font: 500 12.5px/17px var(--font-text); white-space: nowrap; pointer-events: none; transform: translateX(10px); }
@@ -170,7 +170,7 @@
 .curve-foot b { color: var(--text); font: 700 16px/22px var(--font-display); }
 .curve-foot small { font: inherit; }
 /* 예산 목록: 이름 ─ %(숫자) → 예산 대비 막대(Meter thin, accent 한 색) → 쓴 돈 / 예산 */
-.buckets .neg { color: var(--negative); }
+.buckets .neg { color: var(--negative-ink); }
 .buckets { width: 100%; margin: 16px 0 0; padding: 0; list-style: none; text-align: left; }
 .buckets li { padding: 12px 0; }
 .buckets li + li { background: linear-gradient(var(--rule), var(--rule)) 0 0 / 100% 0.6px no-repeat; }
@@ -222,6 +222,7 @@
   height: 100%;
   border-radius: var(--radius-chip);
   background: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--brand-line);
   transform: translateY(calc((1 - var(--h, 0)) * 100%));
   transition: transform var(--dur-value) var(--ease-value);
 }
@@ -231,7 +232,7 @@
 .daily-plot:hover .db:not(.sel) span, .daily-plot:focus-within .db:not(.sel) span { opacity: 0.45; }
 .db.sel span::before { background: var(--accent-ink); }
 .db:focus-visible { outline: none; }
-.db:focus-visible span { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.db:focus-visible span { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .daily-x { display: flex; justify-content: space-between; margin: 8px 34px 0 0; color: var(--faint); font: 500 12px/16px var(--font-text); font-variant-numeric: tabular-nums; }
 
 /* ---------- 분류 막대: Meter(thin) 그대로, 눈금 = 그 분류 예산 ---------- */
@@ -332,7 +333,7 @@ button.nudge { width: 100%; border: 0; font: inherit; text-align: left; cursor: 
 .split-total { display: grid; gap: 2px; margin: 10px 0 0; }
 .split-sub { margin: 4px 0 0; color: var(--faint); font: 500 14.5px/20px var(--font-text); }
 .split-sub b { color: var(--text); font-weight: 600; }
-.split-sub b.neg { color: var(--negative); }
+.split-sub b.neg { color: var(--negative-ink); }
 .split-bar { position: relative; margin: 10px 0 4px; }
 .split-track { display: flex; gap: 2px; height: 12px; overflow: hidden; border-radius: var(--radius-chip); }
 .split-track i { flex: 1 1 0; min-width: 3px; transition: opacity var(--dur-swap) ease; }
@@ -365,7 +366,7 @@ button.nudge { width: 100%; border: 0; font: inherit; text-align: left; cursor: 
 .split-row .dot.k-left { box-shadow: inset 0 0 0 1px var(--border); }
 .split-row .p { margin-left: 4px; color: var(--faint); font-size: 13.5px; }
 .split-row .money { font: 600 15.5px/22px var(--font-display); }
-.split-row .money.neg { color: var(--negative); }
+.split-row .money.neg { color: var(--negative-ink); }
 .split-row .chev { width: 18px; height: 18px; color: var(--faint); transition: transform var(--dur-swap) var(--ease-out); }
 .split-row[aria-expanded="true"] .chev { transform: rotate(180deg); }
 .split-detail { display: grid; margin: 2px 0 8px 32px; padding: 4px 0; list-style: none; }
@@ -381,7 +382,7 @@ button.nudge { width: 100%; border: 0; font: inherit; text-align: left; cursor: 
 .share-table thead th { padding-top: 2px; color: var(--muted); font-weight: 600; }
 .share-table tbody th { padding-right: 8px; color: var(--muted); font-weight: 500; text-align: left; white-space: normal; }
 .share-table td { width: 30%; padding-left: 8px; color: var(--text); font-family: var(--font-display); font-weight: 600; }
-.share-table td.neg { color: var(--negative); }
+.share-table td.neg { color: var(--negative-ink); }
 .share-table .faint { color: var(--faint); }
 .share-table .sign { display: inline-block; width: 1.1em; color: var(--faint); }
 .share-table .pct { color: var(--faint); font-size: 12.5px; white-space: nowrap; }
@@ -420,7 +421,7 @@ button.nudge { width: 100%; border: 0; font: inherit; text-align: left; cursor: 
 .share-live svg { width: 18px; height: 18px; }
 .share-live b { color: var(--text); font: 600 15px/20px var(--font-display); }
 .share-live small { margin-left: auto; color: var(--faint); font: 500 12.5px/20px var(--font-text); }
-.share-live .neg b { color: var(--negative); }
+.share-live .neg b { color: var(--negative-ink); }
 .share-assign { margin: 0 0 16px; padding: 0; list-style: none; }
 .share-assign li { display: grid; gap: 2px; padding: 12px 0; }
 .share-assign li + li { border-top: 0.6px solid var(--rule); }
@@ -461,5 +462,5 @@ button.owner-sum:active { opacity: 0.6; }
 .report-sub { margin: 4px 0 0; color: var(--muted); font: 500 14.5px/20px var(--font-text); }
 .report-sub b { color: var(--text); font-weight: 700; }
 .report-living { margin: 0; color: var(--muted); font: 500 14.5px/22px var(--font-text); }
-.report-living .pos { color: var(--positive); }
+.report-living .pos { color: var(--positive-ink); }
 .report .link-btn { display: inline-flex; align-items: center; min-height: 44px; margin-top: 12px; padding: 0; border: 0; background: none; color: var(--accent-ink); font: 600 14.5px/20px var(--font-text); cursor: pointer; }
