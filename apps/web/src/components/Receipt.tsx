@@ -96,9 +96,16 @@ function ReceiptBody({ data, row, today }: { data: Data; row: Spending; today: s
  */
 export function useReceipt() {
   const { today, toast, remove } = useData();
-  return (before: Data, row: Spending) => {
+  return (before: Data, row: Spending, result: "saved" | "queued" = "saved") => {
+    const undo = () => void remove("spendings", [row.id]);
+    if (result === "queued") {
+      toast(`${num(row.amount)}원 기록을 이 기기에 보관했어요 · 연결되면 자동으로 보내요`, undo, {
+        queued: `${num(row.amount)}원 기록을 보냈어요`,
+      });
+      return;
+    }
     const r = remainOf(before, row);
     const text = `${row.memo ? `${row.memo} ` : ""}${num(row.amount)}원 기록했어요 · ${r.who} ${left(r.after)}`;
-    toast(text, () => void remove("spendings", [row.id]), { body: <ReceiptBody data={before} row={row} today={today} />, key: "receipt" });
+    toast(text, undo, { body: <ReceiptBody data={before} row={row} today={today} />, key: "receipt" });
   };
 }

@@ -7,6 +7,7 @@ import { Morph } from "../Morph";
 
 export function Toasts() {
   const { toasts, dismissToast, pending, error, data, reload } = useStore();
+  const activeError = toasts.find((toast) => toast.error);
   return (
     <div className="toasts">
       {/* 사라진 토스트는 흐려지고 나머지는 제자리로 내려온다 (들어오기는 .toast 의 @starting-style) */}
@@ -25,7 +26,7 @@ export function Toasts() {
             <span>보내지 못한 저장 {pending}건 · 연결되면 자동으로 보내요</span>
           </div>
         )}
-        {toasts.map((t) => (
+        {toasts.filter((t) => !t.error || t === activeError).map((t) => (
           <ToastItem key={t.id} t={t} dismiss={dismissToast} />
         ))}
       </Morph>

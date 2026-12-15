@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import type { Preset } from "@/lib/categories";
 import type { Spending } from "@/lib/types";
+import { upsertOp } from "@/lib/repo";
 import { useData } from "@/lib/store";
 import { currentMonth, nameOf } from "@/lib/calc";
 import { categoryVisual, presetsOf, quickRecordPayment } from "@/lib/categories";
@@ -22,7 +23,7 @@ import { Button } from "./ds/Button";
  * 두 번 이상 쓴 것만 보인다(한 번 쓴 것은 시트의 목록에서). 이번 달을 볼 때만.
  */
 export function QuickRecord() {
-  const { data, me, today, month, upsert } = useData();
+  const { data, me, today, month, batchResult } = useData();
   const { openSpending } = useSheets();
   const receipt = useReceipt();
   const presets = useMemo(() => presetsOf(data, today).filter((p) => p.count >= 2 && p.amount > 0), [data, today]);
@@ -50,7 +51,8 @@ export function QuickRecord() {
       installment_months: 1,
       source: "preset",
     };
-    if (await upsert("spendings", [row])) receipt(data, row);
+    const result = await batchResult([upsertOp("spendings", [row])]);
+    if (result === "saved" || result === "queued") receipt(data, row, result);
   };
 
   const change = (p: Preset) => {

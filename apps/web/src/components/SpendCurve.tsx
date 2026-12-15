@@ -160,21 +160,23 @@ export function SpendCurve({
         </p>
       )}
 
-      {daily && (
-        <TextTabs
-          label="그래프"
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "sum", label: "누적" },
-            { value: "daily", label: "하루별" },
-          ]}
-        />
-      )}
-      {/* 범례는 탭 줄 오른쪽에 걸쳐 있어 움직이는 상자 밖에 둔다 — 하루별이면 흐려지며 숨는다 */}
-      <div className={`curve-legend${daily && view === "daily" ? " off" : ""}`} aria-hidden="true">
-        <span className="then">지난달</span>
-        <span className="now">이번 달</span>
+      <div className="curve-controls">
+        {daily && (
+          <TextTabs
+            label="그래프"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "sum", label: "누적" },
+              { value: "daily", label: "하루별" },
+            ]}
+          />
+        )}
+        {/* 범례는 빈 폭이 부족하면 다음 줄로 옮긴다. */}
+        <div className={`curve-legend${daily && view === "daily" ? " off" : ""}`} aria-hidden="true">
+          <span className="then">지난달</span>
+          <span className="now">이번 달</span>
+        </div>
       </div>
       {/* 누적 ↔ 하루별: 옛 그래프는 흐려지며 빠지고 새 그래프가 떠오르며, 카드 높이가 따라간다 (Morph) */}
       <Morph track=":scope > *">
