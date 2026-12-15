@@ -23,6 +23,7 @@ import { TogetherRecapButton } from "@/components/TogetherRecap";
 import { Morph } from "@/components/Morph";
 import { Arrange, Slot } from "@/components/Arrange";
 import { useFirstHint } from "@/components/hints";
+import { Tag } from "@/components/ds/Tag";
 
 /** 홈에서 옮길 수 있는 카드와 처음 순서 (폰) */
 const HOME_CARDS = ["living", "todo", "allowance", "cards", "recent"];
@@ -184,7 +185,7 @@ export default function Home() {
                           <Money value={-r.amount} />
                           {r.review?.length ? (
                             <div style={{ marginTop: 2 }}>
-                              <span className="pill warning">확인 필요</span>
+                              <Tag tone="warning">확인 필요</Tag>
                             </div>
                           ) : (
                             <div className="s">{Number(r.date.slice(5, 7))}/{Number(r.date.slice(8))}</div>

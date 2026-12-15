@@ -72,6 +72,7 @@
 - **상태 알약:**
   - 지남은 `pill-negative-*`, 곧 다가옴은 `pill-warning-*`, 완료는 `pill-positive-*`, 보통은 `pill-neutral-*`입니다. 자동으로 나가는 돈(자동이체·카드 자동결제)은 날짜가 지나도 지남이 아니라 `pill-neutral-*` "10/30 나갔나요?"입니다.
   - 알약에는 늘 글자가 같이 갑니다.
+  - 누르지 않는 상태 알약은 [Tag](components/Tag/README.md), 고르는 알약은 [Chip](components/Chip/README.md)입니다.
 
 ### 다크 테마
 
@@ -97,7 +98,7 @@
 
 ## 모양과 깊이
 
-- **카드와 목록.** 그룹·일반 카드는 `radius-md` 10px, 지갑 카드는 `radius-cta` 12px입니다. 단색 `bg-elevated`와 `elevation-0`(그림자 없음)으로 놓습니다. 주요 요약 카드 16px는 PR 7에서 비교합니다.
+- **카드와 목록.** 그룹·일반 카드는 `radius-md` 10px, 지갑 카드는 `radius-cta` 12px입니다. 단색 `bg-elevated`와 `elevation-0`(그림자 없음)으로 놓습니다. 주요 요약 카드 16px는 카드 구성을 화면별로 바꾸는 PR 8에서 비교합니다.
 - **모서리.** 6·8·10·12·14·20px 단계를 씁니다. 문서의 시트 기준은 떠 있는 시트 38px와 바닥 시트 10px입니다. 기존 시트의 위치와 동작은 값 전환 단계에서 유지합니다.
 - **높이.** 세그먼트 선택 칸과 스위치 손잡이는 `elevation-1`, 원형 버튼과 떠 있는 메뉴는 `elevation-2`, 끌어 옮기는 항목은 `elevation-3`입니다. 막대는 `material-chrome`과 `line`으로 층을 구분합니다.
 - **줄 구분선.** 목록은 0.6px `line`을 글자가 시작하는 곳에 맞춥니다.

@@ -28,6 +28,7 @@ import { StepTrack } from "./StepTrack";
 import { Button } from "./ds/Button";
 import { InstitutionLogo } from "./ds/InstitutionLogo";
 import { PersonMark } from "./ds/PersonMark";
+import { Disclosure } from "./ds/Disclosure";
 
 function newId(prefix: string) {
   return `${prefix}-${typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().slice(0, 8) : Date.now().toString(36)}`;
@@ -940,13 +941,9 @@ export function ItemSheet({
                 <div className="it-src">{sourceBlock}</div>
                 {payeeField}
                 {goalFields}
-                <button type="button" className="fold-row ruled" aria-expanded={more} onClick={() => setMore((v) => !v)}>
-                  <span className="fold-t">더 정하기 · {moreSummary}</span>
-                  <span className="fold-a">
-                    {more ? "접기" : "펼치기"}
-                    <ChevronDown aria-hidden="true" />
-                  </span>
-                </button>
+                <Disclosure open={more} onToggle={() => setMore((v) => !v)} ruled clip>
+                  더 정하기 · {moreSummary}
+                </Disclosure>
                 {more && (
                   <>
                     {noteField}

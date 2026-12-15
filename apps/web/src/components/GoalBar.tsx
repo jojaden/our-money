@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 import { num } from "@/lib/format";
 import { Progress } from "./ds/Progress";
 import { useRevealOnce } from "./reveal";
+import { Tag } from "./ds/Tag";
 
 /**
  * 모으는 돈의 목표 대비 진행 (docs/design-system/components/GoalBar).
@@ -57,7 +58,7 @@ export function GoalBar({ id, name, desc, saved, target, onOpen }: { id: string;
             {" "}
             / {num(target)} · {pct}%
           </span>
-          {done && <span className="pill positive">목표 달성</span>}
+          {done && <Tag tone="positive">목표 달성</Tag>}
         </span>
         <span className={`goal-bar${grown ? "" : " flat"}`} role="progressbar" aria-label={`${name} 모은 돈`} aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(saved, target)} aria-valuetext={`${num(target)}원 중 ${num(saved)}원, ${pct}%`}>
           <Progress thin value={ratio} />

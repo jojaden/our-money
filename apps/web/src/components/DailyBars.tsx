@@ -92,7 +92,8 @@ export function DailyBars({ rows, month, cycleStart, today }: { rows: { date: st
           </div>
         )}
         {/* 0 에서 처음 자랄 때만 dur-ring·ease-out, 값이 바뀔 때는 dur-value·ease-value (cards.css) */}
-        <div className={`daily-bars ${grown ? "" : "flat"} ${firstGrow ? "grow" : ""}`}>
+        {/* 막대 하나하나가 "12/5 23,000원"으로 읽히므로, 묶음에 무엇의 막대인지와 평균을 붙인다 */}
+        <div className={`daily-bars ${grown ? "" : "flat"} ${firstGrow ? "grow" : ""}`} role="group" aria-label={`하루별 지출, 하루 평균 ${num(avg)}원`}>
           {days.map((d, i) => (
             <button
               key={d.date}

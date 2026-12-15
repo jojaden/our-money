@@ -46,7 +46,9 @@ export function BudgetCard({
     drawMeter(fill.current, b > 0 ? v / b : v > 0 ? 1 : 0);
     root.current?.toggleAttribute("data-over", over);
     if (cap.current) cap.current.textContent = over ? "예산 초과" : "남은 돈";
-    if (fig.current) fig.current.textContent = num(Math.round(Math.abs(b - v)));
+    // 큰 글자에서 카드 밖으로 넘치지 않게 쉼표 뒤에만 줄바꿈 자리(<wbr>)를 둔다. "원"은 전역 keep-all 로 마지막 묶음에 붙는다
+    const text = num(Math.round(Math.abs(b - v)));
+    if (fig.current && fig.current.textContent !== text) fig.current.replaceChildren(...text.split(",").flatMap((g, i) => (i ? [",", document.createElement("wbr"), g] : [g])));
   });
 
   const kind = compact ? "compact" : "lead";

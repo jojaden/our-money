@@ -161,9 +161,10 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 
 .daygroup + .daygroup { margin-top: 8px; }
 .dayhead { display: flex; justify-content: space-between; padding: 14px 0 4px; color: var(--muted); font-size: 13px; font-weight: 600; }
-/* 금액 칸 너비 고정 → 트랙 길이 같게 */
+/* 금액 칸 너비 고정 → 트랙 길이 같게. 9자리 금액은 칸 밖으로 넘치지 않고 쉼표 뒤에서 두 줄로 나뉜다 */
 .row.catrow { grid-template-columns: minmax(0, 1fr) 112px; }
 .row.catrow.icon { grid-template-columns: auto minmax(0, 1fr) 112px; }
+.row.catrow .r .money { white-space: normal; }
 
 /* ---------- 지출 시트: 큰 금액 입력, 금액 더하기, 자주 쓰는 지출 ---------- */
 
@@ -480,7 +481,7 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 .row-open { min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 
 /* 이번 달 할 일: 끝낸 비율 막대 — 다른 진행과 같은 Meter(thin, accent) */
-.month-todo .mt-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; color: var(--faint); font: 600 13px/18px var(--font-text); }
+.month-todo .mt-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin-bottom: 8px; color: var(--faint); font: 600 13px/18px var(--font-text); }
 .month-todo .mt-head h3 { font: inherit; }
 .month-todo .rows + .mt-head, .month-todo .empty + .mt-head { margin-top: 18px; }
 .month-todo .mt-bar { margin-bottom: 8px; }

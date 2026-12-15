@@ -28,6 +28,7 @@ import { IncomeSheet, ItemSheet } from "@/components/ItemSheet";
 import { usePrimaryAction } from "@/components/Shell";
 import { Nudges, type Nudge } from "@/components/Nudges";
 import { PersonMark } from "@/components/ds/PersonMark";
+import { Disclosure } from "@/components/ds/Disclosure";
 
 export default function PlanPage() {
   const { data, month, me, today } = useData();
@@ -199,18 +200,9 @@ export default function PlanPage() {
               </div>
             )}
             {!isFixed && rows.length > 2 && (
-              <button
-                type="button"
-                className="fold-row plan-fold"
-                aria-expanded={open}
-                onClick={() => setUnfolded((u) => (open ? u.filter((x) => x !== g) : [...u, g]))}
-              >
-                <span className="fold-t">{open ? `항목 ${rows.length}개` : preview}</span>
-                <span className="fold-a">
-                  {open ? "접기" : "펼치기"}
-                  <ChevronDown aria-hidden="true" />
-                </span>
-              </button>
+              <Disclosure open={open} onToggle={() => setUnfolded((u) => (open ? u.filter((x) => x !== g) : [...u, g]))} clip className="plan-fold">
+                {open ? `항목 ${rows.length}개` : preview}
+              </Disclosure>
             )}
             {!isFixed && open && <div className="rows">{rows.map((r) => renderRow(r, true))}</div>}
             </>

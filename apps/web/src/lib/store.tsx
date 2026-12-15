@@ -76,8 +76,11 @@ interface Store {
   remove: (table: TableName, ids: string[]) => Promise<boolean>;
   /** 여러 저장을 한 번에 — 전부 되거나 전부 안 된다 (upsertOp / deleteOp 로 만든다) */
   batch: (ops: Op[]) => Promise<boolean>;
-  /** 대기 상태를 별도로 안내하는 작업의 저장 결과 */
-  batchResult: (ops: Op[]) => Promise<SaveResult>;
+  /**
+   * 대기 상태를 별도로 안내하는 작업의 저장 결과.
+   * quiet: 거절·충돌을 부르는 쪽이 화면 안에서 직접 알린다 — 전역 오류 알림을 띄우지 않는다(다시 읽기는 그대로). 폰에 보관된 뒤의 거절은 다시 알린다
+   */
+  batchResult: (ops: Op[], opts?: { quiet?: boolean }) => Promise<SaveResult>;
   /** 보내지 못하고 폰에 보관 중인 저장 수 (연결되면 자동으로 보낸다). 보내는 중인 것은 세지 않는다 */
   pending: number;
   /** 아직 서버가 받았다고 하지 않은 저장 수 (보내는 중 + 보관 중) — 로그아웃 전에 묻는 데 쓴다 */
@@ -597,6 +600,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
    */
   const waiters = useRef(new Map<number, (result: SaveResult) => void>());
   const queuedSeqs = useRef(new Set<number>());
+  const quietSeqs = useRef(new Set<number>());
   const recoveredCount = useRef(0);
   const seq = useRef(0);
   const flushing = useRef(false);
@@ -646,6 +650,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           outbox.current = outbox.current.slice(1);
           persist();
           queuedSeqs.current.delete(head.seq);
+          quietSeqs.current.delete(head.seq);
           if (queuedSeqs.current.size === 0) recoveredCount.current = 0;
           waiters.current.get(head.seq)?.("rejected");
           waiters.current.delete(head.seq);
@@ -655,6 +660,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           o.op === "upsert" ? { ...o, rows: o.rows.map((r) => rebase(o.table, r as Revved) as unknown as Record<string, unknown>) } : o,
         );
         const done = (result: SaveResult) => {
+          quietSeqs.current.delete(head.seq);
           outbox.current = outbox.current.filter((p) => p.seq !== head.seq);
           persist();
           const w = waiters.current.get(head.seq);
@@ -704,20 +710,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             setPending(outbox.current.length);
             for (const p of outbox.current) {
               queuedSeqs.current.add(p.seq);
+              // 기다리던 화면은 '보관'으로 끝났으니, 나중의 거절은 전역 알림으로 알린다
+              quietSeqs.current.delete(p.seq);
               waiters.current.get(p.seq)?.("queued");
               waiters.current.delete(p.seq);
             }
             return;
           }
+          const quiet = quietSeqs.current.has(head.seq);
           done(e instanceof ConflictError ? "conflict" : "rejected");
           const tables = [...new Set(head.ops.map((o) => o.table))];
           if (e instanceof ConflictError) {
-            toast("다른 기기에서 먼저 바꿔 저장하지 못했어요. 최신 내용을 확인한 뒤 다시 저장해 주세요", undefined, { error: true, key: "save-conflict" });
+            if (!quiet) toast("다른 기기에서 먼저 바꿔 저장하지 못했어요. 최신 내용을 확인한 뒤 다시 저장해 주세요", undefined, { error: true, key: "save-conflict" });
             for (const t of tables) await reload(t);
           } else {
             // 서버의 영어 오류 글은 콘솔에만 (사람에게는 무엇을 하면 되는지만)
             console.warn("저장 거절", e);
-            toast("저장하지 못했어요. 바꾼 내용을 확인하고 다시 저장해 주세요", undefined, { error: true, key: "save-rejected" });
+            if (!quiet) toast("저장하지 못했어요. 바꾼 내용을 확인하고 다시 저장해 주세요", undefined, { error: true, key: "save-rejected" });
             await reload();
           }
         }
@@ -728,13 +737,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [repo, rebase, remember, persist, reload, toast, verifyDeleted]);
 
   const batchResult = useCallback(
-    async (ops: Op[]): Promise<SaveResult> => {
+    async (ops: Op[], opts?: { quiet?: boolean }): Promise<SaveResult> => {
       if (!repo) return "rejected";
       const real = ops.filter((o) => (o.op === "upsert" ? o.rows.length > 0 : o.ids.length > 0));
       if (real.length === 0) return "saved";
       setData((d) => (d ? applyOpsLocal(d, real) : d));
       const p: Pending = { seq: ++seq.current, ops: real, email: authEmail.current };
       outbox.current = [...outbox.current, p];
+      if (opts?.quiet) quietSeqs.current.add(p.seq);
       persist();
       const settled = new Promise<SaveResult>((resolve) => waiters.current.set(p.seq, resolve));
       void flush();

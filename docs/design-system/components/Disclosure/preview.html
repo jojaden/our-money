@@ -1,0 +1,22 @@
+<!-- @dsCard group="Lists" height=300 subtitle="닫힘·열림 · 상태 글 줄바꿈 · 미리 보기 자르기(clip)" -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alan+Sans:wght@300..900&family=Noto+Sans+KR:wght@400..800&display=swap">
+<style>
+  body { margin: 0; background: var(--ground); color: var(--text); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
+  .stage { display: grid; gap: 12px; max-width: 360px; padding: 16px 20px 20px; }
+  .card { padding: 6px 18px 10px; border-radius: var(--radius-card); background: var(--surface-card); box-shadow: var(--shadow-card); }
+  .fold-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 6px 0; border: 0; background: none; color: var(--faint); font: 500 14.5px/20px var(--font-text); text-align: left; }
+  .fold-row + .fold-row { border-top: 0.6px solid var(--rule); }
+  .fold-t { min-width: 0; overflow-wrap: anywhere; }
+  .fold-t.clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fold-t svg { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; color: var(--positive-ink); stroke-width: 2.4; }
+  .fold-a { flex: none; display: inline-flex; align-items: center; gap: 2px; color: var(--muted); font-weight: 600; }
+  .fold-a svg { width: 16px; height: 16px; }
+  .fold-row[aria-expanded="true"] .fold-a svg { transform: rotate(180deg); }
+</style>
+<div class="stage">
+  <div class="card">
+    <button class="fold-row" aria-expanded="false"><span class="fold-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>끝낸 4건</span><span class="fold-a">보기<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button>
+    <button class="fold-row" aria-expanded="true"><span class="fold-t">예진 것 3건 · 남은 1건</span><span class="fold-a">접기<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button>
+    <button class="fold-row" aria-expanded="false"><span class="fold-t clip">전세 보증금 적금 · 비상금 · ISA 주식 외 1개</span><span class="fold-a">펼치기<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button>
+  </div>
+</div>

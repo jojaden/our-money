@@ -37,6 +37,7 @@ const barSummarySlot = () => document.getElementById("bar-summary");
 import { holidayName, specialDayName } from "@/lib/holidays";
 import { useFirstHint } from "@/components/hints";
 import { Button } from "@/components/ds/Button";
+import { Tag } from "@/components/ds/Tag";
 
 const ORDER: Record<Mark["kind"], number> = { event: 0, payday: 1, card: 2, item: 3 };
 const WEEKDAY = ["일", "월", "화", "수", "목", "금", "토"];
@@ -135,7 +136,7 @@ function EventRow({ m, onOpen }: { m: Mark; onOpen: () => void }) {
         {(m.amount || (e.dday && !done)) && (
           <span className="ev-side">
             {m.amount ? <Money value={m.amount} /> : null}
-            {e.dday && !done && <span className="pill">{ddayText(o, today)}</span>}
+            {e.dday && !done && <Tag>{ddayText(o, today)}</Tag>}
           </span>
         )}
       </button>
@@ -559,7 +560,7 @@ function DdayList({ onOpenEvent, hold }: { onOpenEvent: (event: CalEvent) => voi
                   <div className="s">{o.start === o.end ? dateWithDay(o.start) : `${shortDate(o.start)} ~ ${shortDate(o.end)}`}</div>
                 </div>
                 <div className="r">
-                  <span className={`pill ${o.start <= today ? "warning" : ""}`}>{ddayText(o, today)}</span>
+                  <Tag tone={o.start <= today ? "warning" : "neutral"}>{ddayText(o, today)}</Tag>
                 </div>
               </button>
               </HoldMenu>

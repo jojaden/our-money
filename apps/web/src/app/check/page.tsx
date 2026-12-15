@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { upsertOp } from "@/lib/repo";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BellRing, Check, ChevronDown, ChevronRight, CircleCheck, Clock, Target } from "lucide-react";
+import { BellRing, Check, ChevronRight, CircleCheck, Clock, Target } from "lucide-react";
 import { useData } from "@/lib/store";
 import { currentMonth, nameOf, other, periodOf, sourceFor } from "@/lib/calc";
 import type { MonthItem, Person } from "@/lib/types";
@@ -21,6 +21,7 @@ import { Morph, still, tokens, useMorphFlip } from "@/components/Morph";
 import { Arrange, Slot } from "@/components/Arrange";
 import { TaskMeter } from "@/components/BudgetCard";
 import { Button } from "@/components/ds/Button";
+import { Disclosure } from "@/components/ds/Disclosure";
 
 /** 체크에서 옮길 수 있는 카드와 처음 순서 (폰) */
 const CHECK_CARDS = ["payday", "summary", "saving", "cards", "settle", "todos", "close"];
@@ -67,16 +68,9 @@ function Rows({ tasks, expandable, fix, all }: { tasks: Task[]; expandable?: boo
         </div>
       )}
       {done > 0 && !all && (
-        <button ref={fold} type="button" className={`fold-row${shown.length > 0 ? " ruled" : ""}`} aria-expanded={open} onClick={() => flip(() => setOpen((v) => !v))}>
-          <span className="fold-t">
-            <Check aria-hidden="true" />
-            {done === sorted.length ? `모두 끝냈어요 · ${done}건` : `끝낸 ${done}건`}
-          </span>
-          <span className="fold-a">
-            {open ? "접기" : "보기"}
-            <ChevronDown aria-hidden="true" />
-          </span>
-        </button>
+        <Disclosure ref={fold} open={open} onToggle={() => flip(() => setOpen((v) => !v))} more="보기" ruled={shown.length > 0} icon={<Check aria-hidden="true" />}>
+          {done === sorted.length ? `모두 끝냈어요 · ${done}건` : `끝낸 ${done}건`}
+        </Disclosure>
       )}
     </>
   );
@@ -89,15 +83,9 @@ function Others({ name, tasks, ruled }: { name: string; tasks: Task[]; ruled: bo
   const left = tasks.filter((t) => !t.done).length;
   return (
     <>
-      <button type="button" className={`fold-row others${ruled ? " ruled" : ""}`} aria-expanded={open} onClick={() => flip(() => setOpen((v) => !v))}>
-        <span className="fold-t">
-          {name} 것 {tasks.length}건{left > 0 ? ` · 남은 ${left}건` : " · 모두 끝냄"}
-        </span>
-        <span className="fold-a">
-          {open ? "접기" : "보기"}
-          <ChevronDown aria-hidden="true" />
-        </span>
-      </button>
+      <Disclosure open={open} onToggle={() => flip(() => setOpen((v) => !v))} more="보기" ruled={ruled} className="others">
+        {name} 것 {tasks.length}건{left > 0 ? ` · 남은 ${left}건` : " · 모두 끝냄"}
+      </Disclosure>
       {open && <Rows tasks={tasks} all />}
     </>
   );
@@ -113,16 +101,9 @@ function Both({ name, mine, theirs }: { name: string; mine: Task[]; theirs: Task
   const left = theirs.filter((t) => !t.done).length;
   return (
     <>
-      <button type="button" className="fold-row" aria-expanded={open} onClick={() => flip(() => setOpen((v) => !v))}>
-        <span className="fold-t">
-          <Check aria-hidden="true" />
-          {`내 것 ${mine.length}건 끝 · ${name} 것 ${theirs.length}건${left > 0 ? ` · 남은 ${left}건` : " · 모두 끝냄"}`}
-        </span>
-        <span className="fold-a">
-          {open ? "접기" : "보기"}
-          <ChevronDown aria-hidden="true" />
-        </span>
-      </button>
+      <Disclosure open={open} onToggle={() => flip(() => setOpen((v) => !v))} more="보기" icon={<Check aria-hidden="true" />}>
+        {`내 것 ${mine.length}건 끝 · ${name} 것 ${theirs.length}건${left > 0 ? ` · 남은 ${left}건` : " · 모두 끝냄"}`}
+      </Disclosure>
       {open && (
         <>
           <Rows tasks={mine} all />
@@ -389,15 +370,9 @@ function PaydaySection({
             {open ? (
               <Rows tasks={g.transfers} expandable fix={fix} all={quiet} />
             ) : (
-              <button type="button" className="fold-row ruled" aria-expanded={false} onClick={() => flip(() => setOpen(true))}>
-                <span className="fold-t">
-                  옮길 돈 {g.transfers.length}건{toFix > 0 ? ` · 정할 곳 ${toFix}건` : ""}
-                </span>
-                <span className="fold-a">
-                  보기
-                  <ChevronDown aria-hidden="true" />
-                </span>
-              </button>
+              <Disclosure open={false} onToggle={() => flip(() => setOpen(true))} more="보기" ruled>
+                옮길 돈 {g.transfers.length}건{toFix > 0 ? ` · 정할 곳 ${toFix}건` : ""}
+              </Disclosure>
             )}
           </Morph>
           {quiet && current && arrived && left.length > 0 && <NudgeFoot g={g} name={name} month={month} count={left.length} amount={leftAmount} />}

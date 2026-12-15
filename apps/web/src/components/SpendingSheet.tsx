@@ -8,7 +8,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Trash2 } from "lucide-react";
 import type { Account, Data, Owner, PayKind, Spending } from "@/lib/types";
 import { REVIEW_LABEL } from "@/lib/types";
-import { useData } from "@/lib/store";
+import { useData, type SaveResult } from "@/lib/store";
+import { upsertOp } from "@/lib/repo";
 import { hasLivingReserve, installmentShare, monthOf, nameOf } from "@/lib/calc";
 import { remainOf } from "@/lib/receipt";
 import { categoryVisual, guessFromMemo, presetsOf, type Preset } from "@/lib/categories";
@@ -29,6 +30,8 @@ import { MiniCard } from "./pass";
 import { useReceipt } from "./Receipt";
 import { Button } from "./ds/Button";
 
+type SaveFailure = Extract<SaveResult, "rejected" | "conflict">;
+
 const LAST_CARD = "our-money-last-card";
 const MINE = "__mine";
 /** 고를 수 있는 할부 개월 (DB 는 1~60) */
@@ -48,7 +51,7 @@ export function newId() {
 }
 
 export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: boolean; onOpenChange: (v: boolean) => void; editing?: Spending; /** 자주 쓰는 지출로 채워서 열고 금액칸에 초점 */ preset?: Preset }) {
-  const { data, me, today, upsert, remove, toast } = useData();
+  const { data, me, today, upsert, batchResult, remove, toast } = useData();
   const receipt = useReceipt();
   const s = data.settings;
   const cards = useMemo(() => data.accounts.filter((a) => a.kind === "card" && !a.archived).sort((a, b) => a.sort - b.sort), [data.accounts]);
@@ -76,9 +79,11 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
   // 자주 쓰는 지출 버튼으로 시작한 기록인지 (spendings.source)
   const [fromPreset, setFromPreset] = useState(false);
   // 저장을 서버가 거절하면(연결 문제가 아닌 거절·다른 폰이 먼저 고침) 적던 내용으로 시트를 다시 연다
-  const [restore, setRestore] = useState<Spending | null>(null);
-  // 다시 연 시트인지 — 안에 이유 한 줄을 두고, 수정이면 다시 불러온 줄의 rev 로 저장한다
-  const [failed, setFailed] = useState(false);
+  const [restore, setRestore] = useState<{ row: Spending; why: SaveFailure } | null>(null);
+  // 다시 연 시트인지(와 그 이유) — 안에 이유 한 줄을 두고, 수정이면 다시 불러온 줄의 rev 로 저장한다
+  const [failed, setFailed] = useState<SaveFailure | null>(null);
+  // "하나 더"로 다음 기록을 적는 사이 앞 기록이 거절됐을 때 — 적던 내용을 지우지 않고 시트 안에 알린다(전역 알림은 입력 칸을 가린다)
+  const [lost, setLost] = useState<string | null>(null);
   // 저장 버튼이 잠깐 ✓ 로 바뀐 뒤 닫힌다 (토스 송금 완료처럼 — 네트워크를 기다리지 않는다)
   const [saved, setSaved] = useState(false);
   const [tried, setTried] = useState(false);
@@ -119,21 +124,23 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
     filled.current = true;
     setSaved(false);
     setTried(false);
-    setFailed(Boolean(restore));
+    setLost(null);
+    setFailed(restore?.why ?? null);
     if (restore) {
-      setAmount(restore.amount);
-      setCategory(restore.category_id);
-      setPayKind(restore.pay_kind);
-      setAccount(restore.account_id ?? (restore.pay_kind === "cash" ? MINE : null));
-      setOwner(restore.owner);
-      setDate(restore.date);
-      setMemo(restore.memo);
-      setMonths(restore.installment_months ?? 1);
-      setEventId(restore.event_id ?? null);
+      const r = restore.row;
+      setAmount(r.amount);
+      setCategory(r.category_id);
+      setPayKind(r.pay_kind);
+      setAccount(r.account_id ?? (r.pay_kind === "cash" ? MINE : null));
+      setOwner(r.owner);
+      setDate(r.date);
+      setMemo(r.memo);
+      setMonths(r.installment_months ?? 1);
+      setEventId(r.event_id ?? null);
       setTouched({ category: true, owner: true, pay: true });
       setAutoCat(false);
       setAutoOwner(false);
-      setFromPreset(restore.source === "preset");
+      setFromPreset(r.source === "preset");
       setRestore(null);
       return;
     }
@@ -350,14 +357,16 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
       }
       onOpenChange(false);
     }
-    if (!(await upsert("spendings", [row]))) {
+    // 거절·충돌은 이 시트가 안에서 알린다(quiet) — 전역 오류 알림이 다시 연 시트의 분류 버튼을 가리지 않게
+    const result = await batchResult([upsertOp("spendings", [row])], { quiet: true });
+    if (result === "rejected" || result === "conflict") {
       // 새 기록도 수정도 적던 내용으로 다시 연다 (수정은 다른 폰이 먼저 고쳤으면 그 줄을 다시 불러온 뒤 내 값으로 덮어 다시 저장할 수 있게)
       // "하나 더"로 이미 다음 기록을 적기 시작했으면 시트를 닫고 다시 열어 그 내용을 지우지 않는다 — 실패한 기록의 값만 알려 준다
       if (more && (live.current.amount > 0 || live.current.memo !== "")) {
-        toast(`방금 기록(${num(row.amount)}원${row.memo ? ` · ${row.memo}` : ""})은 저장하지 못했어요. 다시 적어 주세요`, undefined, { error: true });
+        setLost(`${num(row.amount)}원${row.memo ? ` · ${row.memo}` : ""} 기록은 저장하지 못했어요. 다시 적어 주세요.`);
         return;
       }
-      setRestore(row);
+      setRestore({ row, why: result });
       // 닫으며 뺀 뒤로 가기 기록이 다 빠진 다음에 연다 (먼저 열면 그 popstate 가 새 시트를 닫는다)
       if (more) onOpenChange(false);
       afterSheet(() => onOpenChange(true));
@@ -432,9 +441,14 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
     >
       {failed && (
         <InlineAlert error>
-          {editing ? "내 수정은 저장되지 않았어요. 적던 내용은 그대로 두었으니 확인하고 다시 저장해 주세요." : "기록이 저장되지 않았어요. 적던 내용은 그대로 두었으니 확인하고 다시 기록해 주세요."}
+          {failed === "conflict"
+            ? "다른 기기에서 먼저 고쳐서 내 수정은 저장되지 않았어요. 적던 내용은 그대로 두었으니 확인하고 다시 저장해 주세요."
+            : editing
+              ? "내 수정은 저장되지 않았어요. 적던 내용은 그대로 두었으니 확인하고 다시 저장해 주세요."
+              : "기록이 저장되지 않았어요. 적던 내용은 그대로 두었으니 확인하고 다시 기록해 주세요."}
         </InlineAlert>
       )}
+      {lost && <InlineAlert error>{lost}</InlineAlert>}
       {editing?.review?.length ? <InlineAlert>{reviewText(editing.review)}</InlineAlert> : null}
       <Label className="sr-only" htmlFor="sp-amount">
         금액 (원)

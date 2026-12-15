@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import type { Month, MonthItem, Person, PlanItem, Settings } from "@/lib/types";
 import { GROUP_LABEL } from "@/lib/types";
 import { clearSecond, fundOf, itemRows, lanes, nameOf, partsOf, personalOf, ratioA, ROUND_FROM } from "@/lib/calc";
@@ -13,6 +13,7 @@ import { haptic } from "@/lib/native";
 import { Segmented } from "./ds/Segmented";
 import { RadioGroup, radioTab } from "./ds/RadioGroup";
 import { PersonMark } from "./ds/PersonMark";
+import { Disclosure } from "./ds/Disclosure";
 
 type Mode = Settings["split_mode"];
 /** 항목마다 고르는 값: 누가 다 낼지, 또는 비율로 나누기(공동 항목만) */
@@ -238,13 +239,9 @@ export function ShareCalc({ s, m, items, onOpenItem }: { s: Settings; m: Month; 
 
       {ratioRows.length > 0 && ratioPart}
 
-      <button type="button" className="fold-row ruled" aria-expanded={tableOpen} onClick={() => setTableOpen((v) => !v)}>
-        <span className="fold-t">자세히 보기 · 월급에서 무엇이 빠지나</span>
-        <span className="fold-a">
-          {tableOpen ? "접기" : "펼치기"}
-          <ChevronDown aria-hidden="true" />
-        </span>
-      </button>
+      <Disclosure open={tableOpen} onToggle={() => setTableOpen((v) => !v)} ruled>
+        자세히 보기 · 월급에서 무엇이 빠지나
+      </Disclosure>
       {tableOpen && table}
     </div>
   );
