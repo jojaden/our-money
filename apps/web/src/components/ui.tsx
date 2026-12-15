@@ -10,11 +10,18 @@ export function Money({ value, className = "", sign = false, animate = false }: 
   if (value === null || value === undefined) return <span className={`money dash ${className}`}>–</span>;
   const v = animate ? shown : value;
   const s = sign && v > 0 ? "+" : v < 0 ? "−" : "";
+  // 쉼표 뒤 <wbr>은 .money 의 nowrap 이 풀린 자리(큰 글자 목록 줄 등)에서만 줄바꿈 자리가 된다. 단위는 마지막 묶음에 붙인다
+  const groups = num(Math.abs(v)).split(",");
+  groups[0] = s + groups[0];
+  const last = groups.pop();
   return (
     <span className={`money ${className}`} aria-label={animate ? `${num(value)}원` : undefined}>
-      {s}
-      {num(Math.abs(v))}
-      <span className="unit">원</span>
+      {/* 쉼표를 묶음 글과 한 텍스트 노드로 둔다 — 따로 두면 글자 배치가 0.016px 밀려 화면이 바뀐다 */}
+      {groups.map((g, i) => [`${g},`, <wbr key={i} />])}
+      <span className="nb">
+        {last}
+        <span className="unit">원</span>
+      </span>
     </span>
   );
 }

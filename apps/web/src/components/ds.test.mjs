@@ -149,6 +149,35 @@ test("Badge: 개수는 글, 알림 개수는 9+ 로 줄여 장식, 점은 이름
   assert.equal(expand(Badge({ dot: true })).props["aria-hidden"], "true");
 });
 
+test("Tag 는 누르지 않는 span 이고 tone 에 맞는 옛 .pill 클래스를 낸다", () => {
+  const { Tag } = load("Tag.tsx");
+  const plain = expand(Tag({ children: "D-3" }));
+  assert.equal(plain.type, "span");
+  assert.equal(plain.props.className, "pill");
+  assert.equal(plain.props.onClick, undefined);
+  assert.equal(expand(Tag({ tone: "warning", children: "확인 필요" })).props.className, "pill warning");
+  assert.equal(text(expand(Tag({ tone: "positive", children: "목표 달성" }))), "목표 달성");
+});
+
+test("Disclosure: 상태를 aria-expanded 와 글로 알리고, clip 은 미리 보기 글만 자른다", () => {
+  const { Disclosure } = load("Disclosure.tsx", { "lucide-react": { ChevronDown: () => jsx("svg", { "aria-hidden": "true" }) } });
+  let flips = 0;
+  const closed = expand(Disclosure({ open: false, onToggle: () => flips++, more: "보기", ruled: true, className: "others", children: "끝낸 4건" }));
+  assert.equal(closed.type, "button");
+  assert.equal(closed.props.type, "button");
+  assert.equal(closed.props["aria-expanded"], false);
+  assert.equal(closed.props.className, "fold-row ruled others");
+  assert.equal(text(closed), "끝낸 4건보기");
+  closed.props.onClick();
+  assert.equal(flips, 1);
+  const open = expand(Disclosure({ open: true, onToggle: () => {}, children: "항목 3개" }));
+  assert.equal(open.props.className, "fold-row");
+  assert.equal(text(open), "항목 3개접기");
+  assert.equal(find(open, (n) => n.props.className === "fold-t").length, 1);
+  assert.equal(find(expand(Disclosure({ open: false, onToggle: () => {}, clip: true, children: "월세 · 관리비 외 5개" })), (n) => n.props.className === "fold-t clip").length, 1);
+  assert.equal(text(expand(Disclosure({ open: false, onToggle: () => {}, children: "자세히" }))), "자세히펼치기");
+});
+
 test("Divider 는 늘 장식이다", () => {
   const { Divider } = load("Divider.tsx");
   for (const p of [{}, { inset: true }, { vertical: true }]) assert.equal(expand(Divider(p)).props["aria-hidden"], "true");

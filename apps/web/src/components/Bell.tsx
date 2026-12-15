@@ -21,6 +21,7 @@ import { usePendingClose } from "./ClosePrompt";
 import { WeekReport, weekSummary } from "./WeekReport";
 import { Badge } from "./ds/Badge";
 import { Button, IconButton } from "./ds/Button";
+import { Tag } from "./ds/Tag";
 
 const SEEN_KEY = "our-money-bell-seen";
 /** 월급날은 며칠 전부터 알리나 */
@@ -381,7 +382,7 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                           <div className="s">{u.sub}</div>
                         </div>
                         <div className="r">
-                          <span className={`pill ${u.pill === "오늘" ? "warning" : ""}`}>{u.pill}</span>
+                          <Tag tone={u.pill === "오늘" ? "warning" : "neutral"}>{u.pill}</Tag>
                         </div>
                       </button>
                     );

@@ -130,6 +130,31 @@ test("ui.tsx의 글자 탭은 선택 상태를 읽고 기존 값 변경 함수�
   assert.deepEqual(calls, ["year"]);
 });
 
+test("Money 는 쉼표 뒤에 <wbr>를 두고 부호는 첫 묶음, 원은 마지막 묶음에 붙인다", () => {
+  const source = readFileSync(new URL("./ui.tsx", import.meta.url), "utf8");
+  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } });
+  const exports = {};
+  const jsx = (type, props) => ({ type, props });
+  const react = { useState: (v) => [v, () => {}], useRef: (v) => ({ current: v }), useEffect: () => {} };
+  const format = { num: (n) => new Intl.NumberFormat("ko-KR").format(Math.round(n)) };
+  runInNewContext(outputText, {
+    exports,
+    Intl,
+    require: (name) => (name === "react/jsx-runtime" ? { jsx, jsxs: jsx } : name === "react" ? react : name === "@/lib/format" ? format : {}),
+  });
+  const flat = (node) => [node].flat(Infinity).flatMap((n) => (n && typeof n === "object" ? [n, ...flat(n.props.children ?? [])] : []));
+  const textOf = (node) => [node].flat(Infinity).map((n) => (n && typeof n === "object" ? textOf(n.props.children ?? "") : n ?? "")).join("");
+  const big = exports.Money({ value: -1234567 });
+  assert.equal(textOf(big), "−1,234,567원");
+  assert.equal(flat(big).filter((n) => n.type === "wbr").length, 2);
+  const nb = flat(big).find((n) => n.props.className === "nb");
+  assert.equal(textOf(nb), "567원");
+  const small = exports.Money({ value: 900, sign: true });
+  assert.equal(textOf(small), "+900원");
+  assert.equal(flat(small).filter((n) => n.type === "wbr").length, 0);
+  assert.equal(textOf(exports.Money({ value: null })), "–");
+});
+
 test("날짜 패널을 닫은 뒤 기록을 정리하고 일정 입력을 연다", async () => {
   const h = sheetHarness();
   h.render(true, () => {});

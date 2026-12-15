@@ -14,6 +14,7 @@ import { useMorphFlip } from "./Morph";
 import { shortDate } from "@/lib/format";
 import { accountNumberRun } from "@/lib/payee";
 import { Button } from "./ds/Button";
+import { Tag } from "./ds/Tag";
 
 const accountLabelStyle = { minWidth: 0, whiteSpace: "normal", overflowWrap: "anywhere" } as const;
 
@@ -54,13 +55,13 @@ export function TaskRow({ task, expandable = false, fix }: { task: Task; expanda
     <span className="s">{shortDate(task.payday!)} 월급날</span>
   ) : asking(task, today) ? (
     // 자동으로 나가는 돈은 날짜가 지나도 늦은 게 아니라 확인할 일
-    <span className="pill">{shortDate(task.due!)} 나갔나요?</span>
+    <Tag>{shortDate(task.due!)} 나갔나요?</Tag>
   ) : task.early && state !== "overdue" ? (
-    <span className="pill warning">미리 · {dueText(task.due, today, auto)}</span>
+    <Tag tone="warning">미리 · {dueText(task.due, today, auto)}</Tag>
   ) : state === "overdue" ? (
-    <span className="pill negative">{dueText(task.due, today, auto)}</span>
+    <Tag tone="negative">{dueText(task.due, today, auto)}</Tag>
   ) : state === "soon" ? (
-    <span className="pill warning">{dueText(task.due, today, auto)}</span>
+    <Tag tone="warning">{dueText(task.due, today, auto)}</Tag>
   ) : task.due ? (
     <span className="s">{dueText(task.due, today, auto)}</span>
   ) : null;

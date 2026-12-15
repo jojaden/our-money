@@ -195,9 +195,9 @@ iOS Dynamic Type을 참고해 한글 행간을 조정한 PR 3 값이다. 각 사
 | | Icon | 신규 — **PR 4 완료(일부)** | `components/ds/Icon.tsx`(16·20·24, 굵기 2). 버튼 안에서만 씀. 화면의 lucide 직접 사용 수백 곳과 "고르면 채운 형태"는 PR 9 |
 | | Text | 신규 — **PR 4 완료(클래스만)** | `design_preview.py`가 `tokens.css`에 `.t-<스타일>`을 생성. React 부품은 없음. 화면별 글자 전환은 PR 5~8 |
 | | Label | 신규 — **PR 5 적용** | Label의 htmlFor와 입력칸 id 연결 |
-| | Badge | 통합 — **PR 4 완료** | `count`(+`variant="alert"` 벨 개수, `max`)·`dot`. 상태 알약 `.pill`은 Tag(PR 7) |
+| | Badge | 통합 — **PR 4 완료** | `count`(+`variant="alert"` 벨 개수, `max`)·`dot`. 상태 알약 `.pill`은 [Tag](components/Tag/README.md)(PR 7) |
 | | Avatar | 신규 설계 — **PR 4 완료** | PersonMark + InstitutionLogo(프로필 사진은 별도 PR) |
-| | Divider | 신규 — **PR 4 완료(칩 줄 분리선)** | 헤어라인·inset·vertical. 목록 `.row::before`·`.ruled` 구분선은 PR 7 |
+| | Divider | 신규 — **PR 4 완료(칩 줄 분리선)** | 헤어라인·inset·vertical. 목록 `.row::before`·`.ruled` 구분선은 CSS로 유지(PR 7에서 목록 부품을 만들지 않아 옮길 곳이 없음, PR 9 정리 때 다시 판단) |
 | | Spinner | 보류 | 버튼 loading 안에서만 |
 | | Skeleton | 수정 — **PR 4 완료** | row·text·block. 쓰는 곳은 HistorySheet 하나뿐 |
 | Form | Input | PR 5 적용 | Label·도움말·오류·지우기(44px) |
@@ -224,12 +224,12 @@ iOS Dynamic Type을 참고해 한글 행간을 조정한 PR 3 값이다. 각 사
 | | Progress | PR 6 적용 | [Progress](components/Progress/README.md)로 연속 막대 통합. 칸별 단계는 StepTrack, 목표 도장은 GoalBar 유지 |
 | | Empty State | PR 6 적용 | ds/EmptyState로 이관. 자료 없음과 불러오기 오류 구분 |
 | Data | Table | 보류 | 폰 우선, List로 대체 |
-| | Card | 수정 | Card + CardHeader |
-| | List | 수정 | iOS Table View(inset grouped) |
-| | Accordion | 수정 | Disclosure |
-| | Statistic | 통합 | Stat |
-| | Tag | 통합 | Tag(상태) / Chip(선택) |
-| | Chart Container | 신규 | 제목·범례·빈 상태·aria 요약 |
+| | Card | 보류(PR 8) | `.card` 33곳·`.card-head` 13곳은 모양이 같은 클래스라 부품으로 바꿔도 화면이 그대로다. PR 7은 머리 줄(`card-head`·`group-head`·`budget-head`)이 큰 글자에서 덧말을 다음 줄로 보내게만 고쳤다. 화면마다 카드 구성이 바뀌는 PR 8에서 Card·CardHeader로 옮긴다 |
+| | List | 수정 — **PR 7 CSS** | 목록(`.rows`·`.owner-parts`)이 15em보다 좁아지면(큰 글자) 금액을 제목 아래로 내리는 [ListRow](components/ListRow/README.md) 규칙. 46곳의 `.rows`를 React 부품으로 바꾸는 일은 화면 구성과 함께 PR 8 |
+| | Accordion | 수정 — **PR 7 적용** | [Disclosure](components/Disclosure/README.md): 접는 줄 7곳(체크 4·플랜 묶음·분담표·항목 시트). 상태 글은 줄바꿈, 미리 보기만 `clip` |
+| | Statistic | 보류 | 쓰는 곳이 StatTiles 하나와 큰 금액(`BreakableAmount`)뿐이라 부품을 만들지 않았다. StatTiles는 360px에서 금액이 잘려 아이콘을 위로 올리고, 큰 글자에서 한 칸씩 놓는다 |
+| | Tag | 통합 — **PR 7 적용** | [Tag](components/Tag/README.md)(상태, `span`) / Chip(선택, 버튼). 11곳 전환. 링크인 "예시 데이터"와 문장형 `.pace-pill`은 Tag가 아니다 |
+| | Chart Container | 보류 | 그래프 셋(누적 SpendCurve·하루별 DailyBars·SplitBar)이 이미 제목·범례·읽기 요약을 각자 갖고 구조가 달라 틀만 씌우는 이득이 없다. PR 7은 DailyBars 막대 묶음에 이름과 평균을 붙였다. 누적 그래프 범례는 색으로만 선을 가르므로 PR 8에서 선 모양을 더한다 |
 | Pattern | Data Table Toolbar·Command Menu | 보류 | 데스크톱 표가 없음 |
 
 ## PR 순서
@@ -240,12 +240,12 @@ iOS Dynamic Type을 참고해 한글 행간을 조정한 PR 3 값이다. 각 사
 4. `feat/ds-primitives` — **완료**. Button·Icon·Text(`.t-*`)·Badge·PersonMark·InstitutionLogo·Divider·Skeleton(Label은 PR 5로 보류)
 5. `feat/ds-forms` — [PR 5 결과](../DESIGN-HANDOFF.md)
 6. `feat/ds-overlays` — [PR 6 결과](../DESIGN-HANDOFF.md)
-7. `feat/ds-data`
+7. `feat/ds-data` — [PR 7 결과](../DESIGN-HANDOFF.md)
 8. `feat/ds-screens-<탭>` — 패턴과 화면 적용
 9. `feat/ds-cleanup` — 별칭·옛 클래스 삭제, 스크린샷 재촬영
 
-## PR 6 이후 남은 것
+## PR 7 이후 남은 것
 
 - **실기기 확인** — Android WebView와 iOS 키보드, 화면 읽기에서 겹 화면 초점과 저장 알림을 확인한다. 단순 선택은 네이티브 select를 유지한다.
-- **PR 7(data):** 목록 줄·카드 배치의 큰 글자 넘침. 360px에서 모든 글자를 200%로 키우면 목록 줄 금액(`.row .r .money`)이 37~141px, 가계부 분류 줄(`row catrow`)은 기본 배율에서도 9자리 금액이면 9px 넘칩니다. PR 4는 큰 금액 `hero-amt` 4곳(SplitBar·SpendCurve·WeekReport·MonthReport, `BreakableAmount`)만 쉼표 뒤 줄바꿈으로 고쳤고, 줄 안 금액은 `.money`의 `nowrap`을 유지했습니다(기본 배율 모양 유지).
+- **PR 8(screens):** 카드·목록의 React 부품 전환(Card·CardHeader·ListRow), 누적 그래프 범례의 선 모양, 달력 위쪽 요약 알약(`sum-chip`)과 달력 칸 금액(`amt`)의 200% 넘침(4·27·3px), 시트가 열린 동안 뜨는 첫 방문 안내 토스트, `.fab-btn` 이름.
 - **PR 9(cleanup):** 옛 클래스(`.who`·`.who-dot`·`.chip-logo`·`.chip-sep`·`.btn` 별칭 그대로)·옛 `chip-owner` 모서리 틀 정리, 화면의 lucide 직접 사용을 `Icon`으로, `glass-btn`·`back-btn`·`cal-close` 같은 아이콘 단독 버튼의 `IconButton` 통합(이름은 이미 모두 있음), `.btn`이 아닌 `<Link className="btn">` 4곳, `StatTiles` 등에 남은 글자 하드코딩의 `.t-*` 전환.

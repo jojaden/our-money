@@ -9,6 +9,7 @@ import { spendingVisual } from "@/lib/categories";
 import { isFresh } from "@/lib/fresh";
 import { CategoryIcon, Money } from "./ui";
 import { useSheets } from "./Shell";
+import { Tag } from "./ds/Tag";
 
 /**
  * 지출을 날짜별로 묶은 목록 (가계부의 최근 기록, 모든 기록).
@@ -55,7 +56,7 @@ export function SpendingDays({ rows, limit, showYear = false }: { rows: MonthSpe
                 <Money value={-r.amount} />
                 {r.review?.length ? (
                   <div style={{ marginTop: 2 }}>
-                    <span className="pill warning">확인 필요</span>
+                    <Tag tone="warning">확인 필요</Tag>
                   </div>
                 ) : (
                   <div className="s">{r.inst ? `할부 ${r.inst.no}/${r.inst.of}` : PAY_KIND_LABEL[r.pay_kind]}</div>

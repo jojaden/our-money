@@ -12,6 +12,7 @@ import { HouseSheet } from "./HouseSheet";
 import { Progress } from "./ds/Progress";
 import { TogetherRecapButton } from "./TogetherRecap";
 import { Money } from "./ui";
+import { Tag } from "./ds/Tag";
 
 export function TogetherCard({ month }: { month: string }) {
   const { data, me, batch, toast } = useData();
@@ -82,7 +83,7 @@ export function TogetherCard({ month }: { month: string }) {
             </div>
             <div className="card-foot" aria-live="polite">
               {choices.match ? (
-                <span className="s"><span className="pill positive">둘 다 같은 지출을 골랐어요</span> {spendingName(choices.match)}</span>
+                <span className="s"><Tag tone="positive">둘 다 같은 지출을 골랐어요</Tag> {spendingName(choices.match)}</span>
               ) : (
                 <span className="s">{partnerName}{partnerChoice ? `의 선택 · ${spendingName(partnerChoice)}` : "의 선택이 아직 없어요"}</span>
               )}
