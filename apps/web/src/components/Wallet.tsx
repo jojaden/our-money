@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeftRight, Check, ChevronRight, Pencil, Plus, Trash2, X } from "lucide-react";
 import type { Account, Data, Group, Owner, Spending } from "@/lib/types";
@@ -11,7 +11,8 @@ import { dDay, monthLabel, num, parseYmd, shortDate, ymd } from "@/lib/format";
 import { haptic } from "@/lib/native";
 import { cssTimeMs } from "@/lib/motion";
 import { spendingVisual } from "@/lib/categories";
-import { CategoryIcon, useBackToClose, useLayer } from "./ui";
+import { CategoryIcon } from "./ui";
+import { useBackToClose, useLayer } from "./ds/Layer";
 import { useSheets } from "./Shell";
 import { useTasks } from "./tasks";
 import { HoldMenu } from "./HoldMenu";
@@ -105,26 +106,8 @@ export function Wallet({ onAdd, onEdit, active = true }: { onAdd: () => void; on
   const [open, setOpen] = useState<{ id: string; from: DOMRect } | null>(null);
   const shown = open ? passes.find((p) => p.account.id === open.id) : undefined;
   const removePass = useRemovePass();
-  // 상세 위에 연 고치기 시트에서 지우면 상세가 그릴 카드가 없어져 닫는 길(close)을 타지 않는다 →
-  // 상세가 쌓은 뒤로 가기 기록을 여기서 뺀다. 시트 기록이 아직 위에 있으면 그게 빠진 다음에
-  useEffect(() => {
-    if (!open || shown) return;
-    let off = false;
-    const done = () => {
-      if (off) return;
-      setOpen(null);
-      if (window.history.state?.sheet) window.history.back();
-    };
-    const later = () => setTimeout(done);
-    let t = 0;
-    if ((window.history.state?.layers?.length ?? 0) > 1) window.addEventListener("popstate", later, { once: true });
-    else t = window.setTimeout(done);
-    return () => {
-      off = true;
-      window.clearTimeout(t);
-      window.removeEventListener("popstate", later);
-    };
-  }, [open, shown]);
+  // 상세에 표시할 카드가 사라지면 선택을 비운다. 뒤로 가기 기록은 Layer가 정리한다.
+  if (open && !shown) setOpen(null);
   useFirstHint("hold-pass", "카드·통장을 꾹 누르면 수정·삭제 메뉴가 나와요", active && passes.length > 0);
 
   return (
@@ -221,14 +204,11 @@ function PassDetail({ p, from, onClose, onEdit, onRemove }: { p: PassInfo; from:
   }, [from]);
 
   // 닫으면 카드가 묶음의 제자리로 돌아가고 포커스도 그 카드로.
-  // 뒤로 가기가 아닌 길(닫기·Esc)로 닫으면 열 때 넣은 기록 한 칸을 되돌린다
-  const popped = useRef(false);
   // then: 닫힌 뒤에 할 일 (삭제 — 지우면 이 상세가 그릴 카드가 없어지므로 카드가 제자리로 돌아간 다음에)
   const close = (then?: () => void) => {
     if (leaving) return;
     const back = document.querySelector<HTMLElement>(`[data-pass="${a.id}"]`);
     const done = () => {
-      if (!popped.current && window.history.state?.sheet) window.history.back();
       onClose();
       back?.focus({ preventScroll: true });
       then?.();
@@ -286,15 +266,7 @@ function PassDetail({ p, from, onClose, onEdit, onRemove }: { p: PassInfo; from:
   useLayoutEffect(() => {
     closeRef.current = close;
   });
-  useBackToClose(true, () => {
-    popped.current = true;
-    closeRef.current();
-  });
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
-    addEventListener("keydown", onKey);
-    return () => removeEventListener("keydown", onKey);
-  }, []);
+  useBackToClose(true, () => closeRef.current(), () => closeRef.current());
 
   // 이번 주 사용: 월~일 캡슐, 쓴 날만 카드 그림의 두 색으로 차오른다
   const rows = data.spendings.filter((r) => r.account_id === a.id);

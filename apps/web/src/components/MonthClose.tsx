@@ -15,7 +15,7 @@ import { Button } from "./ds/Button";
  * 마감은 그달이 끝난 뒤에만 한다 — 이번 달에는 언제부터 마감할 수 있는지만 알리고, 새 달이 되면 홈·종이 묻는다(ClosePrompt).
  */
 export function MonthClose({ month }: { month: string }) {
-  const { data, today, batch, toast } = useData();
+  const { data, today, batchResult, toast } = useData();
   const m = monthRow(data, month);
   const [report, setReport] = useState(false);
   if (!m) return null;
@@ -26,11 +26,15 @@ export function MonthClose({ month }: { month: string }) {
 
   const setClosed = async (on: boolean) => {
     haptic(on ? [12, 40, 12] : 8);
-    const save = (closed_at: string | null) => batch([{ table: "months", op: "upsert", rows: [{ id: m.id, rev: m.rev, closed_at }] }]);
-    const ok = await save(on ? new Date().toISOString() : null);
-    if (!ok) return;
-    toast(on ? `${label}을 마감했어요` : `${label}을 다시 열었어요`, () => void save(m.closed_at ?? null));
+    const save = (closed_at: string | null) => batchResult([{ table: "months", op: "upsert", rows: [{ id: m.id, rev: m.rev, closed_at }] }]);
+    const result = await save(on ? new Date().toISOString() : null);
+    const undo = () => void save(m.closed_at ?? null);
+    const completed = on ? `${label}을 마감했어요` : `${label}을 다시 열었어요`;
+    if (result === "queued") toast(`${label} ${on ? "마감 상태" : "다시 연 상태"}를 이 기기에 적어 뒀어요 · 연결되면 자동으로 보내요`, undo, { queued: `${completed} · 저장을 보냈어요` });
+    if (result === "saved") toast(completed, undo);
   };
+
+  const onError = () => toast(`${label}의 마감 상태를 바꾸지 못했어요. 다시 시도해 주세요`, undefined, { error: true, key: "month-close-failed" });
 
   return (
     <section className="group" id="month-close" aria-labelledby="close-h">
@@ -49,12 +53,12 @@ export function MonthClose({ month }: { month: string }) {
               <span className="s">
                 {closed.getMonth() + 1}월 {closed.getDate()}일에 마감했어요
               </span>
-              <Button variant="plain" onClick={() => setClosed(false)}>
+              <Button variant="plain" onClick={() => setClosed(false)} onActionError={onError}>
                 다시 열기
               </Button>
             </>
           ) : ended ? (
-            <Button size="lg" block onClick={() => setClosed(true)}>
+            <Button size="lg" block onClick={() => setClosed(true)} onActionError={onError}>
               {label} 마감하기
             </Button>
           ) : (

@@ -14,7 +14,9 @@ import { isNudgeForMe, isPartnerJointSpend } from "@/lib/partner";
 import { appCan, toApp, useInApp, useInstall, useNotifyOn } from "@/lib/native";
 import { asking, byUrgency, dueState, eventTasks, useTasks, waiting, type Task } from "./tasks";
 import { TaskRow } from "./TaskRow";
-import { afterSheet, EmptyState, Sheet } from "./ui";
+import { afterSheet } from "./ds/Layer";
+import { Sheet } from "./ds/Sheet";
+import { EmptyState } from "./ds/EmptyState";
 import { usePendingClose } from "./ClosePrompt";
 import { WeekReport, weekSummary } from "./WeekReport";
 import { Badge } from "./ds/Badge";
@@ -229,7 +231,7 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                       <div className="s">{close.summary}</div>
                     </div>
                     <div className="r">
-                      <Button size="sm" onClick={() => void close.close()}>
+                      <Button size="sm" onClick={close.close} onActionError={close.onActionError}>
                         마감하기
                       </Button>
                     </div>

@@ -5,7 +5,7 @@ import type { Spending } from "@/lib/types";
 import { periodOf } from "@/lib/calc";
 import { num, parseYmd, ymd } from "@/lib/format";
 import { TextTabs, useRolling } from "./ui";
-import { Meter } from "./Meter";
+import { Progress } from "./ds/Progress";
 import { Morph } from "./Morph";
 import { useRevealOnce } from "./reveal";
 import { BreakableAmount } from "./ds/BreakableAmount";
@@ -268,7 +268,7 @@ export function SpendCurve({
               <span className="n">{b.name}</span>
               <b className={b.spent > b.budget ? "neg" : undefined}>{pctOf(b.spent, b.budget)}%</b>
             </p>
-            <Meter thin value={b.budget > 0 ? b.spent / b.budget : 0} over={b.spent > b.budget} />
+            <Progress thin value={b.budget > 0 ? b.spent / b.budget : 0} over={b.spent > b.budget} />
             <p className="v">{num(b.spent)} / {num(b.budget)}원</p>
             {b.note && <p className="v">{b.note}</p>}
           </li>

@@ -23,6 +23,7 @@ type Auth =
  * full = 서버에서 전부 받은 것.
  */
 export type Loaded = "calendar" | "saved" | "full";
+export type SaveResult = "saved" | "queued" | "rejected" | "conflict";
 
 export interface Toast {
   id: number;
@@ -34,6 +35,21 @@ export interface Toast {
   body?: ReactNode;
   /** 같은 key 의 토스트가 있으면 그것을 대신한다 (영수증이 쌓이지 않게) */
   key?: string;
+  /** 대기 중인 저장을 전송했을 때 표시할 완료 문구 */
+  queued?: string;
+}
+
+/** 대기 안내를 완료로 바꾼다. 같은 알림의 초점과 되돌리기 동작을 유지한다. */
+export function finishQueuedToasts(toasts: Toast[], count: number, id: number): Toast[] {
+  const remaining = toasts.filter((item) => item.key !== "outbox-recovered");
+  if (remaining.some((item) => item.queued)) {
+    return remaining.map((item) => item.queued ? {
+      ...item,
+      text: item.queued,
+      queued: undefined,
+    } : item);
+  }
+  return [...remaining.slice(-2), { id, text: `보내기를 기다리던 저장 ${count}건을 보냈어요`, key: "outbox-recovered" }];
 }
 
 interface Store {
@@ -60,11 +76,14 @@ interface Store {
   remove: (table: TableName, ids: string[]) => Promise<boolean>;
   /** 여러 저장을 한 번에 — 전부 되거나 전부 안 된다 (upsertOp / deleteOp 로 만든다) */
   batch: (ops: Op[]) => Promise<boolean>;
+  /** 대기 상태를 별도로 안내하는 작업의 저장 결과 */
+  batchResult: (ops: Op[]) => Promise<SaveResult>;
   /** 보내지 못하고 폰에 보관 중인 저장 수 (연결되면 자동으로 보낸다). 보내는 중인 것은 세지 않는다 */
   pending: number;
   /** 아직 서버가 받았다고 하지 않은 저장 수 (보내는 중 + 보관 중) — 로그아웃 전에 묻는 데 쓴다 */
   unsent: () => number;
   startMonth: (month: string, opts?: { from?: string | null; oneOffs?: boolean }) => Promise<boolean>;
+  startMonthResult: (month: string, opts?: { from?: string | null; oneOffs?: boolean }) => Promise<SaveResult>;
   toggleCheck: (c: Omit<Check, "done_at" | "done_by">, done: boolean) => Promise<void>;
   togglePaid: (item: MonthItem) => Promise<void>;
   /** 이 기기에서 직접 완료로 체크한 횟수 — 100% 축하는 이게 늘었을 때만 다시 띄운다 (실시간 동기화의 되풀이로는 늘지 않는다) */
@@ -76,7 +95,7 @@ interface Store {
   /** 한 화면의 카드 순서를 바꾼다. null 이면 처음 순서로 */
   setCardOrder: (page: ArrangePage, keys: string[] | null) => Promise<void>;
   toasts: Toast[];
-  toast: (text: string, undo?: () => void, opts?: { error?: boolean; body?: ReactNode; key?: string }) => void;
+  toast: (text: string, undo?: () => void, opts?: { error?: boolean; body?: ReactNode; key?: string; queued?: string }) => void;
   dismissToast: (id: number) => void;
 }
 
@@ -275,10 +294,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const repo = useMemo(() => (typeof window === "undefined" ? null : getRepo()), []);
 
   // 사라지는 시간은 토스트가 센다(Toasts) — 손가락·초점이 올라가 있는 동안 멈추고, 실패는 닫을 때까지 남는다
-  const toast = useCallback((text: string, undo?: () => void, opts?: { error?: boolean; body?: ReactNode; key?: string }) => {
+  const toast = useCallback((text: string, undo?: () => void, opts?: { error?: boolean; body?: ReactNode; key?: string; queued?: string }) => {
     const id = ++toastSeq.current;
     const key = opts?.key;
-    setToasts((t) => [...t.filter((x) => !key || x.key !== key).slice(-2), { id, text, undo, error: opts?.error, body: opts?.body, key }]);
+    setToasts((t) => [...t.filter((x) => !key || x.key !== key).slice(-2), { id, text, undo, error: opts?.error, body: opts?.body, key, queued: opts?.queued }]);
   }, []);
   const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
 
@@ -576,7 +595,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
    *   id 로 upsert 하고, 내용이 같은 수정은 DB 가 건너뛰고(rev 확인 전에), 지운 줄을 또 지우면 0줄이다.
    * - 충돌(ConflictError)·잘못된 값: 다시 보내지 않고 서버 내용으로 다시 읽는다.
    */
-  const waiters = useRef(new Map<number, { resolve: () => void; reject: (e: unknown) => void }>());
+  const waiters = useRef(new Map<number, (result: SaveResult) => void>());
+  const queuedSeqs = useRef(new Set<number>());
+  const recoveredCount = useRef(0);
   const seq = useRef(0);
   const flushing = useRef(false);
   /** 서버에서 계정을 확인했는지 — 저장본으로 연 동안(확인 전)은 보내지 않고 모아 둔다 */
@@ -608,9 +629,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (hasSupabase && !verified.current) {
       // 계정 확인 전: 폰에 모아 두고(화면에는 이미 반영) 확인되면 보낸다 — 기다리는 쪽은 "보관됨"으로 끝낸다
       for (const p of outbox.current) {
-        waiters.current.get(p.seq)?.resolve();
+        queuedSeqs.current.add(p.seq);
+        waiters.current.get(p.seq)?.("queued");
         waiters.current.delete(p.seq);
       }
+      setPending(outbox.current.length);
       return;
     }
     flushing.current = true;
@@ -622,20 +645,34 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (hasSupabase && (head.email ?? null) !== authEmail.current) {
           outbox.current = outbox.current.slice(1);
           persist();
-          waiters.current.get(head.seq)?.reject(new Error("account changed"));
+          queuedSeqs.current.delete(head.seq);
+          if (queuedSeqs.current.size === 0) recoveredCount.current = 0;
+          waiters.current.get(head.seq)?.("rejected");
           waiters.current.delete(head.seq);
           continue;
         }
         const sent: Op[] = head.ops.map((o) =>
           o.op === "upsert" ? { ...o, rows: o.rows.map((r) => rebase(o.table, r as Revved) as unknown as Record<string, unknown>) } : o,
         );
-        const done = (err?: unknown) => {
+        const done = (result: SaveResult) => {
           outbox.current = outbox.current.filter((p) => p.seq !== head.seq);
           persist();
           const w = waiters.current.get(head.seq);
           waiters.current.delete(head.seq);
-          if (err === undefined) w?.resolve();
-          else w?.reject(err);
+          const wasQueued = queuedSeqs.current.delete(head.seq);
+          w?.(result);
+          if (wasQueued) {
+            if (result === "saved") recoveredCount.current++;
+            else setToasts((t) => t.filter((item) => !item.queued));
+            if (queuedSeqs.current.size === 0) {
+              const count = recoveredCount.current;
+              recoveredCount.current = 0;
+              if (count > 0) {
+                const id = ++toastSeq.current;
+                setToasts((items) => finishQueuedToasts(items, count, id));
+              }
+            }
+          }
         };
         try {
           const results = await repo.apply(sent);
@@ -656,7 +693,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             if (o?.op === "delete" && (res.deleted ?? o.ids.length) < o.ids.length) void verifyDeleted(o.table, o.ids);
           });
           attempt = 0;
-          done();
+          done("saved");
         } catch (e) {
           if (e instanceof RetryableError) {
             if (attempt < MAX_TRIES) {
@@ -666,20 +703,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             // 3번 다 실패: 보관해 두고 멈춘다. 다음 저장·연결 복구·앱 복귀 때 다시 시도
             setPending(outbox.current.length);
             for (const p of outbox.current) {
-              waiters.current.get(p.seq)?.resolve();
+              queuedSeqs.current.add(p.seq);
+              waiters.current.get(p.seq)?.("queued");
               waiters.current.delete(p.seq);
             }
             return;
           }
-          done(e);
+          done(e instanceof ConflictError ? "conflict" : "rejected");
           const tables = [...new Set(head.ops.map((o) => o.table))];
           if (e instanceof ConflictError) {
-            toast("다른 폰에서 먼저 바꿔서 이 저장은 하지 못했어요. 최신 내용을 불러왔으니 확인하고 다시 저장해 주세요", undefined, { error: true });
+            toast("다른 기기에서 먼저 바꿔 저장하지 못했어요. 최신 내용을 확인한 뒤 다시 저장해 주세요", undefined, { error: true, key: "save-conflict" });
             for (const t of tables) await reload(t);
           } else {
             // 서버의 영어 오류 글은 콘솔에만 (사람에게는 무엇을 하면 되는지만)
             console.warn("저장 거절", e);
-            toast("저장하지 못했어요. 바꾼 내용을 확인하고 다시 저장해 주세요", undefined, { error: true });
+            toast("저장하지 못했어요. 바꾼 내용을 확인하고 다시 저장해 주세요", undefined, { error: true, key: "save-rejected" });
             await reload();
           }
         }
@@ -689,23 +727,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [repo, rebase, remember, persist, reload, toast, verifyDeleted]);
 
-  const batch = useCallback(
-    async (ops: Op[]) => {
-      if (!repo) return false;
+  const batchResult = useCallback(
+    async (ops: Op[]): Promise<SaveResult> => {
+      if (!repo) return "rejected";
       const real = ops.filter((o) => (o.op === "upsert" ? o.rows.length > 0 : o.ids.length > 0));
-      if (real.length === 0) return true;
+      if (real.length === 0) return "saved";
       setData((d) => (d ? applyOpsLocal(d, real) : d));
       const p: Pending = { seq: ++seq.current, ops: real, email: authEmail.current };
       outbox.current = [...outbox.current, p];
       persist();
-      const settled = new Promise<boolean>((resolve) =>
-        waiters.current.set(p.seq, { resolve: () => resolve(true), reject: () => resolve(false) }),
-      );
+      const settled = new Promise<SaveResult>((resolve) => waiters.current.set(p.seq, resolve));
       void flush();
       return settled;
     },
     [repo, persist, flush],
   );
+
+  const batch = useCallback(async (ops: Op[]) => {
+    const result = await batchResult(ops);
+    return result === "saved" || result === "queued";
+  }, [batchResult]);
 
   const upsert = useCallback(
     <T extends TableName>(table: T, rows: Row<T>[], opts?: { ignoreDuplicates?: boolean }) => batch([upsertOp(table, rows, opts)]),
@@ -725,6 +766,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (saved.email === auth.email && Array.isArray(saved.items) && saved.items.length > 0) {
           outbox.current = saved.items.map((p) => ({ ...p, seq: ++seq.current, email: auth.email }));
           setData((d) => (d ? applyOpsLocal(d, outbox.current.flatMap((x) => x.ops)) : d));
+          for (const item of outbox.current) queuedSeqs.current.add(item.seq);
           setPending(outbox.current.length);
         } else localStorage.removeItem(OUTBOX_KEY);
       }
@@ -822,16 +864,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   /**
    * 달 플랜 만들기. from 을 주면 그 달 플랜을 그대로 이어받고(수입 포함), 없으면 반복 항목으로 새로 만든다.
    */
-  const startMonth = useCallback(
-    async (m: string, opts: { from?: string | null; oneOffs?: boolean } = {}) => {
-      if (!data) return false;
+  const startMonthResult = useCallback(
+    async (m: string, opts: { from?: string | null; oneOffs?: boolean } = {}): Promise<SaveResult> => {
+      if (!data) return "rejected";
       const row = blankMonth(data, m, opts.from);
       const items = (opts.from ? itemsFromMonth(data, opts.from, m, { oneOffs: opts.oneOffs }) : snapshotItems(m, data.plan_items)).map(fresh);
       // 달과 항목을 한 트랜잭션으로: 달만 생기고 항목이 빠진 반쪽 달이 남지 않게
-      return batch([upsertOp("months", [row], { ignoreDuplicates: true }), upsertOp("month_items", items, { ignoreDuplicates: true })]);
+      return batchResult([upsertOp("months", [row], { ignoreDuplicates: true }), upsertOp("month_items", items, { ignoreDuplicates: true })]);
     },
-    [data, batch],
+    [data, batchResult],
   );
+
+  const startMonth = useCallback(async (m: string, opts?: { from?: string | null; oneOffs?: boolean }) => {
+    const result = await startMonthResult(m, opts);
+    return result === "saved" || result === "queued";
+  }, [startMonthResult]);
 
   // 새 달이 시작되면 지난 플랜을 그대로 이어받아 자동으로 만든다 (앱을 열 때 한 번).
   // 다음 달 플랜에 드는 월급(migrations/023)이 들어온 날에는 다음 달도 미리 — 12/24 월급으로 1월 이체를 하니 1/1 까지 기다릴 수 없다
@@ -848,8 +895,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const from = latestMonthBefore(data, target);
     if (!from) return;
     autoStarted.current = target;
-    void startMonth(target, { from }).then((ok) => {
-      if (!ok) return;
+    void startMonthResult(target, { from }).then((result) => {
+      if (result !== "saved") return;
       const label = (k: string) => `${Number(k.slice(5))}월`;
       toast(
         early
@@ -857,7 +904,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           : `${label(cur)}이 시작돼서 ${label(from)} 플랜을 그대로 이어받았어요`,
       );
     });
-  }, [data, loaded, auth.state, today, startMonth, toast]);
+  }, [data, loaded, auth.state, today, startMonthResult, toast]);
 
   const toggleCheck = useCallback(
     async (c: Omit<Check, "done_at" | "done_by">, done: boolean) => {
@@ -901,9 +948,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     upsert,
     remove,
     batch,
+    batchResult,
     pending,
     unsent: () => outbox.current.length,
     startMonth,
+    startMonthResult,
     toggleCheck,
     togglePaid,
     doneSeq,

@@ -11,7 +11,8 @@ import { useData } from "@/lib/store";
 import { BANKS, canonicalInstitution } from "@/lib/institutions";
 import { MAX_PAYEE } from "@/lib/payee";
 import { itemPayees } from "@/lib/suggest";
-import { Sheet, useBackToClose } from "./ui";
+import { useBackToClose } from "./ds/Layer";
+import { Sheet } from "./ds/Sheet";
 import { Button } from "./ds/Button";
 import { InstitutionLogo } from "./ds/InstitutionLogo";
 

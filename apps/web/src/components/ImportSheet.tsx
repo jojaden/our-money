@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { fresh, useData } from "@/lib/store";
 import { itemsOf, missingFromMonth, nameOf } from "@/lib/calc";
+import { upsertOp } from "@/lib/repo";
 import { GROUP_LABEL } from "@/lib/types";
 import { monthLabel } from "@/lib/format";
-import { Money, Sheet } from "./ui";
+import { Money } from "./ui";
+import { Sheet } from "./ds/Sheet";
 import { Switch } from "./ds/Switch";
 import { RadioGroup, radioTab } from "./ds/RadioGroup";
 import { Button } from "./ds/Button";
@@ -14,7 +16,7 @@ import { PersonMark } from "./ds/PersonMark";
 
 /** 다른 달 플랜에서 이 달에 빠진 항목만 골라 가져온다. 이미 있는 항목은 건드리지 않는다. */
 export function ImportSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
-  const { data, month, upsert, remove, toast } = useData();
+  const { data, month, batchResult, remove, toast } = useData();
   const others = useMemo(() => data.months.map((m) => m.id).filter((id) => id !== month).sort().reverse(), [data.months, month]);
   const [from, setFrom] = useState<string | null>(null);
   const [oneOffs, setOneOffs] = useState(true);
@@ -37,11 +39,16 @@ export function ImportSheet({ open, onOpenChange }: { open: boolean; onOpenChang
           size="lg"
           block
           disabled={missing.length === 0}
+          onActionError={() => toast("항목을 가져오지 못했어요. 다른 달에서 가져오기를 다시 열어 주세요", undefined, { error: true, key: "import-failed" })}
           onClick={async () => {
             const added = missing.map(fresh);
             onOpenChange(false);
-            if (!(await upsert("month_items", added, { ignoreDuplicates: true }))) return;
-            toast(`${added.length}개 항목을 가져왔어요`, () => void remove("month_items", added.map((i) => i.id)));
+            const result = await batchResult([upsertOp("month_items", added, { ignoreDuplicates: true })]);
+            if (result !== "saved" && result !== "queued") return;
+            const undo = () => void remove("month_items", added.map((i) => i.id));
+            const completed = `${added.length}개 항목을 가져왔어요`;
+            if (result === "queued") toast(`가져올 항목 ${added.length}개를 이 기기에 적어 뒀어요 · 연결되면 자동으로 보내요`, undo, { queued: `${completed} · 저장을 보냈어요` });
+            else toast(completed, undo);
           }}
         >
           {missing.length > 0 ? `${missing.length}개 항목 가져오기` : "가져올 항목이 없어요"}

@@ -1,0 +1,22 @@
+<!-- @dsCard group="Feedback" height=300 subtitle="카드 상세와 고치기를 차례로 열고 Escape로 한 겹씩 닫기" -->
+<style>
+body,dialog,button,input { font: 500 16px/1.5 var(--font-text); color: var(--text); background: var(--bg-grouped); }
+body { margin: 20px; }
+dialog { width: min(300px, 80%); box-sizing: border-box; padding: 16px; border: 0; border-radius: var(--radius-md); background: var(--bg-elevated); }
+dialog::backdrop { background: var(--scrim); }
+button,input { padding: 10px 12px; border-radius: var(--radius-control); border: 1px solid var(--control-outline); max-width: 100%; box-sizing: border-box; }
+button { cursor: pointer; }
+h2 { margin: 0 0 12px; font-size: 18px; }
+input { margin: 6px 0 12px; }
+</style>
+<button onclick="document.querySelector('#detail').showModal()">공동 카드 상세 보기</button>
+<dialog id="detail" aria-labelledby="name">
+  <h2 id="name">공동 카드</h2>
+  <button onclick="document.querySelector('#edit').showModal()">고치기</button>
+  <button onclick="this.closest('dialog').close()">닫기</button>
+</dialog>
+<dialog id="edit" aria-labelledby="edit-title">
+  <h2 id="edit-title">카드 고치기</h2>
+  <label>카드 이름<input value="공동 카드"></label>
+  <button onclick="this.closest('dialog').close()">닫기</button>
+</dialog>

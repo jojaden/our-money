@@ -8,8 +8,10 @@ import { summaryHref } from "@/lib/calendar";
 import { categoryName, categoryVisual, spendingVisual } from "@/lib/categories";
 import { monthLabel, num, shortDate } from "@/lib/format";
 import { monthReport } from "@/lib/report";
-import { Meter } from "./Meter";
-import { afterSheet, CategoryIcon, Money, Sheet } from "./ui";
+import { Progress } from "./ds/Progress";
+import { CategoryIcon, Money } from "./ui";
+import { afterSheet } from "./ds/Layer";
+import { Sheet } from "./ds/Sheet";
 import { BreakableAmount } from "./ds/BreakableAmount";
 
 /**
@@ -61,7 +63,7 @@ export function MonthReportSheet({ month, open, onOpenChange }: { month: string;
                 <div className="row catrow" key={x.key}>
                   <div style={{ minWidth: 0 }}>
                     <div className="t">{x.label}</div>
-                    <Meter thin value={x.amount / Math.max(1, out)} label={`${x.label} ${num(x.amount)}원`} />
+                    <Progress thin value={x.amount / Math.max(1, out)} label={`${x.label} ${num(x.amount)}원`} />
                   </div>
                   <div className="r">
                     <Money value={x.amount} />

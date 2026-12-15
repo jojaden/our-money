@@ -6,7 +6,7 @@ import { CircleAlert, TrendingDown, TrendingUp } from "lucide-react";
 import type { LivingStatus } from "@/lib/calc";
 import { PAY_KIND_LABEL } from "@/lib/types";
 import { num, shortDate } from "@/lib/format";
-import { Meter, drawMeter, useTween } from "./Meter";
+import { Progress, drawMeter, useTween } from "./ds/Progress";
 
 const KINDS = ["card", "cash", "transfer"] as const;
 
@@ -100,7 +100,7 @@ export function BudgetCard({
             <span className="won">원</span>
           </span>
         </p>
-        <Meter fillRef={fill} mile={mile} mileText={compact ? undefined : "오늘"} label={label} />
+        <Progress fillRef={fill} mile={mile} mileText={compact ? undefined : "오늘"} label={label} />
         <p className="used">
           {/* 내 한 달 기준이 공동과 다르면 어느 기간을 센 것인지 */}
           {status.own && <>{shortDate(status.period.start)}~{shortDate(status.period.last)} · </>}
@@ -175,5 +175,5 @@ export function TaskMeter({ done, total }: { done: number; total: number }) {
   const fill = useRef<HTMLElement>(null);
   const max = Math.max(1, total);
   useTween("tasks", [done, max], [0, max], ([v, m]) => drawMeter(fill.current, v / m));
-  return <Meter fillRef={fill} thin label={`${total}건 중 ${done}건 완료`} />;
+  return <Progress fillRef={fill} thin progress={total ? done / total : 0} label={`${total}건 중 ${done}건 완료`} />;
 }

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight } from "lucide-react";
 import { haptic } from "@/lib/native";
-import { useLayer } from "./ui";
+import { useBackToClose, useLayer } from "./ds/Layer";
 
 const SEEN = "om-celebrated";
 const BEADS = Array.from({ length: 16 }, (_, i) => {
@@ -49,6 +49,7 @@ export function Celebrate({
   const n = useRef<HTMLSpanElement>(null);
   // 떠 있는 동안 뒤는 inert, 닫으면 띄우기 전 초점 자리로 (마지막 체크로 줄이 빠졌으면 목록이 옮겨 둔 자리)
   useLayer(open, root);
+  useBackToClose(open, () => setLeaving(true), () => setLeaving(true));
   // 체크는 화면에 먼저 반영하고 저장하므로, 저장이 거절되면 "다 끝냄"이 거둬진다 — 띄우기 전이면 띄우지 않고, 떠 있으면 닫아 오류 알림을 덮지 않는다
   const still = useRef(finished);
   useEffect(() => {
@@ -97,16 +98,7 @@ export function Celebrate({
     // 시트(Radix)는 document 에서 바깥 누르기·Esc 를 듣는다 — 축하 화면에서 끝내 시트가 함께 닫히지 않게
     const stop = (e: Event) => e.stopPropagation();
     el?.addEventListener("pointerdown", stop);
-    const close = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopPropagation();
-      setLeaving(true);
-    };
-    addEventListener("keydown", close, true);
-    const off = () => {
-      el?.removeEventListener("pointerdown", stop);
-      removeEventListener("keydown", close, true);
-    };
+    const off = () => el?.removeEventListener("pointerdown", stop);
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return off;
     // 300ms 에 숫자가 튀며 1.3초 동안 0→100 (4제곱 감속), 같은 순간 짧은 진동
     let raf = 0;

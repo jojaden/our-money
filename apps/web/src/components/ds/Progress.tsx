@@ -9,13 +9,14 @@ import { cssTimeMs } from "@/lib/motion";
  * 버튼 안에도 들어가도록 span 으로 그린다. 채움은 accent 한 색, 넘치면 negative.
  * 채움은 막대 폭만 한 둥근 띠를 translateX 로 밀어 넣는다 — 레이아웃 없이 합성만 해서 움직임이 싸고, 오른쪽 끝도 둥글다.
  */
-export function Meter({
+export function Progress({
   fillRef,
   value,
   over = false,
   mile = null,
   mileText,
   label,
+  progress,
   thin = false,
 }: {
   /** JS 로 움직일 때(useTween + drawMeter). 없으면 value 로 그린다 */
@@ -29,10 +30,13 @@ export function Meter({
   mileText?: string;
   /** 없으면 읽지 않는 그림이다(옆 글이 같은 값을 말한다) */
   label?: string;
+  /** 읽는 진행률(0–1). 값이 움직여도 읽는 값은 최종 상태를 가리킨다. */
+  progress?: number;
   thin?: boolean;
 }) {
+  const readProgress = label && progress !== undefined ? Math.round(Math.min(1, Math.max(0, progress)) * 100) : undefined;
   return (
-    <span className={`meter${thin ? " thin" : ""}${over ? " over" : ""}`} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+    <span className={`meter${thin ? " thin" : ""}${over ? " over" : ""}`} role={readProgress !== undefined ? "progressbar" : label ? "img" : undefined} aria-valuenow={readProgress} aria-label={label} aria-hidden={label ? undefined : true}>
       <i className="track">
         {value === undefined ? <i className="fill" ref={fillRef} /> : <i className="fill css" style={{ transform: shift(value) }} />}
       </i>

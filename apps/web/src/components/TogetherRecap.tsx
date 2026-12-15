@@ -6,7 +6,9 @@ import { FIRST_SPENDING_DATE } from "@/lib/ledger";
 import { useData } from "@/lib/store";
 import { recapMonths, togetherMonthRecap, togetherYearRecap } from "@/lib/together-recap";
 import type { Data, Spending } from "@/lib/types";
-import { EmptyState, Money, Sheet } from "./ui";
+import { Money } from "./ui";
+import { Sheet } from "./ds/Sheet";
+import { EmptyState } from "./ds/EmptyState";
 import { Segmented } from "./ds/Segmented";
 import { Button } from "./ds/Button";
 

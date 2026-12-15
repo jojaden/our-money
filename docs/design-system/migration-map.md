@@ -216,13 +216,13 @@ iOS Dynamic Type을 참고해 한글 행간을 조정한 PR 3 값이다. 각 사
 | | Breadcrumb | 제거 | 화면 깊이 2단계 이하 |
 | | Pagination | 보류 | keyset "더 보기" |
 | | Menu·Dropdown | 통합 | Menu |
-| Feedback | Alert | 신규 | InlineAlert |
-| | Toast | 수정 | |
-| | Tooltip | 신규 | 정밀 포인터에서만, Wanted 명세 |
-| | Popover | 통합 | |
-| | Modal·Dialog | 통합 | Layer 위 Sheet·Dialog(iOS Alert 270)·Action Sheet |
-| | Progress | 통합 | |
-| | Empty State | 수정 | |
+| Feedback | Alert | PR 6 적용 | [InlineAlert](components/InlineAlert/README.md)로 지출 저장 실패와 검토 안내 구분 |
+| | Toast | PR 6 적용 | [Toast](components/Toast/README.md)에 영수증·대기·복구·실패 표시 |
+| | Tooltip | 보류 | 포인터에만 필요한 설명이 없다. 터치에서도 읽도록 안내 글 유지 |
+| | Popover | 기존 유지 | 달력 요약의 CenterPop·ZoomPop에 Layer 적용. 위치와 전환이 달라 하나로 합치지 않음 |
+| | Modal·Dialog | PR 6 적용 | [Layer](components/Layer/README.md)와 Sheet로 닫기·초점 처리. 별도 확인 Dialog·Action Sheet는 기존 시트·HoldMenu 밖의 용도가 없어 보류 |
+| | Progress | PR 6 적용 | [Progress](components/Progress/README.md)로 연속 막대 통합. 칸별 단계는 StepTrack, 목표 도장은 GoalBar 유지 |
+| | Empty State | PR 6 적용 | ds/EmptyState로 이관. 자료 없음과 불러오기 오류 구분 |
 | Data | Table | 보류 | 폰 우선, List로 대체 |
 | | Card | 수정 | Card + CardHeader |
 | | List | 수정 | iOS Table View(inset grouped) |
@@ -239,13 +239,13 @@ iOS Dynamic Type을 참고해 한글 행간을 조정한 PR 3 값이다. 각 사
 3. `feat/ds-tokens-values` — 시안 C 값 전환 **#198 머지**
 4. `feat/ds-primitives` — **완료**. Button·Icon·Text(`.t-*`)·Badge·PersonMark·InstitutionLogo·Divider·Skeleton(Label은 PR 5로 보류)
 5. `feat/ds-forms` — [PR 5 결과](../DESIGN-HANDOFF.md)
-6. `feat/ds-overlays`
+6. `feat/ds-overlays` — [PR 6 결과](../DESIGN-HANDOFF.md)
 7. `feat/ds-data`
 8. `feat/ds-screens-<탭>` — 패턴과 화면 적용
 9. `feat/ds-cleanup` — 별칭·옛 클래스 삭제, 스크린샷 재촬영
 
-## PR 5 이후 남은 것
+## PR 6 이후 남은 것
 
-- **PR 6(overlays):** 중첩 시트에서 초점 복귀·실패 안내를 확인한다. 단순 선택의 네이티브 select는 유지한다.
+- **실기기 확인** — Android WebView와 iOS 키보드, 화면 읽기에서 겹 화면 초점과 저장 알림을 확인한다. 단순 선택은 네이티브 select를 유지한다.
 - **PR 7(data):** 목록 줄·카드 배치의 큰 글자 넘침. 360px에서 모든 글자를 200%로 키우면 목록 줄 금액(`.row .r .money`)이 37~141px, 가계부 분류 줄(`row catrow`)은 기본 배율에서도 9자리 금액이면 9px 넘칩니다. PR 4는 큰 금액 `hero-amt` 4곳(SplitBar·SpendCurve·WeekReport·MonthReport, `BreakableAmount`)만 쉼표 뒤 줄바꿈으로 고쳤고, 줄 안 금액은 `.money`의 `nowrap`을 유지했습니다(기본 배율 모양 유지).
 - **PR 9(cleanup):** 옛 클래스(`.who`·`.who-dot`·`.chip-logo`·`.chip-sep`·`.btn` 별칭 그대로)·옛 `chip-owner` 모서리 틀 정리, 화면의 lucide 직접 사용을 `Icon`으로, `glass-btn`·`back-btn`·`cal-close` 같은 아이콘 단독 버튼의 `IconButton` 통합(이름은 이미 모두 있음), `.btn`이 아닌 `<Link className="btn">` 4곳, `StatTiles` 등에 남은 글자 하드코딩의 `.t-*` 전환.

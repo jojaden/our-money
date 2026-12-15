@@ -13,7 +13,7 @@ import { nameOf } from "@/lib/calc";
 import { dateWithDay, eul, parseYmd, ro } from "@/lib/format";
 import { addDays, cutTime, findTime, occurrences, timeText, type TimeHit } from "@/lib/calendar";
 import { durationText, nextHour, toMin } from "@/lib/clock";
-import { Sheet } from "./ui";
+import { Sheet } from "./ds/Sheet";
 import { Segmented } from "./ds/Segmented";
 import { Switch } from "./ds/Switch";
 import { RadioGroup, radioTab } from "./ds/RadioGroup";

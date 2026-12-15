@@ -6,7 +6,8 @@ import { flushSync } from "react-dom";
 import { Clock, X } from "lucide-react";
 import { cutTime, findTime, timeText, type TimeHit } from "@/lib/calendar";
 import { nextHour, toMin } from "@/lib/clock";
-import { Sheet, useBackToClose } from "./ui";
+import { useBackToClose } from "./ds/Layer";
+import { Sheet } from "./ds/Sheet";
 import { TimePanel } from "./TimeWheel";
 import { Suggest } from "./Suggest";
 import type { CalEvent } from "@/lib/types";
@@ -59,7 +60,7 @@ export function QuickAdd({
   const caret = useRef<number | null>(null);
   /** 오전·오후를 안 쓴 시간을 정할 기준 (막대를 그린 때) */
   const [now] = useState(() => new Date());
-  useBackToClose(open, onOpenChange);
+  useBackToClose(open, onOpenChange, () => onOpenChange(false));
 
   // 제목 속 시간 — 일정 시트와 같은 규칙: 카드로 감싸 보여 주고, 띄어 쓰거나 카드를 누르면 제목에서 떼어 시간 알약으로
   const live = findTime(draft.title, now);
@@ -161,9 +162,6 @@ export function QuickAdd({
         onSubmit={(e) => {
           e.preventDefault();
           add();
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") onOpenChange(false);
         }}
       >
         <Suggest items={ideas} onPick={(x) => pickIdea(x.item)} label="제목 추천">

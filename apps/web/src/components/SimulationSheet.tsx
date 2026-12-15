@@ -7,7 +7,8 @@ import { simulatePlan } from "@/lib/simulation";
 import type { Data, Month } from "@/lib/types";
 import { Input } from "./ds/Input";
 import { Label } from "./ds/Label";
-import { Money, Sheet } from "./ui";
+import { Money } from "./ui";
+import { Sheet } from "./ds/Sheet";
 
 export function SimulationSheet({ open, onOpenChange, data, month, today }: {
   open: boolean;

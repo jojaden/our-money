@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import type { Category } from "@/lib/types";
 import { useData } from "@/lib/store";
-import { Sheet } from "./ui";
+import { Sheet } from "./ds/Sheet";
 import { AmountInput } from "./ds/AmountInput";
 import { amountError, MAX_SPENDING } from "./ds/logic";
 import { Button } from "./ds/Button";

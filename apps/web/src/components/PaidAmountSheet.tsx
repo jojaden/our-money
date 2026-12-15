@@ -5,7 +5,7 @@ import type { MonthItem } from "@/lib/types";
 import { useData } from "@/lib/store";
 import { actualAmount } from "@/lib/calc";
 import { num } from "@/lib/format";
-import { Sheet } from "./ui";
+import { Sheet } from "./ds/Sheet";
 import { amountError, MAX_AMOUNT } from "./ds/logic";
 import { AmountInput } from "./ds/AmountInput";
 import { Label } from "./ds/Label";

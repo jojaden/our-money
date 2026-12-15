@@ -14,7 +14,9 @@ import { ddayText, eventTodo, marksIn, monthGrid, nextOccurrence, rangeDays, ran
 import { leaveSummary, resetSummary } from "@/lib/summaryNav";
 import { dateWithDay, dayLabel, monthLabel, parseYmd, short, shortDate } from "@/lib/format";
 import { MonthHeader } from "@/components/MonthHeader";
-import { afterSheet, CategoryIcon, Money, Sheet } from "@/components/ui";
+import { CategoryIcon, Money } from "@/components/ui";
+import { afterSheet } from "@/components/ds/Layer";
+import { Sheet } from "@/components/ds/Sheet";
 import { Segmented } from "@/components/ds/Segmented";
 import { Checkbox } from "@/components/ds/Checkbox";
 import { EventSheet, quickEvent } from "@/components/EventSheet";

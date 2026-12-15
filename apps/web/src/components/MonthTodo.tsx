@@ -10,9 +10,9 @@ import { ddayText, occurrences, timeText } from "@/lib/calendar";
 import { monthLabel, parseYmd, shortDate } from "@/lib/format";
 import { byUrgency, eventTasks, useTasks } from "./tasks";
 import { TaskRow } from "./TaskRow";
-import { EmptyState } from "./ui";
+import { EmptyState } from "./ds/EmptyState";
 import { Morph } from "./Morph";
-import { Meter } from "./Meter";
+import { Progress } from "./ds/Progress";
 import { HoldMenu } from "./HoldMenu";
 import type { HoldActions } from "./holdActions";
 import { Button } from "./ds/Button";
@@ -72,7 +72,7 @@ export function MonthTodo({ month, onOpenEvent, hold, className = "" }: { month:
                   <span className="num">{`${done} / ${all.length}`}</span>
                 </div>
                 <div className="mt-bar" role="progressbar" aria-label={`${label} 할 일`} aria-valuemin={0} aria-valuemax={all.length} aria-valuenow={done}>
-                  <Meter thin value={done / all.length} />
+                  <Progress thin value={done / all.length} />
                 </div>
                 {shown.length === 0 ? (
                   <p className="empty">{label} 할 일을 모두 끝냈어요.</p>

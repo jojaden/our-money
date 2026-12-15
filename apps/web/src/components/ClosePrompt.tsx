@@ -19,7 +19,7 @@ const LATER_DAYS = 3;
  * 마감은 그달이 끝난 뒤에만 한다(이번 달에는 묻지 않는다). 누르면 바로 마감하고 토스트로 알리며 되돌릴 수 있다.
  */
 export function usePendingClose() {
-  const { data, today, batch, toast } = useData();
+  const { data, today, batchResult, toast } = useData();
   const prev = addMonths(currentMonth(data.settings.cycle_start, today), -1);
   const m = monthRow(data, prev);
   const { tasks } = useTasks(prev);
@@ -31,12 +31,15 @@ export function usePendingClose() {
   const summary = [pct !== null ? `생활비 ${pct}% 썼어요` : "", left > 0 ? `체크 ${left}건 남았어요` : "체크를 모두 끝냈어요"].filter(Boolean).join(" · ");
   const close = async () => {
     haptic([12, 40, 12]);
-    const save = (closed_at: string | null) => batch([{ table: "months", op: "upsert", rows: [{ id: m.id, rev: m.rev, closed_at }] }]);
-    const ok = await save(new Date().toISOString());
+    const save = (closed_at: string | null) => batchResult([{ table: "months", op: "upsert", rows: [{ id: m.id, rev: m.rev, closed_at }] }]);
+    const result = await save(new Date().toISOString());
     // 되돌리기는 빈 칸도 null 로 보낸다 (칸이 없던 줄이면 "바뀐 것 없음"으로 건너뛰어진다)
-    if (ok) toast(`${label}을 마감했어요`, () => void save(null));
+    const completed = `${label}을 마감했어요`;
+    if (result === "queued") toast(`${label} 마감을 이 기기에 적어 뒀어요 · 연결되면 자동으로 보내요`, () => void save(null), { queued: `${completed} · 저장을 보냈어요` });
+    if (result === "saved") toast(completed, () => void save(null));
   };
-  return { month: prev, label, summary, close };
+  const onActionError = () => toast(`${label}을 마감하지 못했어요. 다시 마감하기를 눌러 주세요`, undefined, { error: true, key: "month-close-failed" });
+  return { month: prev, label, summary, close, onActionError };
 }
 
 function readLater(): { month: string; until: string } | null {
@@ -79,7 +82,7 @@ export function ClosePrompt() {
         <Button variant="tinted" onClick={snooze}>
           나중에
         </Button>
-        <Button onClick={() => c.close()}>
+        <Button onClick={c.close} onActionError={c.onActionError}>
           {c.label} 마감하기
         </Button>
       </div>

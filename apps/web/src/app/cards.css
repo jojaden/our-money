@@ -16,7 +16,7 @@
 .flat .meter .fill.css { transform: translateX(-100%) !important; }
 .budget[data-over] { --c: var(--negative); --meter-line: var(--negative-ink); }
 /* 이정표: 오늘까지 써도 되는 선. 막대 위아래로 4px 나오는 진한 눈금, 큰 카드는 위에 "오늘" */
-.meter .mile { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); }
+.meter .mile { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); box-shadow: 0 0 0 var(--border-1) var(--bg-elevated); }
 .meter .mile span { position: absolute; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%); color: var(--faint); font: 600 11px/14px var(--font-text); white-space: nowrap; }
 .budget.lead .meter { margin-top: 26px; }
 

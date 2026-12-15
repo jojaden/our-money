@@ -9,7 +9,7 @@ import { useData } from "@/lib/store";
 import { occurrences, type Range } from "@/lib/calendar";
 import { eventKind, toIcs } from "@/lib/ics";
 import { appCan, toApp, useInApp } from "@/lib/native";
-import { Sheet } from "./ui";
+import { Sheet } from "./ds/Sheet";
 import { Segmented } from "./ds/Segmented";
 import { Button } from "./ds/Button";
 
