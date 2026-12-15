@@ -129,14 +129,11 @@
 .curve-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .curve-legend span::before { content: ""; width: 14px; height: 3px; border-radius: 2px; background: var(--chart-comparison); }
 .curve-legend .now::before { background: var(--primary-line); }
-/* "누적 / 하루별" 글자 탭 — 알약 안 글자가 카드 글자 선에 맞게 들이고, 범례는 탭 줄 오른쪽에 */
-.curve .text-tabs { margin: 12px 0 0 -12px; }
-.curve .text-tabs + .curve-legend { margin-top: -26px; }
-/* 탭 줄 아래로 그래프를 내려 위쪽 단위 글자("만원")가 탭을 덮지 않게 (그래프는 누적 ↔ 하루별이 움직이는 Morph 안) */
-.curve .text-tabs + .curve-legend + .morph > .curve-plot { margin-top: 30px; }
+.curve-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 12px 0 14px; }
+.curve-controls .text-tabs { margin-left: -12px; max-width: calc(100% + 12px); }
+.curve-controls .text-tabs button { min-height: 36px; height: auto; padding-block: 8px; }
+.curve-controls .curve-legend { margin: 0 0 0 auto; flex-wrap: wrap; }
 .curve-daily { margin-top: 12px; }
-/* 범례(높이 16 · 위 -26)만큼 당겨진 자리를 되돌려 탭 줄 아래 12px 를 지킨다 */
-.curve .text-tabs + .curve-legend + .morph > .curve-daily { margin-top: 22px; }
 .curve-legend { transition: opacity calc(var(--dur-swap) / 2) var(--ease-out), visibility 0s; }
 .curve-legend.off { opacity: 0; visibility: hidden; transition: opacity calc(var(--dur-swap) / 2) var(--ease-out), visibility 0s linear calc(var(--dur-swap) / 2); }
 .curve-plot { position: relative; margin: 4px -6px 0; }
@@ -188,10 +185,11 @@
 .stat-tiles .ic { width: 38px; height: 38px; }
 /* 좁은 폰(360px, 묶음 328px·타일 약 159px)에서는 아이콘 옆에 금액이 들어가지 않아 잘렸다 → 아이콘을 금액 위로 올린다 */
 .stat-tiles { container: stat-tiles / inline-size; }
-@container stat-tiles (max-width: 340px) { .stat-tiles .stat { flex-direction: column; align-items: flex-start; gap: 8px; } }
+@container stat-tiles (max-width: 21.25em) { .stat-tiles .stat { flex-direction: column; align-items: flex-start; gap: 8px; } }
 .stat-tiles .ic svg { width: 22px; height: 22px; }
 .stat-tiles .stat div { min-width: 0; }
-.stat-tiles b { display: block; overflow: hidden; font: 700 18px/24px var(--font-display); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.stat-tiles .stat .ic { flex: none; }
+.stat-tiles b { display: block; font: 700 18px/24px var(--font-display); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .stat-tiles b span { margin-left: 1px; color: var(--faint); font-size: 0.72em; font-weight: 600; }
 .stat-tiles small { display: block; color: var(--faint); font: 500 12.5px/16px var(--font-text); }
 

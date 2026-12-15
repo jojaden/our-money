@@ -4,8 +4,8 @@ import { Label } from "./ds/Label";
 import { Input } from "./ds/Input";
 import { DateField } from "./ds/DateField";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Trash2 } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Trash2 } from "lucide-react";
 import type { Account, Data, Owner, PayKind, Spending } from "@/lib/types";
 import { REVIEW_LABEL } from "@/lib/types";
 import { useData, type SaveResult } from "@/lib/store";
@@ -43,14 +43,11 @@ function shiftDay(date: string, n: number) {
   return ymd(d);
 }
 
-/** 저장 버튼의 ✓ 를 보여 주는 시간 — 손가락을 떼고 확인하기에 충분하고, 10초 기록을 늦추지 않게 짧게 */
-const SAVED_MS = 320;
-
 export function newId() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `sp-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: boolean; onOpenChange: (v: boolean) => void; editing?: Spending; /** 자주 쓰는 지출로 채워서 열고 금액칸에 초점 */ preset?: Preset }) {
+export function SpendingSheet({ open, session, onOpenChange, editing, preset }: { open: boolean; session: number; onOpenChange: (v: boolean) => void; editing?: Spending; /** 자주 쓰는 지출로 채워서 열고 금액칸에 초점 */ preset?: Preset }) {
   const { data, me, today, upsert, batchResult, remove, toast } = useData();
   const receipt = useReceipt();
   const s = data.settings;
@@ -79,20 +76,19 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
   // 자주 쓰는 지출 버튼으로 시작한 기록인지 (spendings.source)
   const [fromPreset, setFromPreset] = useState(false);
   // 저장을 서버가 거절하면(연결 문제가 아닌 거절·다른 폰이 먼저 고침) 적던 내용으로 시트를 다시 연다
-  const [restore, setRestore] = useState<{ row: Spending; why: SaveFailure } | null>(null);
+  const [restore, setRestore] = useState<{ row: Spending; why: SaveFailure; session: number } | null>(null);
   // 다시 연 시트인지(와 그 이유) — 안에 이유 한 줄을 두고, 수정이면 다시 불러온 줄의 rev 로 저장한다
   const [failed, setFailed] = useState<SaveFailure | null>(null);
   // "하나 더"로 다음 기록을 적는 사이 앞 기록이 거절됐을 때 — 적던 내용을 지우지 않고 시트 안에 알린다(전역 알림은 입력 칸을 가린다)
   const [lost, setLost] = useState<string | null>(null);
-  // 저장 버튼이 잠깐 ✓ 로 바뀐 뒤 닫힌다 (토스 송금 완료처럼 — 네트워크를 기다리지 않는다)
-  const [saved, setSaved] = useState(false);
   const [tried, setTried] = useState(false);
   const big = useRef<HTMLDivElement>(null);
   const invalid = amountError(amountValue, MAX_SPENDING, 1) ?? (amountValue === null ? "금액을 적어 주세요." : null);
   // 저장이 끝나기를 기다리는 사이 적은 내용 (하나 더 → 실패했을 때 지우지 않으려고)
-  const live = useRef({ amount: 0, memo: "", open: false });
-  useEffect(() => {
-    live.current = { amount, memo, open };
+  const live = useRef({ open: false, session, dirty: false });
+  const latestSave = useRef(0);
+  useLayoutEffect(() => {
+    live.current = { open, session, dirty };
   });
 
   /** 결제수단으로 누구 돈인지 추측: 공동 카드·공동 통장이면 공동, 아니면 그 사람(내 지갑은 나) */
@@ -114,19 +110,18 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
   };
 
   // 열 때 한 번만 채운다 — 열린 동안 다시 불러오기(다른 앱 다녀오기·상대 변경)로 cards 가 바뀌어도 적던 값을 덮지 않게
-  const filled = useRef(false);
+  const filled = useRef<number | null>(null);
   useEffect(() => {
     if (!open) {
-      filled.current = false;
+      filled.current = null;
       return;
     }
-    if (filled.current) return;
-    filled.current = true;
-    setSaved(false);
+    if (filled.current === session) return;
+    filled.current = session;
     setTried(false);
     setLost(null);
-    setFailed(restore?.why ?? null);
-    if (restore) {
+    setFailed(restore?.session === session ? restore.why : null);
+    if (restore?.session === session) {
       const r = restore.row;
       setAmount(r.amount);
       setCategory(r.category_id);
@@ -191,7 +186,7 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
       }, 380);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, editing, cards, today, me]);
+  }, [open, session, editing, cards, today, me]);
 
   const onMemo = (v: string) => {
     setMemo(v);
@@ -316,7 +311,6 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
 
   /** more: 저장하고 시트를 닫지 않는다 — 카드·날짜·누구 돈은 그대로 두고 금액·메모·분류만 비운다 (몰아서 적을 때) */
   const save = async (more = false) => {
-    if (saved) return;
     if (invalid) {
       setTried(true);
       if (amount > MAX_SPENDING) {
@@ -332,6 +326,7 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
       return;
     }
     const row = buildRow();
+    const attempt = ++latestSave.current;
     // 앞 기록 거절 안내는 다음 저장을 시작하면 지운다(이 저장도 거절되면 다시 띄운다)
     setLost(null);
     if (payKind === "card" && row.account_id) {
@@ -341,6 +336,7 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
     }
     haptic(14);
     if (more && !editing) {
+      live.current = { ...live.current, dirty: false };
       setAmount(null);
       setTried(false);
       setMemo("");
@@ -353,10 +349,6 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
       document.getElementById("sp-amount")?.focus({ preventScroll: true });
       document.querySelector(".sheet-body")?.scrollTo({ top: 0, behavior: still() ? "auto" : "smooth" });
     } else {
-      if (!still()) {
-        setSaved(true);
-        await new Promise((r) => setTimeout(r, SAVED_MS));
-      }
       // 결과가 다시 그리기보다 먼저 올 수 있어 닫힘을 바로 적어 둔다(아래 '그사이 다시 열렸나' 판단용)
       live.current.open = false;
       onOpenChange(false);
@@ -364,18 +356,35 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
     // 거절·충돌은 이 시트가 안에서 알린다(quiet) — 전역 오류 알림이 다시 연 시트의 분류 버튼을 가리지 않게
     const result = await batchResult([upsertOp("spendings", [row])], { quiet: true });
     if (result === "rejected" || result === "conflict") {
-      // 새 기록도 수정도 적던 내용으로 다시 연다 (수정은 다른 폰이 먼저 고쳤으면 그 줄을 다시 불러온 뒤 내 값으로 덮어 다시 저장할 수 있게)
-      // 그사이 시트가 다른 내용으로 열려 있으면("하나 더"로 다음 기록을 적는 중, 다른 기록을 연 상태) 그 내용을 덮지 않고 실패한 기록의 값만 안에 알린다
-      const busy = live.current.open && (!more || live.current.amount > 0 || live.current.memo !== "");
-      if (busy) {
-        const what = `${num(row.amount)}원${row.memo ? ` · ${row.memo}` : ""}`;
-        setLost(editing ? `${what} 기록의 수정은 저장하지 못했어요. 그 기록을 다시 열어 고쳐 주세요.` : `${what} 기록은 저장하지 못했어요. 다시 적어 주세요.`);
+      const what = `${num(row.amount)}원${row.memo ? ` · ${row.memo}` : ""}`;
+      const message = editing ? `${what} 기록의 수정은 저장하지 못했어요. 그 기록을 다시 열어 고쳐 주세요.` : `${what} 기록은 저장하지 못했어요. 다시 적어 주세요.`;
+      const superseded = () => live.current.session !== session || latestSave.current !== attempt;
+      const report = () => {
+        if (live.current.open) setLost(message);
+        else toast(message, undefined, { error: true });
+      };
+      if (superseded() || (live.current.open && (!more || live.current.dirty))) {
+        report();
         return;
       }
-      setRestore({ row, why: result });
-      // 닫으며 뺀 뒤로 가기 기록이 다 빠진 다음에 연다 (먼저 열면 그 popstate 가 새 시트를 닫는다)
+      // 닫는 동안 다른 기록을 열어도 처음 저장의 입력값을 가져오지 않는다.
       if (more) onOpenChange(false);
-      afterSheet(() => onOpenChange(true));
+      afterSheet(() => {
+        if (superseded()) {
+          report();
+          return;
+        }
+        setRestore({ row, why: result, session });
+        onOpenChange(true);
+      });
+      return;
+    }
+    if (result === "queued") {
+      if (editing) {
+        toast(`${num(row.amount)}원 수정을 이 기기에 보관했어요 · 연결되면 자동으로 보내요`, undefined, {
+          queued: `${num(row.amount)}원 수정을 보냈어요`,
+        });
+      } else receipt(data, row, "queued");
       return;
     }
     if (editing) toast(`수정했어요 · ${remainingText(data, row)}`);
@@ -425,16 +434,12 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
         <>
           {/* 장보기처럼 몰아서 적을 때: 저장하고 시트를 그대로 둔다 */}
           {!editing && (
-            <Button variant="tinted" disabled={saved} onClick={() => void save(true)}>
+            <Button variant="tinted" onClick={() => void save(true)}>
               하나 더
             </Button>
           )}
-        <Button size="lg" block className={saved ? "saved" : undefined} disabled={saved} aria-live="polite" onClick={() => void save()}>
-          {saved ? (
-            <>
-              <Check aria-hidden="true" /> {editing ? "저장했어요" : "기록했어요"}
-            </>
-          ) : editing ? (
+        <Button size="lg" block aria-live="polite" onClick={() => save()}>
+          {editing ? (
             "저장"
           ) : amount > 0 ? (
             `${num(amount)}원 기록하기`

@@ -39,6 +39,14 @@ export interface Toast {
   queued?: string;
 }
 
+/** 일반 알림은 최근 두 건만 남기고, 오류는 닫을 때까지 보관한다. */
+export function appendToast(toasts: Toast[], next: Toast): Toast[] {
+  const remaining = toasts.filter((item) => !next.key || item.key !== next.key);
+  const errors = remaining.filter((item) => item.error);
+  const status = remaining.filter((item) => !item.error);
+  return next.error ? [...errors, next, ...status] : [...errors, ...status.slice(-1), next];
+}
+
 /** 대기 안내를 완료로 바꾼다. 같은 알림의 초점과 되돌리기 동작을 유지한다. */
 export function finishQueuedToasts(toasts: Toast[], count: number, id: number): Toast[] {
   const remaining = toasts.filter((item) => item.key !== "outbox-recovered");
@@ -49,7 +57,7 @@ export function finishQueuedToasts(toasts: Toast[], count: number, id: number): 
       queued: undefined,
     } : item);
   }
-  return [...remaining.slice(-2), { id, text: `보내기를 기다리던 저장 ${count}건을 보냈어요`, key: "outbox-recovered" }];
+  return appendToast(remaining, { id, text: `보내기를 기다리던 저장 ${count}건을 보냈어요`, key: "outbox-recovered" });
 }
 
 interface Store {
@@ -300,7 +308,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const toast = useCallback((text: string, undo?: () => void, opts?: { error?: boolean; body?: ReactNode; key?: string; queued?: string }) => {
     const id = ++toastSeq.current;
     const key = opts?.key;
-    setToasts((t) => [...t.filter((x) => !key || x.key !== key).slice(-2), { id, text, undo, error: opts?.error, body: opts?.body, key, queued: opts?.queued }]);
+    setToasts((t) => appendToast(t, { id, text, undo, error: opts?.error, body: opts?.body, key, queued: opts?.queued }));
   }, []);
   const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
 

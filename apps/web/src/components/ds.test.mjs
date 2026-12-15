@@ -433,7 +433,7 @@ test("비동기 동작이 실패하면 안내는 한 번 띄우고 다시 누를
   assert.deepEqual(errors, [failure, failure]);
 });
 
-test("대기 저장이 전송되면 안내를 교체하고 되돌리기와 다른 오류 알림은 유지한다", () => {
+function loadToastStore() {
   const source = readFileSync(new URL("../lib/store.tsx", import.meta.url), "utf8");
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } });
   const exports = {};
@@ -441,11 +441,27 @@ test("대기 저장이 전송되면 안내를 교체하고 되돌리기와 다�
     exports,
     require: (name) => name === "react" ? { createContext: () => ({}) } : {},
   });
+  return exports;
+}
+
+test("일반 알림을 연속으로 띄워도 확인하지 않은 오류는 남는다", () => {
+  const { appendToast, finishQueuedToasts } = loadToastStore();
+  const retained = { id: 4, text: "확인해야 하는 오류", error: true };
+  let queue = [retained];
+  for (let id = 10; id < 14; id++) {
+    queue = appendToast(queue, { id, text: "일반 안내" });
+  }
+  assert.deepEqual(Array.from(queue, (item) => item.id), [4, 12, 13]);
+  assert.equal(finishQueuedToasts(queue, 1, 14)[0], retained);
+});
+
+test("대기 저장이 전송되면 안내를 교체하고 되돌리기와 다른 오류 알림은 유지한다", () => {
+  const { finishQueuedToasts } = loadToastStore();
   let undone = 0;
   const error = { id: 5, text: "다른 저장은 하지 못했어요", error: true };
   const waiting = { id: 6, text: "11월 마감을 이 기기에 적어 뒀어요 · 연결되면 자동으로 보내요", queued: "11월을 마감했어요 · 저장을 보냈어요", undo: () => { undone++; } };
   const previous = { id: 7, text: "이전 저장을 보냈어요", key: "outbox-recovered" };
-  const actual = exports.finishQueuedToasts([error, waiting, previous], 1, 8);
+  const actual = finishQueuedToasts([error, waiting, previous], 1, 8);
   assert.equal(actual.length, 2);
   assert.equal(actual[0], error);
   assert.equal(actual[1].id, waiting.id);
@@ -454,7 +470,7 @@ test("대기 저장이 전송되면 안내를 교체하고 되돌리기와 다�
   actual[1].undo();
   assert.equal(undone, 1);
 
-  const expired = exports.finishQueuedToasts([error], 2, 9);
+  const expired = finishQueuedToasts([error], 2, 9);
   assert.equal(expired.length, 2);
   assert.equal(expired[1].text, "보내기를 기다리던 저장 2건을 보냈어요");
 });
