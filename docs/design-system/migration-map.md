@@ -228,7 +228,7 @@ iOS Dynamic Type을 참고해 한글 행간을 조정한 PR 3 값이다. 각 사
 | | List | 수정 — **PR 7 CSS** | 목록(`.rows`·`.owner-parts`)이 15em보다 좁아지면(큰 글자) 금액을 제목 아래로 내리는 [ListRow](components/ListRow/README.md) 규칙. 46곳의 `.rows`를 React 부품으로 바꾸는 일은 화면 구성과 함께 PR 8 |
 | | Accordion | 수정 — **PR 7 적용** | [Disclosure](components/Disclosure/README.md): 접는 줄 7곳(체크 4·플랜 묶음·분담표·항목 시트). 상태 글은 줄바꿈, 미리 보기만 `clip` |
 | | Statistic | 보류 | 쓰는 곳이 StatTiles 하나와 큰 금액(`BreakableAmount`)뿐이라 부품을 만들지 않았다. StatTiles는 360px에서 금액이 잘려 아이콘을 위로 올리고, 큰 글자에서 한 칸씩 놓는다 |
-| | Tag | 통합 — **PR 7 적용** | [Tag](components/Tag/README.md)(상태, `span`) / Chip(선택, 버튼). 12곳 전환. 링크인 "예시 데이터"와 문장형 `.pace-pill`은 Tag가 아니다 |
+| | Tag | 통합 — **PR 7 적용** | [Tag](components/Tag/README.md)(상태, `span`) / Chip(선택, 버튼). 11곳 전환. 링크인 "예시 데이터"와 문장형 `.pace-pill`은 Tag가 아니다 |
 | | Chart Container | 보류 | 그래프 셋(누적 SpendCurve·하루별 DailyBars·SplitBar)이 이미 제목·범례·읽기 요약을 각자 갖고 구조가 달라 틀만 씌우는 이득이 없다. PR 7은 DailyBars 막대 묶음에 이름과 평균을 붙였다. 누적 그래프 범례는 색으로만 선을 가르므로 PR 8에서 선 모양을 더한다 |
 | Pattern | Data Table Toolbar·Command Menu | 보류 | 데스크톱 표가 없음 |
 

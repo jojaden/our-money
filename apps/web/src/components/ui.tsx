@@ -16,7 +16,8 @@ export function Money({ value, className = "", sign = false, animate = false }: 
   const last = groups.pop();
   return (
     <span className={`money ${className}`} aria-label={animate ? `${num(value)}원` : undefined}>
-      {groups.map((g, i) => [g, ",", <wbr key={i} />])}
+      {/* 쉼표를 묶음 글과 한 텍스트 노드로 둔다 — 따로 두면 글자 배치가 0.016px 밀려 화면이 바뀐다 */}
+      {groups.map((g, i) => [`${g},`, <wbr key={i} />])}
       <span className="nb">
         {last}
         <span className="unit">원</span>

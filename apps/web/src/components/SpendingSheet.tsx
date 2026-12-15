@@ -90,9 +90,9 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
   const big = useRef<HTMLDivElement>(null);
   const invalid = amountError(amountValue, MAX_SPENDING, 1) ?? (amountValue === null ? "금액을 적어 주세요." : null);
   // 저장이 끝나기를 기다리는 사이 적은 내용 (하나 더 → 실패했을 때 지우지 않으려고)
-  const live = useRef({ amount: 0, memo: "" });
+  const live = useRef({ amount: 0, memo: "", open: false });
   useEffect(() => {
-    live.current = { amount, memo };
+    live.current = { amount, memo, open };
   });
 
   /** 결제수단으로 누구 돈인지 추측: 공동 카드·공동 통장이면 공동, 아니면 그 사람(내 지갑은 나) */
@@ -332,6 +332,8 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
       return;
     }
     const row = buildRow();
+    // 앞 기록 거절 안내는 다음 저장을 시작하면 지운다(이 저장도 거절되면 다시 띄운다)
+    setLost(null);
     if (payKind === "card" && row.account_id) {
       try {
         localStorage.setItem(LAST_CARD, row.account_id);
@@ -355,15 +357,19 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
         setSaved(true);
         await new Promise((r) => setTimeout(r, SAVED_MS));
       }
+      // 결과가 다시 그리기보다 먼저 올 수 있어 닫힘을 바로 적어 둔다(아래 '그사이 다시 열렸나' 판단용)
+      live.current.open = false;
       onOpenChange(false);
     }
     // 거절·충돌은 이 시트가 안에서 알린다(quiet) — 전역 오류 알림이 다시 연 시트의 분류 버튼을 가리지 않게
     const result = await batchResult([upsertOp("spendings", [row])], { quiet: true });
     if (result === "rejected" || result === "conflict") {
       // 새 기록도 수정도 적던 내용으로 다시 연다 (수정은 다른 폰이 먼저 고쳤으면 그 줄을 다시 불러온 뒤 내 값으로 덮어 다시 저장할 수 있게)
-      // "하나 더"로 이미 다음 기록을 적기 시작했으면 시트를 닫고 다시 열어 그 내용을 지우지 않는다 — 실패한 기록의 값만 알려 준다
-      if (more && (live.current.amount > 0 || live.current.memo !== "")) {
-        setLost(`${num(row.amount)}원${row.memo ? ` · ${row.memo}` : ""} 기록은 저장하지 못했어요. 다시 적어 주세요.`);
+      // 그사이 시트가 다른 내용으로 열려 있으면("하나 더"로 다음 기록을 적는 중, 다른 기록을 연 상태) 그 내용을 덮지 않고 실패한 기록의 값만 안에 알린다
+      const busy = live.current.open && (!more || live.current.amount > 0 || live.current.memo !== "");
+      if (busy) {
+        const what = `${num(row.amount)}원${row.memo ? ` · ${row.memo}` : ""}`;
+        setLost(editing ? `${what} 기록의 수정은 저장하지 못했어요. 그 기록을 다시 열어 고쳐 주세요.` : `${what} 기록은 저장하지 못했어요. 다시 적어 주세요.`);
         return;
       }
       setRestore({ row, why: result });

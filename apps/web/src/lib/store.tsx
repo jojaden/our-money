@@ -634,6 +634,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       // 계정 확인 전: 폰에 모아 두고(화면에는 이미 반영) 확인되면 보낸다 — 기다리는 쪽은 "보관됨"으로 끝낸다
       for (const p of outbox.current) {
         queuedSeqs.current.add(p.seq);
+        quietSeqs.current.delete(p.seq);
         waiters.current.get(p.seq)?.("queued");
         waiters.current.delete(p.seq);
       }
@@ -717,7 +718,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             }
             return;
           }
-          const quiet = quietSeqs.current.has(head.seq);
+          // 기다리는 화면이 남아 있을 때만 그 화면에 알림을 맡긴다(보관으로 끝난 저장은 전역 알림)
+          const quiet = waiters.current.has(head.seq) && quietSeqs.current.has(head.seq);
           done(e instanceof ConflictError ? "conflict" : "rejected");
           const tables = [...new Set(head.ops.map((o) => o.table))];
           if (e instanceof ConflictError) {
