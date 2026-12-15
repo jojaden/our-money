@@ -21,6 +21,7 @@ export function Button({
   className,
   type = "button",
   onClick,
+  onActionError,
   children,
   ...rest
 }: NativeButton & {
@@ -30,6 +31,7 @@ export function Button({
   loading?: boolean;
   icon?: LucideIcon;
   onClick?: (e: React.MouseEvent<HTMLButtonElement>) => unknown;
+  onActionError?: (error: unknown) => void;
 }) {
   const [pending, setPending] = useState(false);
   // state 는 다음 그림 뒤에야 바뀌어서, 같은 프레임의 두 번째 클릭은 ref 로 막는다
@@ -48,7 +50,14 @@ export function Button({
       e.preventDefault();
       return;
     }
-    const result = onClick?.(e);
+    let result: unknown;
+    try {
+      result = onClick?.(e);
+    } catch (error) {
+      if (onActionError) onActionError(error);
+      else throw error;
+      return;
+    }
     if (!isThenable(result)) return;
     locked.current = true;
     setPending(true);
@@ -58,7 +67,8 @@ export function Button({
     };
     result.then(settle, (err) => {
       settle();
-      throw err;
+      if (onActionError) onActionError(err);
+      else throw err;
     });
   };
 

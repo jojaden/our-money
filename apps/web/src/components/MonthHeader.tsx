@@ -65,7 +65,7 @@ function HeadAction() {
  * 홈·체크는 플랜으로 가는 길을 함께 보여 준다. 항목·월급을 처음 저장하면 그 달이 시작된다.
  */
 export function FirstRun({ inPlan = false }: { inPlan?: boolean }) {
-  const { data, me, month, startMonth, toast } = useData();
+  const { data, me, month, startMonthResult, toast } = useData();
   const from = latestMonthBefore(data, month);
   const [oneOffs, setOneOffs] = useState(false);
   const activeCount = data.plan_items.filter((p) => p.active).length;
@@ -112,8 +112,9 @@ export function FirstRun({ inPlan = false }: { inPlan?: boolean }) {
         )}
         {source && (
           <Button
+            onActionError={() => toast("플랜을 가져오지 못했어요. 다시 가져오기를 눌러 주세요", undefined, { error: true, key: "import-failed" })}
             onClick={async () => {
-              if (!(await startMonth(month, { from, oneOffs }))) return;
+              if (await startMonthResult(month, { from, oneOffs }) !== "saved") return;
               toast(from ? `${monthLabel(from)} 플랜을 가져왔어요` : `반복 항목 ${activeCount}개를 가져왔어요`);
             }}
           >

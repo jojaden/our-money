@@ -7,7 +7,7 @@ import { useData } from "@/lib/store";
 import { useMatch } from "@/lib/media";
 import { haptic } from "@/lib/native";
 import { still } from "./Morph";
-import { useBackToClose } from "./ui";
+import { useBackToClose } from "./ds/Layer";
 import { Button } from "./ds/Button";
 
 /** 폰·태블릿(한 줄로 쌓인 화면)에서만 옮긴다 — 데스크톱 두 열은 그대로 */
@@ -147,7 +147,7 @@ export function Arrange({ page, defaults, children }: { page: ArrangePage; defau
   useEffect(() => {
     latest.current = { editing, order, save: setCardOrder };
   });
-  useBackToClose(editing, setEditing);
+  useBackToClose(editing, setEditing, () => setEditing(false));
 
   // 흔드는 동안: 달 넘기기 쓸기·하단 메뉴를 멈춘다(shell.css)
   useEffect(() => {
@@ -158,14 +158,9 @@ export function Arrange({ page, defaults, children }: { page: ArrangePage; defau
     else delete root.dataset.arranging;
     nav?.toggleAttribute("inert", editing);
     if (!editing) return;
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setEditing(false);
-    };
-    document.addEventListener("keydown", esc);
     return () => {
       delete root.dataset.arranging;
       nav?.removeAttribute("inert");
-      document.removeEventListener("keydown", esc);
     };
   }, [editing]);
 

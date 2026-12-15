@@ -379,3 +379,53 @@ test("달력 격자는 하루·한 주씩 움직이고 보이는 날짜 밖으�
   assert.equal(move("Enter", 12), null);
   assert.equal(move(" ", 12), null);
 });
+
+test("비동기 동작이 실패하면 안내는 한 번 띄우고 다시 누를 수 있다", async () => {
+  const h = buttonHarness();
+  let attempts = 0;
+  const errors = [];
+  const failure = new Error("실패");
+  const props = {
+    children: "가져오기",
+    onClick: () => { attempts++; return Promise.reject(failure); },
+    onActionError: (error) => errors.push(error),
+  };
+  const tree = h.render(props);
+  tree.props.onClick(click());
+  tree.props.onClick(click());
+  assert.equal(attempts, 1);
+  await Promise.resolve();
+  assert.deepEqual(errors, [failure]);
+  const again = h.render(props);
+  assert.equal(again.props["aria-busy"], undefined);
+  again.props.onClick(click());
+  await Promise.resolve();
+  assert.equal(attempts, 2);
+  assert.deepEqual(errors, [failure, failure]);
+});
+
+test("대기 저장이 전송되면 안내를 교체하고 되돌리기와 다른 오류 알림은 유지한다", () => {
+  const source = readFileSync(new URL("../lib/store.tsx", import.meta.url), "utf8");
+  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } });
+  const exports = {};
+  runInNewContext(outputText, {
+    exports,
+    require: (name) => name === "react" ? { createContext: () => ({}) } : {},
+  });
+  let undone = 0;
+  const error = { id: 5, text: "다른 저장은 하지 못했어요", error: true };
+  const waiting = { id: 6, text: "11월 마감을 이 기기에 적어 뒀어요 · 연결되면 자동으로 보내요", queued: "11월을 마감했어요 · 저장을 보냈어요", undo: () => { undone++; } };
+  const previous = { id: 7, text: "이전 저장을 보냈어요", key: "outbox-recovered" };
+  const actual = exports.finishQueuedToasts([error, waiting, previous], 1, 8);
+  assert.equal(actual.length, 2);
+  assert.equal(actual[0], error);
+  assert.equal(actual[1].id, waiting.id);
+  assert.equal(actual[1].queued, undefined);
+  assert.equal(actual[1].text, waiting.queued);
+  actual[1].undo();
+  assert.equal(undone, 1);
+
+  const expired = exports.finishQueuedToasts([error], 2, 9);
+  assert.equal(expired.length, 2);
+  assert.equal(expired[1].text, "보내기를 기다리던 저장 2건을 보냈어요");
+});

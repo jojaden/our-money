@@ -1,0 +1,11 @@
+<!-- @dsCard group="Feedback" height=260 subtitle="채움은 사용량, 세로선은 오늘 기준" -->
+<style>
+body { margin: 0; padding: 24px; background: var(--bg-elevated); color: var(--text); font: 600 15px/1.5 var(--font-text); }
+.bar { position: relative; margin: 30px 0; height: 10px; border-radius: var(--radius-chip); background: var(--fill-1); }
+.bar::before { content: ""; display: block; height: 100%; width: var(--used); border-radius: inherit; background: var(--accent); box-shadow: inset 0 0 0 1px var(--brand-line); }
+.bar::after { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; background: var(--text); box-shadow: 0 0 0 var(--border-1) var(--bg-elevated); }
+</style>
+생활비 35% 사용 · 오늘 기준 50%
+<div class="bar" style="--used:35%"></div>
+생활비 75% 사용 · 오늘 기준 50%
+<div class="bar" style="--used:75%"></div>

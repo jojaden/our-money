@@ -34,4 +34,4 @@
 - 크기를 아는 자리에 빙글빙글 도는 표시를 쓰지 않습니다(줄 모양 자리를 씁니다). 줄 모양 자리와 도는 표시를 같이 쓰지 않습니다.
 
 ## 앱
-- `components/ui.tsx` `EmptyState`, `components/ds/Skeleton.tsx` `Skeleton`, 남는 알림은 `ui.tsx` `Toasts`. 스타일은 `app/controls.css` "빈 화면"·`app/shell.css` `.toast`.
+- `components/ds/EmptyState.tsx` `EmptyState`, `components/ds/Skeleton.tsx` `Skeleton`, 남는 알림은 `components/ds/Toast.tsx` `Toasts`. 스타일은 `app/controls.css` "빈 화면"·`app/shell.css` `.toast`.

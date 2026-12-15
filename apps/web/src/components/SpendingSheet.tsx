@@ -5,7 +5,7 @@ import { Input } from "./ds/Input";
 import { DateField } from "./ds/DateField";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, Trash2 } from "lucide-react";
+import { Check, Trash2 } from "lucide-react";
 import type { Account, Data, Owner, PayKind, Spending } from "@/lib/types";
 import { REVIEW_LABEL } from "@/lib/types";
 import { useData } from "@/lib/store";
@@ -16,10 +16,13 @@ import { spendingMemos, suggest } from "@/lib/suggest";
 import { Suggest } from "./Suggest";
 import { num, parseYmd, rase, shortDate, ymd } from "@/lib/format";
 import { haptic } from "@/lib/native";
-import { afterSheet, CategoryIcon, Sheet } from "./ui";
+import { CategoryIcon } from "./ui";
+import { afterSheet } from "./ds/Layer";
+import { Sheet } from "./ds/Sheet";
 import { Segmented } from "./ds/Segmented";
 import { RadioGroup, radioTab } from "./ds/RadioGroup";
 import { amountError, MAX_SPENDING } from "./ds/logic";
+import { InlineAlert } from "./ds/InlineAlert";
 import { AmountInput } from "./ds/AmountInput";
 import { still, tokens } from "./Morph";
 import { MiniCard } from "./pass";
@@ -428,17 +431,11 @@ export function SpendingSheet({ open, onOpenChange, editing, preset }: { open: b
       }
     >
       {failed && (
-        <div className="notice" role="alert" style={{ marginBottom: 12 }}>
-          <AlertTriangle aria-hidden="true" />
-          <span>{editing ? "내 수정은 저장되지 않았어요. 적던 내용은 그대로 두었으니 확인하고 다시 저장해 주세요." : "기록이 저장되지 않았어요. 적던 내용은 그대로 두었으니 확인하고 다시 기록해 주세요."}</span>
-        </div>
+        <InlineAlert error>
+          {editing ? "내 수정은 저장되지 않았어요. 적던 내용은 그대로 두었으니 확인하고 다시 저장해 주세요." : "기록이 저장되지 않았어요. 적던 내용은 그대로 두었으니 확인하고 다시 기록해 주세요."}
+        </InlineAlert>
       )}
-      {editing?.review?.length ? (
-        <div className="notice" role="note" style={{ marginBottom: 12 }}>
-          <AlertTriangle aria-hidden="true" />
-          <span>{reviewText(editing.review)}</span>
-        </div>
-      ) : null}
+      {editing?.review?.length ? <InlineAlert>{reviewText(editing.review)}</InlineAlert> : null}
       <Label className="sr-only" htmlFor="sp-amount">
         금액 (원)
       </Label>

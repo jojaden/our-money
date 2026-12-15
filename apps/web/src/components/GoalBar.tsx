@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { num } from "@/lib/format";
-import { Meter } from "./Meter";
+import { Progress } from "./ds/Progress";
 import { useRevealOnce } from "./reveal";
 
 /**
@@ -60,7 +60,7 @@ export function GoalBar({ id, name, desc, saved, target, onOpen }: { id: string;
           {done && <span className="pill positive">목표 달성</span>}
         </span>
         <span className={`goal-bar${grown ? "" : " flat"}`} role="progressbar" aria-label={`${name} 모은 돈`} aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(saved, target)} aria-valuetext={`${num(target)}원 중 ${num(saved)}원, ${pct}%`}>
-          <Meter thin value={ratio} />
+          <Progress thin value={ratio} />
         </span>
         {target > 0 && (
           <span className="goal-stamps" aria-label={`이정표 ${STAMPS.length}개 중 ${reached}개${next !== undefined ? `, 다음 ${next}%까지 ${num(toNext)}원` : ""}`}>

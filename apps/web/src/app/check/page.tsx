@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { upsertOp } from "@/lib/repo";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BellRing, Check, ChevronDown, ChevronRight, CircleCheck, Clock, Target } from "lucide-react";
 import { useData } from "@/lib/store";
@@ -239,23 +240,30 @@ function CheckSummary({ label, done, total, parts }: { label: string; done: numb
  * 앱 안 알림(nudges 표 → 상대 종·토스트, 하루 한 번)과 함께, 카톡 같은 앱으로 보낼 글을 공유 창으로 연다.
  */
 function NudgeFoot({ g, name, month, count, amount }: { g: PaydayGroup; name: string; month: string; count: number; amount: number }) {
-  const { data, me, upsert, toast } = useData();
+  const { data, me, batchResult, toast } = useData();
   const send = async () => {
     haptic(10);
     const title = `${name} 월급날 옮길 돈 ${count}건 · ${num(amount)}원이 남았어요`;
     const again = sentRecently(data.nudges, me, g.person, month, Date.now());
     // 저장은 시작만 하고 공유 창을 먼저 연다 — 공유·복사는 누른 순간(사용자 제스처) 안에 불러야 막히지 않는다
-    const saving = again ? Promise.resolve(true) : upsert("nudges", [{ id: nudgeId(), to_person: g.person, month, title }]);
+    const saving = again ? null : batchResult([upsertOp("nudges", [{ id: nudgeId(), to_person: g.person, month, title }])]);
     const r = await shareText(`[한지붕] ${title}`);
-    const ok = await saving;
-    // 저장이 거절되면(019 전 DB 등) 스토어가 이미 "저장하지 못했어요"를 띄운다 — 알렸다고 하지 않는다
-    if (!ok) return;
-    toast(again ? "오늘은 앱 알림을 이미 보냈어요" : r === "copied" ? `${name}에게 알렸어요 · 보낼 글을 복사했어요` : `${name}에게 알렸어요`);
+    const result = await saving;
+    // 앱 알림과 공유 결과는 각각 확인한다. 거절·충돌 알림은 스토어에서 한 번만 보인다.
+    if (result === "rejected" || result === "conflict") return;
+    const app = result === "saved" ? `${name}에게 앱 알림을 보냈어요` : again ? "오늘 앱 알림을 이미 요청했어요" : "";
+    if (r === "none") {
+      toast([app, "공유 창을 열거나 보낼 글을 복사하지 못했어요"].filter(Boolean).join(" · "), undefined, { error: true, key: "nudge-share-failed" });
+    } else if (r === "copied") {
+      toast([app, "보낼 글을 복사했어요"].filter(Boolean).join(" · "));
+    } else if (app) {
+      toast(app);
+    }
   };
   return (
     <div className="card-foot">
       <span className="s">앱 알림과 함께 카톡으로도 보낼 수 있어요</span>
-      <Button onClick={send}>
+      <Button onClick={send} onActionError={() => toast("알림을 보내지 못했어요. 다시 콕 찌르기를 눌러 주세요", undefined, { error: true, key: "nudge-failed" })}>
         <BellRing aria-hidden="true" /> 콕 찌르기
       </Button>
     </div>

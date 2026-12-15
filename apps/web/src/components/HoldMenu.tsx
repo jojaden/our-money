@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
-import { afterSheet, useBackToClose } from "./ui";
+import { afterSheet, useBackToClose } from "./ds/Layer";
 import { still, tokens } from "./Morph";
 import { haptic } from "@/lib/native";
 
@@ -155,7 +155,7 @@ function HoldLayer({ place, open, actions, label, onClose, onGone }: { place: Pl
   useLayoutEffect(() => {
     cb.current = { onClose, onGone, open };
   });
-  useBackToClose(open, (v) => !v && cb.current.onClose());
+  useBackToClose(open, (v) => !v && cb.current.onClose(), () => cb.current.onClose());
 
   const items = [...actions.filter((a) => !a.danger), ...actions.filter((a) => a.danger)];
   const pick = (a: HoldAction) => {
@@ -241,19 +241,6 @@ function HoldLayer({ place, open, actions, label, onClose, onGone }: { place: Pl
     const a = pv.animate([{ transform: `translateY(${shift.current}px) scale(1)` }, { transform: "translateY(0) scale(1)" }], { duration: t.swap, easing: t.out, fill: "forwards" });
     a.finished.then(done, done);
   }, [open, place]);
-
-  // 열린 동안 Esc 는 이 메뉴만 닫는다 (시트의 Esc 보다 먼저 받는다)
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopPropagation();
-      e.preventDefault();
-      cb.current.onClose();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [open]);
 
   // 손가락을 떼지 않고 메뉴로 끌면 밝히고, 거기서 떼면 고른다
   useEffect(() => {

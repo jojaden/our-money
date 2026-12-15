@@ -4,7 +4,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { Morph, still, tokens } from "./Morph";
-import { useBackToClose, useLayer } from "./ui";
+import { useBackToClose, useLayer } from "./ds/Layer";
 
 /**
  * 화면 가운데에 뜨는 작은 창 (달 고르기). 공용 Sheet(바텀 시트)와 따로 둔 뼈대라 다른 시트에는 영향이 없다.
@@ -28,7 +28,7 @@ export function CenterPop({
   const panel = useRef<HTMLDivElement>(null);
   const veil = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  useBackToClose(open, onOpenChange);
+  useBackToClose(open, onOpenChange, () => onOpenChange(false));
   useLayer(open, veil);
   if (open && !shown) setShown(true);
 
@@ -65,9 +65,6 @@ export function CenterPop({
         aria-labelledby={titleId}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") onOpenChange(false);
-        }}
       >
         <div className="center-head">
           <h2 id={titleId} key={title}>

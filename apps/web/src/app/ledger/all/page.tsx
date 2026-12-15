@@ -16,7 +16,8 @@ import { currentMonth, nameOf, spendingsIn, spendingsToReview, sum } from "@/lib
 import { monthName } from "@/lib/format";
 import { leaveDetail } from "@/lib/navigationMotion";
 import { MonthHeader } from "@/components/MonthHeader";
-import { EmptyState, Money } from "@/components/ui";
+import { Money } from "@/components/ui";
+import { EmptyState } from "@/components/ds/EmptyState";
 import { SpendingDays } from "@/components/SpendingDays";
 import { Morph } from "@/components/Morph";
 import { usePrimaryAction, useSheets } from "@/components/Shell";

@@ -6,7 +6,8 @@ import { shortDate } from "@/lib/format";
 import { spendingChanges } from "@/lib/ledger";
 import { useData } from "@/lib/store";
 import { SpendingDays } from "./SpendingDays";
-import { EmptyState, Money } from "./ui";
+import { Money } from "./ui";
+import { EmptyState } from "./ds/EmptyState";
 
 export function SpendingChanges({ current, previous }: { current: MonthSpending[]; previous: MonthSpending[] }) {
   const { data, month, today, loaded, error, loadSpendingsFrom } = useData();

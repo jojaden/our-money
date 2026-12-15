@@ -8,7 +8,8 @@ import { addMonths, allowanceStatus, cardBills, currentMonth, livingStatus, name
 import { PAY_KIND_LABEL } from "@/lib/types";
 import { monthName, shortDate } from "@/lib/format";
 import { FirstRun, MonthHeader } from "@/components/MonthHeader";
-import { CategoryIcon, EmptyState, Money } from "@/components/ui";
+import { CategoryIcon, Money } from "@/components/ui";
+import { EmptyState } from "@/components/ds/EmptyState";
 import { spendingVisual } from "@/lib/categories";
 import { isFresh } from "@/lib/fresh";
 import { BudgetCard } from "@/components/BudgetCard";

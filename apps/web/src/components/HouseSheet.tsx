@@ -5,7 +5,8 @@ import { categoryName } from "@/lib/categories";
 import { monthLabel, shortDate } from "@/lib/format";
 import { houseAchievements } from "@/lib/house";
 import type { Data } from "@/lib/types";
-import { Money, Sheet } from "./ui";
+import { Money } from "./ui";
+import { Sheet } from "./ds/Sheet";
 import { Segmented } from "./ds/Segmented";
 
 const ROOFS = {

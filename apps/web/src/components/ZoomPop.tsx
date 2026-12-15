@@ -4,7 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { still, tokens } from "./Morph";
-import { useBackToClose, useLayer } from "./ui";
+import { useBackToClose, useLayer } from "./ds/Layer";
 
 // 커지기·줄어들기 — 열 때는 서랍 박자(dur-tab), 닫을 때는 조금 빠르게(dur-swap), 곡선은 ease-drawer (토큰에서 읽는다)
 
@@ -31,7 +31,7 @@ export function ZoomPop({
   const panel = useRef<HTMLDivElement>(null);
   const veil = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  useBackToClose(open, onOpenChange);
+  useBackToClose(open, onOpenChange, () => onOpenChange(false));
   // 열린 동안 뒤 화면은 inert — Tab 이 뒤로 빠져 Esc 로 닫지 못하게 되는 일을 막는다
   useLayer(open, veil);
   if (open && !shown) setShown(true);
@@ -91,9 +91,6 @@ export function ZoomPop({
         aria-labelledby={titleId}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") onOpenChange(false);
-        }}
       >
         <div className="zoom-head">
           <h2 id={titleId}>{title}</h2>

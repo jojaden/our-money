@@ -9,7 +9,7 @@ import { nameOf, sourceFor, withSource } from "@/lib/calc";
 import { num } from "@/lib/format";
 import { AddPass } from "./AddPass";
 import { SourcePicker, sourceFields, type Source } from "./ItemSheet";
-import { Sheet } from "./ui";
+import { Sheet } from "./ds/Sheet";
 import { RadioGroup } from "./ds/RadioGroup";
 import { Button } from "./ds/Button";
 

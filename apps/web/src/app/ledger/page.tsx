@@ -5,9 +5,10 @@ import { useData } from "@/lib/store";
 import { addMonths, allowanceStatus, categoryUse, currentMonth, groupTotals, itemsOf, livingStatus, nameOf, other, periodOf, spendingsIn } from "@/lib/calc";
 import { monthName, num, shortDate } from "@/lib/format";
 import { MonthHeader } from "@/components/MonthHeader";
-import { CategoryIcon, EmptyState, Money } from "@/components/ui";
+import { CategoryIcon, Money } from "@/components/ui";
+import { EmptyState } from "@/components/ds/EmptyState";
 import { DailyBars } from "@/components/DailyBars";
-import { Meter } from "@/components/Meter";
+import { Progress } from "@/components/ds/Progress";
 import { SpendCurve } from "@/components/SpendCurve";
 import { StatTiles } from "@/components/StatTiles";
 import { SpendingDays } from "@/components/SpendingDays";
@@ -111,7 +112,7 @@ export default function LedgerPage() {
                     <CategoryIcon visual={categoryVisual(c.id ? c.name : null)} size="sm" />
                     <div style={{ minWidth: 0 }}>
                       <div className="t">{c.name}</div>
-                      <Meter
+                      <Progress
                         thin
                         value={c.spent / maxCat}
                         over={c.budget > 0 && c.spent > c.budget}

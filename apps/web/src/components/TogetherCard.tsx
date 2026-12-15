@@ -9,7 +9,7 @@ import { useData } from "@/lib/store";
 import { jointSpendingChoices, sharedSavingGoals } from "@/lib/together";
 import type { Spending } from "@/lib/types";
 import { HouseSheet } from "./HouseSheet";
-import { Meter } from "./Meter";
+import { Progress } from "./ds/Progress";
 import { TogetherRecapButton } from "./TogetherRecap";
 import { Money } from "./ui";
 
@@ -59,7 +59,7 @@ export function TogetherCard({ month }: { month: string }) {
                 <div style={{ minWidth: 0, width: "100%" }}>
                   <div className="t">{goal.name}</div>
                   <div className="s wrap"><Money value={goal.saved} /> 모았어요 · 목표 <Money value={goal.target} /></div>
-                  <Meter thin value={goal.saved / goal.target} />
+                  <Progress thin value={goal.saved / goal.target} />
                   <div className="s wrap">{goal.saved >= goal.target ? "목표 달성" : <>목표까지 <Money value={goal.target - goal.saved} /></>}</div>
                 </div>
               </div>
