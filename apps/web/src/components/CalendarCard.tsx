@@ -19,6 +19,9 @@ function short(n: number): string {
   return `${man >= 100 || Number.isInteger(man) ? Math.round(man) : man.toFixed(1)}만`;
 }
 
+/** 큰 글자에서 칸보다 넓어지면 숫자 가운데("10.|9만")가 아니라 "만" 앞에서 나뉘게 */
+const breakAtUnit = (s: string) => (s.endsWith("만") ? <>{s.slice(0, -1)}<wbr />만</> : s);
+
 /** 한 칸에 긋는 기간 막대 수 (넘치면 "+N") */
 const LINES = 3;
 
@@ -254,8 +257,8 @@ export function CalendarCard({
                         {plainCount > 1 && <b>{plainCount}</b>}
                       </span>
                     )}
-                    {payday && <span className="amt in">{income > 0 ? `+${short(income)}` : "월급"}</span>}
-                    {amount > 0 && <span className="amt">{short(amount)}</span>}
+                    {payday && <span className="amt in">{income > 0 ? breakAtUnit(`+${short(income)}`) : "월급"}</span>}
+                    {amount > 0 && <span className="amt">{breakAtUnit(short(amount))}</span>}
                   </button>
                 </div>
               );

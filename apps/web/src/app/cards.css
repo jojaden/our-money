@@ -114,7 +114,7 @@
 }
 
 /* ---------- 가계부 머리: 이번 달 누적 지출 (SpendCurve) ----------
-   이번 달은 Illuminating 면 + primary-line 선, 지난달은 control 회색 비교 선. 오늘은 세로 점선.
+   이번 달은 Illuminating 면 + primary-line 실선, 지난달은 chart-comparison 회색 둥근 점 선(색을 못 가려도 모양으로), 오늘은 가는 세로 짧은 줄표.
    축·눈금은 물러나게(rule·faint), 값은 글자색으로. 누르거나 끌면 그날 두 달 누적 말풍선 */
 .curve { padding-bottom: 8px; }
 .curve p { margin: 0; }
@@ -127,8 +127,8 @@
 .curve-sub b { color: var(--text); font-weight: 600; }
 .curve-legend { display: flex; justify-content: flex-end; gap: 14px; margin-top: 14px; color: var(--faint); font: 500 12.5px/16px var(--font-text); }
 .curve-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.curve-legend span::before { content: ""; width: 14px; height: 3px; border-radius: 2px; background: var(--chart-comparison); }
-.curve-legend .now::before { background: var(--primary-line); }
+.curve-legend svg { flex: none; overflow: visible; }
+.curve-legend line { stroke-linecap: round; }
 .curve-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 12px 0 14px; }
 .curve-controls .text-tabs { margin-left: -12px; max-width: calc(100% + 12px); }
 .curve-controls .text-tabs button { min-height: 36px; height: auto; padding-block: 8px; }
@@ -142,16 +142,16 @@
 .curve-plot .ax { fill: var(--faint); font: 500 10.5px var(--font-text); font-variant-numeric: tabular-nums; }
 .curve-plot .today { stroke: var(--chart-comparison); stroke-width: 1; stroke-dasharray: 3 3; }
 .curve-plot path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.curve-plot path.then { stroke: var(--chart-comparison); stroke-width: 2; }
+.curve-plot path.then, .curve-legend .then line { stroke: var(--chart-comparison); stroke-width: 2; stroke-dasharray: 0.01 5; }
 .curve-plot path.fill { fill: var(--primary); fill-opacity: 0.32; stroke: none; }
-.curve-plot path.now { stroke: var(--primary-line); stroke-width: 2.5; }
+.curve-plot path.now, .curve-legend .now line { stroke: var(--primary-line); stroke-width: 2.5; }
 .curve-plot .end { fill: var(--primary); stroke: var(--primary-line); stroke-width: 2; }
 .curve-plot .cross line { stroke: var(--muted); stroke-width: 1; }
 .curve-plot .cross circle { stroke: var(--surface); stroke-width: 2; }
 .curve-plot .cross .then { fill: var(--chart-comparison); }
 .curve-plot .cross .now { fill: var(--primary-line); }
 .curve-unit { position: absolute; top: -18px; left: 6px; color: var(--faint); font: 500 11px/14px var(--font-text); }
-.curve-tip { position: absolute; z-index: 1; display: grid; gap: 1px; padding: 8px 12px; border-radius: var(--radius-small); background: var(--surface); box-shadow: var(--shadow-float); color: var(--text); font: 500 12.5px/17px var(--font-text); white-space: nowrap; pointer-events: none; transform: translateX(10px); }
+.curve-tip { position: absolute; z-index: 1; display: grid; gap: 1px; padding: 8px 12px; border-radius: var(--radius-small); background: var(--surface); box-shadow: var(--shadow-float); color: var(--text); font: 500 12.5px/17px var(--font-text); width: max-content; max-width: 100%; pointer-events: none; transform: translateX(10px); }
 .curve-tip.to-l { transform: translateX(calc(-100% - 10px)); transform-origin: right center; }
 /* 누르면 말풍선이 살짝 작은 데서 커지며 나타나고(기준선·점은 흐린 데서), 손을 떼면 그 자리에서 흐려지며 사라진다.
    크기는 scale 로 — 자리(translateX)는 transform 이 맡는다. 사라짐은 transition 이라 나타남 애니메이션은 backwards 만 */

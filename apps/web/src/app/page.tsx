@@ -37,7 +37,7 @@ export default function Home() {
   const ahead = useTasks(nextMonth);
   const { openSpending } = useSheets();
   usePrimaryAction("지출 기록", "spending", () => openSpending());
-  useFirstHint("arrange", "카드를 꾹 누르면 순서를 옮길 수 있어요", started);
+  useFirstHint("arrange", "카드를 꾹 누르면 순서를 옮길 수 있어요", started, true);
   const s = data.settings;
 
   if (!started) {

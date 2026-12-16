@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
 /**
  * 안드로이드 뒤로가기로 시트를 닫는다. 열릴 때 기록을 하나 쌓고,
@@ -11,6 +11,8 @@ let layerSeq = 0;
 const escapeHandlers = new Map<number, () => void>();
 const layers = () => (window.history.state?.layers ?? []) as number[];
 const active = new Map<number, object>();
+const activeListeners = new Set<() => void>();
+const activeChanged = () => activeListeners.forEach((listener) => listener());
 const inertLocks = new Map<HTMLElement, number>();
 let pruneScheduled = false;
 let pruning = false;
@@ -86,6 +88,7 @@ export function useBackToClose(open: boolean, onOpenChange: (v: boolean) => void
     const retire = (id: number) => {
       if (!id) return;
       active.delete(id);
+      activeChanged();
       idRef.current = 0;
       pruneClosedLayers();
     };
@@ -101,12 +104,14 @@ export function useBackToClose(open: boolean, onOpenChange: (v: boolean) => void
     const id = idRef.current;
     const registration = {};
     active.set(id, registration);
+    activeChanged();
     const onPop = () => {
       // 위에 겹친 창의 기록만 빠졌으면 이 창은 그대로 둔다.
       pruneClosedLayers();
       if (!idRef.current || layers().includes(id)) return;
       idRef.current = 0;
       active.delete(id);
+      activeChanged();
       close.current(false);
     };
     const onKey = (event: KeyboardEvent) => {
@@ -135,6 +140,20 @@ export function useBackToClose(open: boolean, onOpenChange: (v: boolean) => void
       });
     };
   }, [open, handlesEscape]);
+}
+
+const subscribeActive = (listener: () => void) => {
+  activeListeners.add(listener);
+  return () => {
+    activeListeners.delete(listener);
+  };
+};
+const anyActive = () => active.size > 0;
+const noneOnServer = () => false;
+
+/** 시트·창(뒤로 가기로 닫히는 겹)이 하나라도 열려 있는지 */
+export function useAnyLayerOpen(): boolean {
+  return useSyncExternalStore(subscribeActive, anyActive, noneOnServer);
 }
 
 /** 시트를 닫으며 다른 화면으로 갈 때: 시트가 쌓은 뒤로가기 기록이 빠진 다음에 옮긴다 (먼저 옮기면 그 뒤로가기가 새 화면을 되돌린다). 시트를 닫기 전에 부른다 */
