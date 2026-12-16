@@ -29,6 +29,8 @@ import { usePrimaryAction } from "@/components/Shell";
 import { Nudges, type Nudge } from "@/components/Nudges";
 import { PersonMark } from "@/components/ds/PersonMark";
 import { Disclosure } from "@/components/ds/Disclosure";
+import { Card } from "@/components/ds/Card";
+import { ListRow } from "@/components/ds/ListRow";
 
 export default function PlanPage() {
   const { data, month, me, today } = useData();
@@ -103,8 +105,19 @@ export default function PlanPage() {
     // 공동은 두 원 모양으로 갈리고, 보조 줄에 이름이 이미 보이면 되풀이하지 않는다
     const prefix = showOwner && owner !== "joint" && !sub.includes(who) ? `${who} · ` : "";
     return (
-      <button type="button" className="row" key={i.id} onClick={() => setSheet({ open: true, item: i })}>
-        <PersonMark owner={owner} size={24} label={showOwner && !prefix ? who : undefined} className="pm-box" />
+      <ListRow
+        key={i.id}
+        onClick={() => setSheet({ open: true, item: i })}
+        lead={<PersonMark owner={owner} size={24} label={showOwner && !prefix ? who : undefined} className="pm-box" />}
+        trail={
+          <div className="r">
+            <Money value={p ? i.amount + p.amount : i.amount} />
+            {/* 누가 낼지 정했으면 그 사람, 아니면 비율로 나눈 두 몫 (이체와 같은 단위로 끊은 금액) */}
+            {!p && i.funded_by && i.funded_by !== i.payer && <div className="s split-each">{iga(nameOf(s, i.funded_by))} 내요</div>}
+            {!p && !i.funded_by && i.payer === "joint" && <div className="s split-each">각자 {num(partsOf(month, i.amount, rA).a)} / {num(partsOf(month, i.amount, rA).b)}</div>}
+          </div>
+        }
+      >
         <div style={{ minWidth: 0 }}>
           <div className="t">{i.name}</div>
           <div className="s">
@@ -121,13 +134,7 @@ export default function PlanPage() {
             </div>
           )}
         </div>
-        <div className="r">
-          <Money value={p ? i.amount + p.amount : i.amount} />
-          {/* 누가 낼지 정했으면 그 사람, 아니면 비율로 나눈 두 몫 (이체와 같은 단위로 끊은 금액) */}
-          {!p && i.funded_by && i.funded_by !== i.payer && <div className="s split-each">{iga(nameOf(s, i.funded_by))} 내요</div>}
-          {!p && !i.funded_by && i.payer === "joint" && <div className="s split-each">각자 {num(partsOf(month, i.amount, rA).a)} / {num(partsOf(month, i.amount, rA).b)}</div>}
-        </div>
-      </button>
+      </ListRow>
     );
   };
 
@@ -155,7 +162,7 @@ export default function PlanPage() {
           </span>
         </div>
         {/* 펼치기·접기: 줄이 차례로 떠오르고 상자 높이가 따라간다 (Morph). 고정비는 누구 것인지 세 줄을 누르면 그 줄 아래만 펼치고(폭과 상관없이), 나머지 묶음의 접기는 폰만 — 데스크톱은 늘 펼침 */}
-        <Morph className="card" track=":scope > *, .rows > *" follow>
+        <Card as={Morph} track=":scope > *, .rows > *" follow>
           {/* 고정비는 비어 있어도 공동·사람마다 칸을 보여 준다 */}
           {rows.length === 0 && g !== "fixed" ? (
             <EmptyState title="아직 항목이 없어요" />
@@ -167,27 +174,29 @@ export default function PlanPage() {
                 {(["joint", "a", "b"] as Owner[]).map((o) => {
                   const part = ownerRows(o);
                   const opened = openOwners.includes(o);
-                  const head = (
-                    <>
-                      <PersonMark owner={o} size={24} className="pm-box" />
-                      <div style={{ minWidth: 0 }}>
-                        <div className="t">{ownerLabel(o)}</div>
-                        <div className="s">{part.length ? `항목 ${part.length}개` : "없음"}</div>
-                      </div>
-                      <div className="r">
-                        <Money value={ownerTotal(o)} />
-                        {part.length > 0 && <ChevronDown className="owner-chev" aria-hidden="true" />}
-                      </div>
-                    </>
+                  const lead = <PersonMark owner={o} size={24} className="pm-box" />;
+                  const label = (
+                    <div style={{ minWidth: 0 }}>
+                      <div className="t">{ownerLabel(o)}</div>
+                      <div className="s">{part.length ? `항목 ${part.length}개` : "없음"}</div>
+                    </div>
+                  );
+                  const total = (
+                    <div className="r">
+                      <Money value={ownerTotal(o)} />
+                      {part.length > 0 && <ChevronDown className="owner-chev" aria-hidden="true" />}
+                    </div>
                   );
                   return (
                     <div className="owner-part" key={o}>
                       {part.length > 0 ? (
-                        <button type="button" className="row owner-sum" aria-expanded={opened} aria-controls={`owner-${o}`} onClick={() => toggleOwner(o)}>
-                          {head}
-                        </button>
+                        <ListRow className="owner-sum" lead={lead} trail={total} aria-expanded={opened} aria-controls={`owner-${o}`} onClick={() => toggleOwner(o)}>
+                          {label}
+                        </ListRow>
                       ) : (
-                        <div className="row owner-sum">{head}</div>
+                        <ListRow className="owner-sum" lead={lead} trail={total}>
+                          {label}
+                        </ListRow>
                       )}
                       {opened && part.length > 0 && (
                         <div className="rows" id={`owner-${o}`}>
@@ -207,7 +216,7 @@ export default function PlanPage() {
             {!isFixed && open && <div className="rows">{rows.map((r) => renderRow(r, true))}</div>}
             </>
           )}
-        </Morph>
+        </Card>
       </section>
     );
   };
@@ -231,20 +240,20 @@ export default function PlanPage() {
                 누가 낼지
               </button>
             </div>
-            <div className="card">
+            <Card>
               <SplitBar s={s} lanes={ls} items={items} rA={rA} me={me} month={month} onOpenItem={(item) => setSheet({ open: true, item })} />
-            </div>
+            </Card>
           </section>
         </Slot>
         <Slot k="simulation">
-          <button type="button" className="card import-row" onClick={() => setSimulationOpen(true)}>
+          <Card as="button" className="import-row" type="button" onClick={() => setSimulationOpen(true)}>
             <Calculator aria-hidden="true" />
             <span>
               <strong>가정 계산</strong>
               <small>구매하거나 공동 분담률을 바꾸면 어떻게 달라질까요?</small>
             </span>
             <ChevronRight aria-hidden="true" className="chev" />
-          </button>
+          </Card>
         </Slot>
         <Slot k="fixed">{renderGroup("fixed")}</Slot>
         {goals.length > 0 && (
@@ -271,14 +280,14 @@ export default function PlanPage() {
         )}
         {saved && data.months.length > 1 && (
           <Slot k="import">
-            <button type="button" className="card import-row" onClick={() => setImportOpen(true)}>
+            <Card as="button" className="import-row" type="button" onClick={() => setImportOpen(true)}>
               <Download aria-hidden="true" />
               <span>
                 <strong>다른 달에서 항목 가져오기</strong>
                 <small>지운 항목을 되살리거나 예전 달 항목을 다시 넣어요</small>
               </span>
               <ChevronRight aria-hidden="true" className="chev" />
-            </button>
+            </Card>
           </Slot>
         )}
         </div>
@@ -292,31 +301,38 @@ export default function PlanPage() {
                 <Pencil aria-hidden="true" /> 수정
               </button>
             </div>
-            <div className="card">
+            <Card>
             <div className="rows">
               {(["a", "b"] as const).map((p) => (
-                <div className="row" key={p}>
-                  <PersonMark owner={p} size={40} />
+                <ListRow
+                  key={p}
+                  lead={<PersonMark owner={p} size={40} />}
+                  trail={
+                    <div className="r">
+                      <Money value={p === "a" ? m.income_a : m.income_b} />
+                    </div>
+                  }
+                >
                   <div>
                     <div className="t">{nameOf(s, p)} 월급</div>
                     <div className="s">{accName(p === "a" ? s.salary_account_a : s.salary_account_b) ?? "월급통장 미지정"}</div>
                   </div>
-                  <div className="r">
-                    <Money value={p === "a" ? m.income_a : m.income_b} />
-                  </div>
-                </div>
+                </ListRow>
               ))}
-              <div className="row no-lead">
+              <ListRow
+                trail={
+                  <div className="r">
+                    <Money value={m.extra_income} />
+                  </div>
+                }
+              >
                 <div>
                   <div className="t">기타 수입</div>
                   <div className="s">{m.extra_note || "상여금·부수입 등"}</div>
                 </div>
-                <div className="r">
-                  <Money value={m.extra_income} />
-                </div>
-              </div>
+              </ListRow>
             </div>
-            </div>
+            </Card>
           </section>
         </Slot>
         <Slot k="living">{renderGroup("living")}</Slot>

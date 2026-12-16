@@ -8,6 +8,7 @@ import { Switch } from "./ds/Switch";
 import Link from "next/link";
 import { PrimaryIcon, usePrimary } from "./Shell";
 import { Button } from "./ds/Button";
+import { Card } from "./ds/Card";
 
 function rangeText(month: string, cycle: number) {
   const p = periodOf(month, cycle);
@@ -89,7 +90,7 @@ export function FirstRun({ inPlan = false }: { inPlan?: boolean }) {
       : missingSalary ? setup.lead : "플랜에 월세·보험·생활비·용돈·적금 항목을 추가하면 매달 이체 목록이 만들어져요.";
 
   return (
-    <section className={`card firstrun ${inPlan ? "inplan" : ""}`}>
+    <Card as="section" className={`firstrun ${inPlan ? "inplan" : ""}`}>
       <h2>{label} 플랜이 비어 있어요</h2>
       <p>
         {lead}
@@ -127,6 +128,6 @@ export function FirstRun({ inPlan = false }: { inPlan?: boolean }) {
           </Link>
         )}
       </div>
-    </section>
+    </Card>
   );
 }

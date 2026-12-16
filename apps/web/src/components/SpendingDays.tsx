@@ -10,6 +10,7 @@ import { isFresh } from "@/lib/fresh";
 import { CategoryIcon, Money } from "./ui";
 import { useSheets } from "./Shell";
 import { Tag } from "./ds/Tag";
+import { ListRow } from "./ds/ListRow";
 
 /**
  * 지출을 날짜별로 묶은 목록 (가계부의 최근 기록, 모든 기록).
@@ -44,25 +45,31 @@ export function SpendingDays({ rows, limit, showYear = false }: { rows: MonthSpe
         </div>
         <div className="rows">
           {shown.map((r) => (
-            <button type="button" className={`row ${isFresh(r) ? "fresh" : ""}`} key={r.id} onClick={() => openSpending(r)}>
-              <CategoryIcon visual={spendingVisual(data, r)} />
+            <ListRow
+              key={r.id}
+              onClick={() => openSpending(r)}
+              className={isFresh(r) ? "fresh" : ""}
+              lead={<CategoryIcon visual={spendingVisual(data, r)} />}
+              trail={
+                <div className="r">
+                  <Money value={-r.amount} />
+                  {r.review?.length ? (
+                    <div style={{ marginTop: 2 }}>
+                      <Tag tone="warning">확인 필요</Tag>
+                    </div>
+                  ) : (
+                    <div className="s">{r.inst ? `할부 ${r.inst.no}/${r.inst.of}` : PAY_KIND_LABEL[r.pay_kind]}</div>
+                  )}
+                </div>
+              }
+            >
               <div style={{ minWidth: 0 }}>
                 <div className="t">{r.memo || catName(r.category_id, r.owner)}</div>
                 <div className="s">
                   {catName(r.category_id, r.owner)} · {methodText(r)}
                 </div>
               </div>
-              <div className="r">
-                <Money value={-r.amount} />
-                {r.review?.length ? (
-                  <div style={{ marginTop: 2 }}>
-                    <Tag tone="warning">확인 필요</Tag>
-                  </div>
-                ) : (
-                  <div className="s">{r.inst ? `할부 ${r.inst.no}/${r.inst.of}` : PAY_KIND_LABEL[r.pay_kind]}</div>
-                )}
-              </div>
-            </button>
+            </ListRow>
           ))}
         </div>
       </div>

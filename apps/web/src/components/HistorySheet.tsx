@@ -12,6 +12,7 @@ import { EmptyState } from "./ds/EmptyState";
 import { Button } from "./ds/Button";
 import { Skeleton } from "./ds/Skeleton";
 import { PersonMark } from "./ds/PersonMark";
+import { ListRow } from "./ds/ListRow";
 
 const TABLE: Record<string, string> = {
   spendings: "지출",
@@ -214,8 +215,19 @@ export function HistorySheet({ open, onOpenChange }: { open: boolean; onOpenChan
                 const { title, lines } = describe(data, h);
                 const at = new Date(h.at);
                 return (
-                  <div className="row hist" key={h.id}>
-                    {h.person ? <PersonMark owner={h.person} size={24} /> : <span className="hist-dot" aria-hidden="true" />}
+                  <ListRow
+                    key={h.id}
+                    className="hist"
+                    lead={h.person ? <PersonMark owner={h.person} size={24} /> : <span className="hist-dot" aria-hidden="true" />}
+                    trail={
+                      <div className="r">
+                        <div className="s">
+                          {h.person ? `${nameOf(data.settings, h.person)} · ` : ""}
+                          {String(at.getHours()).padStart(2, "0")}:{String(at.getMinutes()).padStart(2, "0")}
+                        </div>
+                      </div>
+                    }
+                  >
                     <div style={{ minWidth: 0 }}>
                       <div className="t">{title}</div>
                       {lines.map((l) => (
@@ -224,13 +236,7 @@ export function HistorySheet({ open, onOpenChange }: { open: boolean; onOpenChan
                         </div>
                       ))}
                     </div>
-                    <div className="r">
-                      <div className="s">
-                        {h.person ? `${nameOf(data.settings, h.person)} · ` : ""}
-                        {String(at.getHours()).padStart(2, "0")}:{String(at.getMinutes()).padStart(2, "0")}
-                      </div>
-                    </div>
-                  </div>
+                  </ListRow>
                 );
               })}
             </div>

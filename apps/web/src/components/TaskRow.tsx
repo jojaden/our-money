@@ -15,6 +15,7 @@ import { shortDate } from "@/lib/format";
 import { accountNumberRun } from "@/lib/payee";
 import { Button } from "./ds/Button";
 import { Tag } from "./ds/Tag";
+import { ListRow } from "./ds/ListRow";
 
 const accountLabelStyle = { minWidth: 0, whiteSpace: "normal", overflowWrap: "anywhere" } as const;
 
@@ -68,8 +69,26 @@ export function TaskRow({ task, expandable = false, fix }: { task: Task; expanda
 
   return (
     <>
-      <div className={`row ${task.done ? "done" : ""}`}>
-        <Checkbox on={task.done} onToggle={task.toggle} label={label} />
+      <ListRow
+        className={task.done ? "done" : ""}
+        lead={<Checkbox on={task.done} onToggle={task.toggle} label={label} />}
+        trail={
+          <div className="r">
+            {editable ? (
+              <button type="button" className="amt-edit" aria-label={`${task.title} 실제로 낸 금액 고치기`} onClick={() => {
+                  setSession((n) => n + 1);
+                  setEditing(true);
+                }}
+              >
+                <Money value={task.amount} />
+              </button>
+            ) : task.kind === "event" && !task.amount ? null : (
+              <Money value={task.amount} />
+            )}
+            <div style={{ marginTop: 2 }}>{meta}</div>
+          </div>
+        }
+      >
         <div style={{ minWidth: 0 }}>
           {task.kind === "transfer" ? (
             <div className="t flow">
@@ -136,21 +155,7 @@ export function TaskRow({ task, expandable = false, fix }: { task: Task; expanda
           )}
           {task.drift && <div className="s warn">{task.drift}</div>}
         </div>
-        <div className="r">
-          {editable ? (
-            <button type="button" className="amt-edit" aria-label={`${task.title} 실제로 낸 금액 고치기`} onClick={() => {
-                setSession((n) => n + 1);
-                setEditing(true);
-              }}
-            >
-              <Money value={task.amount} />
-            </button>
-          ) : task.kind === "event" && !task.amount ? null : (
-            <Money value={task.amount} />
-          )}
-          <div style={{ marginTop: 2 }}>{meta}</div>
-        </div>
-      </div>
+      </ListRow>
       {open && task.transfer && (
         <div className="parts">
           {task.transfer.parts.map((p) => (

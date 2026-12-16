@@ -7,6 +7,7 @@ import type { LivingStatus } from "@/lib/calc";
 import { PAY_KIND_LABEL } from "@/lib/types";
 import { num, shortDate } from "@/lib/format";
 import { Progress, drawMeter, useTween } from "./ds/Progress";
+import { Card } from "./ds/Card";
 
 const KINDS = ["card", "cash", "transfer"] as const;
 
@@ -64,10 +65,10 @@ export function BudgetCard({
   );
   if (budget === 0 && spent === 0 && empty) {
     return (
-      <section className={`card budget ${kind} ${bucket} ${className}`} aria-labelledby={id}>
+      <Card as="section" className={`budget ${kind} ${bucket} ${className}`} aria-labelledby={id}>
         {head}
         <p className="empty">{empty}</p>
-      </section>
+      </Card>
     );
   }
 
@@ -87,7 +88,7 @@ export function BudgetCard({
     ) : null;
 
   return (
-    <section ref={root} className={`card budget ${kind} ${bucket} ${className}`} aria-labelledby={id}>
+    <Card as="section" className={`budget ${kind} ${bucket} ${className}`} ref={root} aria-labelledby={id}>
       {head}
       <div className="budget-body">
         {/* 움직이는 숫자는 aria-hidden, 읽어 주는 글은 끝 값 그대로 */}
@@ -117,7 +118,7 @@ export function BudgetCard({
         </div>
         <Kinds byKind={status.byKind} />
       </div>
-    </section>
+    </Card>
   );
 }
 

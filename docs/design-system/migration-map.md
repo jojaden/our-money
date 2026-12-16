@@ -224,8 +224,8 @@ iOS Dynamic Type을 참고해 한글 행간을 조정한 PR 3 값이다. 각 사
 | | Progress | PR 6 적용 | [Progress](components/Progress/README.md)로 연속 막대 통합. 칸별 단계는 StepTrack, 목표 도장은 GoalBar 유지 |
 | | Empty State | PR 6 적용 | ds/EmptyState로 이관. 자료 없음과 불러오기 오류 구분 |
 | Data | Table | 보류 | 폰 우선, List로 대체 |
-| | Card | 보류(PR 8) | `.card` 33곳·`.card-head` 13곳은 모양이 같은 클래스라 부품으로 바꿔도 화면이 그대로다. PR 7은 머리 줄(`card-head`·`group-head`·`budget-head`)이 큰 글자에서 덧말을 다음 줄로 보내게만 고쳤다. 화면마다 카드 구성이 바뀌는 PR 8에서 Card·CardHeader로 옮긴다 |
-| | List | 수정 — **PR 7 CSS** | 목록(`.rows`·`.owner-parts`)이 15em보다 좁아지면(큰 글자) 금액을 제목 아래로 내리는 [ListRow](components/ListRow/README.md) 규칙. 46곳의 `.rows`를 React 부품으로 바꾸는 일은 화면 구성과 함께 PR 8 |
+| | Card | 수정 — **PR 8-1 적용** | [Card·CardHeader](components/Card/README.md): `.card` 48곳(`as`로 section·button·Link·Morph), 카드 안 머리 11곳. 옛 클래스를 그대로 내서 렌더된 DOM이 같다. 묶음 머리(`group-head`)는 카드 밖 구조라 옮기지 않았다 |
+| | List | 수정 — **PR 7 CSS · PR 8-1 부품** | 목록(`.rows`·`.owner-parts`)이 15em보다 좁아지면(큰 글자) 금액을 제목 아래로 내리는 [ListRow](components/ListRow/README.md) 규칙(PR 7). 줄 50곳을 `ds/ListRow`로 옮겼다(PR 8-1, 분류 줄은 `variant="catrow"`). `.rows` 묶음은 클래스로 둔다 |
 | | Accordion | 수정 — **PR 7 적용** | [Disclosure](components/Disclosure/README.md): 접는 줄 7곳(체크 4·플랜 묶음·분담표·항목 시트). 상태 글은 줄바꿈, 미리 보기만 `clip` |
 | | Statistic | 보류 | 쓰는 곳이 StatTiles 하나와 큰 금액(`BreakableAmount`)뿐이라 부품을 만들지 않았다. StatTiles는 360px에서 금액이 잘려 아이콘을 위로 올리고, 큰 글자에서 한 칸씩 놓는다 |
 | | Tag | 통합 — **PR 7 적용** | [Tag](components/Tag/README.md)(상태, `span`) / Chip(선택, 버튼). 11곳 전환. 링크인 "예시 데이터"와 문장형 `.pace-pill`은 Tag가 아니다 |
@@ -241,11 +241,11 @@ iOS Dynamic Type을 참고해 한글 행간을 조정한 PR 3 값이다. 각 사
 5. `feat/ds-forms` — [PR 5 결과](../DESIGN-HANDOFF.md)
 6. `feat/ds-overlays` — [PR 6 결과](../DESIGN-HANDOFF.md)
 7. `feat/ds-data` — [PR 7 결과](../DESIGN-HANDOFF.md)
-8. `feat/ds-screens-<탭>` — 패턴과 화면 적용
+8. `feat/ds-screens-cards` — 카드·목록 부품 전환(PR 8-1, 화면 변화 없음), 이어서 보이는 화면 변경(PR 8-2)
 9. `feat/ds-cleanup` — 별칭·옛 클래스 삭제, 스크린샷 재촬영
 
-## PR 7 이후 남은 것
+## PR 8-1 이후 남은 것
 
 - **실기기 확인** — Android WebView와 iOS 키보드, 화면 읽기에서 겹 화면 초점과 저장 알림을 확인한다. 단순 선택은 네이티브 select를 유지한다.
-- **PR 8(screens):** 카드·목록의 React 부품 전환(Card·CardHeader·ListRow), 누적 그래프 범례의 선 모양, 달력 위쪽 요약 알약(`sum-chip`)과 달력 칸 금액(`amt`)의 200% 넘침(4·27·3px), 시트가 열린 동안 뜨는 첫 방문 안내 토스트, `.fab-btn` 이름.
+- **PR 8-2(screens):** 홈의 노란 선택 탭·기록 버튼·진행률 강조 조정, 요약 카드 모서리 16px 비교, 누적 그래프 범례의 선 모양(#204의 `.curve-controls` 위에서), 달력 위쪽 요약 알약(`sum-chip`)과 달력 칸 금액(`amt`)의 200% 넘침(4·27·3px), 시트가 열린 동안 뜨는 첫 방문 안내 토스트, `.fab-btn` 이름.
 - **PR 9(cleanup):** 옛 클래스(`.who`·`.who-dot`·`.chip-logo`·`.chip-sep`·`.btn` 별칭 그대로)·옛 `chip-owner` 모서리 틀 정리, 화면의 lucide 직접 사용을 `Icon`으로, `glass-btn`·`back-btn`·`cal-close` 같은 아이콘 단독 버튼의 `IconButton` 통합(이름은 이미 모두 있음), `.btn`이 아닌 `<Link className="btn">` 4곳, `StatTiles` 등에 남은 글자 하드코딩의 `.t-*` 전환.

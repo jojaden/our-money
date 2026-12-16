@@ -9,6 +9,7 @@ import { Morph } from "./Morph";
 import { MonthReportSheet } from "./MonthReport";
 import { haptic } from "@/lib/native";
 import { Button } from "./ds/Button";
+import { Card } from "./ds/Card";
 
 /**
  * 체크 화면 맨 아래 — 그달 마감. 마감은 표시만 하고 잠그지 않는다(고치기는 그대로, 다시 열 수 있다).
@@ -46,7 +47,7 @@ export function MonthClose({ month }: { month: string }) {
           </button>
         )}
       </div>
-      <Morph className="card month-close" track=":scope > *">
+      <Card as={Morph} className="month-close" track=":scope > *">
         <div className="card-foot close-row">
           {closed ? (
             <>
@@ -67,7 +68,7 @@ export function MonthClose({ month }: { month: string }) {
             </span>
           )}
         </div>
-      </Morph>
+      </Card>
       {ended && <MonthReportSheet month={month} open={report} onOpenChange={setReport} />}
     </section>
   );

@@ -159,6 +159,59 @@ test("Tag 는 누르지 않는 span 이고 tone 에 맞는 옛 .pill 클래스�
   assert.equal(text(expand(Tag({ tone: "positive", children: "목표 달성" }))), "목표 달성");
 });
 
+test("Card 는 옛 .card 클래스를 앞에 두고 as 로 누르는 카드·움직이는 카드를 낸다", () => {
+  const { Card, CardHeader } = load("Card.tsx");
+  const plain = expand(Card({ children: "본문" }));
+  assert.equal(plain.type, "div");
+  assert.equal(plain.props.className, "card");
+  const goal = expand(Card({ as: "button", type: "button", className: "goal-card", onClick: () => {}, children: "목표" }));
+  assert.equal(goal.type, "button");
+  assert.equal(goal.props.type, "button");
+  assert.equal(goal.props.className, "card goal-card");
+  const Morph = (props) => jsx("div", { ...props, "data-morph": true });
+  const moving = expand(Card({ as: Morph, track: ":scope > *", children: "할 일" }));
+  assert.equal(moving.props["data-morph"], true);
+  assert.equal(moving.props.track, ":scope > *");
+  assert.equal(moving.props.className, "card");
+
+  const head = expand(CardHeader({ title: "한 일", id: "done-h", aside: jsx("span", { className: "aside", children: "3건" }) }));
+  assert.equal(head.props.className, "card-head");
+  assert.equal(head.kids[0].type, "h3");
+  assert.equal(head.kids[0].props.id, "done-h");
+  assert.equal(text(head), "한 일3건");
+  assert.equal(expand(CardHeader({ title: "끝났어요", level: 2 })).kids[0].type, "h2");
+});
+
+test("ListRow: 앞 표시가 없으면 no-lead, href 면 링크, onClick 이면 버튼, 칸 순서는 앞·가운데·끝", () => {
+  const Link = (props) => jsx("a", props);
+  const { ListRow } = load("ListRow.tsx", { "next/link": { __esModule: true, default: Link } });
+  const lead = jsx("i", { children: "앞" });
+  const mid = jsx("div", { children: "제목" });
+  const end = jsx("div", { className: "r", children: "1,000원" });
+  const read = expand(ListRow({ lead, trail: end, children: mid }));
+  assert.equal(read.type, "div");
+  assert.equal(read.props.className, "row");
+  assert.equal(text(read), "앞제목1,000원");
+
+  const button = expand(ListRow({ onClick: () => {}, className: "fresh", "aria-expanded": true, children: mid, trail: end }));
+  assert.equal(button.type, "button");
+  assert.equal(button.props.type, "button");
+  assert.equal(button.props.className, "row no-lead fresh");
+  assert.equal(button.props["aria-expanded"], true);
+  assert.equal(text(button), "제목1,000원");
+
+  const link = expand(ListRow({ href: "/check", lead, children: mid }));
+  assert.equal(link.type, "a");
+  assert.equal(link.props.href, "/check");
+  assert.equal(link.props.className, "row");
+  assert.equal(expand(ListRow({ lead, className: "", children: mid })).props.className, "row");
+  // lead={조건 && …} 이 false 여도 빈 앞 칸을 두지 않는다
+  assert.equal(expand(ListRow({ lead: false, children: mid })).props.className, "row no-lead");
+  // 분류 줄은 앞 표시가 없어도 no-lead 를 붙이지 않는다(no-lead 가 catrow 의 112px 금액 칸을 덮는다)
+  assert.equal(expand(ListRow({ variant: "catrow", children: mid, trail: end })).props.className, "row catrow");
+  assert.equal(expand(ListRow({ variant: "catrow", lead, children: mid, trail: end })).props.className, "row catrow icon");
+});
+
 test("Disclosure: 상태를 aria-expanded 와 글로 알리고, clip 은 미리 보기 글만 자른다", () => {
   const { Disclosure } = load("Disclosure.tsx", { "lucide-react": { ChevronDown: () => jsx("svg", { "aria-hidden": "true" }) } });
   let flips = 0;

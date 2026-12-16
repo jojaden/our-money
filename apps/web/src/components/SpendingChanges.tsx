@@ -8,6 +8,8 @@ import { useData } from "@/lib/store";
 import { SpendingDays } from "./SpendingDays";
 import { Money } from "./ui";
 import { EmptyState } from "./ds/EmptyState";
+import { Card } from "./ds/Card";
+import { ListRow } from "./ds/ListRow";
 
 export function SpendingChanges({ current, previous }: { current: MonthSpending[]; previous: MonthSpending[] }) {
   const { data, month, today, loaded, error, loadSpendingsFrom } = useData();
@@ -35,7 +37,7 @@ export function SpendingChanges({ current, previous }: { current: MonthSpending[
       <div className="group-head">
         <h2 id="change-h">지난달보다 어디에 더 썼을까요?</h2>
       </div>
-      <div className="card">
+      <Card>
         {!comparison ? (
           <EmptyState title="선택한 기간이 아직 시작되지 않았어요" />
         ) : failed ? (
@@ -58,18 +60,18 @@ export function SpendingChanges({ current, previous }: { current: MonthSpending[
                   const name = data.categories.find((item) => item.id === category.id)?.name ?? "미분류";
                   return (
                     <div key={category.id ?? "none"}>
-                      <button
-                        type="button"
-                        className="row no-lead"
+                      <ListRow
                         aria-expanded={expanded}
                         onClick={() => setOpen(expanded ? null : { month, id: category.id })}
+                        trail={
+                          <div className="r">
+                            <Money value={category.change} sign />
+                            <div className="s">{expanded ? "거래 접기" : "거래 보기"}</div>
+                          </div>
+                        }
                       >
                         <span className="t">{name}</span>
-                        <div className="r">
-                          <Money value={category.change} sign />
-                          <div className="s">{expanded ? "거래 접기" : "거래 보기"}</div>
-                        </div>
-                      </button>
+                      </ListRow>
                       {expanded && (
                         <>
                           <h3 className="sum-h">선택 기간 {range(comparison.currentRange)} · <Money value={category.currentAmount} /></h3>
@@ -85,7 +87,7 @@ export function SpendingChanges({ current, previous }: { current: MonthSpending[
             )}
           </>
         )}
-      </div>
+      </Card>
     </section>
   );
 }

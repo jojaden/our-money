@@ -25,6 +25,7 @@ import { FIRST_SPENDING_DATE, LAST_SPENDING_DATE, searchSpendings, type Spending
 import { Button } from "@/components/ds/Button";
 import { Badge } from "@/components/ds/Badge";
 import { Divider } from "@/components/ds/Divider";
+import { Card } from "@/components/ds/Card";
 
 type KindFilter = "all" | PayKind;
 type OwnerFilter = "all" | Owner;
@@ -85,7 +86,7 @@ function SpendingsList({ review: needsReview, search, from }: { review: boolean;
             {rows.length}건 · <Money value={sum(rows, (r) => r.amount)} />
           </span>
         </div>
-        <div className="card">
+        <Card>
           <Link className="more-row" href={`/ledger/all/?search=1${from ? `&from=${from}` : ""}`} replace>
             전체 기간 검색
           </Link>
@@ -136,7 +137,7 @@ function SpendingsList({ review: needsReview, search, from }: { review: boolean;
               <SpendingDays rows={rows} showYear={allPeriods} />
             )}
           </Morph>
-        </div>
+        </Card>
       </section>
       )}
     </>
@@ -175,7 +176,7 @@ function SpendingSearch() {
         <h2 id="search-h">전체 기간 검색</h2>
         {ready && <span className="aside" role="status">{rows.length}건 · <Money value={sum(rows, (r) => r.amount)} /></span>}
       </div>
-      <div className="card" aria-busy={!ready && !failed}>
+      <Card aria-busy={!ready && !failed}>
         <div className="field">
           <Label htmlFor="spending-search-text">상호 또는 메모</Label>
           <SearchField id="spending-search-text" value={query.text} onChange={(e) => setField("text", e.target.value)} onClear={() => setField("text", "")} />
@@ -213,7 +214,7 @@ function SpendingSearch() {
             )}
           </>
         )}
-      </div>
+      </Card>
     </section>
   );
 }

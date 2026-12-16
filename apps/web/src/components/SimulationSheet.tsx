@@ -9,6 +9,7 @@ import { Input } from "./ds/Input";
 import { Label } from "./ds/Label";
 import { Money } from "./ui";
 import { Sheet } from "./ds/Sheet";
+import { ListRow } from "./ds/ListRow";
 
 export function SimulationSheet({ open, onOpenChange, data, month, today }: {
   open: boolean;
@@ -94,12 +95,11 @@ function SimulationBody({ data, month, today }: { data: Data; month: Month; toda
 
 function Comparison({ label, before, after }: { label: string; before: number; after: number }) {
   return (
-    <div className="row no-lead">
+    <ListRow trail={before !== after && <div className="r"><Money value={after - before} sign /></div>}>
       <div>
         <div className="t">{label}</div>
         <div className="s">현재 <Money value={before} /> → 가정 <Money value={after} /></div>
       </div>
-      {before !== after && <div className="r"><Money value={after - before} sign /></div>}
-    </div>
+    </ListRow>
   );
 }

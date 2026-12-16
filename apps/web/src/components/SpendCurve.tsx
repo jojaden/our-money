@@ -9,6 +9,7 @@ import { Progress } from "./ds/Progress";
 import { Morph } from "./Morph";
 import { useRevealOnce } from "./reveal";
 import { BreakableAmount } from "./ds/BreakableAmount";
+import { Card } from "./ds/Card";
 
 export interface CurveBucket {
   key: "living" | "allowance";
@@ -141,7 +142,7 @@ export function SpendCurve({
   // 기록이 늘면 큰 금액이 이전 값에서 굴러 바뀐다 (홈 예산 카드와 같은 useRolling)
   const spentShown = useRolling(spent);
   return (
-    <section className="card curve" aria-labelledby="curve-h">
+    <Card as="section" className="curve" aria-labelledby="curve-h">
       {/* 이름표는 작고 흐리게, 금액만 크게 — 색 대신 크기로 강조한다 */}
       <h2 id="curve-h" className="curve-title">
         <span className="hero-label">이번 달 누적 지출</span>
@@ -276,6 +277,6 @@ export function SpendCurve({
           </li>
         ))}
       </ul>
-    </section>
+    </Card>
   );
 }

@@ -9,6 +9,7 @@ import { haptic } from "@/lib/native";
 import { useTasks } from "./tasks";
 import { MonthReportSheet } from "./MonthReport";
 import { Button } from "./ds/Button";
+import { Card, CardHeader } from "./ds/Card";
 
 const LATER_KEY = "our-money-close-later";
 /** "나중에"를 누르면 홈 카드를 며칠 숨기나 (종에는 그대로 남는다) */
@@ -70,13 +71,17 @@ export function ClosePrompt() {
   };
 
   return (
-    <section className="card close-prompt" aria-labelledby="close-prompt-h">
-      <div className="card-head">
-        <h2 id="close-prompt-h">{c.label}이 끝났어요</h2>
-        <button type="button" className="aside" onClick={() => setReport(true)}>
-          돌아보기
-        </button>
-      </div>
+    <Card as="section" className="close-prompt" aria-labelledby="close-prompt-h">
+      <CardHeader
+        level={2}
+        id="close-prompt-h"
+        title={`${c.label}이 끝났어요`}
+        aside={
+          <button type="button" className="aside" onClick={() => setReport(true)}>
+            돌아보기
+          </button>
+        }
+      />
       <p className="s">{c.summary}</p>
       <div className="close-prompt-actions">
         <Button variant="tinted" onClick={snooze}>
@@ -87,6 +92,6 @@ export function ClosePrompt() {
         </Button>
       </div>
       <MonthReportSheet month={c.month} open={report} onOpenChange={setReport} />
-    </section>
+    </Card>
   );
 }

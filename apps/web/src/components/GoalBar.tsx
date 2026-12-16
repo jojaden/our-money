@@ -6,6 +6,7 @@ import { num } from "@/lib/format";
 import { Progress } from "./ds/Progress";
 import { useRevealOnce } from "./reveal";
 import { Tag } from "./ds/Tag";
+import { Card } from "./ds/Card";
 
 /**
  * 모으는 돈의 목표 대비 진행 (docs/design-system/components/GoalBar).
@@ -42,7 +43,7 @@ export function GoalBar({ id, name, desc, saved, target, onOpen }: { id: string;
   const pct = target > 0 ? Math.floor((saved / target) * 100) : 0;
   const done = target > 0 && saved >= target;
   return (
-    <button type="button" className="card goal-card" onClick={onOpen}>
+    <Card as="button" className="goal-card" type="button" onClick={onOpen}>
       <span className="goal-title">
         <strong>{name}</strong>
         <small>{desc}</small>
@@ -79,6 +80,6 @@ export function GoalBar({ id, name, desc, saved, target, onOpen }: { id: string;
           </span>
         )}
       </span>
-    </button>
+    </Card>
   );
 }

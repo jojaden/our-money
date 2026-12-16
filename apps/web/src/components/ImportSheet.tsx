@@ -13,6 +13,7 @@ import { RadioGroup, radioTab } from "./ds/RadioGroup";
 import { Button } from "./ds/Button";
 import { Badge } from "./ds/Badge";
 import { PersonMark } from "./ds/PersonMark";
+import { ListRow } from "./ds/ListRow";
 
 /** 다른 달 플랜에서 이 달에 빠진 항목만 골라 가져온다. 이미 있는 항목은 건드리지 않는다. */
 export function ImportSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
@@ -85,8 +86,15 @@ export function ImportSheet({ open, onOpenChange }: { open: boolean; onOpenChang
             ) : (
               <div className="rows" style={{ ["--inset" as string]: "40px" }}>
                 {missing.map((i) => (
-                  <div className="row" key={i.id}>
-                    <PersonMark owner={i.payer} size={24} className="pm-box" />
+                  <ListRow
+                    key={i.id}
+                    lead={<PersonMark owner={i.payer} size={24} className="pm-box" />}
+                    trail={
+                      <div className="r">
+                        <Money value={i.amount} />
+                      </div>
+                    }
+                  >
                     <div style={{ minWidth: 0 }}>
                       <div className="t">{i.name}</div>
                       <div className="s">
@@ -94,10 +102,7 @@ export function ImportSheet({ open, onOpenChange }: { open: boolean; onOpenChang
                         {i.plan_item_id ? "" : " · 이번 달만"}
                       </div>
                     </div>
-                    <div className="r">
-                      <Money value={i.amount} />
-                    </div>
-                  </div>
+                  </ListRow>
                 ))}
               </div>
             )}
