@@ -5,7 +5,7 @@
 
 빌드는 shots.py 와 같은 데모 빌드를 쓰고, 전 빌드의 out/ 은 다른 곳에 복사해 둔다.
 속성 순서와 class 공백, React useId 번호는 화면에 영향이 없어 정리한 뒤 비교한다.
-다르면 처음 다른 곳 앞뒤를 보이고 종료 코드 1, 열지 못한 화면(데모에 버튼이 없음)은 따로 적는다.
+한쪽만 열리면 차이, 양쪽 모두 열리지 않으면 미검증으로 집계한다. 차이나 미검증이 있으면 종료 코드 1이다.
 --dump 를 주면 후 빌드의 정리된 DOM을 화면별로 남긴다(어느 부품이 실제로 그려졌는지 확인용).
 """
 from __future__ import annotations
@@ -18,18 +18,23 @@ import sys
 import threading
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
 
 NOW = "2026-12-11T10:00:00+09:00"
 
 SERIALIZE = """() => {
+  const ids = new Map();
+  const normalize = (value) => value.replace(/_[rR]_[0-9a-zA-Z]+_|«r[0-9a-zA-Z]+»|:r[0-9a-zA-Z]+:/g, id => {
+    if (!ids.has(id)) ids.set(id, 'react-id-' + ids.size);
+    return ids.get(id);
+  });
   const ser = (n) => {
     if (n.nodeType === 3) return n.nodeValue;
     if (n.nodeType !== 1) return '';
     const attrs = [...n.attributes]
-      .map((a) => [a.name, a.name === 'class' ? a.value.trim().split(/\\s+/).join(' ') : a.value])
-      .filter(([k, v]) => !(k === 'class' && v === ''))
-      .sort((x, y) => (x[0] < y[0] ? -1 : 1));
+      .sort((x, y) => (x.name < y.name ? -1 : 1))
+      .map((a) => [a.name, a.name === 'class' ? a.value.trim().split(/\\s+/).join(' ') : normalize(a.value)])
+      .filter(([k, v]) => !(k === 'class' && v === ''));
     const tag = n.tagName.toLowerCase();
     return '<' + tag + attrs.map(([k, v]) => ' ' + k + '="' + v + '"').join('') + '>' + [...n.childNodes].map(ser).join('') + '</' + tag + '>';
   };
@@ -37,7 +42,12 @@ SERIALIZE = """() => {
   for (const el of document.querySelectorAll('.sheet, .zoom-pop, .center-pop, [role=dialog]')) parts.push(ser(el));
   return parts.join('\\n<!--layer-->\\n');
 }"""
-USE_ID = re.compile(r"(_r_|«r|:r|_R_)[0-9a-zA-Z]+(_|»|:)?")
+
+CALENDAR_CHECKS = {
+    'button[aria-label^="달력 보기: 일정과 체크"]': 'button[aria-label^="달력 보기: 체크만"]',
+    'button[aria-haspopup="dialog"]:has-text("일정")': '[role=dialog] h2:has-text("월 일정")',
+    'button[aria-label^="이번 달 쓴 돈"]': '[role=dialog] h2:has-text("월 쓴 돈")',
+}
 
 ROUTES = ["/", "/plan/", "/check/", "/ledger/", "/ledger/all/", "/calendar/", "/settings/"]
 # (폭, 경로, 차례로 누를 선택자 — " ;; " 로 잇는다)
@@ -51,8 +61,7 @@ CASES = [(w, r, None) for w in (360, 1024) for r in ROUTES] + [
     (360, "/", "button.aside:text-is('돌아보기')"),
     (360, "/", "button:text-is('월간·연간 돌아보기')"),
     (360, "/", "button:text-is('월간·연간 돌아보기') ;; .sheet [role=radio]:text-is('연간')"),
-    (360, "/calendar/", ".sum-chip >> nth=0"),
-    (360, "/calendar/", ".sum-chip >> nth=1"),
+    *((360, "/calendar/", action) for action in CALENDAR_CHECKS),
     (360, "/calendar/", ".cal-grid-cell button >> nth=9"),
     (360, "/calendar/", ".cal-grid-cell button >> nth=24"),
     (360, "/calendar/", "[role=radio]:text-is('D-day')"),
@@ -74,6 +83,16 @@ def serve(directory: str, port: int) -> None:
 
 def grab(browser, port: int, width: int, route: str, actions: str | None) -> str | None:
     ctx = browser.new_context(viewport={"width": width, "height": 800}, reduced_motion="reduce")
+    try:
+        return capture(ctx, port, route, actions)
+    except PlaywrightTimeoutError as error:
+        print(f"{port} {route} 시간 초과: {error}")
+        return None
+    finally:
+        ctx.close()
+
+
+def capture(ctx, port: int, route: str, actions: str | None) -> str | None:
     ctx.add_init_script("for (const k of ['arrange','hold','hold-pass']) localStorage.setItem('our-money-hint:'+k,'1');")
     page = ctx.new_page()
     page.clock.install(time=NOW)
@@ -86,10 +105,11 @@ def grab(browser, port: int, width: int, route: str, actions: str | None) -> str
     for action in actions.split(" ;; ") if actions else []:
         target = page.locator(action).filter(visible=True).first
         if not target.count():
-            ctx.close()
             return None
         target.click()
         page.wait_for_timeout(1500)
+        if action in CALENDAR_CHECKS and not page.locator(CALENDAR_CHECKS[action]).first.is_visible():
+            return None
     # 기기가 바쁘면 늦게 그려지는 부분이 있어, 0.5초 간격으로 두 번 읽어 같아질 때까지 기다린다
     html = page.evaluate(SERIALIZE)
     for _ in range(10):
@@ -98,8 +118,7 @@ def grab(browser, port: int, width: int, route: str, actions: str | None) -> str
         if again == html:
             break
         html = again
-    ctx.close()
-    return USE_ID.sub("ID", html).replace("><", ">\n<")
+    return html.replace("><", ">\n<")
 
 
 def main() -> int:
@@ -110,6 +129,7 @@ def main() -> int:
     serve(before, 3160)
     serve(after, 3161)
     differ = 0
+    missing = 0
     with sync_playwright() as p:
         browser = p.chromium.launch()
         for width, route, actions in CASES:
@@ -117,6 +137,10 @@ def main() -> int:
             b = grab(browser, 3161, width, route, actions)
             tag = f"{width} {route} {actions or ''}".strip()
             if a is None or b is None:
+                if a is None and b is None:
+                    missing += 1
+                else:
+                    differ += 1
                 print(f"{tag:60} 열지 못함(전 {a is not None}, 후 {b is not None})")
                 continue
             if dump:
@@ -130,8 +154,8 @@ def main() -> int:
             for line in lines[2:14]:
                 print("    ", line[:180])
         browser.close()
-    print(f"다른 화면 {differ} / {len(CASES)}")
-    return 1 if differ else 0
+    print(f"전체 {len(CASES)} · 같음 {len(CASES) - differ - missing} · 다름 {differ} · 미검증 {missing}")
+    return 1 if differ or missing else 0
 
 
 if __name__ == "__main__":
