@@ -16,6 +16,8 @@ import { Progress } from "./ds/Progress";
 import { HoldMenu } from "./HoldMenu";
 import type { HoldActions } from "./holdActions";
 import { Button } from "./ds/Button";
+import { Card } from "./ds/Card";
+import { ListRow } from "./ds/ListRow";
 
 /** 접었을 때 보이는 남은 할 일·다가오는 일정 수 */
 const BRIEF = 4;
@@ -60,7 +62,7 @@ export function MonthTodo({ month, onOpenEvent, hold, className = "" }: { month:
         <span className="aside num">{`${shortDate(p.start)} – ${shortDate(p.last)}`}</span>
       </div>
       {/* 모두 보기·접기, 체크한 줄이 빠지고 다음 줄이 올라오는 것이 스르륵 */}
-      <Morph className="card month-todo" track=":scope > *, .rows > *" follow>
+      <Card as={Morph} className="month-todo" track=":scope > *, .rows > *" follow>
         {all.length === 0 && plans.length === 0 ? (
           <EmptyState title="할 일과 일정이 없어요" body="날짜를 고르고 일정 추가로 만들거나 플랜을 시작하면 여기에 모여요." />
         ) : (
@@ -103,15 +105,21 @@ export function MonthTodo({ month, onOpenEvent, hold, className = "" }: { month:
                       const past = o.end < today;
                       return (
                         <HoldMenu key={`${e.id}${o.start}`} label={`${e.title} 메뉴`} actions={hold.forEvent(o)}>
-                        <button type="button" className={`row ${past ? "past" : ""}`} onClick={() => onOpenEvent(e)}>
-                          <span className={`date-lead ${e.owner}`}>
-                            <b aria-hidden="true">{d.getDate()}</b>
-                            <small aria-hidden="true">{WEEK[d.getDay()]}</small>
-                            {/* 화면 읽기에는 날짜를 글로 (보이는 숫자·요일은 줄여 쓴 것) */}
-                            <span className="sr-only">
-                              {d.getMonth() + 1}월 {d.getDate()}일 {WEEK[d.getDay()]}요일,
+                        <ListRow
+                          onClick={() => onOpenEvent(e)}
+                          className={past ? "past" : ""}
+                          lead={
+                            <span className={`date-lead ${e.owner}`}>
+                              <b aria-hidden="true">{d.getDate()}</b>
+                              <small aria-hidden="true">{WEEK[d.getDay()]}</small>
+                              {/* 화면 읽기에는 날짜를 글로 (보이는 숫자·요일은 줄여 쓴 것) */}
+                              <span className="sr-only">
+                                {d.getMonth() + 1}월 {d.getDate()}일 {WEEK[d.getDay()]}요일,
+                              </span>
                             </span>
-                          </span>
+                          }
+                          trail={<div className="r">{!past && <span className="s">{ddayText(o, today)}</span>}</div>}
+                        >
                           <div style={{ minWidth: 0 }}>
                             <div className="t">{e.title}</div>
                             <div className="s">
@@ -120,8 +128,7 @@ export function MonthTodo({ month, onOpenEvent, hold, className = "" }: { month:
                                 .join(" · ") || "하루"}
                             </div>
                           </div>
-                          <div className="r">{!past && <span className="s">{ddayText(o, today)}</span>}</div>
-                        </button>
+                        </ListRow>
                         </HoldMenu>
                       );
                     })}
@@ -143,7 +150,7 @@ export function MonthTodo({ month, onOpenEvent, hold, className = "" }: { month:
             체크에서 보기
           </Link>
         </div>
-      </Morph>
+      </Card>
     </section>
   );
 }

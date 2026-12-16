@@ -29,6 +29,7 @@ import { Button } from "./ds/Button";
 import { InstitutionLogo } from "./ds/InstitutionLogo";
 import { PersonMark } from "./ds/PersonMark";
 import { Disclosure } from "./ds/Disclosure";
+import { Card } from "./ds/Card";
 
 function newId(prefix: string) {
   return `${prefix}-${typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().slice(0, 8) : Date.now().toString(36)}`;
@@ -970,7 +971,7 @@ export function ItemSheet({
               />
             </div>
             {/* 탭이 바뀔 때만 새로 그려 짧게 나타난다 (key) */}
-            <div className="card it-pane" key={tab}>
+            <Card className="it-pane" key={tab}>
               {tab === "what" && (
                 <>
                   {typeField}
@@ -996,7 +997,7 @@ export function ItemSheet({
                   {periodField}
                 </>
               )}
-            </div>
+            </Card>
           </div>
         )}
       </div>

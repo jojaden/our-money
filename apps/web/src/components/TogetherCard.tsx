@@ -13,6 +13,8 @@ import { Progress } from "./ds/Progress";
 import { TogetherRecapButton } from "./TogetherRecap";
 import { Money } from "./ui";
 import { Tag } from "./ds/Tag";
+import { Card, CardHeader } from "./ds/Card";
+import { ListRow } from "./ds/ListRow";
 
 export function TogetherCard({ month }: { month: string }) {
   const { data, me, batch, toast } = useData();
@@ -48,28 +50,25 @@ export function TogetherCard({ month }: { month: string }) {
         <h2 id="together-h">함께한 {monthLabel(month)}</h2>
         <button type="button" className="aside" onClick={() => setHouseOpen(true)}>우리 집</button>
       </div>
-      <div className="card">
-        <div className="card-head">
-          <h3>공동 저축 목표</h3>
-          <Link className="aside" href="/plan">플랜 보기</Link>
-        </div>
+      <Card>
+        <CardHeader title="공동 저축 목표" aside={<Link className="aside" href="/plan">플랜 보기</Link>} />
         {goals.length ? (
           <div className="rows">
             {goals.map((goal) => (
-              <div className="row no-lead" key={goal.id}>
+              <ListRow key={goal.id}>
                 <div style={{ minWidth: 0, width: "100%" }}>
                   <div className="t">{goal.name}</div>
                   <div className="s wrap"><Money value={goal.saved} /> 모았어요 · 목표 <Money value={goal.target} /></div>
                   <Progress thin value={goal.saved / goal.target} />
                   <div className="s wrap">{goal.saved >= goal.target ? "목표 달성" : <>목표까지 <Money value={goal.target - goal.saved} /></>}</div>
                 </div>
-              </div>
+              </ListRow>
             ))}
           </div>
         ) : <p className="empty">공동 저축 목표가 없어요.</p>}
-      </div>
-      <div className="card" style={{ marginTop: "var(--gap)" }}>
-        <div className="card-head"><h3>잘 쓴 공동 지출</h3></div>
+      </Card>
+      <Card style={{ marginTop: "var(--gap)" }}>
+        <CardHeader title="잘 쓴 공동 지출" />
         {choices.options.length ? (
           <>
             <div className="field">
@@ -90,7 +89,7 @@ export function TogetherCard({ month }: { month: string }) {
             </div>
           </>
         ) : <p className="empty">고를 수 있는 공동 지출이 없어요.</p>}
-      </div>
+      </Card>
       <TogetherRecapButton month={month} />
       <HouseSheet data={data} month={month} open={houseOpen} onOpenChange={setHouseOpen} />
     </section>

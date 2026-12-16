@@ -22,6 +22,7 @@ import { Arrange, Slot } from "@/components/Arrange";
 import { TaskMeter } from "@/components/BudgetCard";
 import { Button } from "@/components/ds/Button";
 import { Disclosure } from "@/components/ds/Disclosure";
+import { Card, CardHeader } from "@/components/ds/Card";
 
 /** 체크에서 옮길 수 있는 카드와 처음 순서 (폰) */
 const CHECK_CARDS = ["payday", "summary", "saving", "cards", "settle", "todos", "close"];
@@ -131,7 +132,7 @@ function Section({ id, title, tasks, empty, foot, me, otherName }: { id: string;
         <h2 id={id}>{title}</h2>
         {tasks.length > 0 && <span className="aside num">{`${done} / ${tasks.length}`}</span>}
       </div>
-      <Morph className="card" track=":scope > *, .rows > *" follow quick>
+      <Card as={Morph} track=":scope > *, .rows > *" follow quick>
         {tasks.length === 0 ? (
           <p className="empty">{empty}</p>
         ) : (
@@ -145,7 +146,7 @@ function Section({ id, title, tasks, empty, foot, me, otherName }: { id: string;
           )
         )}
         {foot}
-      </Morph>
+      </Card>
     </section>
   );
 }
@@ -167,7 +168,7 @@ function CheckSummary({ label, done, total, parts }: { label: string; done: numb
     document.getElementById(id)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
   };
   return (
-    <section className="card check-sum" aria-labelledby="sum-h">
+    <Card as="section" className="check-sum" aria-labelledby="sum-h">
       {/* 모두 끝내면 큰 숫자·막대·남은 줄 대신 한 줄로 줄어든다(Morph) — 축하는 100% 화면이 맡는다 */}
       <Morph track=":scope > *">
       {left === 0 && total > 0 ? (
@@ -211,7 +212,7 @@ function CheckSummary({ label, done, total, parts }: { label: string; done: numb
       </>
       )}
       </Morph>
-    </section>
+    </Card>
   );
 }
 
@@ -326,11 +327,8 @@ function PaydaySection({
       </>
     );
   return (
-    <section className="card payday" aria-labelledby={id} ref={card}>
-      <div className="card-head">
-        <h3 id={id}>{quiet ? `${name} 월급날` : "내 월급날"}</h3>
-        <span className="aside">{dateWithDay(g.date)}</span>
-      </div>
+    <Card as="section" className="payday" aria-labelledby={id} ref={card}>
+      <CardHeader id={id} title={quiet ? `${name} 월급날` : "내 월급날"} aside={<span className="aside">{dateWithDay(g.date)}</span>} />
       {g.transfers.length === 0 ? (
         <p className="empty">이번 달에 옮길 돈이 없어요.</p>
       ) : (
@@ -378,7 +376,7 @@ function PaydaySection({
           {quiet && current && arrived && left.length > 0 && <NudgeFoot g={g} name={name} month={month} count={left.length} amount={leftAmount} />}
         </>
       )}
-    </section>
+    </Card>
   );
 }
 

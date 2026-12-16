@@ -1,0 +1,22 @@
+<!-- @dsCard group="Cards" height=300 subtitle="묶음 머리는 카드 밖, 카드 안 머리(CardHeader)는 제목 · 덧말" -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alan+Sans:wght@300..900&family=Noto+Sans+KR:wght@400..800&display=swap">
+<style>
+  body { margin: 0; background: var(--ground); color: var(--text); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
+  .stage { display: grid; gap: 4px; max-width: 390px; padding: 16px 20px 20px; }
+  .group-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin: 12px 4px 10px; color: var(--faint); font: 500 14.5px/20px var(--font-text); }
+  .group-head h2 { margin: 0; font: inherit; }
+  .card { padding: var(--pad); border-radius: var(--radius-card); background: var(--surface-card); box-shadow: var(--shadow-card); }
+  .card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin-bottom: 14px; }
+  .card-head h3 { margin: 0; font: 700 17px/24px var(--font-text); }
+  .aside { color: var(--faint); font-size: 14.5px; }
+  .s { margin: 0; color: var(--faint); font: 500 12.5px/16px var(--font-text); }
+</style>
+<div class="stage">
+  <div class="group-head"><h2>최근 기록</h2><span class="aside">전체 보기 ›</span></div>
+  <div class="card"><p class="s">묶음 이름은 카드 밖 위에 둡니다. 카드에는 내용만.</p></div>
+  <div class="group-head"><h2>함께</h2></div>
+  <div class="card">
+    <div class="card-head"><h3>공동 저축 목표</h3><span class="aside">플랜 보기 ›</span></div>
+    <p class="s">카드 안 제목이 하나 더 필요할 때만 CardHeader.</p>
+  </div>
+</div>

@@ -11,6 +11,8 @@ import { Sheet } from "./ds/Sheet";
 import { EmptyState } from "./ds/EmptyState";
 import { Segmented } from "./ds/Segmented";
 import { Button } from "./ds/Button";
+import { Card, CardHeader } from "./ds/Card";
+import { ListRow } from "./ds/ListRow";
 
 type View = "month" | "year";
 type MonthRecap = ReturnType<typeof togetherMonthRecap>;
@@ -100,20 +102,22 @@ function RecapRecords({ start, view, id, onMonth }: { start: string; view: View;
         <p className="help">{recap.period.start} ~ {recap.period.last}</p>
         {recap.saved === null ? <EmptyState title="이 달에는 남긴 기록이 없어요" /> : (
           <>
-            <div className="card">
-              <div className="card-head"><h3>함께 모은 돈</h3><Money value={recap.saved} /></div>
+            <Card>
+              <CardHeader title="함께 모은 돈" aside={<Money value={recap.saved} />} />
               <p className="help">완료한 공동 저축만 더했어요.</p>
-            </div>
+            </Card>
             {recap.goals.length > 0 && (
-              <div className="card" style={{ marginTop: "var(--gap)" }}>
-                <div className="card-head"><h3>함께 이룬 목표</h3></div>
-                {recap.goals.map((goal) => <div className="row no-lead" key={goal.id}><span className="t">{goal.name}</span><Money value={goal.target} /></div>)}
-              </div>
+              <Card style={{ marginTop: "var(--gap)" }}>
+                <CardHeader title="함께 이룬 목표" />
+                {recap.goals.map((goal) => <ListRow key={goal.id} trail={<Money value={goal.target} />}>
+                  <span className="t">{goal.name}</span>
+                </ListRow>)}
+              </Card>
             )}
-            <div className="card" style={{ marginTop: "var(--gap)" }}>
-              <div className="card-head"><h3>각자 고른 공동 지출</h3></div>
+            <Card style={{ marginTop: "var(--gap)" }}>
+              <CardHeader title="각자 고른 공동 지출" />
               <RecapChoices data={data} recap={recap} />
-            </div>
+            </Card>
           </>
         )}
       </section>
@@ -124,37 +128,36 @@ function RecapRecords({ start, view, id, onMonth }: { start: string; view: View;
   return (
     <section className="group" aria-label={`${id}년 돌아보기`}>
       {year.saved === null ? <EmptyState title="이 해에는 남긴 기록이 없어요" /> : (
-        <div className="card">
-          <div className="card-head"><h3>함께 모은 돈</h3><Money value={year.saved} /></div>
+        <Card>
+          <CardHeader title="함께 모은 돈" aside={<Money value={year.saved} />} />
           <p className="help">기록이 있는 {year.recorded}개월의 완료한 공동 저축</p>
           <p className="help">고른 공동 지출 {year.selections}건 · 둘이 같은 지출을 고른 달 {year.matches}개월</p>
           {year.goals.length > 0 && (
             <>
               <div className="card-head" style={{ marginTop: "var(--gap)" }}><h3>함께 이룬 목표</h3></div>
               {year.goals.map((goal) => (
-                <div className="row no-lead" key={goal.id}>
+                <ListRow key={goal.id} trail={<Money value={goal.target} />}>
                   <div><div className="t">{goal.name}</div><div className="s">{monthLabel(goal.month)} 달성</div></div>
-                  <Money value={goal.target} />
-                </div>
+                </ListRow>
               ))}
             </>
           )}
-        </div>
+        </Card>
       )}
-      <div className="card" style={{ marginTop: "var(--gap)" }}>
-        <div className="card-head"><h3>월별 기록</h3></div>
+      <Card style={{ marginTop: "var(--gap)" }}>
+        <CardHeader title="월별 기록" />
         <div className="rows">
           {year.months.map((recap) => (
-            <button type="button" className="row no-lead" key={recap.month} onClick={() => onMonth(recap.month)}>
+            <ListRow key={recap.month} onClick={() => onMonth(recap.month)}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="t">{monthLabel(recap.month)} 돌아보기</div>
                 <div className="s">{recap.saved === null ? "기록 없음" : <>공동 저축 <Money value={recap.saved} /></>}</div>
                 {Boolean(recap.a || recap.b) && <RecapChoices data={data} recap={recap} />}
               </div>
-            </button>
+            </ListRow>
           ))}
         </div>
-      </div>
+      </Card>
     </section>
   );
 }

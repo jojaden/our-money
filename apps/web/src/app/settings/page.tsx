@@ -4,7 +4,6 @@ import { Label } from "@/components/ds/Label";
 import { Input } from "@/components/ds/Input";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Download, BellRing, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, FlaskConical, History, LogOut, RotateCcw, Receipt, Scale, Smartphone, SunMoon, Tags, UserRound, Users, Wallet as Wallet2, WalletCards } from "lucide-react";
 import type { Account, AccountKind, Category, Person, Settings } from "@/lib/types";
@@ -31,6 +30,8 @@ import { setTheme, useTheme, type ThemeChoice } from "@/lib/theme";
 import { setPartnerPing, usePartnerPing } from "@/lib/partner";
 import { Button } from "@/components/ds/Button";
 import { PersonMark } from "@/components/ds/PersonMark";
+import { Card } from "@/components/ds/Card";
+import { ListRow } from "@/components/ds/ListRow";
 
 /** 설정 묶음 — 폰은 목록(/settings/)에서 하나를 눌러 그 묶음만(/settings/?s=…) 보고, 데스크톱은 모두 한 화면에 둔다 */
 type SecId = "people" | "split" | "cycle" | "wallet" | "categories" | "display" | "notify" | "account";
@@ -281,51 +282,60 @@ export default function SettingsPage() {
       <div className="settings-wrap" data-sec={sec ?? undefined}>
         {/* 폰 목록: 묶음마다 한 줄, 누르면 그 묶음만 보는 화면으로 */}
         <nav className="set-list" aria-label="설정 묶음">
-          <div className="card">
+          <Card>
             <div className="rows" style={{ ["--inset" as string]: "48px" }}>
               {secIds.map((id) => {
                 const { title, summary, icon: Icon } = SECS[id];
                 return (
-                  <Link key={id} className="row" href={`/settings/?s=${id}`}>
-                    <span className="alert-ic" aria-hidden="true">
-                      <Icon />
-                    </span>
+                  <ListRow
+                    key={id}
+                    href={`/settings/?s=${id}`}
+                    lead={
+                      <span className="alert-ic" aria-hidden="true">
+                        <Icon />
+                      </span>
+                    }
+                    trail={<ChevronRight className="chev" aria-hidden="true" />}
+                  >
                     <div style={{ minWidth: 0 }}>
                       <div className="t">{title}</div>
                       <div className="s">{summary}</div>
                     </div>
-                    <ChevronRight className="chev" aria-hidden="true" />
-                  </Link>
+                  </ListRow>
                 );
               })}
             </div>
-          </div>
-          <div className="card">
+          </Card>
+          <Card>
             <div className="rows" style={{ ["--inset" as string]: "48px" }}>
-              <button type="button" className="row" onClick={openHistory}>
-                <span className="alert-ic" aria-hidden="true"><History /></span>
+              <ListRow
+                onClick={openHistory}
+                lead={<span className="alert-ic" aria-hidden="true"><History /></span>}
+                trail={<ChevronRight className="chev" aria-hidden="true" />}
+              >
                 <div className="t">변경 이력</div>
-                <ChevronRight className="chev" aria-hidden="true" />
-              </button>
-              <button type="button" className="row" onClick={() => void exportCsv()}>
-                <span className="alert-ic" aria-hidden="true"><Download /></span>
+              </ListRow>
+              <ListRow onClick={() => void exportCsv()} lead={<span className="alert-ic" aria-hidden="true"><Download /></span>} trail={<span />}>
                 <div className="t">지출 CSV 내보내기</div>
-                <span />
-              </button>
-              <button type="button" className="row" onClick={openIcs}>
-                <span className="alert-ic" aria-hidden="true"><CalendarDays /></span>
+              </ListRow>
+              <ListRow
+                onClick={openIcs}
+                lead={<span className="alert-ic" aria-hidden="true"><CalendarDays /></span>}
+                trail={<ChevronRight className="chev" aria-hidden="true" />}
+              >
                 <div className="t">일정 내보내기</div>
-                <ChevronRight className="chev" aria-hidden="true" />
-              </button>
+              </ListRow>
               {app && (
-                <button type="button" className="row" onClick={() => toApp("card-notice")}>
-                  <span className="alert-ic" aria-hidden="true"><BellRing /></span>
+                <ListRow
+                  onClick={() => toApp("card-notice")}
+                  lead={<span className="alert-ic" aria-hidden="true"><BellRing /></span>}
+                  trail={<ChevronRight className="chev" aria-hidden="true" />}
+                >
                   <div className="t">카드 알림</div>
-                  <ChevronRight className="chev" aria-hidden="true" />
-                </button>
+                </ListRow>
               )}
             </div>
-          </div>
+          </Card>
         </nav>
 
         <section className={on("people")} aria-labelledby="people-h">
@@ -333,7 +343,7 @@ export default function SettingsPage() {
             <h2 id="people-h">{SECS.people.title}</h2>
             <p>{SECS.people.desc}</p>
           </div>
-          <div className="card">
+          <Card>
             {(["a", "b"] as Person[]).map((p, idx) => {
               const accKey = p === "a" ? "salary_account_a" : "salary_account_b";
               // 006 전 DB 에는 사람별 월급날 칸이 없다 → 공통 월급날을 고친다
@@ -421,7 +431,7 @@ export default function SettingsPage() {
                 저장
               </Button>
             </div>
-          </div>
+          </Card>
         </section>
 
         <section className={on("split")} aria-labelledby="split-h">
@@ -430,7 +440,7 @@ export default function SettingsPage() {
             <p>{SECS.split.desc}</p>
           </div>
           {/* 정한 비율 ↔ 월급 비율: 바뀌는 칸이 겹쳐 바뀌고 높이가 따라간다 (Morph) */}
-          <Morph className="card" track=":scope > *">
+          <Card as={Morph} track=":scope > *">
             <Segmented
               label="분담 방식"
               value={draft.split_mode}
@@ -469,7 +479,7 @@ export default function SettingsPage() {
                 {100 - Math.round((draft.salary_a / Math.max(1, draft.salary_a + draft.salary_b)) * 100)}%.
               </p>
             )}
-          </Morph>
+          </Card>
         </section>
 
         <section className={on("cycle")} aria-labelledby="cycle-h">
@@ -477,7 +487,7 @@ export default function SettingsPage() {
             <h2 id="cycle-h">{SECS.cycle.title}</h2>
             <p>{SECS.cycle.desc}</p>
           </div>
-          <div className="card">
+          <Card>
             <div className="field" style={{ marginTop: 0 }}>
                 <Label htmlFor="cycle">공동 기준 (공동 생활비·정산·플랜)</Label>
                 <select id="cycle" className="select" value={draft.cycle_start} onChange={(e) => void save({ cycle_start: Number(e.target.value) })}>
@@ -531,7 +541,7 @@ export default function SettingsPage() {
                   </div>
                 );
               })}
-          </div>
+          </Card>
         </section>
 
         <section className={on("wallet")} aria-labelledby="acc-h">
@@ -546,22 +556,26 @@ export default function SettingsPage() {
                 <div className="group-head">
                   <h3 id="hidden-h">지운 카드·통장</h3>
                 </div>
-                <div className="card">
+                <Card>
                   <div className="rows">
                     {hidden.map((a) => (
-                      <div className="row" key={a.id}>
-                        <MiniCard account={a} />
+                      <ListRow
+                        key={a.id}
+                        lead={<MiniCard account={a} />}
+                        trail={
+                          <Button variant="tinted" size="sm" onClick={() => void upsert("accounts", [{ ...a, archived: false }])}>
+                            되살리기
+                          </Button>
+                        }
+                      >
                         <div style={{ minWidth: 0 }}>
                           <div className="t">{a.name}</div>
                           <div className="s">{[a.institution, nameOf(s, a.owner)].filter(Boolean).join(" · ")}</div>
                         </div>
-                        <Button variant="tinted" size="sm" onClick={() => void upsert("accounts", [{ ...a, archived: false }])}>
-                          되살리기
-                        </Button>
-                      </div>
+                      </ListRow>
                     ))}
                   </div>
-                </div>
+                </Card>
               </section>
             )}
           </div>
@@ -572,13 +586,16 @@ export default function SettingsPage() {
             <h2 id="cat-h">{SECS.categories.title}</h2>
             <p>{SECS.categories.desc}</p>
           </div>
-          <div className="card">
+          <Card>
             <div className="rows">
               {cats.map((c) => (
-                <button type="button" className="row no-lead" key={c.id} onClick={() => setCat({ open: true, category: c })}>
+                <ListRow
+                  key={c.id}
+                  onClick={() => setCat({ open: true, category: c })}
+                  trail={<div className="r">{c.budget > 0 ? <Money value={c.budget} /> : <span className="s">예산 없음</span>}</div>}
+                >
                   <div className="t">{c.name}</div>
-                  <div className="r">{c.budget > 0 ? <Money value={c.budget} /> : <span className="s">예산 없음</span>}</div>
-                </button>
+                </ListRow>
               ))}
             </div>
             <div className="card-foot" style={{ justifyContent: "flex-start" }}>
@@ -586,7 +603,7 @@ export default function SettingsPage() {
                 분류 추가
               </Button>
             </div>
-          </div>
+          </Card>
         </section>
 
         <section className={on("display")} aria-labelledby="display-h">
@@ -594,7 +611,7 @@ export default function SettingsPage() {
             <h2 id="display-h">{SECS.display.title}</h2>
             <p>{SECS.display.desc}</p>
           </div>
-          <div className="card">
+          <Card>
             <div className="field" style={{ marginTop: 0 }}>
               <span className="label">테마</span>
               <Segmented label="테마" value={theme} onChange={setTheme} options={THEMES} />
@@ -606,7 +623,7 @@ export default function SettingsPage() {
               </div>
               <Switch on={partnerPing} onChange={setPartnerPing} label="상대가 기록하면 알려 주기" />
             </div>
-          </div>
+          </Card>
         </section>
 
         {canRemind && (
@@ -615,21 +632,19 @@ export default function SettingsPage() {
               <h2 id="notify-h">{SECS.notify.title}</h2>
               <p>{SECS.notify.desc}</p>
             </div>
-            <div className="card">
+            <Card>
               <div className="rows" style={{ ["--inset" as string]: "48px", marginBottom: 14 }}>
                 {[
                   { icon: CalendarDays, t: "일정 미리 알림", s: "일정에서 고른 날 아침 9시" },
                   { icon: Wallet2, t: "월급날", s: "내 월급날 아침 9시 · 그날 옮길 돈" },
                   { icon: Receipt, t: "내일 나갈 돈", s: "고정비 · 카드값 전날 저녁 8시" },
                 ].map(({ icon: Icon, t, s: sub }) => (
-                  <div className="row" key={t}>
-                    <span className="alert-ic" aria-hidden="true"><Icon /></span>
+                  <ListRow key={t} lead={<span className="alert-ic" aria-hidden="true"><Icon /></span>} trail={<span />}>
                     <div style={{ minWidth: 0 }}>
                       <div className="t">{t}</div>
                       <div className="s">{sub}</div>
                     </div>
-                    <span />
-                  </div>
+                  </ListRow>
                 ))}
               </div>
               {/* 앱이 아직 답하지 않았으면(null) 켜짐·꺼짐을 말하지 않고 줄을 두지 않는다 (위 요약 글과 같게) */}
@@ -647,7 +662,7 @@ export default function SettingsPage() {
                   )}
                 </div>
               )}
-            </div>
+            </Card>
           </section>
         )}
 
@@ -656,7 +671,7 @@ export default function SettingsPage() {
             <h2 id="me-h">{SECS.account.title}</h2>
             <p>{SECS.account.desc}</p>
           </div>
-          <div className="card">
+          <Card>
             {auth.state === "demo" ? (
               <>
                 <div className="field">
@@ -711,14 +726,12 @@ export default function SettingsPage() {
               </>
             ) : (
               <>
-                <div className="row" style={{ borderTop: 0 }}>
-                  <PersonMark owner={me} size={40} />
+                <ListRow style={{ borderTop: 0 }} lead={<PersonMark owner={me} size={40} />} trail={<div className="r" />}>
                   <div>
                     <div className="t">{nameOf(s, me)}</div>
                     <div className="s">{auth.state === "member" ? auth.email : ""}</div>
                   </div>
-                  <div className="r" />
-                </div>
+                </ListRow>
                 <div className="card-foot" style={{ justifyContent: "flex-start", flexWrap: "wrap" }}>
                   <Button variant="tinted" size="sm" className="desk-only" onClick={() => exportCsv()}>
                     <Download aria-hidden="true" /> 지출 CSV 내보내기
@@ -740,7 +753,7 @@ export default function SettingsPage() {
                 </div>
               </>
             )}
-          </div>
+          </Card>
         </section>
       </div>
 

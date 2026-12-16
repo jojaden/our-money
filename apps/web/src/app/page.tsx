@@ -24,6 +24,8 @@ import { Morph } from "@/components/Morph";
 import { Arrange, Slot } from "@/components/Arrange";
 import { useFirstHint } from "@/components/hints";
 import { Tag } from "@/components/ds/Tag";
+import { Card } from "@/components/ds/Card";
+import { ListRow } from "@/components/ds/ListRow";
 
 /** 홈에서 옮길 수 있는 카드와 처음 순서 (폰) */
 const HOME_CARDS = ["living", "todo", "allowance", "cards", "recent"];
@@ -92,14 +94,25 @@ export default function Home() {
                 <h2 id="cards-h">카드값</h2>
                 <span className="aside">이번 달 결제 · 다음 달 예정</span>
               </div>
-              <div className="card">
+              <Card>
                 {bills.length === 0 ? (
                   <p className="empty">이번 달에 결제할 카드값이 없어요.</p>
                 ) : (
                   <div className="rows">
                     {bills.map((b) => (
-                      <div className="row" key={b.card.id}>
-                        <MiniCard account={b.card} />
+                      <ListRow
+                        key={b.card.id}
+                        lead={<MiniCard account={b.card} />}
+                        trail={
+                          <div className="r">
+                            <Money value={b.dueAmount} />
+                            <div className="s">
+                              {/* 이용기간 카드는 기간이 이미 끝났을 수 있어 '쓰는 중'이 아니라 다음 결제분 */}
+                              {b.usage ? "다음 결제" : "쓰는 중"} <Money value={b.usingAmount} />
+                            </div>
+                          </div>
+                        }
+                      >
                         <div style={{ minWidth: 0 }}>
                           <div className="t">{b.card.name}</div>
                           <div className="s">
@@ -107,18 +120,11 @@ export default function Home() {
                             {b.usage ? ` · ${shortDate(b.usage.start)}~${shortDate(b.usage.last)} 사용분` : b.billing ? ` · ${b.billing.name}` : ""}
                           </div>
                         </div>
-                        <div className="r">
-                          <Money value={b.dueAmount} />
-                          <div className="s">
-                            {/* 이용기간 카드는 기간이 이미 끝났을 수 있어 '쓰는 중'이 아니라 다음 결제분 */}
-                            {b.usage ? "다음 결제" : "쓰는 중"} <Money value={b.usingAmount} />
-                          </div>
-                        </div>
-                      </div>
+                      </ListRow>
                     ))}
                   </div>
                 )}
-              </div>
+              </Card>
             </section>
           </Slot>
         </div>
@@ -130,16 +136,19 @@ export default function Home() {
                 <h2 id="todo-h">내 할 일</h2>
                 {ownOpen.length > 0 && <span className="aside">이번 달 {ownOpen.length}건 남았어요</span>}
               </div>
-              <Morph className="card" track=":scope > *, .rows > *">
+              <Card as={Morph} track=":scope > *, .rows > *">
                 {showNextPayday ? (
-                  <Link className="row" href="/check" onClick={() => setMonth(nextMonth)}>
-                    <Banknote aria-hidden="true" />
+                  <ListRow
+                    href="/check"
+                    onClick={() => setMonth(nextMonth)}
+                    lead={<Banknote aria-hidden="true" />}
+                    trail={<div className="r"><Money value={nextPaydayTransfers.reduce((sum, task) => sum + task.amount, 0)} /></div>}
+                  >
                     <div>
                       <div className="t">오늘 월급에서 옮길 돈</div>
                       <div className="s">{Number(nextMonth.slice(5))}월 플랜 · {nextPaydayTransfers.length}건</div>
                     </div>
-                    <div className="r"><Money value={nextPaydayTransfers.reduce((sum, task) => sum + task.amount, 0)} /></div>
-                  </Link>
+                  </ListRow>
                 ) : primaryTask ? (
                   <div className="rows">
                     <TaskRow key={primaryTask.key} task={primaryTask} />
@@ -153,7 +162,7 @@ export default function Home() {
                 <Link className="more-row" href="/check">
                   전체 할 일 보기
                 </Link>
-              </Morph>
+              </Card>
             </section>
           </Slot>
 
@@ -165,14 +174,30 @@ export default function Home() {
                   전체 보기
                 </Link>
               </div>
-              <div className="card">
+              <Card>
                 {recent.length === 0 ? (
                   <EmptyState title={`${monthName(month, currentMonth(data.settings.cycle_start, today))} 기록이 아직 없어요`} body="쓴 돈을 적으면 여기에 최근 것부터 보여요." action="지출 기록하기" onAction={() => openSpending()} />
                 ) : (
                   <div className="rows">
                     {recent.map((r) => (
-                      <button type="button" className={`row ${isFresh(r) ? "fresh" : ""}`} key={r.id} onClick={() => openSpending(r)}>
-                        <CategoryIcon visual={spendingVisual(data, r)} />
+                      <ListRow
+                        key={r.id}
+                        onClick={() => openSpending(r)}
+                        className={isFresh(r) ? "fresh" : ""}
+                        lead={<CategoryIcon visual={spendingVisual(data, r)} />}
+                        trail={
+                          <div className="r">
+                            <Money value={-r.amount} />
+                            {r.review?.length ? (
+                              <div style={{ marginTop: 2 }}>
+                                <Tag tone="warning">확인 필요</Tag>
+                              </div>
+                            ) : (
+                              <div className="s">{Number(r.date.slice(5, 7))}/{Number(r.date.slice(8))}</div>
+                            )}
+                          </div>
+                        }
+                      >
                         <div style={{ minWidth: 0 }}>
                           <div className="t">{r.memo || catName(r.category_id, r.owner)}</div>
                           <div className="s">
@@ -181,21 +206,11 @@ export default function Home() {
                             {r.inst ? ` · 할부 ${r.inst.no}/${r.inst.of}` : ""}
                           </div>
                         </div>
-                        <div className="r">
-                          <Money value={-r.amount} />
-                          {r.review?.length ? (
-                            <div style={{ marginTop: 2 }}>
-                              <Tag tone="warning">확인 필요</Tag>
-                            </div>
-                          ) : (
-                            <div className="s">{Number(r.date.slice(5, 7))}/{Number(r.date.slice(8))}</div>
-                          )}
-                        </div>
-                      </button>
+                      </ListRow>
                     ))}
                   </div>
                 )}
-              </div>
+              </Card>
             </section>
           </Slot>
         </div>

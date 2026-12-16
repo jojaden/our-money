@@ -38,6 +38,8 @@ import { holidayName, specialDayName } from "@/lib/holidays";
 import { useFirstHint } from "@/components/hints";
 import { Button } from "@/components/ds/Button";
 import { Tag } from "@/components/ds/Tag";
+import { Card } from "@/components/ds/Card";
+import { ListRow } from "@/components/ds/ListRow";
 
 const ORDER: Record<Mark["kind"], number> = { event: 0, payday: 1, card: 2, item: 3 };
 const WEEKDAY = ["일", "월", "화", "수", "목", "금", "토"];
@@ -63,8 +65,11 @@ function CheckMark({ m, hold }: { m: Mark; hold: HoldActions }) {
   })();
   return (
     <HoldMenu label={`${m.title} 메뉴`} actions={hold.forCheck(st.done, st.toggle, m.item)}>
-      <div className={`row cal-mark ${st.done ? "done" : ""}`}>
-        <Checkbox on={st.done} onToggle={st.toggle} label={`${m.title} 완료`} />
+      <ListRow
+        className={`cal-mark ${st.done ? "done" : ""}`}
+        lead={<Checkbox on={st.done} onToggle={st.toggle} label={`${m.title} 완료`} />}
+        trail={<div className="r">{st.amount ? <Money value={-st.amount} /> : null}</div>}
+      >
         <Link href="/check" className="row-open">
           <div className="t">{m.title}</div>
           <div className="s">
@@ -72,8 +77,7 @@ function CheckMark({ m, hold }: { m: Mark; hold: HoldActions }) {
             {st.done ? ` · ${st.by ? `${nameOf(s, st.by)} ` : ""}완료` : ""}
           </div>
         </Link>
-        <div className="r">{st.amount ? <Money value={-st.amount} /> : null}</div>
-      </div>
+      </ListRow>
     </HoldMenu>
   );
 }
@@ -483,14 +487,17 @@ function DayAgenda({ day, marks, onOpenEvent, onOpenSpending, hold }: { day: str
               <div className="rows cal-money">
                 {incoming.map((m, i) => (
                   <HoldMenu key={`${m.kind}${i}`} label={`${m.title} 메뉴`} actions={hold.forPayday()}>
-                  <Link href="/check" className="row cal-mark">
-                    <span className="mark-lead" aria-hidden="true"><i className={`mark-dot k-${m.kind} ${m.owner ?? ""}`} /></span>
+                  <ListRow
+                    href="/check"
+                    className="cal-mark"
+                    lead={<span className="mark-lead" aria-hidden="true"><i className={`mark-dot k-${m.kind} ${m.owner ?? ""}`} /></span>}
+                    trail={<div className="r">{m.amount ? <Money value={m.amount} sign className="in" /> : null}</div>}
+                  >
                     <div style={{ minWidth: 0 }}>
                       <div className="t">{m.title}</div>
                       <div className="s">{m.nominal ? `${Number(m.nominal.slice(8))}일이 ${WEEKDAY[parseYmd(m.nominal).getDay()]}요일이라 앞 평일에 들어와요` : "나눌 돈은 체크에서"}</div>
                     </div>
-                    <div className="r">{m.amount ? <Money value={m.amount} sign className="in" /> : null}</div>
-                  </Link>
+                  </ListRow>
                   </HoldMenu>
                 ))}
               </div>
@@ -515,16 +522,20 @@ function DayAgenda({ day, marks, onOpenEvent, onOpenSpending, hold }: { day: str
               <div className="rows">
                 {daySpendings.map((x) => (
                   <HoldMenu key={x.id} label={`${x.memo || "지출"} 메뉴`} actions={hold.forSpending(x)}>
-                  <button type="button" className="row" onClick={() => onOpenSpending(x)}>
-                    <CategoryIcon visual={spendingVisual(data, x)} />
+                  <ListRow
+                    onClick={() => onOpenSpending(x)}
+                    lead={<CategoryIcon visual={spendingVisual(data, x)} />}
+                    trail={
+                      <div className="r">
+                        <Money value={-x.amount} />
+                      </div>
+                    }
+                  >
                     <div style={{ minWidth: 0 }}>
                       <div className="t">{x.memo || "지출"}</div>
                       <div className="s">{x.owner === "joint" ? "공동" : `${nameOf(s, x.owner)} 용돈`}</div>
                     </div>
-                    <div className="r">
-                      <Money value={-x.amount} />
-                    </div>
-                  </button>
+                  </ListRow>
                   </HoldMenu>
                 ))}
               </div>
@@ -547,27 +558,31 @@ function DdayList({ onOpenEvent, hold }: { onOpenEvent: (event: CalEvent) => voi
       <div className="group-head">
         <h2 id="dday-h">D-day</h2>
       </div>
-      <Morph className="card" track=":scope > *, .rows > *">
+      <Card as={Morph} track=":scope > *, .rows > *">
         {ddays.length === 0 ? (
           <p className="empty">날짜를 고르고 일정 추가(+)에서 D-day를 고르면(기념일·만기) 여기에 모여요. 할 일도 D-day 세기를 켜면 같이 모여요.</p>
         ) : (
           <div className="rows">
             {ddays.map(({ e, o }) => (
               <HoldMenu key={e.id} label={`${e.title} 메뉴`} actions={hold.forEvent(o)}>
-              <button type="button" className="row no-lead" onClick={() => onOpenEvent(e)}>
+              <ListRow
+                onClick={() => onOpenEvent(e)}
+                trail={
+                  <div className="r">
+                    <Tag tone={o.start <= today ? "warning" : "neutral"}>{ddayText(o, today)}</Tag>
+                  </div>
+                }
+              >
                 <div style={{ minWidth: 0 }}>
                   <div className="t">{e.title}</div>
                   <div className="s">{o.start === o.end ? dateWithDay(o.start) : `${shortDate(o.start)} ~ ${shortDate(o.end)}`}</div>
                 </div>
-                <div className="r">
-                  <Tag tone={o.start <= today ? "warning" : "neutral"}>{ddayText(o, today)}</Tag>
-                </div>
-              </button>
+              </ListRow>
               </HoldMenu>
             ))}
           </div>
         )}
-      </Morph>
+      </Card>
     </section>
   );
 }

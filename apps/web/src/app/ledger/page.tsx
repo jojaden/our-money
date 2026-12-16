@@ -21,6 +21,8 @@ import { SpendingChanges } from "@/components/SpendingChanges";
 /** 가계부에서 옮길 수 있는 카드와 처음 순서 (폰) */
 const LEDGER_CARDS = ["curve", "cat", "change", "stat", "list"];
 import { useRevealOnce } from "@/components/reveal";
+import { Card } from "@/components/ds/Card";
+import { ListRow } from "@/components/ds/ListRow";
 
 /** 가계부 탭은 이번 달 요약만 — 날짜별 전체 목록과 필터는 모든 기록(/ledger/all/)에 둔다. 용돈은 홈, 두 사람 정산은 체크에 있다 */
 export default function LedgerPage() {
@@ -82,7 +84,7 @@ export default function LedgerPage() {
                 전체 기간 검색
               </Link>
             </div>
-            <div className="card">
+            <Card>
               {all.length === 0 ? (
                 <EmptyState title={`${which} 기록이 아직 없어요`} body="쓴 돈을 적으면 누적 그래프와 분류별 예산이 함께 채워져요." action="지출 기록하기" onAction={() => openSpending()} />
               ) : (
@@ -93,7 +95,7 @@ export default function LedgerPage() {
                   </Link>
                 </>
               )}
-            </div>
+            </Card>
           </section>
         </Slot>
         </div>
@@ -105,11 +107,21 @@ export default function LedgerPage() {
                 <h2 id="cat-h">분류별 공동 생활비</h2>
                 <span className="aside keytick">예산</span>
               </div>
-              <div className="card">
+              <Card>
               <div className={`rows ${catsGrown ? "" : "flat"}`} style={{ ["--inset" as string]: "44px" }}>
                 {cats.map((c) => (
-                  <div className="row catrow icon" key={c.id ?? "none"} style={{ minHeight: 60 }}>
-                    <CategoryIcon visual={categoryVisual(c.id ? c.name : null)} size="sm" />
+                  <ListRow
+                    key={c.id ?? "none"}
+                    style={{ minHeight: 60 }}
+                    variant="catrow"
+                    lead={<CategoryIcon visual={categoryVisual(c.id ? c.name : null)} size="sm" />}
+                    trail={
+                      <div className="r">
+                        <Money value={c.spent} className={c.budget > 0 && c.spent > c.budget ? "neg" : ""} />
+                        <div className="s">{c.budget > 0 ? `/ ${num(c.budget)}` : "예산 없음"}</div>
+                      </div>
+                    }
+                  >
                     <div style={{ minWidth: 0 }}>
                       <div className="t">{c.name}</div>
                       <Progress
@@ -120,14 +132,10 @@ export default function LedgerPage() {
                         label={`${c.name} ${num(c.spent)}원${c.budget > 0 ? ` / 예산 ${num(c.budget)}원` : ""}`}
                       />
                     </div>
-                    <div className="r">
-                      <Money value={c.spent} className={c.budget > 0 && c.spent > c.budget ? "neg" : ""} />
-                      <div className="s">{c.budget > 0 ? `/ ${num(c.budget)}` : "예산 없음"}</div>
-                    </div>
-                  </div>
+                  </ListRow>
                 ))}
               </div>
-              </div>
+              </Card>
             </section>
           </Slot>
 

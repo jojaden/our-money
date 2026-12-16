@@ -14,6 +14,8 @@ import { useSheets } from "./Shell";
 import { Button } from "./ds/Button";
 import { Badge } from "./ds/Badge";
 import { PersonMark } from "./ds/PersonMark";
+import { Card, CardHeader } from "./ds/Card";
+import { ListRow } from "./ds/ListRow";
 
 type Part = "spent" | "done" | "events";
 
@@ -96,7 +98,7 @@ export function PeriodSummary({ range, className = "" }: { range: Range; classNa
             <>
               <HighlightCard title="이 기간 쓴 돈" amount={sum.spent} note={elapsed > 0 ? `하루 평균 ${num(Math.round(sum.spent / elapsed))}원 · ${sum.spendings.length}건` : "아직 오지 않은 기간이에요"} />
               {sum.spendings.length > 0 && (
-                <div className="card">
+                <Card>
                   <ul className="sum-owners" aria-label="누구 돈">
                     {(["joint", "a", "b"] as const).map((o) => (
                       <li key={o}>
@@ -111,17 +113,22 @@ export function PeriodSummary({ range, className = "" }: { range: Range; classNa
                     {sum.byCategory.slice(0, open.has("spent") ? undefined : BRIEF).map((c) => {
                       const name = categoryName(data.categories, c.categoryId) ?? (c.owner === "joint" ? "분류 없음" : `${nameOf(s, c.owner)} 용돈`);
                       return (
-                        <div className="row catrow icon" key={`${c.categoryId}:${c.owner}`}>
-                          <CategoryIcon visual={c.categoryId ? categoryVisual(name) : spendingVisual(data, { category_id: null, owner: c.owner })} size="sm" />
+                        <ListRow
+                          key={`${c.categoryId}:${c.owner}`}
+                          variant="catrow"
+                          lead={<CategoryIcon visual={c.categoryId ? categoryVisual(name) : spendingVisual(data, { category_id: null, owner: c.owner })} size="sm" />}
+                          trail={
+                            <div className="r">
+                              <Money value={c.amount} />
+                              <div className="s">{`${c.count}건 · ${Math.round((c.amount / Math.max(1, sum.spent)) * 100)}%`}</div>
+                            </div>
+                          }
+                        >
                           <div style={{ minWidth: 0 }}>
                             <div className="t">{name}</div>
                             <Progress thin value={c.amount / maxCat} label={`${name} ${num(c.amount)}원`} />
                           </div>
-                          <div className="r">
-                            <Money value={c.amount} />
-                            <div className="s">{`${c.count}건 · ${Math.round((c.amount / Math.max(1, sum.spent)) * 100)}%`}</div>
-                          </div>
-                        </div>
+                        </ListRow>
                       );
                     })}
                   </div>
@@ -129,62 +136,72 @@ export function PeriodSummary({ range, className = "" }: { range: Range; classNa
                   <h3 className="sum-h">큰 지출</h3>
                   <div className="rows" style={{ ["--inset" as string]: "52px" }}>
                     {biggest.map((x) => (
-                      <button type="button" className="row" key={x.id} onClick={() => openSpending(x)}>
-                        <CategoryIcon visual={spendingVisual(data, x)} />
+                      <ListRow
+                        key={x.id}
+                        onClick={() => openSpending(x)}
+                        lead={<CategoryIcon visual={spendingVisual(data, x)} />}
+                        trail={
+                          <div className="r">
+                            <Money value={-x.amount} />
+                          </div>
+                        }
+                      >
                         <div style={{ minWidth: 0 }}>
                           <div className="t">{x.memo || "지출"}</div>
                           <div className="s">{`${shortDate(x.date)} · ${x.owner === "joint" ? "공동" : `${nameOf(s, x.owner)} 용돈`}`}</div>
                         </div>
-                        <div className="r">
-                          <Money value={-x.amount} />
-                        </div>
-                      </button>
+                      </ListRow>
                     ))}
                   </div>
-                </div>
+                </Card>
               )}
             </>
           )}
         </div>
         <div className="sum-col">
           {parts.has("done") && (
-            <div className="card">
-              <div className="card-head">
-                <h3>한 일</h3>
-                <span className="aside num">{sum.done.length}건</span>
-              </div>
+            <Card>
+              <CardHeader title="한 일" aside={<span className="aside num">{sum.done.length}건</span>} />
               {sum.done.length === 0 ? (
                 <p className="empty">이 기간에 끝낸 이체·납부·할 일이 없어요.</p>
               ) : (
                 <div className="rows" style={{ ["--inset" as string]: "40px" }}>
                   {done.map((d, i) => (
-                    <div className="row" key={`${d.date}${d.title}${i}`}>
-                      <PersonMark owner={d.by ?? "joint"} size={24} label={nameOf(s, d.by ?? "joint")} className="pm-box" />
+                    <ListRow
+                      key={`${d.date}${d.title}${i}`}
+                      lead={<PersonMark owner={d.by ?? "joint"} size={24} label={nameOf(s, d.by ?? "joint")} className="pm-box" />}
+                      trail={<div className="r">{d.amount > 0 ? <Money value={d.amount} /> : null}</div>}
+                    >
                       <div style={{ minWidth: 0 }}>
                         <div className="t">{d.title}</div>
                         <div className="s">{`${shortDate(d.date)}${d.by ? ` · ${nameOf(s, d.by)} 완료` : ""}`}</div>
                       </div>
-                      <div className="r">{d.amount > 0 ? <Money value={d.amount} /> : null}</div>
-                    </div>
+                    </ListRow>
                   ))}
                 </div>
               )}
               {more("done", sum.done.length)}
-            </div>
+            </Card>
           )}
 
           {parts.has("events") && (
-            <div className="card">
-              <div className="card-head">
-                <h3>일정</h3>
-                <span className="aside num">{sum.events.length}개</span>
-              </div>
+            <Card>
+              <CardHeader title="일정" aside={<span className="aside num">{sum.events.length}개</span>} />
               {sum.events.length === 0 ? (
                 <p className="empty">이 기간에 걸친 일정이 없어요.</p>
               ) : (
                 <div className="rows">
                   {events.map((o) => (
-                    <div className="row no-lead cal-mark" key={`${o.event.id}${o.start}`}>
+                    <ListRow
+                      key={`${o.event.id}${o.start}`}
+                      className="cal-mark"
+                      trail={
+                        <div className="r">
+                          {o.event.amount ? <Money value={o.event.amount} /> : null}
+                          {o.end >= today && <div className="s">{ddayText(o, today)}</div>}
+                        </div>
+                      }
+                    >
                       <div style={{ minWidth: 0 }}>
                         <div className="t">
                           <i className={`mark-dot k-event ${o.event.owner}`} aria-hidden="true" />
@@ -192,16 +209,12 @@ export function PeriodSummary({ range, className = "" }: { range: Range; classNa
                         </div>
                         <div className="s">{[o.start === o.end ? dateWithDay(o.start) : `${shortDate(o.start)} ~ ${shortDate(o.end)}`, timeText(o.event)].filter(Boolean).join(" · ")}</div>
                       </div>
-                      <div className="r">
-                        {o.event.amount ? <Money value={o.event.amount} /> : null}
-                        {o.end >= today && <div className="s">{ddayText(o, today)}</div>}
-                      </div>
-                    </div>
+                    </ListRow>
                   ))}
                 </div>
               )}
               {more("events", sum.events.length)}
-            </div>
+            </Card>
           )}
         </div>
       </Morph>

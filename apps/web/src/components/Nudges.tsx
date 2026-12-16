@@ -6,6 +6,7 @@ import { ChevronRight, type LucideIcon } from "lucide-react";
 import { useData } from "@/lib/store";
 import { Morph, still, tokens } from "./Morph";
 import { useSwipeDismiss } from "./swipeDismiss";
+import { Card } from "@/components/ds/Card";
 
 /** 홈 맨 위 알림 하나 — 색은 상태 알약과 같은 네 가지 (docs/design-system/components/Nudges) */
 export interface Nudge {
@@ -152,13 +153,13 @@ function NudgeCard({ n, grow, onOpen, onClose }: { n: Nudge; grow: boolean; onOp
   return (
     <div ref={box} className="nudge-wrap" data-no-swipe {...bind}>
       {n.href ? (
-        <Link ref={el} href={n.href} draggable={false} className={`card nudge ${n.tone}`} onClick={open}>
+        <Card as={Link} className={`nudge ${n.tone}`} ref={el} href={n.href} draggable={false} onClick={open}>
           {inner}
-        </Link>
+        </Card>
       ) : (
-        <button ref={el} type="button" className={`card nudge ${n.tone}`} onClick={open}>
+        <Card as="button" className={`nudge ${n.tone}`} ref={el} type="button" onClick={open}>
           {inner}
-        </button>
+        </Card>
       )}
       <button type="button" className="nudge-x" onClick={() => dismiss()}>
         닫기

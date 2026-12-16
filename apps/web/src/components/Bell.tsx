@@ -22,6 +22,7 @@ import { WeekReport, weekSummary } from "./WeekReport";
 import { Badge } from "./ds/Badge";
 import { Button, IconButton } from "./ds/Button";
 import { Tag } from "./ds/Tag";
+import { ListRow } from "./ds/ListRow";
 
 const SEEN_KEY = "our-money-bell-seen";
 /** 월급날은 며칠 전부터 알리나 */
@@ -223,20 +224,25 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
               <div className="field" key="close">
                 <h3 className="sum-h">지난달 마무리</h3>
                 <div className="rows" style={{ ["--inset" as string]: "52px" }}>
-                  <div className="row">
-                    <span className="alert-ic" aria-hidden="true">
-                      <CalendarCheck />
-                    </span>
+                  <ListRow
+                    lead={
+                      <span className="alert-ic" aria-hidden="true">
+                        <CalendarCheck />
+                      </span>
+                    }
+                    trail={
+                      <div className="r">
+                        <Button size="sm" onClick={close.close} onActionError={close.onActionError}>
+                          마감하기
+                        </Button>
+                      </div>
+                    }
+                  >
                     <div style={{ minWidth: 0 }}>
                       <div className="t">{close.label}을 마감할까요?</div>
                       <div className="s">{close.summary}</div>
                     </div>
-                    <div className="r">
-                      <Button size="sm" onClick={close.close} onActionError={close.onActionError}>
-                        마감하기
-                      </Button>
-                    </div>
-                  </div>
+                  </ListRow>
                 </div>
               </div>
             )}
@@ -244,15 +250,19 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
               <div className="field" key="nudge">
                 <h3 className="sum-h">콕 찔렀어요</h3>
                 <div className="rows" style={{ ["--inset" as string]: "52px" }}>
-                  <button type="button" className="row" onClick={() => go("/check")}>
-                    <span className={`alert-ic ${a.nudge.created_by}`} aria-hidden="true">
-                      <BellRing />
-                    </span>
+                  <ListRow
+                    onClick={() => go("/check")}
+                    lead={
+                      <span className={`alert-ic ${a.nudge.created_by}`} aria-hidden="true">
+                        <BellRing />
+                      </span>
+                    }
+                  >
                     <div style={{ minWidth: 0 }}>
                       <div className="t">{a.nudge.title}</div>
                       <div className="s">{iga(nameOf(data.settings, a.nudge.created_by!))} 알렸어요 · 체크에서 옮기고 체크해 주세요</div>
                     </div>
-                  </button>
+                  </ListRow>
                 </div>
               </div>
             )}
@@ -261,15 +271,20 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                 <h3 className="sum-h">예산 속도</h3>
                 <div className="rows" style={{ ["--inset" as string]: "52px" }}>
                   {a.pace.map((p) => (
-                    <button type="button" className="row" key={p.key} onClick={() => go("/")}>
-                      <span className="alert-ic dday" aria-hidden="true">
-                        <TrendingUp />
-                      </span>
+                    <ListRow
+                      key={p.key}
+                      onClick={() => go("/")}
+                      lead={
+                        <span className="alert-ic dday" aria-hidden="true">
+                          <TrendingUp />
+                        </span>
+                      }
+                    >
                       <div style={{ minWidth: 0 }}>
                         <div className="t">{p.title}</div>
                         <div className="s">{p.sub}</div>
                       </div>
-                    </button>
+                    </ListRow>
                   ))}
                 </div>
               </div>
@@ -278,10 +293,14 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
               <div className="field" key="joint-spends">
                 <h3 className="sum-h">상대 공동 지출</h3>
                 <div className="rows" style={{ ["--inset" as string]: "52px" }}>
-                  <button type="button" className="row" onClick={() => go("/ledger")}>
-                    <span className={`alert-ic ${a.jointSpends[0].created_by}`} aria-hidden="true">
-                      <ReceiptText />
-                    </span>
+                  <ListRow
+                    onClick={() => go("/ledger")}
+                    lead={
+                      <span className={`alert-ic ${a.jointSpends[0].created_by}`} aria-hidden="true">
+                        <ReceiptText />
+                      </span>
+                    }
+                  >
                     <div style={{ minWidth: 0 }}>
                       <div className="t">
                         {nameOf(data.settings, a.jointSpends[0].created_by!)} 공동 지출 {a.jointSpends.length}건 · {num(a.jointSpends.reduce((x, y) => x + y.amount, 0))}원
@@ -291,7 +310,7 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                         {a.jointSpends.length > 2 ? ` 외 ${a.jointSpends.length - 2}건` : ""} · 24시간 안
                       </div>
                     </div>
-                  </button>
+                  </ListRow>
                 </div>
               </div>
             )}
@@ -303,15 +322,20 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                     const o = nextOccurrence(e, today) ?? { start: e.start_date, end: e.end_date ?? e.start_date };
                     const when = o.start === o.end ? dateWithDay(o.start) : `${shortDate(o.start)}~${shortDate(o.end)}`;
                     return (
-                      <button type="button" className="row" key={e.id} onClick={() => go("/calendar")}>
-                        <span className="alert-ic event joint" aria-hidden="true">
-                          <CalendarPlus />
-                        </span>
+                      <ListRow
+                        key={e.id}
+                        onClick={() => go("/calendar")}
+                        lead={
+                          <span className="alert-ic event joint" aria-hidden="true">
+                            <CalendarPlus />
+                          </span>
+                        }
+                      >
                         <div style={{ minWidth: 0 }}>
                           <div className="t">{e.title}</div>
                           <div className="s">{[`${nameOf(data.settings, e.created_by!)} 추가`, eventKind(e), when, timeText(e)].filter(Boolean).join(" · ")}</div>
                         </div>
-                      </button>
+                      </ListRow>
                     );
                   })}
                 </div>
@@ -326,10 +350,21 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                   {a.asks.map((t) => {
                     const Icon = t.item!.method === "card_auto" ? CreditCard : Repeat;
                     return (
-                      <div className="row" key={t.key}>
-                        <span className="alert-ic" aria-hidden="true">
-                          <Icon />
-                        </span>
+                      <ListRow
+                        key={t.key}
+                        lead={
+                          <span className="alert-ic" aria-hidden="true">
+                            <Icon />
+                          </span>
+                        }
+                        trail={
+                          <div className="r">
+                            <Button size="sm" aria-label={`${t.title} 나갔어요, 완료로 표시`} onClick={t.toggle}>
+                              나갔어요
+                            </Button>
+                          </div>
+                        }
+                      >
                         <div style={{ minWidth: 0 }}>
                           <div className="t">
                             {t.title} {num(t.amount)}원
@@ -338,12 +373,7 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                             {shortDate(t.due!)} {METHOD_LABEL[t.item!.method]} 날이 지났어요
                           </div>
                         </div>
-                        <div className="r">
-                          <Button size="sm" aria-label={`${t.title} 나갔어요, 완료로 표시`} onClick={t.toggle}>
-                            나갔어요
-                          </Button>
-                        </div>
-                      </div>
+                      </ListRow>
                     );
                   })}
                 </div>
@@ -353,15 +383,19 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
               <div className="field" key="reviews">
                 <h3 className="sum-h">확인할 지출</h3>
                 <div className="rows" style={{ ["--inset" as string]: "52px" }}>
-                  <button type="button" className="row" onClick={() => go("/ledger/all/?review=1")}>
-                    <span className="alert-ic" aria-hidden="true">
-                      <ReceiptText />
-                    </span>
+                  <ListRow
+                    onClick={() => go("/ledger/all/?review=1")}
+                    lead={
+                      <span className="alert-ic" aria-hidden="true">
+                        <ReceiptText />
+                      </span>
+                    }
+                  >
                     <div style={{ minWidth: 0 }}>
                       <div className="t">결제 알림으로 적은 지출 {a.reviews.length}건</div>
                       <div className="s">카드·분류·누구 돈을 가계부의 &quot;확인 필요&quot;에서 확인해 주세요</div>
                     </div>
-                  </button>
+                  </ListRow>
                 </div>
               </div>
             )}
@@ -373,18 +407,25 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                   {a.upcoming.map((u) => {
                     const Icon = ICON[u.icon];
                     return (
-                      <button type="button" className="row" key={u.key} onClick={() => go(u.href)}>
-                        <span className={`alert-ic ${u.icon} ${u.person ?? ""}`} aria-hidden="true">
-                          <Icon />
-                        </span>
+                      <ListRow
+                        key={u.key}
+                        onClick={() => go(u.href)}
+                        lead={
+                          <span className={`alert-ic ${u.icon} ${u.person ?? ""}`} aria-hidden="true">
+                            <Icon />
+                          </span>
+                        }
+                        trail={
+                          <div className="r">
+                            <Tag tone={u.pill === "오늘" ? "warning" : "neutral"}>{u.pill}</Tag>
+                          </div>
+                        }
+                      >
                         <div style={{ minWidth: 0 }}>
                           <div className="t">{u.title}</div>
                           <div className="s">{u.sub}</div>
                         </div>
-                        <div className="r">
-                          <Tag tone={u.pill === "오늘" ? "warning" : "neutral"}>{u.pill}</Tag>
-                        </div>
-                      </button>
+                      </ListRow>
                     );
                   })}
                 </div>
@@ -395,37 +436,47 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                 <h3 className="sum-h">이 기기</h3>
                 <div className="rows" style={{ ["--inset" as string]: "52px" }}>
                   {notifyOff && (
-                    <div className="row">
-                      <span className="alert-ic" aria-hidden="true">
-                        <BellOff />
-                      </span>
+                    <ListRow
+                      lead={
+                        <span className="alert-ic" aria-hidden="true">
+                          <BellOff />
+                        </span>
+                      }
+                      trail={
+                        <div className="r">
+                          <Button size="sm" onClick={() => toApp({ type: "notify-ask" })}>
+                            켜기
+                          </Button>
+                        </div>
+                      }
+                    >
                       <div style={{ minWidth: 0 }}>
                         <div className="t">폰 알림이 꺼져 있어요</div>
                         <div className="s">일정·월급날·나갈 돈 미리 알림과 아침 요약이 오지 않아요</div>
                       </div>
-                      <div className="r">
-                        <Button size="sm" onClick={() => toApp({ type: "notify-ask" })}>
-                          켜기
-                        </Button>
-                      </div>
-                    </div>
+                    </ListRow>
                   )}
                   {install && (
-                    <div className="row">
-                      <span className="alert-ic" aria-hidden="true">
-                        <Smartphone />
-                      </span>
+                    <ListRow
+                      lead={
+                        <span className="alert-ic" aria-hidden="true">
+                          <Smartphone />
+                        </span>
+                      }
+                      trail={
+                        <div className="r" style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                          <Button size="sm" onClick={() => install.install()}>
+                            설치
+                          </Button>
+                          <IconButton icon={X} label="설치 안내 닫기" onClick={install.dismiss} />
+                        </div>
+                      }
+                    >
                       <div style={{ minWidth: 0 }}>
                         <div className="t">홈 화면에 앱으로 설치</div>
                         <div className="s">주소창 없이 앱처럼 바로 열려요</div>
                       </div>
-                      <div className="r" style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                        <Button size="sm" onClick={() => install.install()}>
-                          설치
-                        </Button>
-                        <IconButton icon={X} label="설치 안내 닫기" onClick={install.dismiss} />
-                      </div>
-                    </div>
+                    </ListRow>
                   )}
                 </div>
               </div>

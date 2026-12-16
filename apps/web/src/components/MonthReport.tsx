@@ -13,6 +13,7 @@ import { CategoryIcon, Money } from "./ui";
 import { afterSheet } from "./ds/Layer";
 import { Sheet } from "./ds/Sheet";
 import { BreakableAmount } from "./ds/BreakableAmount";
+import { ListRow } from "./ds/ListRow";
 
 /**
  * 한 달 결산 한 장 (뱅크샐러드 머니리포트 참고) — 그달이 끝나면 홈 "10월이 끝났어요"의 돌아보기, 체크의 마무리에서 연다.
@@ -60,16 +61,21 @@ export function MonthReportSheet({ month, open, onOpenChange }: { month: string;
             <p className="report-sub">할부는 이달 회차만, 고정비와 저축·투자는 확인한 금액만 포함해요.</p>
             <div className="rows">
               {r.parts.map((x) => (
-                <div className="row catrow" key={x.key}>
+                <ListRow
+                  key={x.key}
+                  variant="catrow"
+                  trail={
+                    <div className="r">
+                      <Money value={x.amount} />
+                      <div className="s">{Math.round((x.amount / Math.max(1, out)) * 100)}%</div>
+                    </div>
+                  }
+                >
                   <div style={{ minWidth: 0 }}>
                     <div className="t">{x.label}</div>
                     <Progress thin value={x.amount / Math.max(1, out)} label={`${x.label} ${num(x.amount)}원`} />
                   </div>
-                  <div className="r">
-                    <Money value={x.amount} />
-                    <div className="s">{Math.round((x.amount / Math.max(1, out)) * 100)}%</div>
-                  </div>
-                </div>
+                </ListRow>
               ))}
             </div>
           </>
@@ -92,28 +98,34 @@ export function MonthReportSheet({ month, open, onOpenChange }: { month: string;
         {(top || r.biggest) && <h3 className="sum-h">눈에 띈 것</h3>}
         <div className="rows" style={{ ["--inset" as string]: "52px" }}>
           {top && (
-            <div className="row">
-              <CategoryIcon visual={top.categoryId ? categoryVisual(topName) : spendingVisual(data, { category_id: null, owner: top.owner })} />
+            <ListRow
+              lead={<CategoryIcon visual={top.categoryId ? categoryVisual(topName) : spendingVisual(data, { category_id: null, owner: top.owner })} />}
+              trail={
+                <div className="r">
+                  <Money value={top.amount} />
+                </div>
+              }
+            >
               <div style={{ minWidth: 0 }}>
                 <div className="t">가장 많이 쓴 분류 · {topName}</div>
                 <div className="s">{top.count}건 · 쓴 돈의 {Math.round((top.amount / Math.max(1, r.spent)) * 100)}%</div>
               </div>
-              <div className="r">
-                <Money value={top.amount} />
-              </div>
-            </div>
+            </ListRow>
           )}
           {r.biggest && (
-            <div className="row">
-              <CategoryIcon visual={spendingVisual(data, r.biggest)} />
+            <ListRow
+              lead={<CategoryIcon visual={spendingVisual(data, r.biggest)} />}
+              trail={
+                <div className="r">
+                  <Money value={r.biggest.amount} />
+                </div>
+              }
+            >
               <div style={{ minWidth: 0 }}>
                 <div className="t">가장 큰 지출 · {r.biggest.memo || "지출"}</div>
                 <div className="s">{`${shortDate(r.biggest.date)} · ${r.biggest.owner === "joint" ? "공동" : `${nameOf(s, r.biggest.owner)} 용돈`}`}</div>
               </div>
-              <div className="r">
-                <Money value={r.biggest.amount} />
-              </div>
-            </div>
+            </ListRow>
           )}
         </div>
 
