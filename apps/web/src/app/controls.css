@@ -349,6 +349,9 @@ button.row:active, a.row:active { background: var(--well); transform: scale(0.98
 .field + .field { margin-top: 18px; }
 .field > label, .field > .label { color: var(--muted); font: 500 14.5px/20px var(--font-text); }
 .field .help { color: var(--faint); font-size: 12.5px; }
+/* 설정 두 사람 머리(표시·나/배우자·안내): 안내가 이름에 붙지 않게 간격을 두고, 자리가 모자라면 다음 줄로 */
+.lane-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.lane-head .help { color: var(--faint); font-size: 12.5px; }
 /* 저장을 눌렀는데 틀린 칸: 칸 테두리와 그 아래 이유 글을 negative 로 (도움말 모양과 구분) */
 .field .help.error { color: var(--negative-ink); }
 .input[aria-invalid="true"], .select[aria-invalid="true"], .bigamount:has(input[aria-invalid="true"]) { box-shadow: inset 0 0 0 1.5px var(--negative); }

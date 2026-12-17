@@ -241,11 +241,12 @@ iOS Dynamic Type을 참고해 한글 행간을 조정한 PR 3 값이다. 각 사
 5. `feat/ds-forms` — [PR 5 결과](../DESIGN-HANDOFF.md)
 6. `feat/ds-overlays` — [PR 6 결과](../DESIGN-HANDOFF.md)
 7. `feat/ds-data` — [PR 7 결과](../DESIGN-HANDOFF.md)
-8. `feat/ds-screens-cards` — 카드·목록 부품 전환(PR 8-1, 화면 변화 없음), 이어서 보이는 화면 변경(PR 8-2)
+8. `feat/ds-screens-cards` — 카드·목록 부품 전환(PR 8-1, 화면 변화 없음) **#205 머지**, `feat/ds-screens-visible` — 보이는 화면 변경(PR 8-2)
 9. `feat/ds-cleanup` — 별칭·옛 클래스 삭제, 스크린샷 재촬영
 
-## PR 8-1 이후 남은 것
+## PR 8-2 이후 남은 것
 
 - **실기기 확인** — Android WebView와 iOS 키보드, 화면 읽기에서 겹 화면 초점과 저장 알림을 확인한다. 단순 선택은 네이티브 select를 유지한다.
-- **PR 8-2(screens):** 홈의 노란 선택 탭·기록 버튼·진행률 강조 조정, 요약 카드 모서리 16px 비교, 누적 그래프 범례 선 모양과 확대 시 말풍선 잘림, 좁은 달력의 보기 전환과 일정·쓴 돈 창 접근, 요약 알약과 달력 칸 금액의 200% 넘침(4·27·3px), 지출 시트 진입 전후의 홈 안내, `.fab-btn` 활성 상태별 이름과 초점 확인, 설정 두 사람 머리 간격.
+- **PR 8-2(screens) 결과:** 좁은 달력의 요약 알약 자리, 알약·칸 금액의 큰 글자 넘침, 누적 그래프 범례 선 모양과 말풍선 위치, 지출 시트 위 홈 안내, 설정 두 사람 머리 간격을 고쳤다. `.fab-btn`은 확인만 했다(고칠 것 없음). [인수인계](../DESIGN-HANDOFF.md) "PR 8-2 결과".
+- **사용자 결정 대기:** 홈의 노란 선택 탭·기록 버튼·진행률 강조(설계 기준은 선택을 옅은 `brand-soft`, [TabBar](components/TabBar/README.md)는 진한 `primary` 알약)와 요약 카드 모서리 16px(지금 `radius-card` 10px, 16px 토큰 없음). PR 8-2는 비교 캡처만 만들고 화면을 바꾸지 않았다.
 - **PR 9(cleanup):** 옛 클래스(`.who`·`.who-dot`·`.chip-logo`·`.chip-sep`·`.btn` 별칭 그대로)·옛 `chip-owner` 모서리 틀 정리, 화면의 lucide 직접 사용을 `Icon`으로, `glass-btn`·`back-btn`·`cal-close` 같은 아이콘 단독 버튼의 `IconButton` 통합(이름은 이미 모두 있음), `.btn`이 아닌 `<Link className="btn">` 4곳, `StatTiles` 등에 남은 글자 하드코딩의 `.t-*` 전환.

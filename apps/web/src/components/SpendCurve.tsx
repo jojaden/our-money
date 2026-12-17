@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Spending } from "@/lib/types";
 import { periodOf } from "@/lib/calc";
 import { num, parseYmd, ymd } from "@/lib/format";
@@ -47,6 +47,13 @@ function ticks(max: number): number[] {
   const step = Math.max(10_000, Math.ceil(max / 2 / 100_000) * 100_000);
   return [0, step, step * 2];
 }
+
+/** 범례의 선 조각 — 그래프와 같은 선 모양(이번 달 실선, 지난달 점선)이라 색을 구분하지 못해도 읽힌다 */
+const LegendLine = () => (
+  <svg viewBox="0 0 18 4" width="18" height="4">
+    <line x1="2" y1="2" x2="16" y2="2" />
+  </svg>
+);
 
 const md = (d: string) => `${Number(d.slice(5, 7))}.${d.slice(8)}`;
 
@@ -100,9 +107,16 @@ export function SpendCurve({
   const [view, setView] = useState<"sum" | "daily">("sum");
   const [hover, setHover] = useState<number | null>(null);
   const svg = useRef<SVGSVGElement>(null);
+  const plot = useRef<HTMLDivElement>(null);
+  const tipEl = useRef<HTMLDivElement>(null);
+  // 말풍선이 그래프 폭에서 차지하는 몫 — 글자를 키우면 넓어지므로 떠 있는 말풍선에서 다시 잰다
+  const [tipShare, setTipShare] = useState(0.42);
   const pick = (e: React.PointerEvent) => {
     const r = svg.current?.getBoundingClientRect();
     if (!r) return;
+    const shown = tipEl.current?.offsetWidth;
+    const box = plot.current?.clientWidth;
+    if (shown && box) setTipShare(Math.min(1, shown / box));
     const vx = ((e.clientX - r.left) / r.width) * VW;
     setHover(Math.min(n - 1, Math.max(0, Math.round(((vx - PAD.l) / PW) * (n - 1)))));
   };
@@ -115,7 +129,7 @@ export function SpendCurve({
   // 오늘 점(이번 달 끝)은 되도록 가리지 않는다. 같으면 위, 그다음 가운데 쪽
   const tip = (() => {
     if (h === null) return null;
-    const span = Math.round((n - 1) * 0.42); // 말풍선 너비만큼의 날짜
+    const span = Math.round((n - 1) * tipShare); // 말풍선 너비만큼의 날짜
     const H = 0.45; // 말풍선 높이 (그래프 높이에 대한 몫)
     const last = now.length - 1;
     let best: { left: boolean; top: boolean; score: number } | null = null;
@@ -137,6 +151,19 @@ export function SpendCurve({
     }
     return best ?? { left: x(h) > PAD.l + PW / 2, top: true };
   })();
+  // 고른 쪽에 다 들어가지 않으면(큰 글자·긴 금액) 그래프 안으로 밀어 넣는다
+  useLayoutEffect(() => {
+    const el = tipEl.current;
+    const box = plot.current;
+    if (!el || !box || h === null || !tip) return;
+    // offsetWidth 는 정수로 반올림돼 0.5px 넘칠 수 있어 계산된 폭(변형 전 소수 폭)을 쓴다
+    const w = parseFloat(getComputedStyle(el).width);
+    const room = parseFloat(getComputedStyle(box).width);
+    const anchor = (x(h) / VW) * room;
+    const left = tip.left ? anchor - w - 10 : anchor + 10;
+    const shift = left < 0 ? -left : left + w > room ? room - left - w : 0;
+    el.style.translate = shift ? `${shift}px 0` : "";
+  });
   const pctOf = (v: number, b: number) => (b > 0 ? Math.round((v / b) * 100) : 0);
 
   // 기록이 늘면 큰 금액이 이전 값에서 굴러 바뀐다 (홈 예산 카드와 같은 useRolling)
@@ -175,8 +202,14 @@ export function SpendCurve({
         )}
         {/* 범례는 빈 폭이 부족하면 다음 줄로 옮긴다. */}
         <div className={`curve-legend${daily && view === "daily" ? " off" : ""}`} aria-hidden="true">
-          <span className="then">지난달</span>
-          <span className="now">이번 달</span>
+          <span className="then">
+            <LegendLine />
+            지난달
+          </span>
+          <span className="now">
+            <LegendLine />
+            이번 달
+          </span>
         </div>
       </div>
       {/* 누적 ↔ 하루별: 옛 그래프는 흐려지며 빠지고 새 그래프가 떠오르며, 카드 높이가 따라간다 (Morph) */}
@@ -185,7 +218,7 @@ export function SpendCurve({
         <div className="curve-daily">{daily}</div>
       ) : (
       <>
-      <div className="curve-plot">
+      <div className="curve-plot" ref={plot}>
         <svg
           ref={svg}
           viewBox={`0 0 ${VW} ${VH}`}
@@ -225,6 +258,7 @@ export function SpendCurve({
         <span className="curve-unit" aria-hidden="true">만원</span>
         {h !== null && tip && (
           <div
+            ref={tipEl}
             className={`curve-tip ${tip.left ? "to-l" : ""}${leaving ? " off" : ""}`}
             onTransitionEnd={() => {
               if (leaving) setHeld(null);

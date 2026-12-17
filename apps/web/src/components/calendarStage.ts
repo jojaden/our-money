@@ -133,6 +133,8 @@ export function useCalendarStage() {
     const start = (e: TouchEvent) => {
       g = null;
       if (e.touches.length !== 1 || root.dataset.cal !== "focus" || scrollY > 2 || root.hasAttribute("data-arranging") || document.querySelector(".fab.composing")) return;
+      const grid = e.target instanceof Element && e.target.closest(".cal-grid");
+      if (grid && grid.scrollTop + grid.clientHeight < grid.scrollHeight - 1) return;
       const t = e.touches[0];
       g = { x0: t.clientX, y0: t.clientY, y: t.clientY, t: e.timeStamp, v: 0, on: null };
     };
@@ -144,7 +146,7 @@ export function useCalendarStage() {
       if (g.on === null) {
         if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
         // 위로(손가락이 올라가는) 세로 끌기만 받는다. 옆으로는 달 넘기기
-        g.on = Math.abs(dy) > Math.abs(dx);
+        g.on = dy < 0 && -dy > Math.abs(dx);
         if (!g.on) return void (g = null);
       }
       if (e.cancelable) e.preventDefault();

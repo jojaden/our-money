@@ -19,6 +19,9 @@ function short(n: number): string {
   return `${man >= 100 || Number.isInteger(man) ? Math.round(man) : man.toFixed(1)}만`;
 }
 
+/** 큰 글자에서 칸보다 넓어지면 숫자 가운데("10.|9만")가 아니라 "만" 앞에서 나뉘게 */
+const breakAtUnit = (s: string) => (s.endsWith("만") ? <>{s.slice(0, -1)}<wbr />만</> : s);
+
 /** 한 칸에 긋는 기간 막대 수 (넘치면 "+N") */
 const LINES = 3;
 
@@ -133,9 +136,9 @@ export function CalendarCard({
     const el = grid.current;
     if (!el) return;
     const ro = new ResizeObserver(() => fitCells(el));
-    ro.observe(el);
+    for (const box of el.querySelectorAll(".cal-events")) ro.observe(box);
     return () => ro.disconnect();
-  }, []);
+  }, [month]);
   const inMonth = (d: string) => d.slice(0, 7) === month;
   const weekCells = Array.from({ length: Math.ceil(cells.length / 7) }, (_, w) => cells.slice(w * 7, w * 7 + 7));
   const showChecks = layer === "check";
@@ -209,8 +212,8 @@ export function CalendarCard({
                     }}
                   >
                     <span className="n">{Number(d.slice(8))}</span>
-                    <span className="cal-events" aria-hidden="true" data-extra={spans.filter((s) => s.lane >= LINES).length}>
-                      {used > 0 && <span className="cal-lanes" style={{ "--n": used } as CSSProperties} />}
+                    <span className="cal-events" style={{ "--n": used } as CSSProperties} aria-hidden="true" data-extra={spans.filter((s) => s.lane >= LINES).length}>
+                      {used > 0 && <span className="cal-lanes" />}
                       {hol && <span className="cal-item hol">{hol}</span>}
                       {sp && <span className="cal-item sp">{sp}</span>}
                       {dues.map((m) => (
@@ -254,8 +257,8 @@ export function CalendarCard({
                         {plainCount > 1 && <b>{plainCount}</b>}
                       </span>
                     )}
-                    {payday && <span className="amt in">{income > 0 ? `+${short(income)}` : "월급"}</span>}
-                    {amount > 0 && <span className="amt">{short(amount)}</span>}
+                    {payday && <span className="amt in">{income > 0 ? breakAtUnit(`+${short(income)}`) : "월급"}</span>}
+                    {amount > 0 && <span className="amt">{breakAtUnit(short(amount))}</span>}
                   </button>
                 </div>
               );
