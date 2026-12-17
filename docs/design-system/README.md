@@ -53,7 +53,7 @@
   - 링크와 보조 버튼 글자는 `brand-ink`, 포커스는 `focus-ring`, 차트·진행 채움의 윤곽에는 `brand-line`을 씁니다. 노랑 위 안쪽 포커스 표시는 `on-brand`를 씁니다.
   - 빈 체크 링과 꺼진 스위치 경계는 `control-outline`, 지난달 비교선은 `chart-comparison`입니다. 켜진 스위치는 손잡이의 위치와 그림자로도 구분합니다.
 - **사람 색:**
-  - 현빈은 `a`·`a-soft`·`a-ink`, 예진은 `b`·`b-soft`·`b-ink`, 공동은 `joint`·`joint-soft`·`joint-ink`입니다.
+  - 현빈은 `person-a`·`person-a-soft`·`person-a-ink`, 예진은 `person-b`·`person-b-soft`·`person-b-ink`, 공동은 `person-joint`·`person-joint-soft`·`person-joint-ink`입니다.
   - 사람 표시·계좌 타일 같은 작은 동그라미나 둥근 사각에만 씁니다. 카드나 줄 전체를 사람 색으로 칠하지 않습니다.
   - **사람 표시는 `PersonMark`(P1)입니다.** 개인은 원 안의 사람 모양(바탕 `-soft`, 모양 `-ink`), 공동은 같은 정사각형 칸 안의 대각선으로 겹친 두 원입니다. 두 이름이 같은 글자로 시작할 수 있어 이니셜은 쓰지 않습니다. a·b는 색으로만 갈리므로 **곁에 이름이 보이거나 `label`로 접근 가능한 이름을 붙입니다**([규칙](components/PersonMark/README.md)).
 - **예산 버킷 색:**
