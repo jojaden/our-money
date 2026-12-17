@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { still, tokens } from "./Morph";
@@ -76,7 +76,7 @@ export function ZoomPop({
   }, [open]);
 
   // 닫히면 누른 글자로 포커스를 돌려준다
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open && shown) from?.focus({ preventScroll: true });
   }, [open, shown, from]);
 

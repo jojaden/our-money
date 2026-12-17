@@ -136,9 +136,9 @@ export function CalendarCard({
     const el = grid.current;
     if (!el) return;
     const ro = new ResizeObserver(() => fitCells(el));
-    ro.observe(el);
+    for (const box of el.querySelectorAll(".cal-events")) ro.observe(box);
     return () => ro.disconnect();
-  }, []);
+  }, [month]);
   const inMonth = (d: string) => d.slice(0, 7) === month;
   const weekCells = Array.from({ length: Math.ceil(cells.length / 7) }, (_, w) => cells.slice(w * 7, w * 7 + 7));
   const showChecks = layer === "check";
@@ -212,8 +212,8 @@ export function CalendarCard({
                     }}
                   >
                     <span className="n">{Number(d.slice(8))}</span>
-                    <span className="cal-events" aria-hidden="true" data-extra={spans.filter((s) => s.lane >= LINES).length}>
-                      {used > 0 && <span className="cal-lanes" style={{ "--n": used } as CSSProperties} />}
+                    <span className="cal-events" style={{ "--n": used } as CSSProperties} aria-hidden="true" data-extra={spans.filter((s) => s.lane >= LINES).length}>
+                      {used > 0 && <span className="cal-lanes" />}
                       {hol && <span className="cal-item hol">{hol}</span>}
                       {sp && <span className="cal-item sp">{sp}</span>}
                       {dues.map((m) => (

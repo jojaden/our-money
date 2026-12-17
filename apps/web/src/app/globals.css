@@ -352,7 +352,7 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 .cal-day .amt.in + .amt { margin-top: 0; }
 .cal-day .amt.in { color: var(--positive-ink); }
 /* 큰 글자에서 칸보다 넓어지면 말줄임 대신 다음 줄로 */
-.cal-day .amt { max-width: 100%; color: var(--muted); font: 600 10.5px/13px var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.cal-day .amt { max-width: 100%; color: var(--muted); font: 600 10.5px/1.24 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .mark-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--primary); }
 /* 날짜 패널의 점: 월급날은 그 사람 색, 카드 결제일·이체일은 고정비 색, 일정은 입력한 사람 색. k- 를 붙인다: .card 같은 공용 이름과 겹치지 않게 */
 .mark-dot.k-payday.a, .mark-dot.k-event.a { background: var(--a); }
@@ -534,8 +534,10 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
   /* 막대 위아래를 줄인 만큼(16px) 요일 줄을 키우고 굵게 */
   .cal-stage .cal-week span { padding: 6px 0 14px; color: var(--muted); font: 700 15px/22px var(--font-text); }
   .cal-stage .calendar-month, .cal-stage .cal { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-  .cal-stage .cal-grid { flex: 1; min-height: 0; grid-auto-rows: minmax(0, 1fr); }
-  .cal-stage .cal-day { min-height: 0; overflow: hidden; }
+  .cal-stage .cal-grid { flex: 1; min-height: 0; grid-auto-rows: minmax(min-content, 1fr); overflow-y: auto; }
+  .cal-stage .cal-day { min-height: var(--size-control-md); }
+  /* 접었다 펼치는 일정 이름은 행 높이 계산에서 빼고 기간 막대와 +N 한 줄만 보장한다. */
+  .cal-stage .cal-events:has(.cal-item, .cal-lanes) { contain: size; min-height: calc(var(--n) * (var(--ln-h) + var(--ln-gap)) + var(--ln-h)); }
   /* 모아 보기가 짧아도(다 끝낸 달·D-day 몇 개) 위쪽이 위 막대 밑까지 올라올 수 있게 한 화면 높이는 둔다 — 그래야 메뉴가 돌아온다 */
   /* 맨 아래(모두 보기·접기 줄)가 하단 메뉴에 가리지 않게: ① 아래 메뉴만큼의 여백을 이 칸 안에 두고(.canvas 의 아래 여백은 칸 밖이라 스냅이 그 아래까지 못 내려간다)
      ② 문서 맨 끝에 맞춤 자리(.cal-page::after)를 둔다 — 없으면 mandatory 스냅이 "칸 위쪽 맞춤"으로 되돌려, 마지막 줄이 메뉴 밑에 숨은 채 더 내려가지 않는다 */

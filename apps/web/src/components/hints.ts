@@ -21,9 +21,15 @@ export function useFirstHint(key: "hold" | "hold-pass" | "arrange", text: string
   const retried = useRef(false);
 
   useEffect(() => {
-    if (!blocked || shownId === undefined) return;
-    dismissToast(shownId);
-    if (retried.current || document.documentElement.hasAttribute("data-arranging")) return;
+    if (!blocked) return;
+    if (shownId !== undefined) dismissToast(shownId);
+    if (document.documentElement.hasAttribute("data-arranging")) {
+      try {
+        localStorage.setItem(k, "1");
+      } catch {}
+      return;
+    }
+    if (shownId === undefined || retried.current) return;
     retried.current = true;
     try {
       localStorage.removeItem(k);

@@ -341,16 +341,26 @@ function CalendarMonth() {
   // 다 들어가면 막대에, 아니면 달력 위 한 줄에 둔다. 알약 폭은 어느 자리에서나 같아 둘을 오가며 흔들리지 않는다.
   // 정수로 반올림한 폭은 1~2px 넘침을 "들어감"으로 볼 수 있어 소수 폭으로 잰다. 요약 창이 열린 동안은 옮기지 않는다(창이 줄어들 자리와 초점을 돌려줄 알약이 그대로 있게)
   const stageSlot = useRef<HTMLDivElement>(null);
+  const focusedChip = useRef(-1);
   const [inBar, setInBar] = useState(true);
   useLayoutEffect(() => {
     const host = inBar ? barSlot : stageSlot.current;
     if (!barSlot || !host || pop) return;
+    if (focusedChip.current >= 0) {
+      const chip = host.children[focusedChip.current];
+      if (chip instanceof HTMLElement) chip.focus({ preventScroll: true });
+      focusedChip.current = -1;
+    }
     const fit = () => {
       const chips = [...host.children].map((chip) => chip.getBoundingClientRect());
       const need = chips.reduce((sum, r) => sum + r.width, 0) + 4 * Math.max(0, chips.length - 1);
       const tall = Math.max(0, ...chips.map((r) => r.height));
       const room = barSlot.getBoundingClientRect();
-      setInBar(need <= room.width && tall <= room.height);
+      const fits = need <= room.width && tall <= room.height;
+      if (fits === inBar) return;
+      // 포털과 본문 사이를 옮기면 같은 버튼도 새 DOM 노드로 바뀐다.
+      focusedChip.current = [...host.children].findIndex((chip) => chip === document.activeElement);
+      setInBar(fits);
     };
     // 첫 그림 전에 정한다 — 관찰 콜백만 기다리면 폰에서 들어올 때마다 막대에 한 번 그렸다가 내린다
     fit();
