@@ -108,6 +108,7 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
   .arranging .slot, .slot.lifted, .slot.landing, .arrange-bar { animation: none !important; transition: none !important; }
   /* 흔들지 않는 대신 옮길 수 있는 카드를 점선으로 */
   .arranging .slot:not(.lifted) { outline: 2px dashed var(--rule); outline-offset: 3px; border-radius: var(--radius-card); }
+  .arranging .slot:not(.lifted):has(.card.budget, .card.curve) { border-radius: var(--radius-summary); }
 }
 
 /* ---------- 찾은 문장·보조 줄 ---------- */

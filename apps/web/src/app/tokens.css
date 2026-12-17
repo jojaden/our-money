@@ -145,6 +145,7 @@
   --z-toast: 60;
   --z-celebrate: 70;
   --radius-card: var(--radius-md);
+  --radius-summary: 16px;
   --radius-sheet: 38px;
   --radius-inner: var(--radius-sm);
   --radius-control: var(--radius-sm);

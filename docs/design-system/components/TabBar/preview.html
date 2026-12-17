@@ -11,8 +11,8 @@
   .tab { position: relative; z-index: 1; display: grid; justify-items: center; align-content: center; gap: 2px; border: 0; border-radius: var(--radius-chip); background: none; color: var(--muted); font: 600 12px/16px var(--font-text); cursor: pointer; }
   .tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--dur-press) var(--ease-press); }
   .tab:active svg { transform: scale(0.88); }
-  .tab[aria-current="page"] { color: var(--accent-ink); }
-  .tab[aria-current="page"] svg { stroke: var(--primary); }
+  .tab[aria-current="page"] { color: var(--label-1); }
+  .tab[aria-current="page"] svg { stroke-width: 2.4; }
   .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .fab { flex: none; display: grid; place-items: center; width: var(--nav-h); height: var(--nav-h); border: 0; border-radius: var(--radius-chip); background: var(--primary); color: var(--on-primary); box-shadow: var(--shadow-float); cursor: pointer; transition: transform var(--dur-press) var(--ease-press); }
   .fab:active { transform: scale(0.94); }
