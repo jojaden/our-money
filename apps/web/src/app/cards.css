@@ -295,7 +295,7 @@
 .highlight .reward > span { color: var(--faint); font: 500 14.5px/20px var(--font-text); }
 
 /* ---------- 홈 맨 위 알림 (Nudges): 화면 머리 문장 대신. 아이콘 원 · 한 줄 · ›, 토스 알림처럼 하나씩 도착 ----------
-   빈 자리는 칸 간격까지 0 (close-slot 과 같은 방식): 알림이 오면 그만큼 아래 카드가 내려간다 */
+   빈 자리는 칸 간격까지 0: 알림이 오면 그만큼 아래 카드가 내려간다 */
 .nudges { display: flow-root; margin-bottom: calc(var(--gap) * -1); }
 .nudges > .nudge-wrap { margin-bottom: var(--gap); }
 /* 옆으로 밀어 닫기: 세로 스크롤은 브라우저에, 가로만 가로챈다. 닫기 버튼은 평소 숨기고 초점이 오면 카드 오른쪽 위에 */
@@ -322,8 +322,6 @@ button.nudge { width: 100%; border: 0; font: inherit; text-align: left; cursor: 
 
 /* ---------- 지난달 마감 묻기 (ClosePrompt, 홈 맨 위) ---------- */
 
-/* 빈 자리는 칸 간격까지 0 (카드가 빠질 때 간격도 같이 줄어든다) */
-.close-slot { display: flow-root; margin-bottom: calc(var(--gap) * -1); }
 .close-prompt { margin-bottom: var(--gap); }
 .close-prompt .card-head { margin-bottom: 4px; }
 .close-prompt .s { color: var(--muted); font: 500 14.5px/20px var(--font-text); }
@@ -410,13 +408,7 @@ button.nudge { width: 100%; border: 0; font: inherit; text-align: left; cursor: 
 .share-mode[aria-checked="true"] .each { color: var(--text); }
 @media (prefers-reduced-motion: reduce) { .share-mode { transition: none; } }
 .share-modes + .share-note { margin: -8px 0 12px 42px; }
-/* 공동 항목마다 — 비율대로/직접, 누르면 그 항목 시트 */
-.share-items { margin-top: 12px; border-top: 0.6px solid var(--rule); }
 .share-sub { margin: 0 0 2px; color: var(--faint); font: 400 13px/18px var(--font-text); }
-.share-item .r { display: inline-flex; align-items: center; gap: 4px; color: var(--text); font: 600 15px/20px var(--font-display); }
-.share-item .r svg { width: 16px; height: 16px; color: var(--faint); }
-/* 누가 낼지 (ShareCalc README) — 항목마다 이름·금액 한 줄, 종류·누구 것 한 줄, 그 아래 [나눠서 | 현빈 | 예진] */
-.share-h { margin: 20px 0 2px; font: 700 17px/24px var(--font-text); }
 /* 목록을 굴리는 동안 위에 붙는 두 사람의 쓸 수 있는 돈 (Astryx payment-form: 고르는 동안 보이는 요약) */
 .share-live { position: sticky; top: -12px; z-index: 2; display: flex; gap: 16px; margin: 8px -20px 0; padding: 10px 20px; background: var(--surface); box-shadow: 0 0.6px 0 var(--rule); color: var(--muted); font: 500 14px/20px var(--font-text); }
 .share-live span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
@@ -424,6 +416,7 @@ button.nudge { width: 100%; border: 0; font: inherit; text-align: left; cursor: 
 .share-live b { color: var(--text); font: 600 15px/20px var(--font-display); }
 .share-live small { margin-left: auto; color: var(--faint); font: 500 12.5px/20px var(--font-text); }
 .share-live .neg b { color: var(--negative-ink); }
+/* 누가 낼지 (ShareCalc README) — 항목마다 이름·금액 한 줄, 종류·누구 것 한 줄, 그 아래 [나눠서 | 현빈 | 예진] */
 .share-assign { margin: 0 0 16px; padding: 0; list-style: none; }
 .share-assign li { display: grid; gap: 2px; padding: 12px 0; }
 .share-assign li + li { border-top: 0.6px solid var(--rule); }

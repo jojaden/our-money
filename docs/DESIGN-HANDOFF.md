@@ -1,13 +1,24 @@
 # 한지붕 디자인 시스템 작업자에게
 
-## 다음 작업은 PR 9 정리
+## 다음 작업은 PR 9-2 별칭 옮기기
 
-PR 8은 둘로 나눴다. PR 8-1(#205)은 화면이 바뀌지 않는 카드·목록 부품 전환, PR 8-2(`feat/ds-screens-visible`)는 눈에 보이는 변경이다. 다음은 별칭·옛 클래스를 지우는 PR 9다. 지시문은 `~/.claude/notes/our-money-ds-pr9-prompt.md`(이 저장소 밖)에 있다.
+PR 9 정리는 셋으로 나눴다. 9-1(`feat/ds-cleanup`)은 안 쓰는 옛 CSS와 사용처 0인 별칭 삭제, 9-2는 남은 별칭을 새 이름으로 옮기고 별칭 생성을 지우는 일, 9-3은 Icon·IconButton·링크 버튼·`.t-*` 통합이다. 지시문은 `~/.claude/notes/our-money-ds-pr9-prompt.md`(이 저장소 밖)에 있다.
 
-1. 최신 origin/main에서 새 브랜치를 만든다. 작업 규칙, [설계 기준](design-system/README.md), [이관표](design-system/migration-map.md)의 "PR 8-2 이후 남은 것"을 읽는다.
-2. 아래 "#204 재검토에서 바로잡힌 것"을 먼저 읽는다. PR 6·7에서 한 실수를 되풀이하지 않는다.
-3. 홈 강조(노란 선택 탭·기록 버튼·진행률)와 요약 카드 모서리 16px는 사용자 결정을 기다린다. PR 8-2의 비교 캡처를 보고 정한 뒤에만 바꾼다.
+1. 9-1이 머지됐는지 확인하고 최신 origin/main에서 새 브랜치를 만든다. [이관표](design-system/migration-map.md)의 "PR 8-2 이후 남은 것"을 읽는다.
+2. 아래 "#204 재검토에서 바로잡힌 것"을 먼저 읽는다.
+3. 홈 강조(노란 선택 탭·기록 버튼·진행률)와 요약 카드 모서리 16px는 사용자 결정을 기다린다. PR 8-2의 비교 캡처(`.shots/compare-pr8-2/`)를 보고 정한 뒤에만 바꾼다.
 4. 기존 스테이징과 미추적 자료를 보존하고, 인수 결과를 기록해 PR을 연다. 머지와 운영 배포는 사용자가 결정한다.
+
+### PR 9-1 옛 CSS 삭제 결과 (2026-12-17)
+
+- **지운 것** — 화면 코드(tsx·ts, 조합형 클래스 포함)가 내지 않는 규칙 48줄. 옛 사람 표시 `.who`, 옛 기관 표시 `.pass .who-dot`·`.inst-initial`·`.inst-owner`(PR 4에서 PersonMark·InstitutionLogo로 바뀜), 칩의 `.chip-owner`·`.chip-logo`·`.chip-sep`(PR 4·5), 저장 ✓의 `.btn.saved`·`saved-pop`(#204), 그 밖에 옛 화면에 남은 `.nw`·`.span-12`·`.kpi-sub .sep/.clause`·`.todo-progress`·`.todo-top`·`.close-slot`·`.share-items`·`.share-item`·`.share-h`.
+  - CSS에 있고 코드에 없는 클래스를 훑어 찾았다. `org`·`w3`(SVG 주소 안 글자)와 `s18`·`s28`(`s${size}`로 조합)은 오탐이라 두었다.
+- **별칭** — 92개 중 사용처가 0인 `joint-ink`만 `tokens.json`의 `legacy`에서 빼고 생성물을 다시 만들었다. 나머지 91개는 코드에서 약 1,400곳 쓰인다. `pass-*` 8개는 정적 검색으로는 0이지만 `var(--pass-${색})`로 조합해 쓴다. 미리보기(`preview.html`)도 생성기가 넣어 주는 별칭(`var(--surface)` 등)을 쓴다.
+- **확인** — 기준은 #206 머지본(`9c8397d`와 `origin/main`의 apps/web 차이 없음).
+  - 128장 재촬영이 기준과 픽셀까지 모두 같다(양쪽 skipped 없음).
+  - `dom_diff.py` 40건이 모두 같고, 40개 상태의 DOM 덤프 어디에도 지운 클래스가 없다.
+  - 비교 목록이 열지 않는 지갑 카드 상세·지갑 추가·항목 시트·분담·체크·홈을 360·1024px에서 열어도 지운 선택자에 걸리는 요소가 0개다.
+- **문서** — 설계 기준의 사람 색 문단을 새 이름(`person-a` …)으로 고쳤다. 이관표 Divider 줄은 "목록 구분선은 `.row` CSS로 유지"로 판단을 적었다.
 
 ### #204 재검토에서 바로잡힌 것 (2026-12-16 확인)
 

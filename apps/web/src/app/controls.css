@@ -177,15 +177,6 @@ button.row:active, a.row:active { background: var(--well); transform: scale(0.98
 .cat.sm { width: 32px; height: 32px; }
 .cat.sm svg { width: 19px; height: 19px; }
 
-/* 앞 표시: 사람 (동전 반쪽, 이니셜 없음) */
-.who { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: var(--radius-chip); }
-.who svg { display: block; width: 26px; height: 26px; }
-.who.sm { width: 28px; height: 28px; }
-.who.sm svg { width: 20px; height: 20px; }
-.who.a { background: var(--a-soft); }
-.who.b { background: var(--b-soft); }
-.who.joint { background: var(--joint-soft); }
-.who.blank { background: none; }
 /* 사람 표시(PersonMark): 크기는 svg 가 직접 갖는다. pm-box 는 옛 28px 앞 칸을 24px 표시가 그대로 채우게 둘레 2px */
 .pm { display: inline-block; flex: none; vertical-align: middle; }
 .pm-box { margin: 2px; }
@@ -267,13 +258,7 @@ button.row:active, a.row:active { background: var(--well); transform: scale(0.98
 }
 .chip .count { color: var(--faint); font-variant-numeric: tabular-nums; }
 .chip:is([aria-pressed="true"], [aria-checked="true"]) .count { color: inherit; }
-/* 나가는 곳 칩의 주인 표시: 오른쪽 위 모서리에 걸친 작은 동전 반쪽 (바탕색 테두리로 칩 위에서도 또렷하게) */
-.src-chips .chip { position: relative; }
 .src-owner { display: inline-flex; align-items: center; gap: var(--space-4); color: var(--muted); }
-.chip-owner { position: absolute; top: -5px; right: -3px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 1.5px var(--surface); pointer-events: none; }
-.chip-owner svg { width: 16px; height: 16px; }
-.chip .chip-logo { flex: none; width: 18px; height: 18px; margin-left: -4px; border-radius: var(--radius-logo); }
-.chip-sep { flex: none; align-self: center; width: 1px; height: 20px; background: var(--border); }
 /* 구분선(Divider): 늘 장식. 세로는 칩 줄처럼 한 줄 안에서, inset 은 앞 표시 뒤(글자 시작점)에서 시작 */
 .divider { display: block; flex: none; background: var(--line); }
 .divider:not(.v) { align-self: stretch; height: 1px; }
@@ -310,10 +295,6 @@ button.row:active, a.row:active { background: var(--well); transform: scale(0.98
 .btn:disabled { opacity: 0.45; cursor: default; transform: none; }
 .btn.lg { height: 52px; font-size: 17px; }
 .btn.block { width: 100%; }
-/* 저장 ✓ — 글은 그대로 바뀌고 체크만 작게서 튀어나온다 (transform·opacity 만, components/SpendingSheet) */
-.btn.saved svg { animation: saved-pop var(--dur-swap) var(--ease-pop) both; }
-@keyframes saved-pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .btn.saved svg { animation: none; } }
 .btn.sm { height: 36px; padding: 0 14px; font-size: 14.5px; }
 .btn.secondary { background: var(--accent-soft); color: var(--accent-ink); }
 .btn.ghost { height: 36px; padding: 0 8px; background: transparent; color: var(--accent-ink); }

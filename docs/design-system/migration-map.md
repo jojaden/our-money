@@ -197,7 +197,7 @@ iOS Dynamic Type을 참고해 한글 행간을 조정한 PR 3 값이다. 각 사
 | | Label | 신규 — **PR 5 적용** | Label의 htmlFor와 입력칸 id 연결 |
 | | Badge | 통합 — **PR 4 완료** | `count`(+`variant="alert"` 벨 개수, `max`)·`dot`. 상태 알약 `.pill`은 [Tag](components/Tag/README.md)(PR 7) |
 | | Avatar | 신규 설계 — **PR 4 완료** | PersonMark + InstitutionLogo(프로필 사진은 별도 PR) |
-| | Divider | 신규 — **PR 4 완료(칩 줄 분리선)** | 헤어라인·inset·vertical. 목록 `.row::before`·`.ruled` 구분선은 CSS로 유지(PR 7에서 목록 부품을 만들지 않아 옮길 곳이 없음, PR 9 정리 때 다시 판단) |
+| | Divider | 신규 — **PR 4 완료(칩 줄 분리선)** | 헤어라인·inset·vertical. 목록 구분선은 ListRow(#205)가 내는 `.row`의 CSS(`.rows > .row + .row::before`)와 접는 줄 `.ruled`로 유지한다. 줄과 줄 사이의 관계로 긋는 선이라 Divider 요소를 끼워 넣지 않는다(PR 9-1 판단) |
 | | Spinner | 보류 | 버튼 loading 안에서만 |
 | | Skeleton | 수정 — **PR 4 완료** | row·text·block. 쓰는 곳은 HistorySheet 하나뿐 |
 | Form | Input | PR 5 적용 | Label·도움말·오류·지우기(44px) |
@@ -242,11 +242,13 @@ iOS Dynamic Type을 참고해 한글 행간을 조정한 PR 3 값이다. 각 사
 6. `feat/ds-overlays` — [PR 6 결과](../DESIGN-HANDOFF.md)
 7. `feat/ds-data` — [PR 7 결과](../DESIGN-HANDOFF.md)
 8. `feat/ds-screens-cards` — 카드·목록 부품 전환(PR 8-1, 화면 변화 없음) **#205 머지**, `feat/ds-screens-visible` — 보이는 화면 변경(PR 8-2)
-9. `feat/ds-cleanup` — 별칭·옛 클래스 삭제, 스크린샷 재촬영
+9. `feat/ds-cleanup` — 셋으로 나눔. 9-1 안 쓰는 옛 CSS와 사용처 0인 별칭 삭제, 9-2 별칭을 새 이름으로 옮기고 별칭 생성 제거, 9-3 Icon·IconButton·링크 버튼·`.t-*` 통합과 스크린샷 재촬영
 
 ## PR 8-2 이후 남은 것
 
 - **실기기 확인** — Android WebView와 iOS 키보드, 화면 읽기에서 겹 화면 초점과 저장 알림을 확인한다. 단순 선택은 네이티브 select를 유지한다.
 - **PR 8-2(screens) 결과:** 좁은 달력의 요약 알약 자리, 알약·칸 금액의 큰 글자 넘침, 누적 그래프 범례 선 모양과 말풍선 위치, 지출 시트 위 홈 안내, 설정 두 사람 머리 간격을 고쳤다. `.fab-btn`은 확인만 했다(고칠 것 없음). [인수인계](../DESIGN-HANDOFF.md) "PR 8-2 결과".
 - **사용자 결정 대기:** 홈의 노란 선택 탭·기록 버튼·진행률 강조(설계 기준은 선택을 옅은 `brand-soft`, [TabBar](components/TabBar/README.md)는 진한 `primary` 알약)와 요약 카드 모서리 16px(지금 `radius-card` 10px, 16px 토큰 없음). PR 8-2는 비교 캡처만 만들고 화면을 바꾸지 않았다.
-- **PR 9(cleanup):** 옛 클래스(`.who`·`.who-dot`·`.chip-logo`·`.chip-sep`·`.btn` 별칭 그대로)·옛 `chip-owner` 모서리 틀 정리, 화면의 lucide 직접 사용을 `Icon`으로, `glass-btn`·`back-btn`·`cal-close` 같은 아이콘 단독 버튼의 `IconButton` 통합(이름은 이미 모두 있음), `.btn`이 아닌 `<Link className="btn">` 4곳, `StatTiles` 등에 남은 글자 하드코딩의 `.t-*` 전환.
+- **PR 9-1(cleanup) 결과:** 화면 코드가 내지 않는 옛 규칙을 지웠다 — `.who`·`.pass .who-dot`·`.pass .inst-initial`·`.pass .inst-owner`(옛 사람·기관 표시), `.chip-owner`·`.chip-logo`·`.chip-sep`, `.btn.saved`·`saved-pop`, `.nw`·`.span-12`·`.kpi-sub .sep/.clause`·`.todo-progress`·`.todo-top`·`.close-slot`·`.share-items`·`.share-item`·`.share-h`. 별칭은 92개 중 사용처가 0인 `joint-ink` 하나만 지웠다(`pass-*` 8개는 `var(--pass-${색})`로 조합해 쓴다).
+- **PR 9-2:** 남은 별칭 91개(코드 사용 약 1,400곳)를 새 이름으로 옮기고 `legacy`와 별칭 생성(`legacy_decls`)을 지운다. 미리보기(`preview.html`)는 생성기가 넣어 주는 별칭을 쓰므로 같이 옮기고, 부품 문서의 백틱 토큰 이름도 바꾼다(이관표 대응표와 인수인계 기록은 그대로). `getPropertyValue("--…")` 문자열과 `var(--pass-${색})` 조합도 대상이다. 완료 조건은 픽셀·DOM 차이 0(두 테마).
+- **PR 9-3:** 화면의 lucide 직접 사용을 `Icon`으로, `glass-btn`·`back-btn`·`cal-close` 같은 아이콘 단독 버튼의 `IconButton` 통합(이름은 이미 모두 있음), `.btn`이 아닌 `<Link className="btn">` 4곳, `StatTiles` 등에 남은 글자 하드코딩의 `.t-*` 전환. DOM이 바뀌므로 요소 상자와 픽셀로 확인한다.

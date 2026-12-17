@@ -36,8 +36,6 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 
 .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-/* 문장 안에서 쉼표 단위로만 줄바꿈 */
-.nw { white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
@@ -53,7 +51,6 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
   .grid { grid-template-columns: repeat(12, minmax(0, 1fr)); }
   .span-7 { grid-column: span 7; }
   .span-5 { grid-column: span 5; }
-  .span-12 { grid-column: 1 / -1; }
   .col { display: grid; gap: 16px; align-content: start; }
 }
 /* Slot 안 감싸개(흔드는 동안 inert 만 켠다) — 상자를 만들지 않는다 */
@@ -118,11 +115,6 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 .kpi-sub { margin-top: 6px; color: var(--faint); font-size: 14px; }
 .kpi-sub strong { color: var(--text); font-weight: 600; }
 .kpi-sub .money { color: var(--muted); }
-/* 좁은 폰에서는 쉼표 대신 마디마다 줄을 바꾼다 */
-@media (max-width: 639px) {
-  .kpi-sub .sep { display: none; }
-  .kpi-sub .clause { display: block; }
-}
 /* 플랜 공동 항목 줄의 "각자 … / …"는 좁은 폰에서 숨긴다(몫은 펼치면 보임). SplitBar 아래 한 줄(.split-note)은 늘 보인다 — 이름을 나눠 둔다 */
 .split-each { display: none; }
 @media (min-width: 640px) { .split-each { display: block; } }
@@ -134,14 +126,7 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 .keytick { display: inline-flex; align-items: center; gap: 6px; }
 .keytick::before { content: ""; width: 2px; height: 12px; border-radius: 2px; background: var(--text); }
 
-/* ---------- 체크: 할 일 진행, 이체 화살표 줄, 나눠 내는 몫 ---------- */
-
-.todo-progress { margin: 0 0 12px; padding-bottom: 14px; border-bottom: 1px solid var(--rule); }
-.todo-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.todo-progress .big { margin: 0; font-family: var(--font-display); font-size: 26px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
-.todo-progress .big span { margin-left: 2px; font-family: var(--font-text); font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
-.todo-progress .done { color: var(--faint); font: 600 14px/20px var(--font-display); }
-.todo-progress .sub { margin: 6px 0 0; font-size: 14px; font-weight: 500; }
+/* ---------- 체크: 이체 화살표 줄, 나눠 내는 몫 ---------- */
 
 .row .t.flow { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; row-gap: 0; white-space: normal; overflow: visible; }
 .flow .acc { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
