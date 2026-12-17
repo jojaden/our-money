@@ -5,20 +5,20 @@
 PR 9 정리는 셋으로 나눴다. 9-1(`feat/ds-cleanup`)은 안 쓰는 옛 CSS와 사용처 0인 별칭 삭제, 9-2는 남은 별칭을 새 이름으로 옮기고 별칭 생성을 지우는 일, 9-3은 Icon·IconButton·링크 버튼·`.t-*` 통합이다. 지시문은 `~/.claude/notes/our-money-ds-pr9-prompt.md`(이 저장소 밖)에 있다.
 
 1. 9-1이 머지됐는지 확인하고 최신 origin/main에서 새 브랜치를 만든다. [이관표](design-system/migration-map.md)의 "PR 8-2 이후 남은 것"을 읽는다.
-2. 아래 "#204 재검토에서 바로잡힌 것"을 먼저 읽는다.
-3. 홈 강조(노란 선택 탭·기록 버튼·진행률)와 요약 카드 모서리 16px는 사용자 결정을 기다린다. PR 8-2의 비교 캡처(`.shots/compare-pr8-2/`)를 보고 정한 뒤에만 바꾼다.
+2. 아래 "#204 재검토에서 바로잡힌 것"을 먼저 읽는다. PR 6·7에서 한 실수를 되풀이하지 않는다.
+3. 홈 강조와 요약 카드 모서리는 C(회색 알약)·16px로 결정됐다. #208의 새 토큰 이름(`label-1`·`tab-active-bg`·`radius-summary`)은 9-2에서 그대로 둔다.
 4. 기존 스테이징과 미추적 자료를 보존하고, 인수 결과를 기록해 PR을 연다. 머지와 운영 배포는 사용자가 결정한다.
 
 ### PR 9-1 옛 CSS 삭제 결과 (2026-12-17)
 
-- **지운 것** — 화면 코드(tsx·ts, 조합형 클래스 포함)가 내지 않는 규칙 50줄. 옛 사람 표시 `.who`, 옛 기관 표시 `.pass .who-dot`·`.inst-initial`·`.inst-owner`(PR 4에서 PersonMark·InstitutionLogo로 바뀜), 칩의 `.chip-owner`·`.chip-logo`·`.chip-sep`(PR 4·5), 저장 ✓의 `.btn.saved`·`saved-pop`(#204), 그 밖에 옛 화면에 남은 `.nw`·`.span-12`·`.kpi-sub .sep/.clause`·`.todo-progress`·`.todo-top`·`.close-slot`·`.share-items`·`.share-item`·`.share-h`.
+- **지운 것** — 옛 표시용 CSS와 주석 50줄. 옛 사람 표시 `.who`, 옛 기관 표시 `.pass .who-dot`·`.inst-initial`·`.inst-owner`(PR 4에서 PersonMark·InstitutionLogo로 바뀜), 칩의 `.chip-owner`·`.chip-logo`·`.chip-sep`(PR 4·5), 저장 ✓의 `.btn.saved`·`saved-pop`(#204), 그 밖에 옛 화면에 남은 `.nw`·`.span-12`·`.kpi-sub .sep/.clause`·`.todo-progress`·`.todo-top`·`.close-slot`·`.share-items`·`.share-item`·`.share-h`.
   - CSS에 있고 코드에 없는 클래스를 훑어 찾았다. `org`·`w3`(SVG 주소 안 글자)와 `s18`·`s28`(`s${size}`로 조합)은 오탐이라 두었다.
-- **별칭** — 92개 중 사용처가 0인 `joint-ink`만 `tokens.json`의 `legacy`에서 빼고 생성물을 다시 만들었다. 나머지 91개는 코드에서 약 1,400곳 쓰인다. `pass-*` 8개는 정적 검색으로는 0이지만 `var(--pass-${색})`로 조합해 쓴다. 미리보기(`preview.html`)도 생성기가 넣어 주는 별칭(`var(--surface)` 등)을 쓴다.
+- **별칭** — 92개 중 사용처가 없는 `joint-ink`만 지웠다. 58deb57의 `apps/web/src` 아래 CSS·TS·TSX에서 생성물 `tokens.css`를 제외하고 `--([\w-]+)`로 추출한 이름이 `legacy`와 정확히 일치한 횟수는 83종 1,095회다(주석 포함). 나머지 8종은 카드 색상 `pass-*`로, 실행 중 이름을 조합한다. 부품별 `preview.html` 53개에서도 74종 784회가 잡힌다.
 - **확인** — 기준은 #206 머지본(`9c8397d`와 `origin/main`의 apps/web 차이 없음).
-  - 128장 재촬영이 기준과 픽셀까지 모두 같다(양쪽 skipped 없음).
-  - `dom_diff.py` 40건이 모두 같고, 40개 상태의 DOM 덤프 어디에도 지운 클래스가 없다.
-  - 비교 목록이 열지 않는 지갑 카드 상세·지갑 추가·항목 시트·분담·체크·홈을 360·1024px에서 열어도 지운 선택자에 걸리는 요소가 0개다.
-- **검토** — auditor가 조합형 className·전달 props·`classList`까지 전수 검색해 지운 선택자를 다는 요소가 없음을 확인했다. P3 4건을 반영했다: 지운 `.share-items` 설명이 남아 있던 주석, 살아 있는 `.share-assign` 설명 주석 복원, `close-slot`·`할 일 진행`을 가리키던 주석, 유일한 소비자(`.chip-owner`)가 사라진 `.src-chips .chip { position: relative }`. 반영 뒤 같은 빌드로 두 번 찍어 128장 모두 기준과 같은 결과를 얻었다(두 번째 촬영의 390 다크 홈 2장은 #206 때와 같은 영역의 촬영 편차).
+  - 기존 촬영은 두 번을 합쳐 128장 모두 기준과 일치했다. 첫 촬영은 126장이 같고 360 라이트 홈 2장은 로딩 시간 초과로 빠졌다. 두 번째는 128장 중 126장이 같고 390 다크 홈 2장이 달랐다.
+  - 당시 `dom_diff.py` 40건은 모두 같았다. 기존 `plan-item`은 공동 목록만 펼쳤다. 이를 `plan-owner`로 분리하고, `plan-item`은 공동 항목을 열어 편집 시트의 결제 수단까지 확인한다. 새 스크립트로 기준과 PR의 두 상태를 비교했다. 4가지 폭과 두 테마에서 캡처 16쌍이 같았고, 목록(360px)과 편집 시트(360·1024px)의 DOM 3쌍도 같았다.
+  - 추가로 지갑 카드 상세·지갑 추가·항목 시트·분담·체크·홈을 360·1024px에서 확인했다. `.src-chips .chip`은 실제 버튼에 적용되지만 위치 기준이 필요했던 모서리 장식은 사라졌다.
+- **검토** — 옛 설명 주석 3건과 칩의 불필요한 위치 지정 1건을 정리했다.
 - **문서** — 설계 기준의 사람 색 문단을 새 이름(`person-a` …)으로 고쳤다. 이관표 Divider 줄은 "목록 구분선은 `.row` CSS로 유지"로 판단을 적었다.
 
 ### #204 재검토에서 바로잡힌 것 (2026-12-16 확인)

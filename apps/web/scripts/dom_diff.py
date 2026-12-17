@@ -20,6 +20,8 @@ from pathlib import Path
 
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
 
+from shots import PLAN_EDITOR, PLAN_ITEM, PLAN_OWNER
+
 NOW = "2026-12-11T10:00:00+09:00"
 
 SERIALIZE = """() => {
@@ -49,12 +51,15 @@ CALENDAR_CHECKS = {
     'button[aria-label^="이번 달 쓴 돈"]': '[role=dialog] h2:has-text("월 쓴 돈")',
 }
 
+ACTION_CHECKS = {**CALENDAR_CHECKS, PLAN_OWNER: PLAN_ITEM, PLAN_ITEM: PLAN_EDITOR}
+
 ROUTES = ["/", "/plan/", "/check/", "/ledger/", "/ledger/all/", "/calendar/", "/settings/"]
 # (폭, 경로, 차례로 누를 선택자 — " ;; " 로 잇는다)
 CASES = [(w, r, None) for w in (360, 1024) for r in ROUTES] + [
     (360, "/plan/", "button.import-row >> nth=0"),
     (360, "/plan/", "button.import-row >> nth=1"),
-    (360, "/plan/", "main button.row"),
+    (360, "/plan/", PLAN_OWNER),
+    *((w, "/plan/", f"{PLAN_OWNER} ;; {PLAN_ITEM}") for w in (360, 1024)),
     (360, "/plan/", "[aria-label='항목 추가'], button:has-text('항목 추가')"),
     (360, "/ledger/all/", "main button.row"),
     (360, "/", "button.bell"),
@@ -108,7 +113,8 @@ def capture(ctx, port: int, route: str, actions: str | None) -> str | None:
             return None
         target.click()
         page.wait_for_timeout(1500)
-        if action in CALENDAR_CHECKS and not page.locator(CALENDAR_CHECKS[action]).first.is_visible():
+        expected = ACTION_CHECKS.get(action)
+        if expected and not page.locator(expected).first.is_visible():
             return None
     # 기기가 바쁘면 늦게 그려지는 부분이 있어, 0.5초 간격으로 두 번 읽어 같아질 때까지 기다린다
     html = page.evaluate(SERIALIZE)
