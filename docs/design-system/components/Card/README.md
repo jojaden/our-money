@@ -3,7 +3,7 @@
 묶음 내용을 올리는 흰 판입니다. 묶음 이름은 카드 밖 위의 `group-head`에 두고, 카드 안에 제목이 하나 더 필요할 때만 CardHeader를 씁니다.
 
 ## 부품
-- **`Card`(`ds/Card.tsx`):** 옛 `.card` 클래스를 앞에 붙여 냅니다. `padding: var(--pad)`, `radius-card`, `surface-card`, `shadow-card`입니다.
+- **`Card`(`ds/Card.tsx`):** 옛 `.card` 클래스를 앞에 붙여 냅니다. `padding: var(--pad)`, `radius-card`, `surface-card`, `shadow-card`입니다. 큰 금액 요약 카드(`.budget` — 홈 공동 생활비·용돈, `.curve` — 가계부 누적 지출)만 `radius-summary`(16px)로 조금 더 둥글게 구분합니다(사용자 결정 2026-12-17). 카드 옮기기 중 점선 틀도 그 카드에서는 같은 모서리를 따릅니다.
   - `as`로 요소를 고릅니다. 기본은 `div`입니다.
   - 제목으로 이름을 단 카드는 `as="section"`과 `aria-labelledby`를 씁니다(예산·누적 지출·체크 요약).
   - 누르는 카드는 `as="button"`(`type="button"`) 또는 `as={Link}`입니다(목표 카드·알림 카드·가져오기 줄).

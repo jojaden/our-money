@@ -10,6 +10,8 @@
   background: var(--surface-card);
   box-shadow: var(--shadow-card);
 }
+/* 큰 금액 요약 카드만 조금 더 둥글게 (BudgetCard·SpendCurve) */
+.card:is(.budget, .curve) { border-radius: var(--radius-summary); }
 /* 머리 줄은 제목과 덧말이 한 줄에 안 들어가면(큰 글자·긴 금액) 덧말을 다음 줄로 보낸다 — 들어가면 그대로 */
 .card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin-bottom: 14px; }
 .card-head h2 { font: 700 20px/28px var(--font-text); letter-spacing: -0.02em; }

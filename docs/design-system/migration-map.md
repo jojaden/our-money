@@ -248,5 +248,5 @@ iOS Dynamic Type을 참고해 한글 행간을 조정한 PR 3 값이다. 각 사
 
 - **실기기 확인** — Android WebView와 iOS 키보드, 화면 읽기에서 겹 화면 초점과 저장 알림을 확인한다. 단순 선택은 네이티브 select를 유지한다.
 - **PR 8-2(screens) 결과:** 좁은 달력의 요약 알약 자리, 알약·칸 금액의 큰 글자 넘침, 누적 그래프 범례 선 모양과 말풍선 위치, 지출 시트 위 홈 안내, 설정 두 사람 머리 간격을 고쳤다. `.fab-btn`은 확인만 했다(고칠 것 없음). [인수인계](../DESIGN-HANDOFF.md) "PR 8-2 결과".
-- **사용자 결정 대기:** 홈의 노란 선택 탭·기록 버튼·진행률 강조(설계 기준은 선택을 옅은 `brand-soft`, [TabBar](components/TabBar/README.md)는 진한 `primary` 알약)와 요약 카드 모서리 16px(지금 `radius-card` 10px, 16px 토큰 없음). PR 8-2는 비교 캡처만 만들고 화면을 바꾸지 않았다.
+- **사용자 결정(2026-12-17) 적용 — `feat/ds-home-emphasis`:** 하단 메뉴·데스크톱 레일의 고른 칸을 회색 알약(`tab-active-bg`, 글자 `label-1`, 아이콘 선 2.4)으로 바꿔 진한 노랑 채움을 기록 버튼 하나로 모았다(비교 A·B·C 중 C). 큰 금액 요약 카드(`.budget`·`.curve`)는 새 토큰 `radius-summary` 16px로 둥글게 했다(다른 카드는 `radius-card` 10px).
 - **PR 9(cleanup):** 옛 클래스(`.who`·`.who-dot`·`.chip-logo`·`.chip-sep`·`.btn` 별칭 그대로)·옛 `chip-owner` 모서리 틀 정리, 화면의 lucide 직접 사용을 `Icon`으로, `glass-btn`·`back-btn`·`cal-close` 같은 아이콘 단독 버튼의 `IconButton` 통합(이름은 이미 모두 있음), `.btn`이 아닌 `<Link className="btn">` 4곳, `StatTiles` 등에 남은 글자 하드코딩의 `.t-*` 전환.

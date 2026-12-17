@@ -166,7 +166,7 @@
   pointer-events: auto;
   transition: translate var(--dur-tab) var(--ease-drawer), opacity var(--dur-tab) ease, visibility 0s;
 }
-/* 고른 칸 알약 하나가 칸 사이를 미끄러진다 (설정에서는 숨김) */
+/* 고른 칸 알약 하나가 칸 사이를 미끄러진다 (설정에서는 숨김). 회색이라 진한 노랑 채움은 기록 버튼 하나만 남는다 */
 .tab-pill {
   position: absolute;
   top: 5px;
@@ -174,7 +174,7 @@
   left: 4px;
   width: calc((100% - 8px) / 5);
   border-radius: var(--radius-chip);
-  background: var(--primary);
+  background: var(--tab-active-bg);
   transform: translateX(calc(var(--i, 0) * 100%));
   transition: transform var(--dur-tab) var(--ease-drawer), opacity var(--dur-press) ease;
   /* 칸 위에 얹어 그 칸의 옅은 글자를 가리고, 누르기는 아래 칸이 받는다 */
@@ -182,7 +182,7 @@
   overflow: hidden;
   pointer-events: none;
 }
-/* 알약 안의 진한 다섯 칸: 칸 줄 전체 폭(알약 5개)을 알약과 반대로 같은 박자에 옮겨 칸과 겹친다 */
+/* 알약 안의 진한 다섯 칸(본문색, 아이콘 선이 조금 굵어 회색 알약과의 대비가 약해도 모양으로 갈린다): 칸 줄 전체 폭(알약 5개)을 알약과 반대로 같은 박자에 옮겨 칸과 겹친다 */
 .tab-ink {
   position: absolute;
   top: -5px;
@@ -194,8 +194,8 @@
   transform: translateX(calc(var(--i, 0) * -20%));
   transition: transform var(--dur-tab) var(--ease-drawer);
 }
-.tab-ink .tab { color: var(--on-primary); }
-.tab-ink .tab svg { transition: none; }
+.tab-ink .tab { color: var(--label-1); }
+.tab-ink .tab svg { stroke-width: 2.4; transition: none; }
 .tabbar.none .tab-pill { opacity: 0; }
 .tab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--muted); font: 600 12px/16px var(--font-text); }
 .tab svg { width: 22px; height: 22px; stroke-width: 2; transition: transform var(--dur-press) var(--ease-press); }
@@ -395,7 +395,8 @@
   .rail-btn { padding: 0; border: 0; background: transparent; }
   .rail a svg, .rail-btn svg { width: 20px; height: 20px; stroke-width: 2; }
   .rail-btn .badge { top: 2px; right: 2px; }
-  .rail a[aria-current="page"] { background: var(--primary); color: var(--on-primary); }
+  .rail a[aria-current="page"] { background: var(--tab-active-bg); color: var(--label-1); }
+  .rail a[aria-current="page"] svg { stroke-width: 2.4; }
   .rail .spacer { flex: 1; }
 }
 @media (hover: hover) and (pointer: fine) {
