@@ -3,13 +3,13 @@
 누르지 않는 짧은 상태 글을 담는 알약입니다. 확인 필요, D-3, 목표 달성 같은 글에 씁니다. 고르는 [Chip](../Chip/README.md)과 다른 부품입니다.
 
 ## 모양
-- **부품:** `ds/Tag.tsx`가 옛 `.pill` 클래스를 그대로 출력합니다. 높이 22px, `radius-chip`, 600 12.5px입니다.
+- **부품:** `ds/Tag.tsx`가 옛 `.pill` 클래스를 그대로 출력합니다. 높이 22px, `radius-full`, 600 12.5px입니다.
 - **색(`tone`):**
   - `neutral`(기본): 날짜, D-day
   - `warning`: 확인 필요, 미리, 오늘
   - `negative`: 지남
   - `positive`: 목표 달성, 같은 지출
-- 바탕과 글자는 `pill-*-bg`·`pill-*-ink` 쌍입니다. 뜻은 늘 글로 함께 씁니다.
+- 바탕과 글자는 `*-soft`·`*-ink` 쌍(`positive-soft`·`positive-ink` 등, 중립은 `fill-2`·`label-2`)입니다. 뜻은 늘 글로 함께 씁니다.
 
 ## 상태 알약과 선택 칩
 | | Tag | Chip |

@@ -1,13 +1,21 @@
 # 한지붕 디자인 시스템 작업자에게
 
-## 다음 작업은 PR 9-2 별칭 옮기기
+## 다음 작업은 PR 9-3 부품 통합
 
-PR 9 정리는 셋으로 나눴다. 9-1(`feat/ds-cleanup`)은 안 쓰는 옛 CSS와 사용처 0인 별칭 삭제, 9-2는 남은 별칭을 새 이름으로 옮기고 별칭 생성을 지우는 일, 9-3은 Icon·IconButton·링크 버튼·`.t-*` 통합이다. 지시문은 `~/.claude/notes/our-money-ds-pr9-prompt.md`(이 저장소 밖)에 있다.
+PR 9 정리는 셋으로 나눴다. 9-1(#207)은 안 쓰는 옛 CSS와 사용처 0인 별칭 삭제, 9-2(`feat/ds-alias-rename`)는 남은 별칭을 새 이름으로 옮기고 별칭 생성을 지운 일, 9-3은 Icon·IconButton·링크 버튼·`.t-*` 통합이다. 지시문은 `~/.claude/notes/our-money-ds-pr9-prompt.md`(이 저장소 밖)에 있다.
 
-1. 9-1이 머지됐는지 확인하고 최신 origin/main에서 새 브랜치를 만든다. [이관표](design-system/migration-map.md)의 "PR 8-2 이후 남은 것"을 읽는다.
+1. 9-2가 머지됐는지 확인하고 최신 origin/main에서 새 브랜치를 만든다. [이관표](design-system/migration-map.md)의 "PR 9 단계별 범위" 9-3 줄을 읽는다.
 2. 아래 "#204 재검토에서 바로잡힌 것"을 먼저 읽는다. PR 6·7에서 한 실수를 되풀이하지 않는다.
-3. 홈 강조와 요약 카드 모서리는 C(회색 알약)·16px로 결정됐다. #208의 새 토큰 이름(`label-1`·`tab-active-bg`·`radius-summary`)은 9-2에서 그대로 둔다.
+3. 토큰은 새 이름만 있다. 옛 이름(`--surface`·`--text` …)을 쓰면 정의가 없어 값이 빠진다. 옛 → 새 대응은 이관표에 있다.
 4. 기존 스테이징과 미추적 자료를 보존하고, 인수 결과를 기록해 PR을 연다. 머지와 운영 배포는 사용자가 결정한다.
+
+### PR 9-2 별칭 옮기기 결과 (2026-12-18)
+
+- **옮긴 것** — 별칭 91개(토큰 82개의 `legacy`)의 사용처 1,886곳을 새 이름으로 바꿨다. 화면 CSS·TS·TSX, 부품 `preview.html` 53개, `scripts/design_preview.py`의 색인 CSS가 대상이다. 양쪽 경계(`(?<![\w-])--옛(?![\w-])`)를 막은 한 번의 치환이라 `--a`가 `--a-soft`나 BEM 이름을 건드리지 않는다. 조합하는 `var(--pass-${색})` 3곳은 `var(--palette-pass-${색})`로 손봤다. `getPropertyValue`·`ms("--…")`로 읽는 움직임 토큰도 함께 옮겼다.
+- **지운 것** — `tokens.json`의 `legacy` 82개와 생성기의 `legacy_decls`. 다시 만든 생성물 중 바뀐 것은 `tokens.css`(별칭 91줄 삭제)뿐이고 `tokens.gen.ts`·manifest·Android 색은 그대로다.
+- **안전 확인** — 새 이름을 부품 안에서 덮어쓰는 곳이 없어(옛 별칭은 `:root`에서 풀렸으니 덮어쓰면 값이 달라졌을 것) 바꿔도 같은 값이다. `var()`·`getPropertyValue`·`ms`/`ease`로 참조한 `--이름`이 모두 어딘가 정의돼 있는지 따로 훑었다(main 0건, 이 PR 0건). 움직임 토큰은 픽셀·DOM으로 안 보이므로 이 검사가 그 빈틈을 맡는다. 옛 이름이 저장 데이터(localStorage·DB)에 들어가는 곳은 없다.
+- **문서** — 부품 README와 설계 기준의 백틱 토큰 이름을 새 이름으로 바꿨다. Skeleton의 `text`·`row`는 변형 이름이고 Toast 설명의 `toast`는 부품 이름이라 그대로 두었다. Divider README의 옛 `chip-sep` 기록과 `.ruled`의 PR 7 기록, `audit.md`, 이관표 대응표, 이 문서의 지난 기록은 옛 이름 그대로 둔다. 곡선 토큰은 옛 여섯 이름이 다섯(`ease-spring`·`ease-sheet`·`ease-decelerate`·`ease-standard`·`ease-breathe`)으로 합쳐졌다.
+- **확인** — 기준은 main `a7aeefd`(#207·#208 머지본). 촬영은 전후 136장(#207이 플랜 편집 시트를 더해 128장에서 늘었다)이 픽셀까지 모두 같고 skipped는 비었다. 390px에서 남긴 `:root` 변수 값은 두 테마 모두 공통 232개가 같고, 전에만 있던 91개가 별칭이다. `dom_diff.py` 42건은 15건 같음, 27건은 인라인 `style`의 `var(--옛)` → `var(--새)`만 다르다(옛 이름을 새 이름으로 바꾸면 전후 줄 52개가 정확히 일치). 첫 실행은 부하로 2건이 시간 초과라 다시 돌려 42건 모두 확인했다. 웹 테스트 76개, tsc, 생성물 `--check`, ESLint(main과 같은 오류 7·경고 2)도 통과했다.
 
 ### PR 9-1 옛 CSS 삭제 결과 (2026-12-17)
 

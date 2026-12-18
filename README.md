@@ -182,7 +182,7 @@ quadrantChart
 <img src="docs/screenshots/palette.jpg" width="100%" alt="Pantone 2021 Ultimate Gray · Illuminating 팔레트">
 
 - 색·글꼴·간격·움직임은 [`tokens.json`](docs/design-system/tokens.json) 하나에서 → `tokens.css` 생성, CI 가 어긋남을 막음
-- 노랑은 흰 바탕과 대비가 1.35:1 → **넓은 채움에만**, 글자·선은 올리브(`accent-ink` 8.1:1)
+- 노랑은 흰 바탕과 대비가 1.35:1 → **넓은 채움에만**, 글자·선은 올리브(`brand-ink` 8.1:1)
 - 컴포넌트 28개마다 규칙 + 움직이는 미리보기 → [`docs/design-system/`](docs/design-system/README.md)
 
 ## 버전

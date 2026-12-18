@@ -5,7 +5,7 @@
     python3 scripts/design_preview.py --check  → 생성물이 tokens.json 과 같은지만 본다 (CI)
 
 돌릴 때마다 tokens.json 에서 아래 생성물을 다시 만든다 (모두 커밋한다):
-- apps/web/src/app/tokens.css — 앱이 읽는 CSS 변수. 옛 이름(토큰의 legacy)은 새 이름을 가리키는 별칭으로 둔다
+- apps/web/src/app/tokens.css — 앱이 읽는 CSS 변수
 - apps/web/src/lib/tokens.gen.ts — 첫 그림 전 스크립트가 쓰는 테마 바탕색
 - apps/web/public/manifest.webmanifest 의 theme_color
 - Android: res/values{,-night}/ds_colors.xml(위젯·창 바탕), DsColors.kt(위젯·MainActivity 가 쓰는 색 상수)
@@ -84,7 +84,7 @@ MATERIAL_CHECKS = [
 
 
 def token_decls(tokens: dict) -> list[str]:
-    """토큰 → '--이름: 값' 목록. 값 안의 {이름} 은 var(--이름) 으로 바꾼다. 글자 스타일, 옛 이름 별칭이 뒤따른다."""
+    """토큰 → '--이름: 값' 목록. 값 안의 {이름} 은 var(--이름) 으로 바꾼다. 글자 스타일이 뒤따른다."""
     out = []
     for fam in FAMILIES:
         for t in tokens[fam]["tokens"]:
@@ -96,12 +96,7 @@ def token_decls(tokens: dict) -> list[str]:
             out += [f"--t-{n}-size: {st['fontSize']}", f"--t-{n}-lh: {st['lineHeight']}", f"--t-{n}-weight: {st['fontWeight']}"]
             if "letterSpacing" in st:
                 out.append(f"--t-{n}-ls: {st['letterSpacing']}")
-    return out + legacy_decls(tokens)
-
-
-def legacy_decls(tokens: dict) -> list[str]:
-    """옛 이름 → 새 이름 별칭. 화면 코드가 새 이름으로 옮겨 가는 동안만 둔다(재설계 마지막 PR 에서 지움)."""
-    return [f"--{old}: var(--{t['name']})" for fam in FAMILIES for t in tokens[fam]["tokens"] for old in t.get("legacy", [])]
+    return out
 
 
 def text_classes(tokens: dict) -> str:
