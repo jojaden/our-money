@@ -89,20 +89,22 @@ export function HomeScene() {
   return (
     <header className="page-head home-scene" data-month-head="">
       <h1 className="sr-only">{monthLabel(month)}</h1>
-      <button type="button" className="scene-sum" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        <span className="scene-label">
-          {label}
-          <Icon icon={ChevronRight} />
-        </span>
-        <span className="scene-fig">
-          <span className="sr-only">{num(left)}원</span>
-          <span aria-hidden="true">
-            <span ref={fig} />
-            <span className="won">원</span>
+      <div className="scene-sky">
+        <button type="button" className="scene-sum" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+          <span className="scene-label">
+            {label}
+            <Icon icon={ChevronRight} />
           </span>
-        </span>
-        <span className="scene-when">{when}</span>
-      </button>
+          <span className="scene-fig">
+            <span className="sr-only">{num(left)}원</span>
+            <span aria-hidden="true">
+              <span ref={fig} />
+              <span className="won">원</span>
+            </span>
+          </span>
+          <span className="scene-when">{when}</span>
+        </button>
+      </div>
       <svg className="scene-art" viewBox="0 0 390 140" preserveAspectRatio="xMidYMax slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: SCENE_ART }} />
       <HeadAction />
       <Sheet

@@ -248,7 +248,7 @@ object DsColors {
     const val SCENE_NIGHT_SUB: Long = 0xFFFFFFFF
     const val SCENE_NIGHT_SUB_DARK: Long = 0xFFC4CBD6
     const val SCENE_SUN: Long = 0xFFEDAA52
-    const val SCENE_SUN_DARK: Long = 0xFFEDAA52
+    const val SCENE_SUN_DARK: Long = 0xFFFFDF97
     const val SCENE_AURA: Long = 0x70FFDB82
     const val SCENE_AURA_DARK: Long = 0x00FFDB82
     const val SCENE_MOON: Long = 0xFFFFF2CF

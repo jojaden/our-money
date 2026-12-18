@@ -374,6 +374,7 @@
   --scene-day-sub: #E1E5ED;
   --scene-night-ink: var(--label-1);
   --scene-night-sub: #C4CBD6;
+  --scene-sun: #FFDF97;
   --scene-aura: #FFDB8200;
   --ledger-paper: #191B20;
   --ledger-edge: #2A2C31;
@@ -462,6 +463,7 @@
     --scene-day-sub: #E1E5ED;
     --scene-night-ink: var(--label-1);
     --scene-night-sub: #C4CBD6;
+    --scene-sun: #FFDF97;
     --scene-aura: #FFDB8200;
     --ledger-paper: #191B20;
     --ledger-edge: #2A2C31;
