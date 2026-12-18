@@ -25,9 +25,10 @@ const PEOPLE: Person[] = ["a", "b"];
 export function TodayLedger() {
   const { data, today } = useData();
   const [who, setWho] = useState<Person | null>(null);
+  // 닫히는 동안에도 마지막으로 연 사람을 그대로 보여 준다 (null 이 되자마자 바뀌면 닫히는 시트 내용이 바뀐다)
+  const [shown, setShown] = useState<Person>("a");
   const s = data.settings;
   const days = todayByPayer(data.spendings, today);
-  const shown = who ?? "a";
   return (
     <section className="group flat today" aria-labelledby="today-h">
       <div className="group-head">
@@ -43,7 +44,10 @@ export function TodayLedger() {
           const latest = day.items[0];
           const cat = latest && data.categories.find((c) => c.id === latest.category_id)?.name;
           return (
-            <button key={p} type="button" className="ledger-side" aria-haspopup="dialog" onClick={() => setWho(p)}>
+            <button key={p} type="button" className="ledger-side" aria-haspopup="dialog" onClick={() => {
+                setShown(p);
+                setWho(p);
+              }}>
               <span className="ledger-who">
                 <PersonMark owner={p} size={24} />
                 <b>{nameOf(s, p)}</b>

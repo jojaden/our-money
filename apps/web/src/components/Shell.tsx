@@ -409,8 +409,8 @@ function TopBar({ path }: { path: string }) {
   useEffect(() => {
     const head = document.querySelector<HTMLElement>(".page-head");
     const h1 = head?.querySelector<HTMLElement>("h1");
-    // 달 화면은 머리 전체, 나머지는 보이는 큰 제목이 막대 밑으로 지나갈 때. 홈 풍경은 그림 위 금액 줄 — 그림까지 기다리면 글자가 투명한 막대 밑에 비친다
-    const row = head?.querySelector<HTMLElement>(".title-row, .scene-sum") ?? head?.querySelector<HTMLElement>("h1:not(.sr-only)") ?? head;
+    // 달 화면은 머리 전체, 나머지는 보이는 큰 제목이 막대 밑으로 지나갈 때. 홈 풍경은 맨 위 이름표 — 풍경 전체를 기다리면 큰 금액이 투명한 막대 밑에 비친다
+    const row = head?.querySelector<HTMLElement>(".title-row, .scene-label") ?? head?.querySelector<HTMLElement>("h1:not(.sr-only)") ?? head;
     if (!row) return;
     const h = bar.current?.offsetHeight ?? 64;
     // 처음 한 번은 바로 불린다. 막대 아래 선을 지나 위로 올라갔을 때만 유리 (화면 아래로 벗어난 것은 아님)

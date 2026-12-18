@@ -547,14 +547,17 @@ button.owner-sum:active { opacity: 0.6; }
 .scene-fig { margin: 1px 0 3px; font: var(--t-figure-xl-weight) var(--t-figure-xl-size)/var(--t-figure-xl-lh) var(--font-display); letter-spacing: var(--t-figure-xl-ls); font-variant-numeric: tabular-nums; }
 .scene-fig .won { margin-left: 3px; font-size: 0.72em; }
 .scene-when { color: var(--sc-sub); font: 500 14px/20px var(--font-text); }
-.scene-art { display: block; width: 100%; height: clamp(140px, 30vw, 200px); margin-top: 6px; }
+/* 그림 전체 비율(390:140)을 지켜 해·달·지붕이 잘리지 않게 — 좁은 폰만 140px 를 지키려 옆을 잘라 낸다 */
+.scene-art { display: block; width: 100%; height: auto; min-height: 140px; aspect-ratio: 390 / 140; margin-top: 6px; }
 @media (max-width: 1023.98px) {
-  :root[data-scene] .topbar:not(.glass) { --label-1: var(--sc-ink); --label-2: var(--sc-sub); }
+  /* 하늘 위에 바로 놓인 글자·아이콘만 — 자기 바탕이 있는 "이번 달로"·예시 데이터 알약은 그대로 */
+  :root[data-scene] .topbar:not(.glass) :is(.bar-month-btn, .sq:not([aria-current="page"])) { color: var(--sc-ink); }
+  :root[data-scene] .topbar:not(.glass) .bar-step { color: var(--sc-sub); }
 }
 @media (min-width: 1024px) {
   .page-head.home-scene { margin: 0 0 4px; overflow: hidden; border-radius: var(--radius-summary); }
   .home-scene::before { content: none; }
-  .scene-art { height: auto; max-height: 260px; aspect-ratio: 390 / 140; }
+  .scene-art { max-height: 320px; }
   .home-scene .head-action { position: absolute; top: 16px; right: 16px; }
 }
 
@@ -591,7 +594,7 @@ body:has(.canvas.home), .canvas.home .route-page { background: var(--bg-base); }
 .ledger-who > svg:not(.pm) { flex: none; width: 18px; height: 18px; margin-left: auto; color: var(--label-3); }
 .ledger-fig { margin-top: 8px; font: var(--t-figure-m-weight) var(--t-figure-m-size)/var(--t-figure-m-lh) var(--font-display); letter-spacing: -0.02em; white-space: normal; }
 /* 좁은 면(긴 이름·큰 글자)에서는 한 단계 작은 금액 — 원 단위는 줄이지 않고 쉼표 뒤에서 줄을 바꾼다 */
-@container side (max-width: 10em) {
+@container side (max-width: 8em) {
   .ledger-fig { font: var(--t-figure-s-weight) var(--t-figure-s-size)/var(--t-figure-s-lh) var(--font-display); }
 }
 .ledger-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 9px; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--label-2); font: 500 13px/18px var(--font-text); }

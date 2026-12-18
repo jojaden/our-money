@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { Icon } from "./ds/Icon";
 import { Sheet } from "./ds/Sheet";
+import { Button } from "./ds/Button";
+import { afterSheet } from "./ds/Layer";
 import { useTween } from "./ds/Progress";
 import { BudgetCard } from "./BudgetCard";
 import { HeadAction } from "./MonthHeader";
@@ -51,6 +54,7 @@ export function HomeScene() {
   const { data, month, today } = useData();
   const part = useDayPart();
   const [open, setOpen] = useState(false);
+  const router = useRouter();
   const fig = useRef<HTMLSpanElement>(null);
   const status = livingStatus(data, month, today);
   const over = status.left < 0;
@@ -74,7 +78,8 @@ export function HomeScene() {
   }, [part]);
 
   const left = Math.abs(status.left);
-  useTween("scene-living", [left], [left], ([v]) => {
+  // 달·초과 여부가 바뀌면 이어 세지 않는다 — 다른 뜻의 값 사이를 가짜 금액으로 지나가지 않게
+  useTween(`scene-living-${month}-${over ? "over" : "left"}`, [left], [left], ([v]) => {
     const text = num(Math.round(v));
     // 큰 글자에서 넘치지 않게 쉼표 뒤에만 줄바꿈 자리를 둔다 (BudgetCard 와 같은 방식)
     if (fig.current && fig.current.textContent !== text) fig.current.replaceChildren(...text.split(",").flatMap((g, i) => (i ? [",", document.createElement("wbr"), g] : [g])));
@@ -100,8 +105,25 @@ export function HomeScene() {
       </button>
       <svg className="scene-art" viewBox="0 0 390 140" preserveAspectRatio="xMidYMax slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: SCENE_ART }} />
       <HeadAction />
-      <Sheet open={open} onOpenChange={setOpen} title="공동 생활비">
-        <BudgetCard id="living-h" bucket="living" title={`${monthLabel(month)} 예산`} status={status} link={{ href: "/ledger", label: "가계부" }} />
+      <Sheet
+        open={open}
+        onOpenChange={setOpen}
+        title="공동 생활비"
+        headerAction={
+          <Button
+            variant="plain"
+            size="sm"
+            onClick={() => {
+              // 시트가 쌓은 뒤로가기 기록이 빠진 뒤에 옮긴다 (먼저 옮기면 그 뒤로가기가 가계부를 되돌린다)
+              afterSheet(() => router.push("/ledger"));
+              setOpen(false);
+            }}
+          >
+            가계부
+          </Button>
+        }
+      >
+        <BudgetCard id="living-h" bucket="living" title={`${monthLabel(month)} 예산`} status={status} />
       </Sheet>
     </header>
   );
