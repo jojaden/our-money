@@ -7,7 +7,7 @@ import { SimulationSheet } from "@/components/SimulationSheet";
 import type { Group, MonthItem, Owner, PlanItem } from "@/lib/types";
 import { GROUP_LABEL, METHOD_LABEL } from "@/lib/types";
 import { blankMonth, useData } from "@/lib/store";
-import { goalProgress, groupTotals, incomeOf, itemRows, itemsOf, lanes, monthRow, nameOf, partsOf, ratioA, sourceFor, type PaySource } from "@/lib/calc";
+import { goalProgress, groupTotals, incomeOf, itemRows, itemsOf, lanes, monthRow, nameOf, ratioA, split, sourceFor, type PaySource } from "@/lib/calc";
 import { iga, monthLabel, num } from "@/lib/format";
 import { payeeOf } from "@/lib/payee";
 import { FirstRun, MonthHeader } from "@/components/MonthHeader";
@@ -112,9 +112,9 @@ export default function PlanPage() {
         trail={
           <div className="r">
             <Money value={p ? i.amount + p.amount : i.amount} />
-            {/* 누가 낼지 정했으면 그 사람, 아니면 비율로 나눈 두 몫 (이체와 같은 단위로 끊은 금액) */}
+            {/* 누가 낼지 정했으면 그 사람, 아니면 비율로 나눈 두 몫 (이체와 같은 원 단위 금액) */}
             {!p && i.funded_by && i.funded_by !== i.payer && <div className="s split-each">{iga(nameOf(s, i.funded_by))} 내요</div>}
-            {!p && !i.funded_by && i.payer === "joint" && <div className="s split-each">각자 {num(partsOf(month, i.amount, rA).a)} / {num(partsOf(month, i.amount, rA).b)}</div>}
+            {!p && !i.funded_by && i.payer === "joint" && <div className="s split-each">각자 {num(split(i.amount, rA).a)} / {num(split(i.amount, rA).b)}</div>}
           </div>
         }
       >

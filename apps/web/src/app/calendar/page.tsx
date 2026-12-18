@@ -12,7 +12,7 @@ import { useData } from "@/lib/store";
 import { actualAmount, findCheck, nameOf } from "@/lib/calc";
 import { ddayText, eventTodo, marksIn, monthGrid, nextOccurrence, rangeDays, rangeOf, rangeText, spentByDay, type Mark, type Range } from "@/lib/calendar";
 import { leaveSummary, resetSummary } from "@/lib/summaryNav";
-import { dateWithDay, dayLabel, monthLabel, parseYmd, short, shortDate } from "@/lib/format";
+import { dateWithDay, dayLabel, monthLabel, numKo, parseYmd, shortDate } from "@/lib/format";
 import { MonthHeader } from "@/components/MonthHeader";
 import { CategoryIcon, Money } from "@/components/ui";
 import { afterSheet } from "@/components/ds/Layer";
@@ -331,7 +331,7 @@ function CalendarMonth() {
       )}
       {monthSpent > 0 && (
         <button type="button" className="sum-chip" aria-haspopup="dialog" aria-label={`이번 달 쓴 돈 ${monthSpent.toLocaleString("ko-KR")}원`} onClick={(e) => openPop("spent", e.currentTarget)}>
-          쓴 돈 {short(monthSpent)}
+          쓴 돈 {numKo(monthSpent)}
         </button>
       )}
     </>

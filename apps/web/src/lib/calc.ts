@@ -175,37 +175,16 @@ export function ratioA(
   return Math.min(100, Math.max(0, s.ratio_a)) / 100;
 }
 
-/** 공동 금액을 두 사람 몫으로 나눈다. 원 단위로 반올림하고 나머지는 B 몫. 정산처럼 정확해야 하는 곳 */
+/** 공동 금액을 두 사람 몫으로 나눈다. A 몫을 원 단위로 반올림하고 나머지는 B 몫 — 금액은 천·만 원 단위로 끊지 않는다(사용자 결정 2026-12-18) */
 export function split(amount: number, rA: number): { a: number; b: number } {
   const a = Math.round(amount * rA);
   return { a, b: amount - a };
 }
 
-/**
- * 몫을 1천·5천 원 단위로 끊는 것은 이 달 플랜부터. 그 전 달은 원 단위 그대로 — 이미 체크한 이체 금액이 바뀌어
- * 체크 화면에 "체크한 뒤 금액이 바뀌었어요"가 뜨지 않게 (Calc.kt ROUND_FROM 과 같다)
- */
-export const ROUND_FROM = "2026-12";
-
-/**
- * 누가 낼지 안 정한 공동 항목의 두 사람 몫 — 이체가 깔끔하게 A 몫을 5만 원 이상 항목은 5천 원, 그 밖은 1천 원 단위로
- * 반올림하고(항목 금액을 넘지 않게) 나머지는 B 몫. ROUND_FROM 전 달은 원 단위(split) — partsOf()
- */
-export function shareSplit(amount: number, rA: number): { a: number; b: number } {
-  const unit = amount >= 50_000 ? 5_000 : 1_000;
-  const a = Math.min(amount, Math.max(0, Math.round((amount * rA) / unit) * unit));
-  return { a, b: amount - a };
-}
-
-/** 그 달의 비율 나누기: ROUND_FROM 부터 단위로 끊고(shareSplit), 그 전 달은 원 단위(split) */
-export function partsOf(month: string, amount: number, rA: number): { a: number; b: number } {
-  return month >= ROUND_FROM ? shareSplit(amount, rA) : split(amount, rA);
-}
-
 export function shareOf(item: Funded & Pick<MonthItem, "amount" | "month">, person: Person, rA: number): number {
   const f = fundOf(item);
   if (f === person) return item.amount;
-  if (f === "joint") return partsOf(item.month, item.amount, rA)[person];
+  if (f === "joint") return split(item.amount, rA)[person];
   return 0;
 }
 
@@ -721,7 +700,7 @@ function cardShare(i: MonthItem, cardId: string, ratioOf: (month: string) => num
   if (second.method === i.method && second.card_id === i.card_id && second.account_id === i.account_id) return a ? actualAmount(i) : 0;
   const b = second.method === "card_auto" && second.card_id === cardId;
   if (!a && !b) return 0;
-  const parts = partsOf(i.month, actualAmount(i), ratioOf(i.month));
+  const parts = split(actualAmount(i), ratioOf(i.month));
   return (a ? parts.a : 0) + (b ? parts.b : 0);
 }
 

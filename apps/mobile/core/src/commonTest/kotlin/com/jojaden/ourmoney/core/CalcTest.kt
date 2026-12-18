@@ -80,22 +80,20 @@ class CalcTest {
         assertEquals(0.5, ratioA(s, null, both))
     }
 
-    @Test fun share_split_rounds_to_round_units() {
-        // 5만 원 이상은 A 몫을 5천 원 단위, 그 밖은 1천 원 단위로 끊고 나머지는 B
-        assertEquals(50_000L to 48_001L, shareSplit(98_001, 0.5))
-        assertEquals(645_000L to 455_000L, shareSplit(1_100_000, 0.5868))
-        assertEquals(16_000L to 14_000L, shareSplit(30_000, 0.53))
-        // 항목 금액을 넘지 않는다
-        assertEquals(0L to 800L, shareSplit(800, 0.4))
-        assertEquals(800L to 0L, shareSplit(800, 0.9))
-        assertEquals(98_001L to 0L, shareSplit(98_001, 1.0))
+    @Test fun share_split_is_exact_to_the_won() {
+        // 천·만 원 단위로 끊지 않는다: 관리비 240,000원 × 55% = 132,000원(130,000원이 아님)
+        assertEquals(132_000L to 108_000L, split(240_000, 0.55))
+        assertEquals(645_480L to 454_520L, split(1_100_000, 0.5868))
+        assertEquals(15_900L to 14_100L, split(30_000, 0.53))
+        // 원 아래는 A 몫을 반올림하고 나머지가 B 몫
+        assertEquals(49_001L to 49_000L, split(98_001, 0.5))
+        assertEquals(0L to 800L, split(800, 0.0))
+        assertEquals(98_001L to 0L, split(98_001, 1.0))
         // 비율로 나눈 공동 항목은 두 몫을 더하면 늘 항목 금액
         for (x in nov) assertEquals(x.amount, shareOf(x, Person.A, 0.537) + shareOf(x, Person.B, 0.537))
-        // 끊는 것은 ROUND_FROM 달부터 — 그 전 달은 이미 체크한 이체가 바뀌지 않게 원 단위
-        assertEquals(49_001L to 49_000L, partsOf("2026-11", 98_001, 0.5))
-        assertEquals(50_000L to 48_001L, partsOf("2026-12", 98_001, 0.5))
+        // 12월도 11월과 같은 규칙(2026-12에 있던 단위 반올림을 없앰)
         val dec = nov[1].copy(month = "2026-12")
-        assertEquals(50_000L, shareOf(dec, Person.A, 0.5))
+        assertEquals(49_001L, shareOf(dec, Person.A, 0.5))
     }
 
     @Test fun funded_by_pays_whole_item() {
@@ -252,7 +250,7 @@ class CalcTest {
         val plan = transfersOf(settings, month, nov, accounts)
         val byId = plan.transfers.associateBy { it.id }
         assertEquals(550_000, byId.getValue("acc-a>acc-fixed").amount)
-        // 카드 자동결제는 카드의 결제계좌(공동 생활비통장)로 + 생활비. ROUND_FROM 전 달이라 원 단위로 나눈다
+        // 카드 자동결제는 카드의 결제계좌(공동 생활비통장)로 + 생활비. 원 단위로 나눈다
         assertEquals(49_001 + 700_000, byId.getValue("acc-a>acc-joint").amount)
         assertEquals(49_000 + 700_000, byId.getValue("acc-b>acc-joint").amount)
         // 본인 월급통장에서 나가는 보험은 옮길 필요 없음
@@ -589,7 +587,7 @@ class CalcTest {
         val cards = accounts + Account("card-b", "예진 카드", AccountKind.CARD, Owner.B, billingAccountId = "acc-b", payDay = 5)
         val phone = nov[1].copy(methodB = Method.CARD_AUTO, cardIdB = "card-b")
         val data = AppData(settings = settings, accounts = cards, months = listOf(month), monthItems = listOf(phone))
-        val (a, b) = partsOf("2026-11", 98_001, ratioA(settings, month, listOf(phone)))
+        val (a, b) = split(98_001, ratioA(settings, month, listOf(phone)))
         val bills = data.cardBills("2026-12").associateBy { it.card.id }
         assertEquals(a, bills.getValue("card-joint").dueAmount)
         assertEquals(b, bills.getValue("card-b").dueAmount)
