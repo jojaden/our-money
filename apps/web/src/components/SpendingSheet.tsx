@@ -10,6 +10,7 @@ import { Icon } from "./ds/Icon";
 import type { Account, Data, Owner, PayKind, Spending } from "@/lib/types";
 import { REVIEW_LABEL } from "@/lib/types";
 import { useData, type SaveResult } from "@/lib/store";
+import { SAVING_EVENT, UNSAVED_EVENT, type Landing } from "@/lib/today";
 import { upsertOp } from "@/lib/repo";
 import { hasLivingReserve, installmentShare, monthOf, nameOf } from "@/lib/calc";
 import { remainOf } from "@/lib/receipt";
@@ -354,8 +355,12 @@ export function SpendingSheet({ open, session, onOpenChange, editing, preset }: 
       live.current.open = false;
       onOpenChange(false);
     }
+    // 홈 장부의 기록지: 새 오늘 기록을 시트를 닫으며 보낼 때만. 장부는 기록지가 들어올 때까지 그 면의 숫자를 붙잡는다
+    const land = !editing && !more && row.date === today;
+    if (land) window.dispatchEvent(new CustomEvent<Landing>(SAVING_EVENT, { detail: { id: row.id, date: row.date, payer: row.paid_by, memo: row.memo || "기록", amount: row.amount } }));
     // 거절·충돌은 이 시트가 안에서 알린다(quiet) — 전역 오류 알림이 다시 연 시트의 분류 버튼을 가리지 않게
     const result = await batchResult([upsertOp("spendings", [row])], { quiet: true });
+    if (land && result !== "saved") window.dispatchEvent(new CustomEvent(UNSAVED_EVENT, { detail: { id: row.id } }));
     if (result === "rejected" || result === "conflict") {
       const what = `${num(row.amount)}원${row.memo ? ` · ${row.memo}` : ""}`;
       const message = editing ? `${what} 기록의 수정은 저장하지 못했어요. 그 기록을 다시 열어 고쳐 주세요.` : `${what} 기록은 저장하지 못했어요. 다시 적어 주세요.`;
@@ -389,7 +394,7 @@ export function SpendingSheet({ open, session, onOpenChange, editing, preset }: 
       return;
     }
     if (editing) toast(`수정했어요 · ${remainingText(data, row)}`);
-    else receipt(data, row);
+    else receipt(data, row, "saved", land);
   };
 
   const del = async () => {

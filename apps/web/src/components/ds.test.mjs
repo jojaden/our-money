@@ -93,9 +93,16 @@ test("PersonMark: 이름이 있으면 role=img, 없으면 장식, 개인은 -sof
   assert.equal(bare.props.role, undefined);
 
   const fills = find(bare, (n) => n.props.fill).map((n) => n.props.fill);
-  assert.equal(fills.join(" "), "var(--person-b-soft) var(--person-b-ink) var(--person-b-ink)");
+  assert.equal(fills.join(" "), "var(--person-b-soft) var(--person-b-ink)");
   // 밝은 --person-b 는 라이트에서 바탕과 3:1 이 안 돼 모양에 쓰지 않는다
   assert.ok(!fills.includes("var(--person-b)"));
+  // 바탕 원 r=11.5 에 잉크색 1px 외곽선(투명도는 CSS .pm-ring), 32칸 머리 (16,12) r5 와 몸통을 0.75배로
+  const ring = find(bare, (n) => n.props.className === "pm-ring")[0];
+  assert.equal(`${ring.props.r} ${ring.props.stroke} ${ring.props.strokeWidth}`, "11.5 var(--person-b-ink) 1");
+  const body = find(bare, (n) => n.type === "g" && n.props.transform === "scale(.75)")[0];
+  const head = find(body, (n) => n.type === "circle")[0].props;
+  assert.equal(`${head.cx} ${head.cy} ${head.r}`, "16 12 5");
+  assert.equal(find(body, (n) => n.type === "path")[0].props.d, "M6 25C7 15 25 15 26 25Q16 33 6 25");
 });
 
 test("PersonMark 공동: 같은 정사각형 안에 a 가 왼쪽 위, b 가 오른쪽 아래(위)", () => {
@@ -105,7 +112,7 @@ test("PersonMark 공동: 같은 정사각형 안에 a 가 왼쪽 위, b 가 오�
   const fills = find(joint, (n) => n.props.fill).map((n) => n.props.fill);
   assert.ok(fills.includes("var(--person-a-soft)") && fills.includes("var(--person-b-soft)"));
   assert.ok(fills.indexOf("var(--person-a-soft)") < fills.indexOf("var(--person-b-soft)"));
-  const groups = find(joint, (n) => n.type === "g").map((n) => n.props.transform);
+  const groups = find(joint, (n) => n.type === "g" && n.props.transform.startsWith("translate")).map((n) => n.props.transform);
   const d = 40 * 0.62;
   assert.equal(groups[0], `translate(0 0) scale(${d / 24})`);
   assert.equal(groups[1], `translate(${40 - d} ${40 - d}) scale(${d / 24})`);

@@ -50,7 +50,7 @@ export function MonthHeader({ name, sub, back, children }: { /** 탭 이름 (홈
 }
 
 /** 데스크톱에서만 보이는 머리줄 버튼 — 그 화면의 주된 일 (폰은 아래 원형 버튼). 없는 화면은 비운다 */
-function HeadAction() {
+export function HeadAction() {
   const p = usePrimary();
   if (!p) return null;
   return (

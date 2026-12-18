@@ -8,6 +8,7 @@ import { useData } from "@/lib/store";
 import { cardHitOf, dayOf, remainOf } from "@/lib/receipt";
 import { num, shortDate } from "@/lib/format";
 import { still, tokens } from "./Morph";
+import { LANDED_EVENT, type Landing } from "@/lib/today";
 
 /**
  * 숫자가 [from] 에서 [to] 로 세어 내려간다(올라간다). 글자 한 칸만 바꾸므로 레이아웃·다시 그리기 없이 가볍다.
@@ -97,7 +98,8 @@ function ReceiptBody({ data, row, today }: { data: Data; row: Spending; today: s
  */
 export function useReceipt() {
   const { today, toast, remove } = useData();
-  return (before: Data, row: Spending, result: "saved" | "queued" = "saved") => {
+  /** land: 홈 장부에 기록지를 넣어도 되는 저장 (새 기록, 시트를 닫은 저장 — 이어서 적기는 아님) */
+  return (before: Data, row: Spending, result: "saved" | "queued" = "saved", land = false) => {
     const undo = () => void remove("spendings", [row.id]);
     if (result === "queued") {
       toast(`${num(row.amount)}원 기록을 이 기기에 보관했어요 · 연결되면 자동으로 보내요`, undo, {
@@ -105,6 +107,8 @@ export function useReceipt() {
       });
       return;
     }
+    // 서버 저장이 끝난 새 기록만 — 보관(queued)·재전송에는 띄우지 않는다. 장부가 화면에 없으면 아무도 받지 않는다
+    if (land) window.dispatchEvent(new CustomEvent<Landing>(LANDED_EVENT, { detail: { id: row.id, date: row.date, payer: row.paid_by, memo: row.memo || "기록", amount: row.amount } }));
     const r = remainOf(before, row);
     const text = `${row.memo ? `${row.memo} ` : ""}${num(row.amount)}원 기록했어요 · ${r.who} ${left(r.after)}`;
     toast(text, undo, { body: <ReceiptBody data={before} row={row} today={today} />, key: "receipt" });

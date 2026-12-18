@@ -37,7 +37,6 @@ STATES = [
     ("plan-owner", "/plan/", PLAN_OWNER),
     ("plan-item", "/plan/", PLAN_OWNER),
     ("house", "/", "button:text-is('우리 집')"),
-    ("together-recap", "/", "button:text-is('월간·연간 돌아보기')"),
     ("simulation", "/plan/", "button:has(strong:text-is('가정 계산'))"),
     ("settings-wallet", "/settings/", "nav.set-list >> text=지갑"),
 ]

@@ -183,6 +183,9 @@ button.row:active, a.row:active { background: var(--fill-2); transform: scale(0.
 
 /* 사람 표시(PersonMark): 크기는 svg 가 직접 갖는다. pm-box 는 옛 28px 앞 칸을 24px 표시가 그대로 채우게 둘레 2px */
 .pm { display: inline-block; flex: none; vertical-align: middle; }
+.pm-ring { stroke-opacity: 0.34; }
+:root[data-theme="dark"] .pm-ring { stroke-opacity: 0; }
+@media (prefers-color-scheme: dark) { :root[data-theme="system"] .pm-ring { stroke-opacity: 0; } }
 .pm-box { margin: 2px; }
 
 /* ---------- 체크 링 ---------- */
