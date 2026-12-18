@@ -4,15 +4,11 @@ import Link from "next/link";
 import { Banknote, CircleCheck } from "lucide-react";
 import { Icon } from "@/components/ds/Icon";
 import { useData } from "@/lib/store";
-import type { Spending } from "@/lib/types";
-import { addMonths, allowanceStatus, cardBills, currentMonth, livingStatus, nameOf, spendingsIn } from "@/lib/calc";
-import { PAY_KIND_LABEL } from "@/lib/types";
+import { addMonths, allowanceStatus, cardBills, currentMonth, nameOf, periodProgress, spendingsIn } from "@/lib/calc";
 import { monthName, shortDate } from "@/lib/format";
 import { FirstRun, MonthHeader } from "@/components/MonthHeader";
-import { CategoryIcon, Money } from "@/components/ui";
+import { Money } from "@/components/ui";
 import { EmptyState } from "@/components/ds/EmptyState";
-import { spendingVisual } from "@/lib/categories";
-import { isFresh } from "@/lib/fresh";
 import { BudgetCard } from "@/components/BudgetCard";
 import { asking, byUrgency, dueState, useTasks, waiting } from "@/components/tasks";
 import { TaskRow } from "@/components/TaskRow";
@@ -24,12 +20,17 @@ import { TogetherRecapButton } from "@/components/TogetherRecap";
 import { Morph } from "@/components/Morph";
 import { Arrange, Slot } from "@/components/Arrange";
 import { useFirstHint } from "@/components/hints";
-import { Tag } from "@/components/ds/Tag";
 import { Card } from "@/components/ds/Card";
 import { ListRow } from "@/components/ds/ListRow";
+import { HomeScene } from "@/components/HomeScene";
+import { TodayLedger } from "@/components/TodayLedger";
+import { SpendRow } from "@/components/SpendRow";
 
-/** 홈에서 옮길 수 있는 카드와 처음 순서 (폰) */
-const HOME_CARDS = ["living", "todo", "allowance", "cards", "recent"];
+/**
+ * 홈에서 옮길 수 있는 카드와 처음 순서 (폰). 공동 생활비는 맨 위 풍경(HomeScene)으로 고정해 옮기지 않는다.
+ * 이미 순서를 저장한 사람은 그 순서를 지키고, 새 "오늘 쓴 돈"만 맨 앞에 들어간다(Arrange normalize).
+ */
+const HOME_CARDS = ["today", "todo", "recent", "allowance", "cards"];
 
 export default function Home() {
   const { data, month, today, me, setMonth } = useData();
@@ -51,7 +52,7 @@ export default function Home() {
     );
   }
 
-  const living = livingStatus(data, month, today);
+  const isNow = periodProgress(month, s.cycle_start, today).state === "current";
   const allowance = allowanceStatus(data, month, me, today);
   const ownOpen = tasks.filter((task) => !task.done && (task.person === me || task.person === "joint"));
   const ready = ownOpen.filter((task) => !waiting(task, today)).sort(byUrgency);
@@ -63,19 +64,19 @@ export default function Home() {
   const primaryTask = overdue ?? paydayTransfer ?? ready[0];
   const bills = cardBills(data, month).filter((b) => b.dueAmount > 0 || b.usingAmount > 0);
   const recent = spendingsIn(data, month).slice(0, 4);
-  const catName = (id: string | null, owner: Spending["owner"] = "joint") =>
-    data.categories.find((c) => c.id === id)?.name ?? (owner === "joint" ? "미분류" : `${nameOf(s, owner)} 용돈`);
-  const accName = (id: string | null) => data.accounts.find((a) => a.id === id)?.name;
 
   return (
     <>
-      <MonthHeader />
+      <HomeScene />
 
       <Arrange page="home" defaults={HOME_CARDS}>
         <div className="col span-7">
-          <Slot k="living">
-            <BudgetCard id="living-h" bucket="living" title="공동 생활비" status={living} link={{ href: "/ledger", label: "가계부" }} />
-          </Slot>
+          {/* "오늘"이 들어 있는 달에서만 — 지난 달·다음 달에는 오늘 기록이 그 달 것이 아니다 */}
+          {isNow && (
+            <Slot k="today">
+              <TodayLedger />
+            </Slot>
+          )}
 
           <Slot k="allowance">
             <BudgetCard
@@ -132,12 +133,12 @@ export default function Home() {
 
         <div className="col span-5">
           <Slot k="todo">
-            <section className="group" aria-labelledby="todo-h">
+            <section className="group flat" aria-labelledby="todo-h">
               <div className="group-head">
                 <h2 id="todo-h">내 할 일</h2>
                 {ownOpen.length > 0 && <span className="aside">이번 달 {ownOpen.length}건 남았어요</span>}
               </div>
-              <Card as={Morph} track=":scope > *, .rows > *">
+              <Morph className="flat-body" track=":scope > *, .rows > *">
                 {showNextPayday ? (
                   <ListRow
                     href="/check"
@@ -163,55 +164,29 @@ export default function Home() {
                 <Link className="more-row" href="/check">
                   전체 할 일 보기
                 </Link>
-              </Card>
+              </Morph>
             </section>
           </Slot>
 
           <Slot k="recent">
-            <section className="group" aria-labelledby="recent-h">
+            <section className="group flat" aria-labelledby="recent-h">
               <div className="group-head">
                 <h2 id="recent-h">최근 기록</h2>
                 <Link className="aside" href="/ledger/all/?from=home">
                   전체 보기
                 </Link>
               </div>
-              <Card>
+              <div className="flat-body">
                 {recent.length === 0 ? (
                   <EmptyState title={`${monthName(month, currentMonth(data.settings.cycle_start, today))} 기록이 아직 없어요`} body="쓴 돈을 적으면 여기에 최근 것부터 보여요." action="지출 기록하기" onAction={() => openSpending()} />
                 ) : (
                   <div className="rows">
                     {recent.map((r) => (
-                      <ListRow
-                        key={r.id}
-                        onClick={() => openSpending(r)}
-                        className={isFresh(r) ? "fresh" : ""}
-                        lead={<CategoryIcon visual={spendingVisual(data, r)} />}
-                        trail={
-                          <div className="r">
-                            <Money value={-r.amount} />
-                            {r.review?.length ? (
-                              <div style={{ marginTop: 2 }}>
-                                <Tag tone="warning">확인 필요</Tag>
-                              </div>
-                            ) : (
-                              <div className="s">{Number(r.date.slice(5, 7))}/{Number(r.date.slice(8))}</div>
-                            )}
-                          </div>
-                        }
-                      >
-                        <div style={{ minWidth: 0 }}>
-                          <div className="t">{r.memo || catName(r.category_id, r.owner)}</div>
-                          <div className="s">
-                            {catName(r.category_id, r.owner)} · {PAY_KIND_LABEL[r.pay_kind]}
-                            {accName(r.account_id) && r.pay_kind === "card" ? ` · ${accName(r.account_id)}` : ""}
-                            {r.inst ? ` · 할부 ${r.inst.no}/${r.inst.of}` : ""}
-                          </div>
-                        </div>
-                      </ListRow>
+                      <SpendRow key={r.id} r={r} />
                     ))}
                   </div>
                 )}
-              </Card>
+              </div>
             </section>
           </Slot>
         </div>
