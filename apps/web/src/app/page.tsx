@@ -4,15 +4,13 @@ import Link from "next/link";
 import { Banknote, CircleCheck } from "lucide-react";
 import { Icon } from "@/components/ds/Icon";
 import { useData } from "@/lib/store";
-import { addMonths, allowanceStatus, cardBills, currentMonth, nameOf, periodProgress, spendingsIn } from "@/lib/calc";
-import { monthName, shortDate } from "@/lib/format";
+import { addMonths, currentMonth, periodProgress, spendingsIn } from "@/lib/calc";
+import { monthName } from "@/lib/format";
 import { FirstRun, MonthHeader } from "@/components/MonthHeader";
 import { Money } from "@/components/ui";
 import { EmptyState } from "@/components/ds/EmptyState";
-import { BudgetCard } from "@/components/BudgetCard";
 import { asking, byUrgency, dueState, useTasks, waiting } from "@/components/tasks";
 import { TaskRow } from "@/components/TaskRow";
-import { MiniCard } from "@/components/pass";
 import { usePrimaryAction, useSheets } from "@/components/Shell";
 import { ClosePrompt } from "@/components/ClosePrompt";
 import { TogetherCard } from "@/components/TogetherCard";
@@ -20,17 +18,16 @@ import { TogetherRecapButton } from "@/components/TogetherRecap";
 import { Morph } from "@/components/Morph";
 import { Arrange, Slot } from "@/components/Arrange";
 import { useFirstHint } from "@/components/hints";
-import { Card } from "@/components/ds/Card";
 import { ListRow } from "@/components/ds/ListRow";
 import { HomeScene } from "@/components/HomeScene";
 import { TodayLedger } from "@/components/TodayLedger";
 import { SpendRow } from "@/components/SpendRow";
 
 /**
- * 홈에서 옮길 수 있는 카드와 처음 순서 (폰). 공동 생활비는 맨 위 풍경(HomeScene)으로 고정해 옮기지 않는다.
- * 이미 순서를 저장한 사람은 그 순서를 지키고, 새 "오늘 쓴 돈"만 맨 앞에 들어간다(Arrange normalize).
+ * 홈에서 옮길 수 있는 카드와 처음 순서 (폰). 공동 생활비·내 용돈·이번 달 카드값은 맨 위 금액(HomeScene)에서 넘겨 보고 눌러 상세를 연다 —
+ * 같은 요약을 아래에 다시 늘어놓지 않는다. 저장된 순서는 남은 카드끼리 그대로 지킨다(Arrange normalize 가 없어진 이름만 뺀다).
  */
-const HOME_CARDS = ["today", "todo", "recent", "allowance", "cards"];
+const HOME_CARDS = ["today", "todo", "recent"];
 
 export default function Home() {
   const { data, month, today, me, setMonth } = useData();
@@ -53,7 +50,6 @@ export default function Home() {
   }
 
   const isNow = periodProgress(month, s.cycle_start, today).state === "current";
-  const allowance = allowanceStatus(data, month, me, today);
   const ownOpen = tasks.filter((task) => !task.done && (task.person === me || task.person === "joint"));
   const ready = ownOpen.filter((task) => !waiting(task, today)).sort(byUrgency);
   const overdue = ready.find((task) => dueState(task.due, today, false) === "overdue" && !asking(task, today));
@@ -62,7 +58,6 @@ export default function Home() {
   const nextPaydayTransfers = ahead.paydays.find((group) => group.person === me && group.date === today)?.transfers.filter((task) => !task.done) ?? [];
   const showNextPayday = !overdue && !paydayTransfer && nextPaydayTransfers.length > 0;
   const primaryTask = overdue ?? paydayTransfer ?? ready[0];
-  const bills = cardBills(data, month).filter((b) => b.dueAmount > 0 || b.usingAmount > 0);
   const recent = spendingsIn(data, month).slice(0, 4);
 
   return (
@@ -77,58 +72,6 @@ export default function Home() {
               <TodayLedger />
             </Slot>
           )}
-
-          <Slot k="allowance">
-            <BudgetCard
-              id="allow-h"
-              bucket="allowance"
-              compact
-              title={`${nameOf(s, me)} 용돈`}
-              status={allowance}
-              link={{ href: "/plan", label: "플랜" }}
-              empty={<>플랜에 {nameOf(s, me)} 용돈 항목이 없어요. 플랜 → 용돈 추가에서 금액을 정하면 내 지출이 여기서 빠져요.</>}
-            />
-          </Slot>
-
-          <Slot k="cards">
-            <section className="group" aria-labelledby="cards-h">
-              <div className="group-head">
-                <h2 id="cards-h">카드값</h2>
-                <span className="aside">이번 달 결제 · 다음 달 예정</span>
-              </div>
-              <Card>
-                {bills.length === 0 ? (
-                  <p className="empty">이번 달에 결제할 카드값이 없어요.</p>
-                ) : (
-                  <div className="rows">
-                    {bills.map((b) => (
-                      <ListRow
-                        key={b.card.id}
-                        lead={<MiniCard account={b.card} />}
-                        trail={
-                          <div className="r">
-                            <Money value={b.dueAmount} />
-                            <div className="s">
-                              {/* 이용기간 카드는 기간이 이미 끝났을 수 있어 '쓰는 중'이 아니라 다음 결제분 */}
-                              {b.usage ? "다음 결제" : "쓰는 중"} <Money value={b.usingAmount} />
-                            </div>
-                          </div>
-                        }
-                      >
-                        <div style={{ minWidth: 0 }}>
-                          <div className="t">{b.card.name}</div>
-                          <div className="s">
-                            {b.dueDate ? `${Number(b.dueDate.slice(5, 7))}/${Number(b.dueDate.slice(8))} 결제` : "결제일 미지정"}
-                            {b.usage ? ` · ${shortDate(b.usage.start)}~${shortDate(b.usage.last)} 사용분` : b.billing ? ` · ${b.billing.name}` : ""}
-                          </div>
-                        </div>
-                      </ListRow>
-                    ))}
-                  </div>
-                )}
-              </Card>
-            </section>
-          </Slot>
         </div>
 
         <div className="col span-5">

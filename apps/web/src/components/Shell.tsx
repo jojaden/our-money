@@ -10,7 +10,8 @@ import { useTheme } from "@/lib/theme";
 import { useRouter } from "next/navigation";
 import { StoreProvider, useStore } from "@/lib/store";
 import { signInWithGoogle, signOut } from "@/lib/repo";
-import { addMonths, currentMonth, type MonthSpending } from "@/lib/calc";
+import { addMonths, currentMonth, monthRow, type MonthSpending } from "@/lib/calc";
+import { dateText } from "@/lib/today";
 import { monthLabel } from "@/lib/format";
 import type { Spending } from "@/lib/types";
 import type { Range } from "@/lib/calendar";
@@ -354,7 +355,7 @@ function PageMotion({ path, children }: { path: string; children: React.ReactNod
  * 위쪽 막대의 달 이름. 바뀌면 옛 이름은 넘긴 쪽으로 빠지고 새 이름이 반대쪽에서 굴러 들어온다
  * (다음 달은 아래에서 위로, 지난달은 위에서 아래로 — 숫자 카운터처럼). 두 이름은 같은 칸에 겹쳐 둔다.
  */
-function BarMonth({ month }: { month: string }) {
+function BarMonth({ month, text = monthLabel }: { month: string; text?: (month: string) => string }) {
   const [view, setView] = useState({ month, prev: "", dir: 0 });
   if (view.month !== month) setView({ month, prev: view.month, dir: month > view.month ? 1 : -1 });
   // 이름 길이가 바뀌면("12월" ↔ "2027년 1월") 뒤따르는 "이번 달로"·알약이 한 번에 튀지 않게 칸 폭이 옛 폭에서 새 폭으로 이어서 변한다
@@ -377,11 +378,11 @@ function BarMonth({ month }: { month: string }) {
     <span ref={box} className="bar-month-n num" style={{ ["--dir" as string]: view.dir }}>
       {view.prev && (
         <span key={`out-${view.prev}`} className="out" aria-hidden="true" onAnimationEnd={() => setView((v) => ({ ...v, prev: "" }))}>
-          {monthLabel(view.prev)}
+          {text(view.prev)}
         </span>
       )}
       <span key={view.month} className={view.prev ? "in" : undefined}>
-        {monthLabel(view.month)}
+        {text(view.month)}
       </span>
     </span>
   );
@@ -410,7 +411,7 @@ function TopBar({ path }: { path: string }) {
     const head = document.querySelector<HTMLElement>(".page-head");
     const h1 = head?.querySelector<HTMLElement>("h1");
     // 달 화면은 머리 전체, 나머지는 보이는 큰 제목이 막대 밑으로 지나갈 때. 홈 풍경은 맨 위 이름표 — 풍경 전체를 기다리면 큰 금액이 투명한 막대 밑에 비친다
-    const row = head?.querySelector<HTMLElement>(".title-row, .scene-label") ?? head?.querySelector<HTMLElement>("h1:not(.sr-only)") ?? head;
+    const row = head?.querySelector<HTMLElement>(".title-row, .scene-stage") ?? head?.querySelector<HTMLElement>("h1:not(.sr-only)") ?? head;
     if (!row) return;
     const h = bar.current?.offsetHeight ?? 64;
     // 처음 한 번은 바로 불린다. 막대 아래 선을 지나 위로 올라갔을 때만 유리 (화면 아래로 벗어난 것은 아님)
@@ -425,6 +426,10 @@ function TopBar({ path }: { path: string }) {
     return () => io.disconnect();
   }, [path, month, search]);
   const now = data ? currentMonth(data.settings.cycle_start, today) : month;
+  // 홈은 지금 기간이면 달 대신 오늘 날짜("12월 18일"), 다른 달이면 그 달과 지난·다가오는 달
+  const home = path === "/";
+  const barText = (m: string) => (home && m === now ? dateText(today) : monthLabel(m));
+  const state = home && data && month !== now ? `${month < now ? "지난 달" : "다가오는 달"}${monthRow(data, month)?.closed_at ? " · 마감" : ""}` : "";
   const demo = auth.state === "demo" && (
     <Link href="/settings" className="pill warning">
       예시 데이터
@@ -437,12 +442,17 @@ function TopBar({ path }: { path: string }) {
           <button type="button" className="bar-step" aria-label={`지난달 (${monthLabel(addMonths(month, -1))})`} onClick={() => setMonth(addMonths(month, -1))}>
             <Icon icon={ChevronLeft} />
           </button>
-          <button type="button" className="bar-month-btn" aria-haspopup="dialog" aria-label={`${monthLabel(month)}, 다른 달 고르기`} onClick={() => openMonths()}>
-            <BarMonth month={month} />
+          <button type="button" className="bar-month-btn" aria-haspopup="dialog" aria-label={`${barText(month)}${state ? ` ${state}` : ""}, 다른 달 고르기`} onClick={() => openMonths()}>
+            <BarMonth month={month} text={barText} />
           </button>
           <button type="button" className="bar-step" aria-label={`다음 달 (${monthLabel(addMonths(month, 1))})`} onClick={() => setMonth(addMonths(month, 1))}>
             <Icon icon={ChevronRight} />
           </button>
+          {state && (
+            <span className="bar-state" aria-hidden="true">
+              {state}
+            </span>
+          )}
           {month !== now && (
             <button type="button" className="to-now" onClick={() => setMonth(now)}>
               이번 달로

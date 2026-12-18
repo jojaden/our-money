@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dayPart, msToNextPart, todayByPayer } from "./today.ts";
+import { dateText, dayPart, msToNextPart, todayByPayer } from "./today.ts";
 
 const at = (h, m = 0) => new Date(2026, 11, 17, h, m);
 
@@ -39,4 +39,9 @@ test("오늘 거래만, 결제한 사람별로 원 단위 그대로 모은다", 
 test("오늘 기록이 없으면 0원 · 0건", () => {
   const got = todayByPayer([row("1", "2026-12-16", "a", 1000, "2026-12-16T00:00:00Z")], "2026-12-17");
   assert.deepEqual(got, { a: { total: 0, items: [] }, b: { total: 0, items: [] } });
+});
+
+test("홈 위쪽 막대의 오늘", () => {
+  assert.equal(dateText("2026-12-18"), "12월 18일");
+  assert.equal(dateText("2027-01-05"), "1월 5일");
 });

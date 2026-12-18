@@ -2,6 +2,12 @@ import type { Person, Spending } from "./types";
 
 export type DayPart = "day" | "night";
 
+/** "12월 18일" — 홈 위쪽 막대의 오늘, 기간 끝 날짜 */
+export function dateText(ymd: string): string {
+  const [, m, d] = ymd.split("-").map(Number);
+  return `${m}월 ${d}일`;
+}
+
 /** 기기 현지 06시부터 18시 전까지 낮 — 화면 테마(밝게·어둡게)와는 따로 정한다 */
 export function dayPart(at: Date): DayPart {
   const h = at.getHours();
