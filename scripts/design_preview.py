@@ -5,13 +5,13 @@
     python3 scripts/design_preview.py --check  → 생성물이 tokens.json 과 같은지만 본다 (CI)
 
 돌릴 때마다 tokens.json 에서 아래 생성물을 다시 만든다 (모두 커밋한다):
-- apps/web/src/app/tokens.css — 앱이 읽는 CSS 변수. 옛 이름(토큰의 legacy)은 새 이름을 가리키는 별칭으로 둔다
+- apps/web/src/app/tokens.css — 앱이 읽는 CSS 변수
 - apps/web/src/lib/tokens.gen.ts — 첫 그림 전 스크립트가 쓰는 테마 바탕색
 - apps/web/public/manifest.webmanifest 의 theme_color
 - Android: res/values{,-night}/ds_colors.xml(위젯·창 바탕), DsColors.kt(위젯·MainActivity 가 쓰는 색 상수)
 위젯과 매니페스트는 CSS 변수를 못 읽어서 값을 옮겨 적어야 하는데, 손으로 옮기면 토큰을 바꿀 때 어긋난다.
 
-components/<이름>/preview.html 은 토큰 CSS 변수(--ground, --font-display …)를 쓰는 조각이라
+components/<이름>/preview.html 은 토큰 CSS 변수(--bg-grouped, --font-display …)를 쓰는 조각이라
 그대로 열면 색과 글꼴이 빠진다. tokens.json 을 CSS 변수로 바꿔 조각마다 iframe 에 넣는다.
 만든 index.html 은 커밋하지 않는다(.gitignore) — 토큰이나 미리보기를 고치면 다시 돌린다.
 """
@@ -84,7 +84,7 @@ MATERIAL_CHECKS = [
 
 
 def token_decls(tokens: dict) -> list[str]:
-    """토큰 → '--이름: 값' 목록. 값 안의 {이름} 은 var(--이름) 으로 바꾼다. 글자 스타일, 옛 이름 별칭이 뒤따른다."""
+    """토큰 → '--이름: 값' 목록. 값 안의 {이름} 은 var(--이름) 으로 바꾼다. 글자 스타일이 뒤따른다."""
     out = []
     for fam in FAMILIES:
         for t in tokens[fam]["tokens"]:
@@ -96,12 +96,7 @@ def token_decls(tokens: dict) -> list[str]:
             out += [f"--t-{n}-size: {st['fontSize']}", f"--t-{n}-lh: {st['lineHeight']}", f"--t-{n}-weight: {st['fontWeight']}"]
             if "letterSpacing" in st:
                 out.append(f"--t-{n}-ls: {st['letterSpacing']}")
-    return out + legacy_decls(tokens)
-
-
-def legacy_decls(tokens: dict) -> list[str]:
-    """옛 이름 → 새 이름 별칭. 화면 코드가 새 이름으로 옮겨 가는 동안만 둔다(재설계 마지막 PR 에서 지움)."""
-    return [f"--{old}: var(--{t['name']})" for fam in FAMILIES for t in tokens[fam]["tokens"] for old in t.get("legacy", [])]
+    return out
 
 
 def text_classes(tokens: dict) -> str:
@@ -295,15 +290,15 @@ def main() -> None:
     sections = "".join(f"<h2>{g}</h2><div class='grid'>{''.join(cs)}</div>" for g, cs in sorted(groups.items(), key=lambda x: x[0] != "표지"))
     page = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>우리 집 가계부 디자인 시스템</title>{preview_font_link()}<style>{root}
-body{{margin:0;padding:24px 20px 60px;background:var(--ground);color:var(--text);font-family:var(--font-text);word-break:keep-all}}
-h1{{margin:0;font-size:28px}} h2{{margin:40px 0 12px;font-size:18px}} p.lead{{color:var(--muted);margin:8px 0 0}}
-a{{color:var(--accent-ink)}} code{{font-size:12px;color:var(--faint)}}
+body{{margin:0;padding:24px 20px 60px;background:var(--bg-grouped);color:var(--label-1);font-family:var(--font-text);word-break:keep-all}}
+h1{{margin:0;font-size:28px}} h2{{margin:40px 0 12px;font-size:18px}} p.lead{{color:var(--label-2);margin:8px 0 0}}
+a{{color:var(--brand-ink)}} code{{font-size:12px;color:var(--label-2)}}
 .grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:16px;align-items:start}}
-figure{{margin:0;background:var(--surface);border-radius:16px;box-shadow:var(--shadow-card);overflow:hidden}}
-figcaption{{display:grid;gap:2px;padding:12px 16px;font-size:13px;color:var(--faint)}} figcaption b{{color:var(--text);font-size:15px}}
+figure{{margin:0;background:var(--bg-elevated);border-radius:16px;box-shadow:var(--shadow-card);overflow:hidden}}
+figcaption{{display:grid;gap:2px;padding:12px 16px;font-size:13px;color:var(--label-2)}} figcaption b{{color:var(--label-1);font-size:15px}}
 iframe{{display:block;width:100%;border:0}}
 .sws{{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}}
-.sw{{display:grid;grid-template-columns:28px 1fr;column-gap:10px;align-items:center;padding:8px;background:var(--surface);border-radius:12px;font-size:13px}}
+.sw{{display:grid;grid-template-columns:28px 1fr;column-gap:10px;align-items:center;padding:8px;background:var(--bg-elevated);border-radius:12px;font-size:13px}}
 .sw i{{grid-row:span 2;width:28px;height:28px;border-radius:8px;box-shadow:inset 0 0 0 1px #0000001a}}
 </style></head><body>
 <h1>우리 집 가계부 디자인 시스템</h1>

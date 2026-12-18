@@ -1,27 +1,27 @@
 <!-- @dsCard group="Moments" height=560 subtitle="저장본 없이 처음 불러올 때: 앱 바탕 한가운데서 두 사람의 동전이 다가가 겹쳤다 멀어지기를 되풀이" -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alan+Sans:wght@300..900&family=Noto+Sans+KR:wght@400..800&display=swap">
 <style>
-  body { margin: 0; background: var(--ground); color: var(--text); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
+  body { margin: 0; background: var(--bg-grouped); color: var(--label-1); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
   .stage { padding: 20px; }
   /* 앱과 같은 ground 바탕 (상태 막대 색도 그대로) */
-  .screen { position: relative; max-width: 390px; height: 520px; overflow: hidden; border-radius: var(--radius-card); background: var(--ground); box-shadow: var(--shadow-card); }
+  .screen { position: relative; max-width: 390px; height: 520px; overflow: hidden; border-radius: var(--radius-card); background: var(--bg-grouped); box-shadow: var(--shadow-card); }
 
   .scene { position: absolute; left: 0; right: 0; top: 120px; height: 190px; scale: .72; transform-origin: center; }
   .brand { position: absolute; left: 50%; top: 0; width: 174px; margin-left: -87px; }
   .roof { display: block; width: 124px; margin: 0 auto 12px; overflow: visible; }
-  .roof polyline { fill: none; stroke: var(--primary); stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 6px 8px color-mix(in srgb, var(--primary) 28%, transparent)); }
+  .roof polyline { fill: none; stroke: var(--brand); stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 6px 8px color-mix(in srgb, var(--brand) 28%, transparent)); }
   .pair { position: relative; height: 104px; }
   /* 동전: 왼쪽 위에서 빛을 받은 둥근 면, 아래로 같은 색 그림자 */
   .coin { position: absolute; top: 0; width: 104px; height: 104px; border-radius: 50%; }
-  .coin.a { --p: var(--a); --q: var(--a-ink); left: 0; }
-  .coin.b { --p: var(--b); --q: var(--b-ink); left: 70px; overflow: hidden; }
+  .coin.a { --p: var(--person-a); --q: var(--person-a-ink); left: 0; }
+  .coin.b { --p: var(--person-b); --q: var(--person-b-ink); left: 70px; overflow: hidden; }
   .coin.a, .coin.b {
-    background: radial-gradient(circle at 34% 30%, color-mix(in srgb, var(--p) 22%, var(--coin-glint)) 0%, color-mix(in srgb, var(--p) 58%, var(--coin-glint)) 42%, color-mix(in srgb, var(--p) 88%, var(--coin-glint)) 100%);
+    background: radial-gradient(circle at 34% 30%, color-mix(in srgb, var(--p) 22%, var(--stage-glint)) 0%, color-mix(in srgb, var(--p) 58%, var(--stage-glint)) 42%, color-mix(in srgb, var(--p) 88%, var(--stage-glint)) 100%);
     box-shadow: inset -8px -12px 20px color-mix(in srgb, var(--q) 14%, transparent), 0 16px 26px -12px color-mix(in srgb, var(--p) 60%, transparent);
   }
   /* 겹친 자리: 앱 아이콘처럼 흰 렌즈 (b 안에서 a 와 같은 자리에 흰 원을 둔다) */
-  .lens { position: absolute; top: 0; left: -70px; width: 104px; height: 104px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, var(--coin-glint) 55%, color-mix(in srgb, var(--b) 10%, var(--coin-glint)) 100%); }
-  .floor { position: absolute; left: 50%; top: 178px; width: 176px; height: 22px; margin-left: -88px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--text) 15%, transparent), transparent); }
+  .lens { position: absolute; top: 0; left: -70px; width: 104px; height: 104px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, var(--stage-glint) 55%, color-mix(in srgb, var(--person-b) 10%, var(--stage-glint)) 100%); }
+  .floor { position: absolute; left: 50%; top: 178px; width: 176px; height: 22px; margin-left: -88px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--label-1) 15%, transparent), transparent); }
 
   .coin.a { animation: meet-a var(--dur-breathe) var(--ease-breathe) infinite; }
   .coin.b { animation: meet-b var(--dur-breathe) var(--ease-breathe) infinite; }
@@ -31,7 +31,7 @@
   @keyframes meet-l { 0%, 100% { transform: translateX(-20px); } 50% { transform: none; } }
 
   .copy { position: absolute; left: 24px; right: 24px; top: 318px; display: grid; justify-items: center; gap: 6px; text-align: center; }
-  h2 { margin: 0; color: var(--muted); font: 600 17px/24px var(--font-text); letter-spacing: -0.01em; text-wrap: balance; }
+  h2 { margin: 0; color: var(--label-2); font: 600 17px/24px var(--font-text); letter-spacing: -0.01em; text-wrap: balance; }
   @media (prefers-reduced-motion: reduce) { .coin.a, .coin.b, .lens { animation: none; } }
 </style>
 <div class="stage">

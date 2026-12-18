@@ -1,15 +1,15 @@
 <!-- @dsCard group="Lists" height=300 subtitle="닫힘·열림 · 상태 글 줄바꿈 · 미리 보기 자르기(clip)" -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alan+Sans:wght@300..900&family=Noto+Sans+KR:wght@400..800&display=swap">
 <style>
-  body { margin: 0; background: var(--ground); color: var(--text); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
+  body { margin: 0; background: var(--bg-grouped); color: var(--label-1); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
   .stage { display: grid; gap: 12px; max-width: 360px; padding: 16px 20px 20px; }
-  .card { padding: 6px 18px 10px; border-radius: var(--radius-card); background: var(--surface-card); box-shadow: var(--shadow-card); }
-  .fold-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 6px 0; border: 0; background: none; color: var(--faint); font: 500 14.5px/20px var(--font-text); text-align: left; }
-  .fold-row + .fold-row { border-top: 0.6px solid var(--rule); }
+  .card { padding: 6px 18px 10px; border-radius: var(--radius-card); background: var(--bg-elevated); box-shadow: var(--shadow-card); }
+  .fold-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 6px 0; border: 0; background: none; color: var(--label-2); font: 500 14.5px/20px var(--font-text); text-align: left; }
+  .fold-row + .fold-row { border-top: 0.6px solid var(--line); }
   .fold-t { min-width: 0; overflow-wrap: anywhere; }
   .fold-t.clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fold-t svg { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; color: var(--positive-ink); stroke-width: 2.4; }
-  .fold-a { flex: none; display: inline-flex; align-items: center; gap: 2px; color: var(--muted); font-weight: 600; }
+  .fold-a { flex: none; display: inline-flex; align-items: center; gap: 2px; color: var(--label-2); font-weight: 600; }
   .fold-a svg { width: 16px; height: 16px; }
   .fold-row[aria-expanded="true"] .fold-a svg { transform: rotate(180deg); }
 </style>

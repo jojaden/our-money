@@ -1,22 +1,22 @@
 <!-- @dsCard group="Lists" height=340 subtitle="사람 표시(PersonMark), 고정폭 금액, 상태 알약, 들여 그은 구분선" -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alan+Sans:wght@300..900&family=Noto+Sans+KR:wght@400..800&display=swap">
 <style>
-  body { margin: 0; background: var(--ground); color: var(--text); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
+  body { margin: 0; background: var(--bg-grouped); color: var(--label-1); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
   .stage { padding: 20px; }
-  .list { max-width: 390px; margin: 0; padding: 4px var(--pad); list-style: none; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
-  .item { position: relative; display: flex; align-items: center; gap: 12px; min-height: var(--row); }
-  .item + .item::before { content: ""; position: absolute; top: 0; left: var(--list-inset); right: 0; border-top: .6px solid var(--rule); }
+  .list { max-width: 390px; margin: 0; padding: 4px var(--cell-padding-x); list-style: none; background: var(--bg-elevated); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+  .item { position: relative; display: flex; align-items: center; gap: 12px; min-height: var(--size-row-md); }
+  .item + .item::before { content: ""; position: absolute; top: 0; left: var(--separator-inset); right: 0; border-top: .6px solid var(--line); }
   .lead { flex: none; display: grid; place-items: center; width: 40px; height: 40px; }
   .mid { flex: 1; min-width: 0; }
   .t { font: 500 16px/24px var(--font-text); letter-spacing: -0.01em; }
-  .s { color: var(--faint); font: 500 12.5px/16px var(--font-text); }
+  .s { color: var(--label-2); font: 500 12.5px/16px var(--font-text); }
   .end { display: grid; justify-items: end; gap: 3px; }
   .amt { font: 600 16px/24px var(--font-display); font-variant-numeric: tabular-nums; }
-  .pill { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--radius-chip); font: 600 12.5px/1 var(--font-text); }
-  .neg { background: var(--pill-negative-bg); color: var(--pill-negative-ink); }
-  .warn { background: var(--pill-warning-bg); color: var(--pill-warning-ink); }
-  .pos { background: var(--pill-positive-bg); color: var(--pill-positive-ink); }
-  .neutral { background: var(--pill-neutral-bg); color: var(--pill-neutral-ink); }
+  .pill { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--radius-full); font: 600 12.5px/1 var(--font-text); }
+  .neg { background: var(--negative-soft); color: var(--negative-ink); }
+  .warn { background: var(--warning-soft); color: var(--warning-ink); }
+  .pos { background: var(--positive-soft); color: var(--positive-ink); }
+  .neutral { background: var(--fill-2); color: var(--label-2); }
 </style>
 <div class="stage">
   <ul class="list">

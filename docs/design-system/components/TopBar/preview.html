@@ -1,21 +1,21 @@
 <!-- @dsCard group="Navigation" height=430 subtitle="왼쪽 위 끝에 달 이름(누르면 달 고르기), 오른쪽 종·톱니. 아래는 기간 줄만. 굴리면 유리, 다른 달이면 이번 달로" -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alan+Sans:wght@300..900&family=Noto+Sans+KR:wght@400..800&display=swap">
 <style>
-  body { margin: 0; background: var(--ground); color: var(--text); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
+  body { margin: 0; background: var(--bg-grouped); color: var(--label-1); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
   .stage { padding: 20px; }
-  .band { max-width: 390px; padding: 6px calc(var(--edge) + var(--text-inset)) 20px; box-sizing: border-box; border-radius: var(--radius-card); background: linear-gradient(180deg, var(--warm-100) 0%, var(--warm-50) 62%, var(--ground) 100%); }
-  .plain, .glass { max-width: 390px; box-sizing: border-box; padding: 6px calc(var(--edge) + var(--text-inset)) 16px; }
+  .band { max-width: 390px; padding: 6px calc(var(--layout-margin) + var(--text-inset)) 20px; box-sizing: border-box; border-radius: var(--radius-card); background: linear-gradient(180deg, var(--stage-warm-100) 0%, var(--stage-warm-50) 62%, var(--bg-grouped) 100%); }
+  .plain, .glass { max-width: 390px; box-sizing: border-box; padding: 6px calc(var(--layout-margin) + var(--text-inset)) 16px; }
   .bar { display: flex; align-items: center; gap: 6px; }
-  .month { display: inline-flex; align-items: center; height: var(--topbar-btn); margin-left: -6px; padding: 0 6px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text); font: 700 26px/32px var(--font-display); letter-spacing: -0.02em; cursor: pointer; transition: transform var(--dur-press) var(--ease-press); }
-  .now { height: 32px; padding: 0 12px; border: 0; border-radius: var(--radius-chip); background: var(--tab-active-bg); color: var(--text); font: 600 13.5px/1 var(--font-text); cursor: pointer; transition: transform var(--dur-press) var(--ease-press); }
+  .month { display: inline-flex; align-items: center; height: var(--size-control-md); margin-left: -6px; padding: 0 6px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--label-1); font: 700 26px/32px var(--font-display); letter-spacing: -0.02em; cursor: pointer; transition: transform var(--dur-fast) var(--ease-spring); }
+  .now { height: 32px; padding: 0 12px; border: 0; border-radius: var(--radius-full); background: var(--tab-active-bg); color: var(--label-1); font: 600 13.5px/1 var(--font-text); cursor: pointer; transition: transform var(--dur-fast) var(--ease-spring); }
   .month:active, .now:active, .sq:active { transform: scale(0.94); }
   .actions { display: flex; margin-left: auto; margin-right: -10px; }
-  .sq { display: grid; place-items: center; width: var(--topbar-btn); height: var(--topbar-btn); padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text); cursor: pointer; transition: transform var(--dur-press) var(--ease-press); }
+  .sq { display: grid; place-items: center; width: var(--size-control-md); height: var(--size-control-md); padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--label-1); cursor: pointer; transition: transform var(--dur-fast) var(--ease-spring); }
   .sq svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-  .month:focus-visible, .now:focus-visible, .sq:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .sub { padding-left: 0; color: var(--faint); font: 400 14.5px/20px var(--font-text); }
-  .cap { margin: 20px 0 8px; color: var(--faint); font: 500 14.5px/20px var(--font-text); }
-  .glass { background: color-mix(in srgb, var(--surface) 72%, transparent); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent); }
+  .month:focus-visible, .now:focus-visible, .sq:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .sub { padding-left: 0; color: var(--label-2); font: 400 14.5px/20px var(--font-text); }
+  .cap { margin: 20px 0 8px; color: var(--label-2); font: 500 14.5px/20px var(--font-text); }
+  .glass { background: color-mix(in srgb, var(--bg-elevated) 72%, transparent); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent); }
 </style>
 <div class="stage">
   <header class="band">

@@ -2,7 +2,7 @@
 
 지금 디자인 시스템의 모든 요소를 **유지 · 수정 · 통합 · 제거 · 신규 · 보류** 중 하나로 판정한다. 기준은 iOS 16 키트 인용([research.md](research.md)), 근거가 되는 현황은 [audit.md](audit.md).
 
-- PR 2에서는 이름과 구조를 바꾸고 별칭을 유지했다. PR 3에서 중복 역할을 통합하고 시안 C 값을 적용했다. [토큰 원본](tokens.json)에서 별칭을 포함한 `apps/web/src/app/tokens.css`를 생성한다.
+- PR 2에서는 이름과 구조를 바꾸고 별칭을 유지했다. PR 3에서 중복 역할을 통합하고 시안 C 값을 적용했다. [토큰 원본](tokens.json)에서 `apps/web/src/app/tokens.css`를 생성한다. 별칭은 PR 9-2에서 지웠다.
 - 아래 표는 초기 이관 판정이다. 색과 치수의 “시안”은 당시 후보이며 확정값은 [디자인 규칙](README.md)과 토큰을 따른다. [다음 작업과 검증](../DESIGN-HANDOFF.md)을 먼저 확인한다.
 
 ## 이름 규칙
@@ -52,7 +52,7 @@
 | `tab-active-bg` | — | 보류 | iOS 표준 탭 바에는 선택 바탕이 없음. 캡슐형을 남기면 유지 |
 | `glass` | `material-regular` | 수정 | iOS 바 머티리얼(라이트 #F9F9F9 계열 + blur) |
 | `scrim` | `scrim` | 수정 | iOS dim 검정 40% |
-| `toast`·`toast-action` | `material-thick`·`toast-action` | 수정 | 기존 메시지 배경을 진한 머티리얼로 참조 |
+| `toast`·`toast-action` | `toast-bg`·`toast-action` | 수정 | 기존 메시지 배경을 진한 머티리얼로 참조(적용 이름은 `toast-bg`) |
 | `cat-base`·`cat-tint` | `cat-base`·`cat-tint` | 유지 | 분류 색 16개는 `lib/categories.ts`에서 `palette-cat-*`로 옮김 |
 | `pass-*` (9개) | `palette-pass-*` | 유지 | 사용자가 고르는 지갑 카드 색(데이터 색). 화면이 직접 써도 되는 예외 |
 | `step-done`·`step-todo` | — | 제거 | 앱 참조 없음. 미리보기는 `positive`·`control-outline`, 진행은 `brand`·`fill-1` |
@@ -82,7 +82,7 @@
 | `row` | 64 | `size-row-md` | 수정 | 적용 57px. iOS 실측: Settings 44 · 설명 셀 57 · Wallet 거래 줄 75 |
 | `prop-row` | 56 | `size-row-md` | 통합 | |
 | `nav-h` | 60 | `size-tabbar` | 보류 | iOS 표준 49 + 안전 영역 vs 캡슐(화면 단계) |
-| `nav-inset`·`nav-gap` | 10·8 | — | 보류 | 캡슐을 남기면 유지 |
+| `nav-inset`·`nav-gap` | 10·8 | `tabbar-inset`·`tabbar-gap` | 보류 | 캡슐을 남기면 유지(캡슐을 남겨 새 이름으로 옮김) |
 | `fab-wide-w`·`fab-wide-h`·`fab-clear`·`fab-compose-h` | 224·44·12·122 | — | 보류 | 떠 있는 원형 버튼을 남길지(화면 단계) |
 | `suggest-h` | 34 | `size-chip` | 수정 | |
 | `pass-peek` | 58 | `wallet-peek` | 유지 | 지갑 카드 겹침 |
@@ -247,7 +247,8 @@ iOS Dynamic Type을 참고해 한글 행간을 조정한 PR 3 값이다. 각 사
 ## PR 9 단계별 범위
 
 - **PR 9-1(cleanup) 결과:** 화면 코드가 내지 않는 옛 규칙을 지웠다 — `.who`·`.pass .who-dot`·`.pass .inst-initial`·`.pass .inst-owner`(옛 사람·기관 표시), `.chip-owner`·`.chip-logo`·`.chip-sep`, `.btn.saved`·`saved-pop`, `.nw`·`.span-12`·`.kpi-sub .sep/.clause`·`.todo-progress`·`.todo-top`·`.close-slot`·`.share-items`·`.share-item`·`.share-h`. 별칭은 92개 중 사용처가 0인 `joint-ink` 하나만 지웠다(`pass-*` 8개는 `var(--pass-${색})`로 조합해 쓴다).
-- **PR 9-2:** 남은 별칭 91개를 새 이름으로 옮기고 `legacy`와 별칭 생성(`legacy_decls`)을 지운다. 부품별 `preview.html`과 `scripts/design_preview.py`의 색인 CSS를 함께 옮긴다. `--check`는 색인을 만들기 전에 종료되므로 일반 실행으로 `index.html`을 생성해 색인과 부품을 모두 확인한다. 부품 문서의 백틱 토큰 이름도 바꾼다(이관표 대응표와 인수인계 기록은 그대로). `getPropertyValue("--…")` 문자열과 `var(--pass-${색})` 조합도 대상이다. 완료 조건은 픽셀·DOM 차이 0(두 테마).
+- **PR 9-2(alias-rename) 결과:** 별칭 91개의 사용처 1,886곳을 새 이름으로 옮기고 `legacy` 82개와 `legacy_decls`를 지웠다. 앱 코드에는 옛 이름이 없다. 위 대응표는 옛 이름을 찾는 기록으로 남긴다. [인수인계](../DESIGN-HANDOFF.md) "PR 9-2 결과".
+- **PR 9-2 계획(기록):** 남은 별칭 91개를 새 이름으로 옮기고 `legacy`와 별칭 생성(`legacy_decls`)을 지운다. 부품별 `preview.html`과 `scripts/design_preview.py`의 색인 CSS를 함께 옮긴다. `--check`는 색인을 만들기 전에 종료되므로 일반 실행으로 `index.html`을 생성해 색인과 부품을 모두 확인한다. 부품 문서의 백틱 토큰 이름도 바꾼다(이관표 대응표와 인수인계 기록은 그대로). `getPropertyValue("--…")` 문자열과 `var(--pass-${색})` 조합도 대상이다. 완료 조건은 픽셀·DOM 차이 0(두 테마).
 - **PR 9-3:** 화면의 lucide 직접 사용을 `Icon`으로, `glass-btn`·`back-btn`·`cal-close` 같은 아이콘 단독 버튼의 `IconButton` 통합(이름은 이미 모두 있음), `.btn`이 아닌 `<Link className="btn">` 4곳, `StatTiles` 등에 남은 글자 하드코딩의 `.t-*` 전환. DOM이 바뀌므로 요소 상자와 픽셀로 확인한다.
 
 ## PR 8-2 이후 남은 것
@@ -255,4 +256,4 @@ iOS Dynamic Type을 참고해 한글 행간을 조정한 PR 3 값이다. 각 사
 - **실기기 확인** — Android WebView와 iOS 키보드, 화면 읽기에서 겹 화면 초점과 저장 알림을 확인한다. 단순 선택은 네이티브 select를 유지한다.
 - **PR 8-2(screens) 결과:** 좁은 달력의 요약 알약 자리, 알약·칸 금액의 큰 글자 넘침, 누적 그래프 범례 선 모양과 말풍선 위치, 지출 시트 위 홈 안내, 설정 두 사람 머리 간격을 고쳤다. `.fab-btn`은 확인만 했다(고칠 것 없음). [인수인계](../DESIGN-HANDOFF.md) "PR 8-2 결과".
 - **홈 강조와 요약 카드(#208)** — 하단 메뉴와 레일은 선택 칸을 회색(`tab-active-bg`)으로 표시하고 본문색(`label-1`)과 아이콘 선 두께 2.4를 쓴다. 홈 예산과 가계부 누적 지출은 `radius-summary` 16px, 일반 카드는 `radius-card` 10px다.
-- **PR 9 정리** — 9-1(#207)은 옛 CSS와 미사용 별칭 삭제, 9-2는 별칭 이관, 9-3은 Icon·IconButton·링크 버튼·글자 스타일 통합이다.
+- **PR 9 정리** — 9-1(#207)은 옛 CSS와 미사용 별칭 삭제, 9-2는 별칭 이관(별칭 없음), 9-3은 Icon·IconButton·링크 버튼·글자 스타일 통합이다.

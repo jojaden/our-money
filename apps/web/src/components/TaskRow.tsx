@@ -109,12 +109,12 @@ export function TaskRow({ task, expandable = false, fix }: { task: Task; expanda
             <button
               type="button"
               className="s parts-toggle"
-              style={{ display: "inline-flex", alignItems: "center", gap: 4, border: 0, background: "none", padding: 0, color: "var(--muted)", maxWidth: "100%" }}
+              style={{ display: "inline-flex", alignItems: "center", gap: 4, border: 0, background: "none", padding: 0, color: "var(--label-2)", maxWidth: "100%" }}
               aria-expanded={open}
               onClick={() => flip(() => setOpen((v) => !v))}
             >
               <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{task.sub}</span>
-              <ChevronDown aria-hidden="true" width={14} height={14} style={{ flex: "none", transform: open ? "rotate(180deg)" : undefined, transition: "transform 200ms var(--ease-out)" }} />
+              <ChevronDown aria-hidden="true" width={14} height={14} style={{ flex: "none", transform: open ? "rotate(180deg)" : undefined, transition: "transform 200ms var(--ease-decelerate)" }} />
             </button>
           ) : (
             // 좁은 폰(320px)에서도 끝까지 읽히게 줄을 바꾼다

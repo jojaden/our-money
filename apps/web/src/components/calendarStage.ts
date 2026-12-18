@@ -121,7 +121,7 @@ export function useCalendarStage() {
     const settle = (to: number, done: () => void) => {
       // 이미 그 자리면 transitionend 가 오지 않는다
       if (still() || Math.abs((parseFloat(el.style.translate.split(" ")[1]) || 0) - to) < 0.5) return done();
-      el.style.transition = "translate var(--dur-tab) var(--ease-drawer)";
+      el.style.transition = "translate var(--dur-slow) var(--ease-sheet)";
       el.style.translate = `0 ${to}px`;
       const end = () => {
         el.removeEventListener("transitionend", end);

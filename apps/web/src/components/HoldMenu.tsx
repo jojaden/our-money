@@ -215,7 +215,7 @@ function HoldLayer({ place, open, actions, label, onClose, onGone }: { place: Pl
         [{ transform: `translateY(0) scale(${place.from})` }, { transform: `translateY(${dy * 0.9}px) scale(1.03)`, offset: 0.55 }, { transform: `translateY(${dy}px) scale(1)` }],
         { duration: t.move, easing: t.out, fill: "forwards" },
       );
-      mn.animate([{ opacity: 0, transform: "scale(0.4)" }, { opacity: 1, transform: "scale(1)" }], { duration: t.move, delay: 40, easing: getComputedStyle(document.documentElement).getPropertyValue("--ease-pop").trim() || t.out, fill: "backwards" });
+      mn.animate([{ opacity: 0, transform: "scale(0.4)" }, { opacity: 1, transform: "scale(1)" }], { duration: t.move, delay: 40, easing: getComputedStyle(document.documentElement).getPropertyValue("--ease-spring").trim() || t.out, fill: "backwards" });
     }
     opened.current = true;
     // 키보드·마우스로 열었으면 첫 줄에 포커스 (손가락은 끌어서 고르니 두지 않는다)

@@ -325,7 +325,7 @@ export function AddPass({
                 <span
                   key={side}
                   className={`pass ${side === "card" ? `${front.className} front` : "bank back"}`}
-                  style={{ ...front.style, ["--dot" as string]: owner === "a" ? "var(--a)" : owner === "b" ? "var(--b)" : "var(--joint)" }}
+                  style={{ ...front.style, ["--dot" as string]: owner === "a" ? "var(--person-a)" : owner === "b" ? "var(--person-b)" : "var(--person-joint)" }}
                 >
                   <span className="face">
                     <span className="sheen" />
@@ -491,7 +491,7 @@ export function AddPass({
                       자동
                     </button>
                     {PASS_COLORS.map((c) => (
-                      <button key={c} type="button" role="radio" aria-checked={color === c} tabIndex={color === c ? 0 : -1} className="swatch" aria-label={PASS_COLOR_LABEL[c]} style={{ ["--pt" as string]: `var(--pass-${c})` }} onClick={() => setColor(c)} />
+                      <button key={c} type="button" role="radio" aria-checked={color === c} tabIndex={color === c ? 0 : -1} className="swatch" aria-label={PASS_COLOR_LABEL[c]} style={{ ["--pt" as string]: `var(--palette-pass-${c})` }} onClick={() => setColor(c)} />
                     ))}
                   </RadioGroup>
                 </div>

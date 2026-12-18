@@ -67,7 +67,7 @@ export function TogetherCard({ month }: { month: string }) {
           </div>
         ) : <p className="empty">공동 저축 목표가 없어요.</p>}
       </Card>
-      <Card style={{ marginTop: "var(--gap)" }}>
+      <Card style={{ marginTop: "var(--layout-section-gap)" }}>
         <CardHeader title="잘 쓴 공동 지출" />
         {choices.options.length ? (
           <>

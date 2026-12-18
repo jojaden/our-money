@@ -1,18 +1,18 @@
 <!-- @dsCard group="Cards" height=250 subtitle="기록 타일 2×2: 작은 아이콘, 큰 숫자, 한 줄 설명" -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alan+Sans:wght@300..900&family=Noto+Sans+KR:wght@400..800&display=swap">
 <style>
-  body { margin: 0; background: var(--ground); color: var(--text); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
+  body { margin: 0; background: var(--bg-grouped); color: var(--label-1); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
   .stage { padding: 20px; }
-  .label { max-width: 390px; margin: 0 0 10px; color: var(--faint); font: 500 14.5px/20px var(--font-text); }
+  .label { max-width: 390px; margin: 0 0 10px; color: var(--label-2); font: 500 14.5px/20px var(--font-text); }
   .grid { max-width: 390px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .tile { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 14px; border-radius: var(--radius-inner); background: var(--surface); box-shadow: var(--shadow-card); }
-  .ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: color-mix(in srgb, currentColor 15%, var(--surface)); }
+  .tile { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 14px; border-radius: var(--radius-inner); background: var(--bg-elevated); box-shadow: var(--shadow-card); }
+  .ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: color-mix(in srgb, currentColor 15%, var(--bg-elevated)); }
   .ic svg { width: 22px; height: 22px; } .ic .d { fill: var(--on-dark); }
   .t1 { color: #f2554f; } .t2 { color: #ff8a3d; } .t3 { color: #e9a80a; } .t4 { color: #1db86b; }
   .tile div { min-width: 0; }
   .tile b { display: block; font: 700 18px/24px var(--font-display); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
-  .tile b span { margin-left: 1px; font-size: .72em; font-weight: 600; color: var(--faint); }
-  .tile small { display: block; color: var(--faint); font: 500 12.5px/16px var(--font-text); }
+  .tile b span { margin-left: 1px; font-size: .72em; font-weight: 600; color: var(--label-2); }
+  .tile small { display: block; color: var(--label-2); font: 500 12.5px/16px var(--font-text); }
 </style>
 <div class="stage">
   <p class="label">이번 달 기록</p>
