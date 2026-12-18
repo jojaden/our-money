@@ -20,7 +20,7 @@ export function StatTiles({ rows, period, today, saving }: { rows: { date: strin
     streak++;
   }
 
-  // 타일 폭(폰에서 약 110px)에 맞게 백만 원부터는 "200만 4,500"처럼 만 단위로 쓴다(반올림하지 않음)
+  // 타일 폭(폰에서 약 110px)에서 백만 원부터는 "200만 4,500"처럼 만 단위로 써서 띄어쓰기에서 줄이 바뀌게 한다(반올림하지 않음)
   const won = (n: number) => (n >= 1_000_000 ? numKo(n) : num(n));
   const tiles = [
     { icon: "trend" as GlyphName, ink: "#f2554f", value: peak ? won(peak[1]) : "–", unit: peak ? "원" : "", text: peak ? `가장 많이 쓴 날 · ${shortDate(peak[0])}` : "가장 많이 쓴 날" },

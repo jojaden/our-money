@@ -112,7 +112,7 @@ export default function PlanPage() {
         trail={
           <div className="r">
             <Money value={p ? i.amount + p.amount : i.amount} />
-            {/* 누가 낼지 정했으면 그 사람, 아니면 비율로 나눈 두 몫 (이체와 같은 단위로 끊은 금액) */}
+            {/* 누가 낼지 정했으면 그 사람, 아니면 비율로 나눈 두 몫 (이체와 같은 원 단위 금액) */}
             {!p && i.funded_by && i.funded_by !== i.payer && <div className="s split-each">{iga(nameOf(s, i.funded_by))} 내요</div>}
             {!p && !i.funded_by && i.payer === "joint" && <div className="s split-each">각자 {num(split(i.amount, rA).a)} / {num(split(i.amount, rA).b)}</div>}
           </div>

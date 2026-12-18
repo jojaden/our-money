@@ -20,6 +20,7 @@ export function short(n: number): string {
 
 /** 좁은 자리의 금액을 한국식 단위로 정확히: 132,000 → 13만 2천, 1,234,500 → 123만 4,500, 120,000,000 → 1억 2,000만 */
 export function numKo(n: number): string {
+  if (!Number.isFinite(n)) return nf.format(n);
   const v = Math.round(n);
   const sign = v < 0 ? "−" : "";
   const abs = Math.abs(v);
@@ -29,7 +30,8 @@ export function numKo(n: number): string {
   const parts: string[] = [];
   if (eok) parts.push(`${nf.format(eok)}억`);
   if (man) parts.push(`${nf.format(man)}만`);
-  if (rest) parts.push(parts.length && rest % 1_000 === 0 ? `${rest / 1_000}천` : nf.format(rest));
+  // "1억 5천"은 1억 5천만으로 읽히므로 천 단위 줄임은 만 자리 바로 뒤에서만
+  if (rest) parts.push(man && rest % 1_000 === 0 ? `${rest / 1_000}천` : nf.format(rest));
   return sign + (parts.join(" ") || "0");
 }
 
