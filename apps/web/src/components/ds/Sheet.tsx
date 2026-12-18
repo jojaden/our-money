@@ -2,6 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { ChevronLeft, X } from "lucide-react";
+import { Icon } from "./Icon";
+import { IconButton } from "./Button";
 import { Drawer } from "vaul";
 import { Morph, still, tokens } from "../Morph";
 import { useBackToClose } from "./Layer";
@@ -127,14 +129,12 @@ export function Sheet({
             <>
               <div className="page-bar">
                 <button type="button" className="page-back" aria-label={keep ? "뒤로 (적던 내용은 지워질 수 있어요)" : "뒤로"} onClick={back}>
-                  <ChevronLeft aria-hidden="true" />
+                  <Icon icon={ChevronLeft} />
                 </button>
                 {/* 오른쪽: 삭제 같은 머리 버튼, 그리고 단계가 몇이든 한 번에 닫는 × */}
                 <div className="page-actions">
                   {headerAction}
-                  <button type="button" className="cal-close sheet-close" aria-label={keep ? "닫기 (적던 내용은 지워져요)" : "닫기"} onClick={() => onOpenChange(false)}>
-                    <X aria-hidden="true" />
-                  </button>
+                  <IconButton variant="close" className="sheet-close" icon={X} label={keep ? "닫기 (적던 내용은 지워져요)" : "닫기"} onClick={() => onOpenChange(false)} />
                 </div>
               </div>
               {/* 단계가 바뀌면 질문 제목이 겹쳐 바뀐다 */}
@@ -151,9 +151,7 @@ export function Sheet({
                 {headerAction}
                 {/* 입력 시트(keep 을 넘김)는 닫기를 늘 둔다 — 적던 내용이 생길 때만 나타나면 "공동"처럼 기본값을 고른 동안엔 안 보여 들쭉날쭉했다 */}
                 {keep !== undefined && (
-                  <button type="button" className="cal-close sheet-close" aria-label={keep ? "닫기 (적던 내용은 지워져요)" : "닫기"} onClick={() => onOpenChange(false)}>
-                    <X aria-hidden="true" />
-                  </button>
+                  <IconButton variant="close" className="sheet-close" icon={X} label={keep ? "닫기 (적던 내용은 지워져요)" : "닫기"} onClick={() => onOpenChange(false)} />
                 )}
               </Morph>
             </>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Calculator, ChevronDown, ChevronRight, Pencil, Download, Users } from "lucide-react";
+import { Icon } from "@/components/ds/Icon";
 import { ImportSheet } from "@/components/ImportSheet";
 import { SimulationSheet } from "@/components/SimulationSheet";
 import type { Group, MonthItem, Owner, PlanItem } from "@/lib/types";
@@ -184,7 +185,7 @@ export default function PlanPage() {
                   const total = (
                     <div className="r">
                       <Money value={ownerTotal(o)} />
-                      {part.length > 0 && <ChevronDown className="owner-chev" aria-hidden="true" />}
+                      {part.length > 0 && <Icon icon={ChevronDown} className="owner-chev" />}
                     </div>
                   );
                   return (
@@ -247,12 +248,12 @@ export default function PlanPage() {
         </Slot>
         <Slot k="simulation">
           <Card as="button" className="import-row" type="button" onClick={() => setSimulationOpen(true)}>
-            <Calculator aria-hidden="true" />
+            <Icon icon={Calculator} />
             <span>
               <strong>가정 계산</strong>
               <small>구매하거나 공동 분담률을 바꾸면 어떻게 달라질까요?</small>
             </span>
-            <ChevronRight aria-hidden="true" className="chev" />
+            <Icon icon={ChevronRight} className="chev" />
           </Card>
         </Slot>
         <Slot k="fixed">{renderGroup("fixed")}</Slot>
@@ -281,12 +282,12 @@ export default function PlanPage() {
         {saved && data.months.length > 1 && (
           <Slot k="import">
             <Card as="button" className="import-row" type="button" onClick={() => setImportOpen(true)}>
-              <Download aria-hidden="true" />
+              <Icon icon={Download} />
               <span>
                 <strong>다른 달에서 항목 가져오기</strong>
                 <small>지운 항목을 되살리거나 예전 달 항목을 다시 넣어요</small>
               </span>
-              <ChevronRight aria-hidden="true" className="chev" />
+              <Icon icon={ChevronRight} className="chev" />
             </Card>
           </Slot>
         )}
@@ -298,7 +299,7 @@ export default function PlanPage() {
             <div className="group-head">
               <h2 id="income-h">수입</h2>
               <button type="button" className="aside head-btn" onClick={() => setIncomeOpen(true)}>
-                <Pencil aria-hidden="true" /> 수정
+                <Icon icon={Pencil} /> 수정
               </button>
             </div>
             <Card>

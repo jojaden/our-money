@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronRight, type LucideIcon } from "lucide-react";
+import { Icon } from "./ds/Icon";
 import { useData } from "@/lib/store";
 import { Morph, still, tokens } from "./Morph";
 import { useSwipeDismiss } from "./swipeDismiss";
@@ -135,7 +136,7 @@ function NudgeCard({ n, grow, onOpen, onClose }: { n: Nudge; grow: boolean; onOp
       { duration: tokens().move, easing: tokens().drawer },
     );
   }, []);
-  const Icon = n.icon;
+  const Glyph = n.icon;
   const open = () => {
     onOpen?.();
     n.onClick?.();
@@ -143,10 +144,10 @@ function NudgeCard({ n, grow, onOpen, onClose }: { n: Nudge; grow: boolean; onOp
   const inner = (
     <>
       <span className="ic" aria-hidden="true">
-        <Icon />
+        <Icon icon={Glyph} />
       </span>
       <span className="t">{n.text}</span>
-      <ChevronRight className="chev" aria-hidden="true" />
+      <Icon icon={ChevronRight} className="chev" />
     </>
   );
   // 닫기 버튼은 링크·버튼 안에 둘 수 없어 옆에 둔다 — 평소엔 숨기고 초점이 오면 보인다. 밀기는 상자(wrap)가 받는다

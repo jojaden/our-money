@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ChevronDown, Copy } from "lucide-react";
+import { Icon } from "./ds/Icon";
 import { useData } from "@/lib/store";
 import { nameOf } from "@/lib/calc";
 import { Money } from "./ui";
@@ -16,6 +17,7 @@ import { accountNumberRun } from "@/lib/payee";
 import { Button } from "./ds/Button";
 import { Tag } from "./ds/Tag";
 import { ListRow } from "./ds/ListRow";
+import { buttonClasses } from "./ds/logic";
 
 const accountLabelStyle = { minWidth: 0, whiteSpace: "normal", overflowWrap: "anywhere" } as const;
 
@@ -114,7 +116,7 @@ export function TaskRow({ task, expandable = false, fix }: { task: Task; expanda
               onClick={() => flip(() => setOpen((v) => !v))}
             >
               <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{task.sub}</span>
-              <ChevronDown aria-hidden="true" width={14} height={14} style={{ flex: "none", transform: open ? "rotate(180deg)" : undefined, transition: "transform 200ms var(--ease-decelerate)" }} />
+              <Icon icon={ChevronDown} size={14} className="parts-chev" />
             </button>
           ) : (
             // 좁은 폰(320px)에서도 끝까지 읽히게 줄을 바꾼다
@@ -126,7 +128,7 @@ export function TaskRow({ task, expandable = false, fix }: { task: Task; expanda
               <PayeeText text={task.payee.text} />
               {task.payee.copy && !task.done && (
                 <button type="button" className="payee-copy" aria-label={`${task.payee.text} 계좌번호 복사`} onClick={() => void copyPayee(task.payee!.copy!)}>
-                  <Copy aria-hidden="true" />
+                  <Icon icon={Copy} />
                   복사
                 </button>
               )}
@@ -136,7 +138,7 @@ export function TaskRow({ task, expandable = false, fix }: { task: Task; expanda
           {fixItems &&
             // 같은 항목·카드가 다른 체크한 줄에도 있으면 그 줄이 흐트러지니 플랜에서 고치게 둔다
             (fix!.locked(fixItems) ? (
-              <Link href="/plan/" className="btn sm secondary fix-btn">
+              <Link href="/plan/" className={buttonClasses({ variant: "tinted", size: "sm", className: "fix-btn" })}>
                 플랜에서 정하기
               </Link>
             ) : (

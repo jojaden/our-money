@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, BellOff, BellRing, CalendarCheck, CalendarDays, CalendarPlus, CreditCard, Heart, ReceiptText, Repeat, Smartphone, TrendingUp, Wallet, X } from "lucide-react";
+import { Icon } from "./ds/Icon";
 import type { Person } from "@/lib/types";
 import { METHOD_LABEL } from "@/lib/types";
 import { useData } from "@/lib/store";
@@ -201,7 +202,7 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
   return (
     <>
       <button type="button" className={rail ? "rail-btn bell" : "sq bell"} aria-haspopup="dialog" aria-label={unseen > 0 ? `알림 ${unseen}개 새로 있음` : "알림"} onClick={show}>
-        <Bell aria-hidden="true" />
+        <Icon icon={Bell} />
         {rail && <span className="tip">알림</span>}
         {unseen > 0 && <Badge key={unseen} count={unseen} max={9} variant="alert" />}
       </button>
@@ -227,7 +228,7 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                   <ListRow
                     lead={
                       <span className="alert-ic" aria-hidden="true">
-                        <CalendarCheck />
+                        <Icon icon={CalendarCheck} />
                       </span>
                     }
                     trail={
@@ -254,7 +255,7 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                     onClick={() => go("/check")}
                     lead={
                       <span className={`alert-ic ${a.nudge.created_by}`} aria-hidden="true">
-                        <BellRing />
+                        <Icon icon={BellRing} />
                       </span>
                     }
                   >
@@ -276,7 +277,7 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                       onClick={() => go("/")}
                       lead={
                         <span className="alert-ic dday" aria-hidden="true">
-                          <TrendingUp />
+                          <Icon icon={TrendingUp} />
                         </span>
                       }
                     >
@@ -297,7 +298,7 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                     onClick={() => go("/ledger")}
                     lead={
                       <span className={`alert-ic ${a.jointSpends[0].created_by}`} aria-hidden="true">
-                        <ReceiptText />
+                        <Icon icon={ReceiptText} />
                       </span>
                     }
                   >
@@ -327,7 +328,7 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                         onClick={() => go("/calendar")}
                         lead={
                           <span className="alert-ic event joint" aria-hidden="true">
-                            <CalendarPlus />
+                            <Icon icon={CalendarPlus} />
                           </span>
                         }
                       >
@@ -348,13 +349,13 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                 <h3 className="sum-h">잘 나갔나요?</h3>
                 <div className="rows" style={{ ["--inset" as string]: "52px" }}>
                   {a.asks.map((t) => {
-                    const Icon = t.item!.method === "card_auto" ? CreditCard : Repeat;
+                    const Glyph = t.item!.method === "card_auto" ? CreditCard : Repeat;
                     return (
                       <ListRow
                         key={t.key}
                         lead={
                           <span className="alert-ic" aria-hidden="true">
-                            <Icon />
+                            <Icon icon={Glyph} />
                           </span>
                         }
                         trail={
@@ -387,7 +388,7 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                     onClick={() => go("/ledger/all/?review=1")}
                     lead={
                       <span className="alert-ic" aria-hidden="true">
-                        <ReceiptText />
+                        <Icon icon={ReceiptText} />
                       </span>
                     }
                   >
@@ -405,14 +406,14 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                 <h3 className="sum-h">다가오는 날</h3>
                 <div className="rows" style={{ ["--inset" as string]: "52px" }}>
                   {a.upcoming.map((u) => {
-                    const Icon = ICON[u.icon];
+                    const Glyph = ICON[u.icon];
                     return (
                       <ListRow
                         key={u.key}
                         onClick={() => go(u.href)}
                         lead={
                           <span className={`alert-ic ${u.icon} ${u.person ?? ""}`} aria-hidden="true">
-                            <Icon />
+                            <Icon icon={Glyph} />
                           </span>
                         }
                         trail={
@@ -439,7 +440,7 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                     <ListRow
                       lead={
                         <span className="alert-ic" aria-hidden="true">
-                          <BellOff />
+                          <Icon icon={BellOff} />
                         </span>
                       }
                       trail={
@@ -460,7 +461,7 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                     <ListRow
                       lead={
                         <span className="alert-ic" aria-hidden="true">
-                          <Smartphone />
+                          <Icon icon={Smartphone} />
                         </span>
                       }
                       trail={

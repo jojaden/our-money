@@ -3,6 +3,7 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { IconButton } from "./ds/Button";
 import { Morph, still, tokens } from "./Morph";
 import { useBackToClose, useLayer } from "./ds/Layer";
 
@@ -70,9 +71,7 @@ export function CenterPop({
           <h2 id={titleId} key={title}>
             {title}
           </h2>
-          <button type="button" className="cal-close" aria-label="닫기" onClick={() => onOpenChange(false)}>
-            <X aria-hidden="true" />
-          </button>
+          <IconButton variant="close" icon={X} label="닫기" onClick={() => onOpenChange(false)} />
         </div>
         <div className="center-body">
           <Morph>{children}</Morph>

@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from "react";
 import { ChevronDown } from "lucide-react";
+import { Icon } from "./Icon";
 
 /**
  * 접는 줄(.fold-row): 아래 내용을 펼치고 접는 버튼. 상태는 aria-expanded 와 "펼치기/접기" 글로 함께 알린다.
@@ -34,7 +35,7 @@ export function Disclosure({
       </span>
       <span className="fold-a">
         {open ? "접기" : more}
-        <ChevronDown aria-hidden="true" />
+        <Icon icon={ChevronDown} />
       </span>
     </button>
   );

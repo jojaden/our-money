@@ -5,6 +5,7 @@ import { Input } from "./ds/Input";
 
 import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
+import { Icon } from "./ds/Icon";
 import type { Category } from "@/lib/types";
 import { useData } from "@/lib/store";
 import { Sheet } from "./ds/Sheet";
@@ -62,7 +63,7 @@ export function CategorySheet({ open, onOpenChange, category }: { open: boolean;
               toast("분류를 지웠어요. 기존 기록은 미분류가 돼요.", () => void upsert("categories", [backup]));
             }}
           >
-            <Trash2 aria-hidden="true" /> 삭제
+            <Icon icon={Trash2} /> 삭제
           </Button>
         )
       }

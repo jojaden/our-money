@@ -1,5 +1,6 @@
 import { useRef, type ComponentProps } from "react";
 import { X } from "lucide-react";
+import { Icon } from "./Icon";
 
 type Props = ComponentProps<"input"> & {
   error?: string;
@@ -26,7 +27,7 @@ export function Input({ error, clear, ref, className = "input", "aria-describedb
           field.current?.focus();
         }}
       >
-        <X size={16} aria-hidden="true" />
+        <Icon icon={X} size={16} />
       </button>
     </div>
   );

@@ -5,6 +5,7 @@ import { Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternal
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, Layers, ListChecks, X } from "lucide-react";
+import { Icon } from "@/components/ds/Icon";
 import type { CalEvent, Spending } from "@/lib/types";
 import { HoldMenu } from "@/components/HoldMenu";
 import { useHoldActions, type HoldActions } from "@/components/holdActions";
@@ -36,7 +37,7 @@ const noopSubscribe = () => () => {};
 const barSummarySlot = () => document.getElementById("bar-summary");
 import { holidayName, specialDayName } from "@/lib/holidays";
 import { useFirstHint } from "@/components/hints";
-import { Button } from "@/components/ds/Button";
+import { Button, IconButton } from "@/components/ds/Button";
 import { Tag } from "@/components/ds/Tag";
 import { Card } from "@/components/ds/Card";
 import { ListRow } from "@/components/ds/ListRow";
@@ -193,7 +194,7 @@ function PeriodView({ range }: { range: Range }) {
       <header className="page-head sum-head">
         <div style={{ minWidth: 0 }}>
           <button type="button" className="back-btn" onClick={() => leaveSummary(router)}>
-            <ChevronLeft aria-hidden="true" />
+            <Icon icon={ChevronLeft} />
             달력
           </button>
           <div className="title-row">
@@ -322,7 +323,7 @@ function CalendarMonth() {
     <>
       {/* 보기 바꾸기: 일정과 체크 → 체크만 → 일정만 → …  (달력 칸이 일정과 체크로 빽빽할 때 한쪽만 이름까지 읽는다) */}
       <button type="button" className="sum-chip icon" aria-label={`달력 보기: ${CAL_LAYER_NAME[layer]}. 누르면 ${CAL_LAYER_NAME[CAL_LAYER_NEXT[layer]]}`} onClick={() => setCalLayer(CAL_LAYER_NEXT[layer])}>
-        <LayerIcon aria-hidden="true" />
+        <Icon icon={LayerIcon} />
       </button>
       {monthEvents > 0 && (
         <button type="button" className="sum-chip" aria-haspopup="dialog" onClick={(e) => openPop("events", e.currentTarget)}>
@@ -399,7 +400,7 @@ function CalendarMonth() {
       </div>
       {hint && (
         <button type="button" className={`cal-down ${fresh ? "fresh" : ""}`} aria-label="아래로 내려 모아 보기" onClick={openMore}>
-          <ChevronDown aria-hidden="true" />
+          <Icon icon={ChevronDown} />
         </button>
       )}
       <Sheet
@@ -407,7 +408,7 @@ function CalendarMonth() {
         onOpenChange={(open) => { if (!open) setPanelOpen(false); }}
         title={dayTitle(day)}
         className="cal-panel"
-        headerAction={<button type="button" className="cal-close" aria-label="달력 패널 닫기" onClick={() => setPanelOpen(false)}><X aria-hidden="true" /></button>}
+        headerAction={<IconButton variant="close" icon={X} label="달력 패널 닫기" onClick={() => setPanelOpen(false)} />}
         footer={
           <Button size="lg" block className="cal-add" onClick={() => editEvent()}>
             {`${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일에 일정 추가`}
@@ -491,7 +492,7 @@ function DayAgenda({ day, marks, onOpenEvent, onOpenSpending, hold }: { day: str
     <Morph className="cal-agenda" track=":scope > *, .rows > *, .ev-list > *">
       {events.length === 0 && incoming.length === 0 && outgoing.length === 0 && daySpendings.length === 0 ? (
         <div className="cal-empty" key={day}>
-          <span className="cal-empty-icon" aria-hidden="true"><CalendarPlus /></span>
+          <span className="cal-empty-icon" aria-hidden="true"><Icon icon={CalendarPlus} /></span>
           <p className="t">비어 있는 날이에요</p>
           <p className="s">약속이나 할 일을 남겨 두면 달력에 바로 보여요.</p>
           <Button variant="tinted" size="sm" onClick={() => onOpenEvent()}>

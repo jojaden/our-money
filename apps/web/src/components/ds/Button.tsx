@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Icon } from "./Icon";
+import { Icon, type IconSize } from "./Icon";
 import { buttonClasses, isThenable, type ButtonSize, type ButtonVariant } from "./logic";
 
 type NativeButton = Omit<React.ComponentPropsWithRef<"button">, "onClick">;
@@ -92,11 +92,20 @@ export function Button({
   );
 }
 
+/** plain: 목록·머리의 투명 원 40px / glass: 지갑 위 유리 원 44px / close: 시트·팝업·패널 닫기 44px 둥근 네모 */
+export type IconButtonVariant = "plain" | "glass" | "close";
+const ICON_BUTTON: Record<IconButtonVariant, { className: string; size: IconSize }> = {
+  plain: { className: "iconbtn", size: 20 },
+  glass: { className: "glass-btn", size: 22 },
+  close: { className: "cal-close", size: 22 },
+};
+
 /** 아이콘만 있는 버튼 — label 이 곧 접근 가능한 이름이라 빼먹을 수 없다 */
-export function IconButton({ icon, label, className = "", type = "button", ...rest }: NativeButton & { icon: LucideIcon; label: string; onClick?: React.MouseEventHandler<HTMLButtonElement> }) {
+export function IconButton({ icon, label, variant = "plain", className = "", type = "button", ...rest }: NativeButton & { icon: LucideIcon; label: string; variant?: IconButtonVariant; onClick?: React.MouseEventHandler<HTMLButtonElement> }) {
+  const look = ICON_BUTTON[variant];
   return (
-    <button {...rest} type={type} className={`iconbtn ${className}`.trim()} aria-label={label}>
-      <Icon icon={icon} />
+    <button {...rest} type={type} className={`${look.className} ${className}`.trim()} aria-label={label}>
+      <Icon icon={icon} size={look.size} />
     </button>
   );
 }

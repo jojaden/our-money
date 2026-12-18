@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Icon } from "./ds/Icon";
 import { useData } from "@/lib/store";
 import { addMonths, currentMonth } from "@/lib/calc";
 import { calendarMonth, monthGrid, rangeDays, rangeText, summaryHref, weekOf, type Range } from "@/lib/calendar";
@@ -92,13 +93,13 @@ export function MonthSheet({ open, onOpenChange, range }: { open: boolean; onOpe
         <div className="field">
           <div className="year-step">
             <button type="button" className="month-arrow" aria-label={`${year - 1}년`} onClick={() => setYear(year - 1)}>
-              <ChevronLeft aria-hidden="true" />
+              <Icon icon={ChevronLeft} />
             </button>
             <span className="y num" key={year} aria-live="polite">
               {year}년
             </span>
             <button type="button" className="month-arrow" aria-label={`${year + 1}년`} onClick={() => setYear(year + 1)}>
-              <ChevronRight aria-hidden="true" />
+              <Icon icon={ChevronRight} />
             </button>
           </div>
           <div className="month-grid" key={year} role="group" aria-label={`${year}년`}>
@@ -139,13 +140,13 @@ function RangeCalendar({ pick, onPick, today }: { pick: { from: string; to: stri
     <div className="range-cal">
       <div className="year-step">
         <button type="button" className="month-arrow" aria-label="지난달" onClick={() => setView(addMonths(view, -1))}>
-          <ChevronLeft aria-hidden="true" />
+          <Icon icon={ChevronLeft} />
         </button>
         <span className="y num" key={view}>
           {vy}년 {vm}월
         </span>
         <button type="button" className="month-arrow" aria-label="다음 달" onClick={() => setView(addMonths(view, 1))}>
-          <ChevronRight aria-hidden="true" />
+          <Icon icon={ChevronRight} />
         </button>
       </div>
       <div className="range-week" aria-hidden="true">

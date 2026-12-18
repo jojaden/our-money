@@ -4,6 +4,7 @@ import Link from "next/link";
 import { upsertOp } from "@/lib/repo";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BellRing, Check, ChevronRight, CircleCheck, Clock, Target } from "lucide-react";
+import { Icon } from "@/components/ds/Icon";
 import { useData } from "@/lib/store";
 import { currentMonth, nameOf, other, periodOf, sourceFor } from "@/lib/calc";
 import type { MonthItem, Person } from "@/lib/types";
@@ -23,6 +24,7 @@ import { TaskMeter } from "@/components/BudgetCard";
 import { Button } from "@/components/ds/Button";
 import { Disclosure } from "@/components/ds/Disclosure";
 import { Card, CardHeader } from "@/components/ds/Card";
+import { buttonClasses } from "@/components/ds/logic";
 
 /** 체크에서 옮길 수 있는 카드와 처음 순서 (폰) */
 const CHECK_CARDS = ["payday", "summary", "saving", "cards", "settle", "todos", "close"];
@@ -69,7 +71,7 @@ function Rows({ tasks, expandable, fix, all }: { tasks: Task[]; expandable?: boo
         </div>
       )}
       {done > 0 && !all && (
-        <Disclosure ref={fold} open={open} onToggle={() => flip(() => setOpen((v) => !v))} more="보기" ruled={shown.length > 0} icon={<Check aria-hidden="true" />}>
+        <Disclosure ref={fold} open={open} onToggle={() => flip(() => setOpen((v) => !v))} more="보기" ruled={shown.length > 0} icon={<Icon icon={Check} />}>
           {done === sorted.length ? `모두 끝냈어요 · ${done}건` : `끝낸 ${done}건`}
         </Disclosure>
       )}
@@ -102,7 +104,7 @@ function Both({ name, mine, theirs }: { name: string; mine: Task[]; theirs: Task
   const left = theirs.filter((t) => !t.done).length;
   return (
     <>
-      <Disclosure open={open} onToggle={() => flip(() => setOpen((v) => !v))} more="보기" icon={<Check aria-hidden="true" />}>
+      <Disclosure open={open} onToggle={() => flip(() => setOpen((v) => !v))} more="보기" icon={<Icon icon={Check} />}>
         {`내 것 ${mine.length}건 끝 · ${name} 것 ${theirs.length}건${left > 0 ? ` · 남은 ${left}건` : " · 모두 끝냄"}`}
       </Disclosure>
       {open && (
@@ -173,7 +175,7 @@ function CheckSummary({ label, done, total, parts }: { label: string; done: numb
       <Morph track=":scope > *">
       {left === 0 && total > 0 ? (
         <p className="done-line">
-          <CircleCheck aria-hidden="true" />
+          <Icon icon={CircleCheck} />
           <span id="sum-h">{label}를 모두 끝냈어요</span>
           <span className="num">{`${done} / ${total}`}</span>
         </p>
@@ -203,7 +205,7 @@ function CheckSummary({ label, done, total, parts }: { label: string; done: numb
                 <span className="v">
                   {r.count}건{r.amount > 0 && <> · <Money value={r.amount} /></>}
                 </span>
-                <ChevronRight aria-hidden="true" />
+                <Icon icon={ChevronRight} />
               </button>
             </li>
           ))}
@@ -246,7 +248,7 @@ function NudgeFoot({ g, name, month, count, amount }: { g: PaydayGroup; name: st
     <div className="card-foot">
       <span className="s">앱 알림과 함께 카톡으로도 보낼 수 있어요</span>
       <Button onClick={send} onActionError={() => toast("알림을 보내지 못했어요. 다시 콕 찌르기를 눌러 주세요", undefined, { error: true, key: "nudge-failed" })}>
-        <BellRing aria-hidden="true" /> 콕 찌르기
+        <Icon icon={BellRing} /> 콕 찌르기
       </Button>
     </div>
   );
@@ -334,11 +336,11 @@ function PaydaySection({
       ) : (
         <>
           <p className="step-meta">
-            <Clock aria-hidden="true" />
+            <Icon icon={Clock} />
             <span>{status}</span>
           </p>
           <p className="step-meta">
-            <Target aria-hidden="true" />
+            <Icon icon={Target} />
             <span>
               <b className="num">
                 {done} / {g.transfers.length}
@@ -355,7 +357,7 @@ function PaydaySection({
                   월급통장 정하기
                 </Button>
               ) : (
-                <Link href={`/settings/?s=people#a-${g.person}`} className="btn sm secondary">
+                <Link href={`/settings/?s=people#a-${g.person}`} className={buttonClasses({ variant: "tinted", size: "sm" })}>
                   설정에서 정하기
                 </Link>
               )}

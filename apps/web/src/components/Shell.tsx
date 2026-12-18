@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { House, Layers, ListChecks, ReceiptText, CalendarDays, CalendarPlus, Settings, Plus, ChevronLeft, ChevronRight } from "lucide-react";
+import { Icon } from "./ds/Icon";
 import { appCan, toApp, useInApp } from "@/lib/native";
 import { useTheme } from "@/lib/theme";
 import { useRouter } from "next/navigation";
@@ -71,8 +72,7 @@ const PrimaryNow = createContext<Primary | null>(null);
 export const usePrimary = () => useContext(PrimaryNow);
 const ICON = { spending: Plus, event: CalendarPlus, add: Plus };
 export function PrimaryIcon({ icon }: { icon: Primary["icon"] }) {
-  const Icon = ICON[icon];
-  return <Icon aria-hidden="true" />;
+  return <Icon icon={ICON[icon]} />;
 }
 
 /** 그 화면의 주된 버튼을 정한다. 화면이 사라지면 같이 없어진다 (run·quick 은 늘 마지막 것을 부른다) */
@@ -133,16 +133,16 @@ function Nav() {
     <>
       <nav className="rail" aria-label="주요 메뉴">
         <Mark size={32} />
-        {TABS.map(({ href, label, icon: Icon }) => (
+        {TABS.map(({ href, label, icon: Glyph }) => (
           <Link key={href} href={href} aria-current={onTab(path, href) ? "page" : undefined} aria-label={label}>
-            <Icon aria-hidden="true" />
+            <Icon icon={Glyph} />
             <span className="tip">{label}</span>
           </Link>
         ))}
         <span className="spacer" />
         <BellButton rail />
         <Link href="/settings" aria-current={path === "/settings" ? "page" : undefined} aria-label="설정">
-          <Settings aria-hidden="true" />
+          <Icon icon={Settings} />
           <span className="tip">설정</span>
         </Link>
       </nav>
@@ -150,21 +150,21 @@ function Nav() {
       <div className={`navbar ${primary ? "" : "solo"}`}>
         {/* 접힌 메뉴 — 달력만 보일 때(폰)만 보이고, 누르면 캡슐이 다시 올라온다 (shell.css) */}
         <button type="button" className="nav-peek" aria-label="메뉴 펼치기" aria-expanded={false} aria-controls="tabbar" onClick={peek}>
-          <CurrentIcon aria-hidden="true" />
+          <Icon icon={CurrentIcon} />
         </button>
         <nav ref={tabs} id="tabbar" className={`tabbar ${at < 0 ? "none" : ""}`} aria-label="주요 메뉴" style={{ ["--i" as string]: Math.max(0, at) }}>
           {/* 알약 안에 같은 다섯 칸을 진한 색으로 한 겹 더 두고 알약과 반대로 움직인다 — 진한 글자가 알약 가장자리를 따라 바뀐다 (transform 만) */}
           <span className="tab-pill" aria-hidden="true">
             <span className="tab-ink">
-              {TABS.map(({ href, label, icon: Icon }) => (
+              {TABS.map(({ href, label, icon: Glyph }) => (
                 <span key={href} className="tab">
-                  <Icon />
+                  <Icon icon={Glyph} />
                   {label}
                 </span>
               ))}
             </span>
           </span>
-          {TABS.map(({ href, label, icon: Icon }) => (
+          {TABS.map(({ href, label, icon: Glyph }) => (
             <Link
               key={href}
               href={href}
@@ -179,7 +179,7 @@ function Nav() {
                 }
               }}
             >
-              <Icon aria-hidden="true" />
+              <Icon icon={Glyph} />
               {label}
             </Link>
           ))}
@@ -207,7 +207,7 @@ function Nav() {
               <span className="fab-icon" key={shown.icon}>
                 <PrimaryIcon icon={shown.icon} />
                 {/* 긴 막대일 때는 + (shell.css 가 둘 중 하나만 보인다) */}
-                {quick && <Plus className="fab-plus" aria-hidden="true" />}
+                {quick && <Icon icon={Plus} className="fab-plus" />}
               </span>
             )}
           </button>
@@ -435,13 +435,13 @@ function TopBar({ path }: { path: string }) {
       {monthPage ? (
         <div className="bar-month">
           <button type="button" className="bar-step" aria-label={`지난달 (${monthLabel(addMonths(month, -1))})`} onClick={() => setMonth(addMonths(month, -1))}>
-            <ChevronLeft aria-hidden="true" />
+            <Icon icon={ChevronLeft} />
           </button>
           <button type="button" className="bar-month-btn" aria-haspopup="dialog" aria-label={`${monthLabel(month)}, 다른 달 고르기`} onClick={() => openMonths()}>
             <BarMonth month={month} />
           </button>
           <button type="button" className="bar-step" aria-label={`다음 달 (${monthLabel(addMonths(month, 1))})`} onClick={() => setMonth(addMonths(month, 1))}>
-            <ChevronRight aria-hidden="true" />
+            <Icon icon={ChevronRight} />
           </button>
           {month !== now && (
             <button type="button" className="to-now" onClick={() => setMonth(now)}>
@@ -464,7 +464,7 @@ function TopBar({ path }: { path: string }) {
       <div className="bar-actions">
         <BellButton />
         <Link href="/settings" className="sq gear" aria-label="설정" aria-current={settings ? "page" : undefined}>
-          <Settings aria-hidden="true" />
+          <Icon icon={Settings} />
         </Link>
       </div>
     </div>

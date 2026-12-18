@@ -6,6 +6,7 @@ import { DateField } from "./ds/DateField";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Plus, Trash2 } from "lucide-react";
+import { Icon } from "./ds/Icon";
 import type { Account, Group, Method, Month, MonthItem, Owner, Person, PlanItem } from "@/lib/types";
 import { GROUP_LABEL, METHOD_LABEL } from "@/lib/types";
 import { blankMonth, useData } from "@/lib/store";
@@ -125,11 +126,11 @@ export function SourcePicker({
         {hidden > 0 && !more && (
           <button type="button" className="chip src-more" onClick={() => setMore(true)}>
             다른 {hidden}개
-            <ChevronDown aria-hidden="true" />
+            <Icon icon={ChevronDown} />
           </button>
         )}
         <button type="button" className="chip src-add" onClick={onAdd}>
-          <Plus aria-hidden="true" />
+          <Icon icon={Plus} />
           카드·통장 넣기
         </button>
       </RadioGroup>
@@ -878,7 +879,7 @@ export function ItemSheet({
         item && (
           <Button variant="danger" size="sm" onClick={() => void del()}>
             {/* 범위는 맨 아래 "다음 달부터도 적용"이 정한다 — 버튼 글에도 적는다 */}
-            <Trash2 aria-hidden="true" /> {delForward ? "다음 달부터도 빼기" : "이번 달만 빼기"}
+            <Icon icon={Trash2} /> {delForward ? "다음 달부터도 빼기" : "이번 달만 빼기"}
           </Button>
         )
       }

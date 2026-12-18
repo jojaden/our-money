@@ -2,6 +2,7 @@
 
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
+import { Icon } from "./ds/Icon";
 import { clockText } from "@/lib/calendar";
 import { clockParts, durationText, followEnd, fromMin, joinClock, minuteSteps, toMin } from "@/lib/clock";
 import { RadioGroup, radioTab } from "./ds/RadioGroup";
@@ -175,7 +176,7 @@ export function TimePanel({ start, end, onChange, fallback, ranged = false, erro
             {x.key === "end" && len > 0 && <span className="d">{durationText(len)}</span>}
           </button>
         ))}
-        <ArrowRight className="time-ends-arrow" aria-hidden="true" />
+        <Icon icon={ArrowRight} className="time-ends-arrow" />
       </RadioGroup>
       <ClockWheels key={field} hourId={hourId} error={bad && field === "end" ? errorId : undefined} value={shown} onChange={pick} label={field === "start" ? ends[0].label : ends[1].label} />
       {bad && (

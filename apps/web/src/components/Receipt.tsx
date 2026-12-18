@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { Check } from "lucide-react";
+import { Icon } from "./ds/Icon";
 import type { Data, Spending } from "@/lib/types";
 import { useData } from "@/lib/store";
 import { cardHitOf, dayOf, remainOf } from "@/lib/receipt";
@@ -50,7 +51,7 @@ function ReceiptBody({ data, row, today }: { data: Data; row: Spending; today: s
     <>
       <div className="receipt-head">
         <span className="tick">
-          <Check aria-hidden="true" />
+          <Icon icon={Check} />
         </span>
         {row.memo && <span className="what">{row.memo}</span>}
         <span>

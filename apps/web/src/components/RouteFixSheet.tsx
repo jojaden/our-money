@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Plus } from "lucide-react";
+import { Icon } from "./ds/Icon";
 import type { Account, MonthItem, Person, Settings } from "@/lib/types";
 import { useData } from "@/lib/store";
 import { upsertOp, type Op } from "@/lib/repo";
@@ -30,7 +31,7 @@ function BankChips({ id, label, banks, value, onChange, help, onAdd }: { id: str
         ))}
         {onAdd && (
           <button type="button" className="chip src-add" onClick={onAdd}>
-            <Plus aria-hidden="true" />
+            <Icon icon={Plus} />
             통장 넣기
           </button>
         )}

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
+import { Icon } from "./ds/Icon";
 import { num } from "@/lib/format";
 import { Progress } from "./ds/Progress";
 import { useRevealOnce } from "./reveal";
@@ -68,7 +69,7 @@ export function GoalBar({ id, name, desc, saved, target, onOpen }: { id: string;
           <span className="goal-stamps" aria-label={`이정표 ${STAMPS.length}개 중 ${reached}개${next !== undefined ? `, 다음 ${next}%까지 ${num(toNext)}원` : ""}`}>
             {STAMPS.map((p, i) => (
               <span key={p} className={`stamp${i < reached ? " on" : ""}${i < reached && i >= seen ? " new" : ""}`} aria-hidden="true">
-                {i < reached && <Check />}
+                {i < reached && <Icon icon={Check} />}
                 {p}%
               </span>
             ))}

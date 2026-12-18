@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight } from "lucide-react";
+import { Icon } from "./ds/Icon";
 import { haptic } from "@/lib/native";
 import { useBackToClose, useLayer } from "./ds/Layer";
 
@@ -159,7 +160,7 @@ export function Celebrate({
           <strong>{next.title}</strong>
           <span>{next.sub}</span>
         </span>
-        <ArrowRight aria-hidden="true" />
+        <Icon icon={ArrowRight} />
       </Link>
     </div>,
     document.body,

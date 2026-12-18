@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
+import { Icon } from "@/components/ds/Icon";
 import type { Owner, PayKind } from "@/lib/types";
 import { PAY_KIND_LABEL } from "@/lib/types";
 import { useData } from "@/lib/store";
@@ -73,7 +74,7 @@ function SpendingsList({ review: needsReview, search, from }: { review: boolean;
         sub={allPeriods || search ? "" : undefined}
         back={
           <button type="button" className="back-btn" onClick={() => leaveDetail(router, origin.href, from !== null)}>
-            <ChevronLeft aria-hidden="true" />
+            <Icon icon={ChevronLeft} />
             {origin.label}
           </button>
         }

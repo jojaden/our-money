@@ -6,6 +6,7 @@ import { Input } from "@/components/ds/Input";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Download, BellRing, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, FlaskConical, History, LogOut, RotateCcw, Receipt, Scale, Smartphone, SunMoon, Tags, UserRound, Users, Wallet as Wallet2, WalletCards } from "lucide-react";
+import { Icon } from "@/components/ds/Icon";
 import type { Account, AccountKind, Category, Person, Settings } from "@/lib/types";
 import { PAY_KIND_LABEL } from "@/lib/types";
 import { blankMonth, useData } from "@/lib/store";
@@ -270,7 +271,7 @@ export default function SettingsPage() {
         <div>
           {open && (
             <button type="button" className="back-btn set-back" onClick={() => leaveDetail(router, "/settings/")}>
-              <ChevronLeft aria-hidden="true" />
+              <Icon icon={ChevronLeft} />
               설정
             </button>
           )}
@@ -285,17 +286,17 @@ export default function SettingsPage() {
           <Card>
             <div className="rows" style={{ ["--inset" as string]: "48px" }}>
               {secIds.map((id) => {
-                const { title, summary, icon: Icon } = SECS[id];
+                const { title, summary, icon: Glyph } = SECS[id];
                 return (
                   <ListRow
                     key={id}
                     href={`/settings/?s=${id}`}
                     lead={
                       <span className="alert-ic" aria-hidden="true">
-                        <Icon />
+                        <Icon icon={Glyph} />
                       </span>
                     }
-                    trail={<ChevronRight className="chev" aria-hidden="true" />}
+                    trail={<Icon icon={ChevronRight} className="chev" />}
                   >
                     <div style={{ minWidth: 0 }}>
                       <div className="t">{title}</div>
@@ -310,26 +311,26 @@ export default function SettingsPage() {
             <div className="rows" style={{ ["--inset" as string]: "48px" }}>
               <ListRow
                 onClick={openHistory}
-                lead={<span className="alert-ic" aria-hidden="true"><History /></span>}
-                trail={<ChevronRight className="chev" aria-hidden="true" />}
+                lead={<span className="alert-ic" aria-hidden="true"><Icon icon={History} /></span>}
+                trail={<Icon icon={ChevronRight} className="chev" />}
               >
                 <div className="t">변경 이력</div>
               </ListRow>
-              <ListRow onClick={() => void exportCsv()} lead={<span className="alert-ic" aria-hidden="true"><Download /></span>} trail={<span />}>
+              <ListRow onClick={() => void exportCsv()} lead={<span className="alert-ic" aria-hidden="true"><Icon icon={Download} /></span>} trail={<span />}>
                 <div className="t">지출 CSV 내보내기</div>
               </ListRow>
               <ListRow
                 onClick={openIcs}
-                lead={<span className="alert-ic" aria-hidden="true"><CalendarDays /></span>}
-                trail={<ChevronRight className="chev" aria-hidden="true" />}
+                lead={<span className="alert-ic" aria-hidden="true"><Icon icon={CalendarDays} /></span>}
+                trail={<Icon icon={ChevronRight} className="chev" />}
               >
                 <div className="t">일정 내보내기</div>
               </ListRow>
               {app && (
                 <ListRow
                   onClick={() => toApp("card-notice")}
-                  lead={<span className="alert-ic" aria-hidden="true"><BellRing /></span>}
-                  trail={<ChevronRight className="chev" aria-hidden="true" />}
+                  lead={<span className="alert-ic" aria-hidden="true"><Icon icon={BellRing} /></span>}
+                  trail={<Icon icon={ChevronRight} className="chev" />}
                 >
                   <div className="t">카드 알림</div>
                 </ListRow>
@@ -638,8 +639,8 @@ export default function SettingsPage() {
                   { icon: CalendarDays, t: "일정 미리 알림", s: "일정에서 고른 날 아침 9시" },
                   { icon: Wallet2, t: "월급날", s: "내 월급날 아침 9시 · 그날 옮길 돈" },
                   { icon: Receipt, t: "내일 나갈 돈", s: "고정비 · 카드값 전날 저녁 8시" },
-                ].map(({ icon: Icon, t, s: sub }) => (
-                  <ListRow key={t} lead={<span className="alert-ic" aria-hidden="true"><Icon /></span>} trail={<span />}>
+                ].map(({ icon: Glyph, t, s: sub }) => (
+                  <ListRow key={t} lead={<span className="alert-ic" aria-hidden="true"><Icon icon={Glyph} /></span>} trail={<span />}>
                     <div style={{ minWidth: 0 }}>
                       <div className="t">{t}</div>
                       <div className="s">{sub}</div>
@@ -680,7 +681,7 @@ export default function SettingsPage() {
                 </div>
                 <div className="card-foot" style={{ justifyContent: "flex-start", flexWrap: "wrap" }}>
                   <Button ref={resetBtn} variant="tinted" size="sm" aria-expanded={askReset} onClick={() => setAskReset(true)}>
-                    <RotateCcw aria-hidden="true" /> 예시 데이터로 초기화
+                    <Icon icon={RotateCcw} /> 예시 데이터로 초기화
                   </Button>
                   {askReset && (
                     <div role="group" aria-labelledby="reset-q" style={{ display: "flex", flexBasis: "100%", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
@@ -714,13 +715,13 @@ export default function SettingsPage() {
                     </div>
                   )}
                   <Button variant="tinted" size="sm" className="desk-only" onClick={() => exportCsv()}>
-                    <Download aria-hidden="true" /> 지출 CSV 내보내기
+                    <Icon icon={Download} /> 지출 CSV 내보내기
                   </Button>
                   <Button variant="tinted" size="sm" className="desk-only" onClick={openIcs}>
-                    <CalendarDays aria-hidden="true" /> 일정 내보내기
+                    <Icon icon={CalendarDays} /> 일정 내보내기
                   </Button>
                   <Button variant="tinted" size="sm" className="desk-only" onClick={openHistory}>
-                    <History aria-hidden="true" /> 변경 이력
+                    <Icon icon={History} /> 변경 이력
                   </Button>
                 </div>
               </>
@@ -734,21 +735,21 @@ export default function SettingsPage() {
                 </ListRow>
                 <div className="card-foot" style={{ justifyContent: "flex-start", flexWrap: "wrap" }}>
                   <Button variant="tinted" size="sm" className="desk-only" onClick={() => exportCsv()}>
-                    <Download aria-hidden="true" /> 지출 CSV 내보내기
+                    <Icon icon={Download} /> 지출 CSV 내보내기
                   </Button>
                   <Button variant="tinted" size="sm" className="desk-only" onClick={openIcs}>
-                    <CalendarDays aria-hidden="true" /> 일정 내보내기
+                    <Icon icon={CalendarDays} /> 일정 내보내기
                   </Button>
                   <Button variant="tinted" size="sm" className="desk-only" onClick={openHistory}>
-                    <History aria-hidden="true" /> 변경 이력
+                    <Icon icon={History} /> 변경 이력
                   </Button>
                   {app && (
                     <Button variant="tinted" size="sm" className="desk-only" onClick={() => toApp("card-notice")}>
-                      <BellRing aria-hidden="true" /> 카드 알림
+                      <Icon icon={BellRing} /> 카드 알림
                     </Button>
                   )}
                   <Button variant="danger" size="sm" onClick={logout}>
-                    <LogOut aria-hidden="true" /> 로그아웃
+                    <Icon icon={LogOut} /> 로그아웃
                   </Button>
                 </div>
               </>

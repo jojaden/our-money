@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Banknote, CircleCheck } from "lucide-react";
+import { Icon } from "@/components/ds/Icon";
 import { useData } from "@/lib/store";
 import type { Spending } from "@/lib/types";
 import { addMonths, allowanceStatus, cardBills, currentMonth, livingStatus, nameOf, spendingsIn } from "@/lib/calc";
@@ -141,7 +142,7 @@ export default function Home() {
                   <ListRow
                     href="/check"
                     onClick={() => setMonth(nextMonth)}
-                    lead={<Banknote aria-hidden="true" />}
+                    lead={<Icon icon={Banknote} />}
                     trail={<div className="r"><Money value={nextPaydayTransfers.reduce((sum, task) => sum + task.amount, 0)} /></div>}
                   >
                     <div>
@@ -155,7 +156,7 @@ export default function Home() {
                   </div>
                 ) : (
                   <p className="done-line">
-                    {ownOpen.length === 0 && <CircleCheck aria-hidden="true" />}
+                    {ownOpen.length === 0 && <Icon icon={CircleCheck} />}
                     <span>{ownOpen.length > 0 ? "월급날에 옮길 돈이 있어요" : "이번 달에 남은 내 할 일이 없어요"}</span>
                   </p>
                 )}

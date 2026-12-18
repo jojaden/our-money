@@ -6,6 +6,7 @@ import { DateField } from "./ds/DateField";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Bell, CalendarDays, ChevronDown, Clock, Coins, Copy, Hourglass, NotebookPen, Pin, Repeat as RepeatIcon, Share, Trash2, UsersRound } from "lucide-react";
+import { Icon } from "./ds/Icon";
 import type { CalEvent, Owner, Repeat } from "@/lib/types";
 import { REPEAT_LABEL } from "@/lib/types";
 import { useData } from "@/lib/store";
@@ -318,7 +319,7 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
       headerAction={
         event && (
           <Button variant="danger" size="sm" onClick={() => void del()}>
-            <Trash2 aria-hidden="true" /> 삭제
+            <Icon icon={Trash2} /> 삭제
           </Button>
         )
       }
@@ -364,11 +365,11 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
       <div className="prop-rows">
         <div className="prop-item">
           <button type="button" className="prop-row" aria-expanded={unfold === "date"} aria-controls="ev-date-panel" onClick={() => toggle("date")}>
-            <CalendarDays aria-hidden="true" />
+            <Icon icon={CalendarDays} />
             <span className="k">{kind === "todo" ? "기한" : "날짜"}</span>
             <span className={`v ${isRange ? "set" : ""}`}>
               <span>{dateValue(start, end, isRange)}</span>
-              <ChevronDown className="chev" aria-hidden="true" />
+              <Icon icon={ChevronDown} className="chev" />
             </span>
           </button>
           {unfold === "date" && (
@@ -406,11 +407,11 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
         {timed && (
           <div className="prop-item">
             <button type="button" className="prop-row" aria-describedby={timeBad ? "ev-time-error" : undefined} aria-expanded={unfold === "time"} aria-controls="ev-time-panel" onClick={() => toggle("time")}>
-              <Clock aria-hidden="true" />
+              <Icon icon={Clock} />
               <span className="k">시간</span>
               <span className={`v ${startTime || endTime ? "set" : ""}`}>
                 <span>{timeValue}</span>
-                <ChevronDown className="chev" aria-hidden="true" />
+                <Icon icon={ChevronDown} className="chev" />
               </span>
             </button>
             {unfold === "time" && (
@@ -452,7 +453,7 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
 
         <div className="prop-item">
           <div className="prop-row">
-            <RepeatIcon aria-hidden="true" />
+            <Icon icon={RepeatIcon} />
             <span className="k">반복</span>
             <Segmented label="반복" value={repeat} onChange={setRepeat} options={(["none", "monthly", "yearly"] as Repeat[]).map((r) => ({ value: r, label: REPEAT_LABEL[r] }))} />
           </div>
@@ -465,7 +466,7 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
       <div className="prop-rows">
         <div className="prop-item">
           <div className="prop-row">
-            <UsersRound aria-hidden="true" />
+            <Icon icon={UsersRound} />
             <span className="k">누구</span>
             <Segmented
               label="누구"
@@ -481,11 +482,11 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
         </div>
         <div className="prop-item">
           <button type="button" className="prop-row" aria-expanded={unfold === "remind"} aria-controls="ev-remind-panel" onClick={() => toggle("remind")}>
-            <Bell aria-hidden="true" />
+            <Icon icon={Bell} />
             <span className="k">미리 알림</span>
             <span className={`v ${remind ? "set" : ""}`}>
               <span>{remindLabel}</span>
-              <ChevronDown className="chev" aria-hidden="true" />
+              <Icon icon={ChevronDown} className="chev" />
             </span>
           </button>
           {unfold === "remind" && (
@@ -507,7 +508,7 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
         <div className="prop-rows">
           <div className="prop-item">
             <div className="prop-row">
-              <Coins aria-hidden="true" />
+              <Icon icon={Coins} />
               <Label className="k" htmlFor="ev-living-reserve">생활비 예약</Label>
               <div className="amount-wrap">
                 <AmountInput id="ev-living-reserve" value={reserve} onChange={setReserve} aria-describedby="ev-reserve-help" error={tried && reserveError ? "ev-reserve-error" : undefined} placeholder="선택" />
@@ -523,7 +524,7 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
         <div className="prop-rows">
           <div className="prop-item">
             <div className="prop-row">
-              <Coins aria-hidden="true" />
+              <Icon icon={Coins} />
               <Label className="k" htmlFor="ev-amount">
                 낼 돈
               </Label>
@@ -535,7 +536,7 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
           </div>
           <div className="prop-item">
             <div className="prop-row sw">
-              <Hourglass aria-hidden="true" />
+              <Icon icon={Hourglass} />
               <span className="k">
                 D-day 세기<span className="sub">D-day 목록에도 남은 날을 보여 줘요</span>
               </span>
@@ -545,7 +546,7 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
           {isRange && (
             <div className="prop-item">
               <div className="prop-row sw">
-                <Pin aria-hidden="true" />
+                <Icon icon={Pin} />
                 <span className="k">
                   기간 동안 알림 모음에 고정<span className="sub">예: 5월 내내 종 알림 맨 위에 &quot;양도소득세 신고 기간&quot;</span>
                 </span>
@@ -559,7 +560,7 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
       <div className="prop-rows">
         <div className="prop-item">
           <div className="prop-row">
-            <NotebookPen aria-hidden="true" />
+            <Icon icon={NotebookPen} />
             <Label className="k" htmlFor="ev-note">
               메모
             </Label>
@@ -574,7 +575,7 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             {onCopy && (
               <Button variant="tinted" size="sm" disabled={dirty} aria-describedby={dirty ? "ev-more-help" : undefined} onClick={() => onCopy(event)}>
-                <Copy aria-hidden="true" /> 복사
+                <Icon icon={Copy} /> 복사
               </Button>
             )}
             <Button
@@ -585,7 +586,7 @@ export function EventSheet({ open, onOpenChange, event, from, date, draft, onCop
               // 반복 일정은 처음 날짜가 아니라 오늘부터 가장 가까운 회차를 보낸다 (없으면 처음 날짜)
               onClick={() => share(occurrences(event, today, addDays(today, 400))[0] ?? { event, start: event.start_date, end: event.end_date ?? event.start_date })}
             >
-              <Share aria-hidden="true" /> 공유
+              <Icon icon={Share} /> 공유
             </Button>
           </div>
           {dirty && (

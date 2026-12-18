@@ -4,6 +4,7 @@ import { Input } from "./ds/Input";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Clock, X } from "lucide-react";
+import { Icon } from "./ds/Icon";
 import { cutTime, findTime, timeText, type TimeHit } from "@/lib/calendar";
 import { nextHour, toMin } from "@/lib/clock";
 import { useBackToClose } from "./ds/Layer";
@@ -204,12 +205,12 @@ export function QuickAdd({
               className="fab-time-pick"
               onClick={() => showTime(draft.time || nextHour(new Date()), draft.end ?? "")}
             >
-              <Clock aria-hidden="true" />
+              <Icon icon={Clock} />
               {draft.time ? timeText({ start_time: draft.time, end_time: draft.end || null }) : "시간"}
             </button>
             {draft.time && (
               <button type="button" className="fab-time-clear" aria-label="시간 지우기" onClick={() => onDraft({ ...draft, time: "", end: "" })}>
-                <X aria-hidden="true" />
+                <Icon icon={X} />
               </button>
             )}
           </div>

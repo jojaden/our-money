@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import { Icon } from "./ds/Icon";
 import type { Month, MonthItem, Person, PlanItem, Settings } from "@/lib/types";
 import { GROUP_LABEL } from "@/lib/types";
 import { clearSecond, fundOf, itemRows, lanes, nameOf, partsOf, personalOf, ratioA, ROUND_FROM } from "@/lib/calc";
@@ -217,7 +218,7 @@ export function ShareCalc({ s, m, items, onOpenItem }: { s: Settings; m: Month; 
                   <span className="num">
                     직접 나눔 · {nameOf(s, "a")} {num(item.amount)} · {nameOf(s, "b")} {num(partner.amount)}
                   </span>
-                  <ChevronRight aria-hidden="true" />
+                  <Icon icon={ChevronRight} />
                 </button>
               ) : (
                 <Segmented<Who>

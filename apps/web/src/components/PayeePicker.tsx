@@ -6,6 +6,7 @@ import { SearchField } from "./ds/SearchField";
 
 import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
+import { Icon } from "./ds/Icon";
 import type { Account } from "@/lib/types";
 import { useData } from "@/lib/store";
 import { BANKS, canonicalInstitution } from "@/lib/institutions";
@@ -153,7 +154,7 @@ export function PayeePicker({
             </>
           )}
           <div className="ap-search" style={{ marginTop: recent.length || mine.length ? 18 : 0 }}>
-            <Search aria-hidden="true" />
+            <Icon icon={Search} />
             <SearchField className="" onClear={() => setQuery("")} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="은행·증권사 이름 찾기" aria-label="은행·증권사 이름 찾기" autoComplete="off" maxLength={30} />
           </div>
           {groups.map(

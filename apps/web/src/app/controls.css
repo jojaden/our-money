@@ -27,6 +27,8 @@
 /* 할 일 줄의 몫 펼치기(보조 글 크기 16px 줄) — 누르는 자리를 28px 로 */
 .row .parts-toggle { position: relative; }
 .row .parts-toggle::after { content: ""; position: absolute; inset: -6px -4px; }
+.parts-chev { flex: none; transition: transform 200ms var(--ease-decelerate); }
+.parts-toggle[aria-expanded="true"] .parts-chev { transform: rotate(180deg); }
 /* 접는 줄 — 체크의 "✓ 끝낸 4건 · 보기"(끝낸 일을 접어 남은 일만), 플랜의 "월세 · 관리비 · 통신비 외 5개 · 펼치기"(폰에서 묶음 접기) */
 .fold-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 6px 0; border: 0; background: none; color: var(--label-2); font: 500 14.5px/20px var(--font-text); text-align: left; }
 .fold-row.ruled { margin-top: 4px; padding-top: 10px; border-top: 0.6px solid var(--line); }
