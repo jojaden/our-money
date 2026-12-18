@@ -1,35 +1,35 @@
 <!-- @dsCard group="Navigation" height=640 subtitle="첫 화면은 달력만, 아래로 내리면 이번 달 모아 보기. 날짜를 누르면 그날 패널과 +가 열립니다." -->
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 16px; background: var(--ground); color: var(--text); font-family: var(--font-text); }
+  body { margin: 0; padding: 16px; background: var(--bg-grouped); color: var(--label-1); font-family: var(--font-text); }
   button { font: inherit; cursor: pointer; }
-  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .cal-head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
-  .icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: var(--radius-control); background: var(--accent-soft); color: var(--accent-ink); }
+  .icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: var(--radius-control); background: var(--brand-soft); color: var(--brand-ink); }
   .icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; }
   h1 { margin: 0; font: 700 32px/36px var(--font-display); }
   .week, .grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px 2px; }
-  .week { margin-bottom: 8px; text-align: center; color: var(--muted); font-size: 12px; }
-  .day { display: flex; flex-direction: column; gap: 3px; min-width: 0; min-height: 88px; padding: 6px 2px; border: 0; border-radius: var(--radius-small); background: var(--well); color: var(--text); }
-  .day.today { box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .week { margin-bottom: 8px; text-align: center; color: var(--label-2); font-size: 12px; }
+  .day { display: flex; flex-direction: column; gap: 3px; min-width: 0; min-height: 88px; padding: 6px 2px; border: 0; border-radius: var(--radius-small); background: var(--fill-2); color: var(--label-1); }
+  .day.today { box-shadow: inset 0 0 0 1.5px var(--brand); }
   .n { font-family: var(--font-display); }
-  .event { --who: var(--joint); --who-soft: var(--joint-soft); display: -webkit-box; overflow: hidden; width: 100%; padding: 1px 3px; border-radius: 3px; color: var(--text); font: 600 10.5px/13px var(--font-text); text-align: left; word-break: break-all; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-  .event.o-a { --who: var(--a); --who-soft: var(--a-soft); } .event.o-b { --who: var(--b); --who-soft: var(--b-soft); }
+  .event { --who: var(--person-joint); --who-soft: var(--person-joint-soft); display: -webkit-box; overflow: hidden; width: 100%; padding: 1px 3px; border-radius: 3px; color: var(--label-1); font: 600 10.5px/13px var(--font-text); text-align: left; word-break: break-all; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .event.o-a { --who: var(--person-a); --who-soft: var(--person-a-soft); } .event.o-b { --who: var(--person-b); --who-soft: var(--person-b-soft); }
   /* 하루 종일 = 칠한 칸, 시간 있음 = 왼쪽 막대 + 옅은 바탕, 체크 = 앞 동그라미 (색은 일정의 owner) */
-  .event.fill { background: var(--who); color: var(--on-primary); } .event.timed { padding-left: 4px; background: var(--who-soft); box-shadow: inset 2px 0 0 var(--who); }
-  .event.chk { color: var(--muted); font-weight: 500; } .event.chk::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 3px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--control); }
-  dialog { position: fixed; inset: auto 0 0; width: 100%; max-width: 560px; min-height: 360px; max-height: 90dvh; margin: 0 auto; padding: 20px; overflow-y: auto; border: 0; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; background: var(--surface); color: var(--text); }
-  dialog::backdrop { background: color-mix(in srgb,var(--text) 40%,transparent); }
-  dialog[open] { animation: panel-in var(--dur-swap) var(--ease-out); }
+  .event.fill { background: var(--who); color: var(--on-brand); } .event.timed { padding-left: 4px; background: var(--who-soft); box-shadow: inset 2px 0 0 var(--who); }
+  .event.chk { color: var(--label-2); font-weight: 500; } .event.chk::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 3px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--label-3); }
+  dialog { position: fixed; inset: auto 0 0; width: 100%; max-width: 560px; min-height: 360px; max-height: 90dvh; margin: 0 auto; padding: 20px; overflow-y: auto; border: 0; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; background: var(--bg-elevated); color: var(--label-1); }
+  dialog::backdrop { background: color-mix(in srgb,var(--label-1) 40%,transparent); }
+  dialog[open] { animation: panel-in var(--dur-base) var(--ease-decelerate); }
   .panel-head { display: flex; align-items: center; gap: 8px; }
   h2 { flex: 1; margin: 0; font-size: 20px; }
-  .entry { margin-top: 24px; padding: 16px 0; border-bottom: 1px solid var(--rule); }
-  .entry p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+  .entry { margin-top: 24px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+  .entry p { margin: 6px 0 0; color: var(--label-2); font-size: 13px; }
   .tabs { display: flex; gap: 8px; margin-top: 20px; }
-  .tabs button { min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--radius-control); background: var(--accent-soft); color: var(--accent-ink); }
+  .tabs button { min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--radius-control); background: var(--brand-soft); color: var(--brand-ink); }
   label { display: block; margin-top: 24px; }
-  input { display: block; width: 100%; min-height: 48px; margin-top: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); color: var(--text); font: inherit; }
-  .help { margin: 16px 0 0; color: var(--muted); font-size: 13px; }
+  input { display: block; width: 100%; min-height: 48px; margin-top: 8px; padding: 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--bg-elevated); color: var(--label-1); font: inherit; }
+  .help { margin: 16px 0 0; color: var(--label-2); font-size: 13px; }
   @keyframes panel-in { from { transform: translateY(100%); } }
   @media (prefers-reduced-motion: reduce) { dialog[open] { animation: none; } }
 </style>

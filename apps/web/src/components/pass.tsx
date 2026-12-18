@@ -5,8 +5,8 @@ import { useData } from "@/lib/store";
 import { spendingsIn } from "@/lib/calc";
 import { eul } from "@/lib/format";
 
-export const BUCKET: Partial<Record<Group, string>> = { living: "var(--g-living)", allowance: "var(--g-allowance)" };
-export const PERSON = { a: "var(--a)", b: "var(--b)", joint: "var(--joint)" } as const;
+export const BUCKET: Partial<Record<Group, string>> = { living: "var(--bucket-living)", allowance: "var(--bucket-allowance)" };
+export const PERSON = { a: "var(--person-a)", b: "var(--person-b)", joint: "var(--person-joint)" } as const;
 const DARK = new Set<string>(["black", "red", "green", "blue", "purple"]);
 
 /**
@@ -33,7 +33,7 @@ export function cardMix(data: Data, month: string, id: string): Group[] {
 export function passArt(a: Pick<Account, "kind" | "owner" | "color">, mix: Group[]): { className: string; style: React.CSSProperties } {
   if (a.kind === "bank") return { className: "bank", style: { ["--dot" as string]: PERSON[a.owner] } };
   // 사용자가 고른 색이 있으면 그 색 하나로 (로고 없이 색만, 어두운 색은 흰 글자)
-  if (a.color) return { className: `credit tint ${DARK.has(a.color) ? "dark" : ""}`, style: { ["--pt" as string]: `var(--pass-${a.color})` } };
+  if (a.color) return { className: `credit tint ${DARK.has(a.color) ? "dark" : ""}`, style: { ["--pt" as string]: `var(--palette-pass-${a.color})` } };
   if (mix.length === 0) return { className: "credit blank", style: {} };
   return { className: "credit", style: { ["--b1" as string]: BUCKET[mix[0]], ["--b2" as string]: BUCKET[mix[1] ?? mix[0]] } };
 }

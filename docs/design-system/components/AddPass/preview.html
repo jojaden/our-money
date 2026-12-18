@@ -1,32 +1,32 @@
 <!-- @dsCard group="Wallet" height=860 subtitle="카드·계좌 추가 시트의 3단계(확인): 적는 대로 위 카드가 바뀌고, 신용카드↔통장을 바꾸면 카드가 뒤집혀요. '지갑에 넣기'를 누르면 카드가 지갑으로 내려가요" -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alan+Sans:wght@300..900&family=Noto+Sans+KR:wght@400..800&display=swap">
 <style>
-  body { margin: 0; background: var(--ground); color: var(--text); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
+  body { margin: 0; background: var(--bg-grouped); color: var(--label-1); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
   p, h3 { margin: 0; }
   .stage { padding: 20px; }
   /* 뒤의 지갑은 어둡게 가리고, 시트가 위로 올라와 있다 */
-  .screen { position: relative; max-width: 390px; height: 820px; overflow: hidden; border-radius: var(--radius-card); background: color-mix(in srgb, var(--text) 38%, var(--ground)); box-shadow: var(--shadow-card); }
-  .sheet { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; flex-direction: column; padding: 8px var(--edge) 24px; background: var(--ground); }
+  .screen { position: relative; max-width: 390px; height: 820px; overflow: hidden; border-radius: var(--radius-card); background: color-mix(in srgb, var(--label-1) 38%, var(--bg-grouped)); box-shadow: var(--shadow-card); }
+  .sheet { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; flex-direction: column; padding: 8px var(--layout-margin) 24px; background: var(--bg-grouped); }
   .sh-head { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; height: 48px; margin-top: 4px; }
   .sh-head h3 { text-align: center; font: 700 17px/22px var(--font-text); }
-  .txt { justify-self: start; height: 44px; padding: 0; border: 0; background: none; color: var(--accent-ink); font: 500 16px/44px var(--font-text); cursor: pointer; }
-  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .txt { justify-self: start; height: 44px; padding: 0; border: 0; background: none; color: var(--brand-ink); font: 500 16px/44px var(--font-text); cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
   /* 미리보기 카드: 앞면 신용카드, 뒷면 통장. 종류를 바꾸면 뒤집힌다 */
-  .preview { margin: 10px auto 18px; width: 82%; aspect-ratio: 1 / .63; perspective: 1000px; transition: transform var(--dur-tab) var(--ease-drawer), opacity var(--dur-tab) var(--ease-out); }
+  .preview { margin: 10px auto 18px; width: 82%; aspect-ratio: 1 / .63; perspective: 1000px; transition: transform var(--dur-slow) var(--ease-sheet), opacity var(--dur-slow) var(--ease-decelerate); }
   .preview.drop { transform: translateY(420px) scale(.7); opacity: 0; }
-  .flip { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform var(--dur-pop) var(--ease-drawer); }
+  .flip { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform var(--dur-pop) var(--ease-sheet); }
   .bank-on .flip { transform: rotateY(180deg); }
-  .face { position: absolute; inset: 0; overflow: hidden; border-radius: var(--radius-pass); -webkit-backface-visibility: hidden; backface-visibility: hidden; box-shadow: var(--shadow-float), inset 0 0 0 .5px color-mix(in srgb, var(--text) 10%, transparent), inset 0 1px 0 color-mix(in srgb, var(--surface) 55%, transparent); }
-  .front { background: linear-gradient(135deg, var(--surface) 0%, var(--well) 58%, var(--surface) 100%); }
-  .back { transform: rotateY(180deg); background: var(--pass-dark); color: var(--on-primary); }
+  .face { position: absolute; inset: 0; overflow: hidden; border-radius: var(--radius-pass); -webkit-backface-visibility: hidden; backface-visibility: hidden; box-shadow: var(--elevation-2), inset 0 0 0 .5px color-mix(in srgb, var(--label-1) 10%, transparent), inset 0 1px 0 color-mix(in srgb, var(--bg-elevated) 55%, transparent); }
+  .front { background: linear-gradient(135deg, var(--bg-elevated) 0%, var(--fill-2) 58%, var(--bg-elevated) 100%); }
+  .back { transform: rotateY(180deg); background: var(--palette-pass-dark); color: var(--on-brand); }
   .back::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, var(--dot) 0 2.1px, transparent 2.6px) 0 0 / 10px 10px; -webkit-mask: radial-gradient(52% 80% at 50% 118%, #000 0 40%, transparent 72%); mask: radial-gradient(52% 80% at 50% 118%, #000 0 40%, transparent 72%); }
-  .back .bot { text-shadow: 0 1px 2px color-mix(in srgb, var(--pass-dark) 80%, transparent); }
-  .sheen { position: absolute; inset: 0; background: radial-gradient(60% 55% at 20% 0%, color-mix(in srgb, var(--surface) 70%, transparent), transparent 70%); mix-blend-mode: soft-light; }
+  .back .bot { text-shadow: 0 1px 2px color-mix(in srgb, var(--palette-pass-dark) 80%, transparent); }
+  .sheen { position: absolute; inset: 0; background: radial-gradient(60% 55% at 20% 0%, color-mix(in srgb, var(--bg-elevated) 70%, transparent), transparent 70%); mix-blend-mode: soft-light; }
   .top { position: absolute; left: 14px; right: 14px; top: 14px; display: flex; align-items: center; gap: 9px; }
-  .who { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: var(--radius-chip); background: color-mix(in srgb, var(--surface) 78%, transparent); }
+  .who { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--bg-elevated) 78%, transparent); }
   .who svg, .own svg { width: 18px; height: 18px; }
-  .on { fill: var(--p); } .off { fill: none; stroke: var(--control); stroke-width: 1.4; }
+  .on { fill: var(--p); } .off { fill: none; stroke: var(--label-3); stroke-width: 1.4; }
   .nm { overflow: hidden; font: 600 15px/20px var(--font-text); white-space: nowrap; text-overflow: ellipsis; }
   .bot { position: absolute; left: 16px; right: 16px; bottom: 12px; display: flex; justify-content: space-between; font: 500 13px/18px var(--font-text); opacity: .72; }
   .num { font-family: var(--font-display); letter-spacing: .06em; font-variant-numeric: tabular-nums; }
@@ -34,28 +34,28 @@
 
   /* 세그먼트: 떠 있는 흰 썸 */
   .seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; height: 36px; padding: 2px; border-radius: 10px; background: var(--tab-active-bg); }
-  .seg::before { content: ""; position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc(50% - 2px); border-radius: 8px; background: var(--surface); box-shadow: var(--shadow-raise); transition: transform var(--dur-tab) var(--ease-drawer); }
+  .seg::before { content: ""; position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc(50% - 2px); border-radius: 8px; background: var(--bg-elevated); box-shadow: var(--elevation-1); transition: transform var(--dur-slow) var(--ease-sheet); }
   .bank-on .seg::before { transform: translateX(100%); }
-  .seg button { position: relative; border: 0; background: none; color: var(--text); font: 600 14.5px/32px var(--font-text); cursor: pointer; }
+  .seg button { position: relative; border: 0; background: none; color: var(--label-1); font: 600 14.5px/32px var(--font-text); cursor: pointer; }
 
   /* 묶음 입력: 왼쪽 이름표, 오른쪽 값 */
-  .group { margin-top: 16px; background: var(--surface); border-radius: var(--radius-control); box-shadow: var(--shadow-card); }
-  .f { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 0 16px; box-sizing: border-box; border: 0; background: none; color: var(--text); font: 500 16px/22px var(--font-text); text-align: left; }
-  .f + .f { box-shadow: 0 -.6px 0 var(--rule); }
-  .f > span:first-child { flex: none; width: 74px; color: var(--muted); }
-  .f input { flex: 1; min-width: 0; height: 48px; border: 0; background: none; color: var(--text); font: inherit; text-align: right; }
-  .f input::placeholder { color: var(--faint); opacity: .7; }
+  .group { margin-top: 16px; background: var(--bg-elevated); border-radius: var(--radius-control); box-shadow: var(--shadow-card); }
+  .f { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 0 16px; box-sizing: border-box; border: 0; background: none; color: var(--label-1); font: 500 16px/22px var(--font-text); text-align: left; }
+  .f + .f { box-shadow: 0 -.6px 0 var(--line); }
+  .f > span:first-child { flex: none; width: 74px; color: var(--label-2); }
+  .f input { flex: 1; min-width: 0; height: 48px; border: 0; background: none; color: var(--label-1); font: inherit; text-align: right; }
+  .f input::placeholder { color: var(--label-2); opacity: .7; }
   .f b { margin-left: auto; font-weight: 500; }
-  .f .chev { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--control); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .f .chev { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--label-3); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   button.f { cursor: pointer; }
   .bank-on .card-only { display: none; }
   .owners { display: flex; gap: 6px; margin-left: auto; }
-  .own { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px 0 7px; border: 0; border-radius: var(--radius-chip); background: var(--well); color: var(--muted); font: 600 14px/32px var(--font-text); cursor: pointer; transition: transform var(--dur-press) var(--ease-press); }
+  .own { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px 0 7px; border: 0; border-radius: var(--radius-full); background: var(--fill-2); color: var(--label-2); font: 600 14px/32px var(--font-text); cursor: pointer; transition: transform var(--dur-fast) var(--ease-spring); }
   .own:active { transform: scale(.94); }
-  .own[aria-checked="true"] { background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 0 0 1.5px var(--accent); }
-  .help { margin: 10px 4px 0; color: var(--faint); font: 500 13px/18px var(--font-text); }
-  .put { margin-top: auto; height: 52px; border: 0; border-radius: var(--radius-control); background: var(--primary); color: var(--on-primary); font: 600 17px/52px var(--font-text); cursor: pointer; transition: transform var(--dur-press) var(--ease-press), background-color var(--dur-press); }
-  .put:active { transform: scale(.96); background: var(--primary-press); }
+  .own[aria-checked="true"] { background: var(--brand-soft); color: var(--brand-ink); box-shadow: inset 0 0 0 1.5px var(--brand); }
+  .help { margin: 10px 4px 0; color: var(--label-2); font: 500 13px/18px var(--font-text); }
+  .put { margin-top: auto; height: 52px; border: 0; border-radius: var(--radius-control); background: var(--brand); color: var(--on-brand); font: 600 17px/52px var(--font-text); cursor: pointer; transition: transform var(--dur-fast) var(--ease-spring), background-color var(--dur-fast); }
+  .put:active { transform: scale(.96); background: var(--brand-press); }
   .put:disabled { opacity: .4; cursor: default; }
   @media (prefers-reduced-motion: reduce) { .preview, .flip, .seg::before, .own, .put { transition: none; } }
 </style>
@@ -99,7 +99,7 @@
     const body = o === "joint" ? person("a", 0, 0, d) + `<circle cx="${size - d / 2}" cy="${size - d / 2}" r="${d / 2 + 1.5}" fill="var(--mark-ring, var(--bg-elevated))"/>` + person("b", size - d, size - d, d) : person(o, 0, 0, size);
     return `<svg viewBox="0 0 ${size} ${size}" style="display:block;width:${size}px;height:${size}px" aria-hidden="true">${body}</svg>`;
   };
-  const OWNER = { joint: ["공동", "var(--joint)"], a: ["현빈", "var(--a)"], b: ["예진", "var(--b)"] };
+  const OWNER = { joint: ["공동", "var(--person-joint)"], a: ["현빈", "var(--person-a)"], b: ["예진", "var(--person-b)"] };
   const sheet = document.getElementById("sheet"), preview = document.getElementById("preview");
   const $ = (id) => document.getElementById(id);
   let kind = "card", owner = "joint";

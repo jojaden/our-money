@@ -1,16 +1,16 @@
 <!-- @dsCard group="셸" height=300 subtitle="새 화면은 오른쪽에서, 뒤로가기는 반대 방향으로 — 버튼을 눌러 보세요" -->
 <style>
-  body { margin: 0; font-family: var(--font-text); color: var(--text); background: var(--ground); }
-  header { display: flex; gap: 12px; align-items: center; padding: 16px; background: var(--surface); }
-  button { min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--radius-control); background: var(--accent-soft); color: var(--accent-ink); font: inherit; cursor: pointer; }
-  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  main { padding: 24px; min-height: 190px; box-sizing: border-box; background: var(--ground); view-transition-name: page; }
+  body { margin: 0; font-family: var(--font-text); color: var(--label-1); background: var(--bg-grouped); }
+  header { display: flex; gap: 12px; align-items: center; padding: 16px; background: var(--bg-elevated); }
+  button { min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--radius-control); background: var(--brand-soft); color: var(--brand-ink); font: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  main { padding: 24px; min-height: 190px; box-sizing: border-box; background: var(--bg-grouped); view-transition-name: page; }
   h2 { margin: 0 0 12px; font-size: 24px; }
-  p { margin: 0 0 24px; color: var(--muted); }
+  p { margin: 0 0 24px; color: var(--label-2); }
   ::view-transition-old(root) { display: none; }
   ::view-transition-new(root) { animation: none; }
   ::view-transition-group(page) { animation: none; }
-  ::view-transition-new(page) { mix-blend-mode: normal; animation-duration: var(--dur-page); animation-timing-function: var(--ease-out); animation-fill-mode: both; }
+  ::view-transition-new(page) { mix-blend-mode: normal; animation-duration: var(--dur-fast); animation-timing-function: var(--ease-decelerate); animation-fill-mode: both; }
   ::view-transition-new(page) { animation-name: push-in; }
   ::view-transition-old(page) { display: none; }
   html[data-back]::view-transition-new(page) { animation-name: pop-in; }

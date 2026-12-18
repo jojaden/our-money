@@ -27,7 +27,7 @@ export function tokens() {
   const css = getComputedStyle(document.documentElement);
   const ms = (n: string, d: number) => cssTimeMs(css.getPropertyValue(n), d);
   const ease = (n: string) => css.getPropertyValue(n).trim() || "ease-out";
-  T = { move: ms("--dur-tab", 420), swap: ms("--dur-swap", 260), press: ms("--dur-press", 180), drawer: ease("--ease-drawer"), out: ease("--ease-out"), value: ease("--ease-value"), slide: parseFloat(css.getPropertyValue("--slide-x")) || 28 };
+  T = { move: ms("--dur-slow", 420), swap: ms("--dur-base", 260), press: ms("--dur-fast", 180), drawer: ease("--ease-sheet"), out: ease("--ease-decelerate"), value: ease("--ease-standard"), slide: parseFloat(css.getPropertyValue("--motion-slide-x")) || 28 };
   return T;
 }
 

@@ -329,7 +329,7 @@ function PageMotion({ path, children }: { path: string; children: React.ReactNod
       // 끈 자리에서 그대로 빠져나가게 인라인 위치는 두고 넘긴다 (monthMotion 이 이어받고, 새 달은 새로 그린다)
       shift(s0.dx < 0 ? 1 : -1);
     } else {
-      slide("translateX(0)", "1", "transform var(--dur-tab) var(--ease-drawer), opacity 300ms ease");
+      slide("translateX(0)", "1", "transform var(--dur-slow) var(--ease-sheet), opacity 300ms ease");
     }
   };
 
@@ -371,7 +371,7 @@ function BarMonth({ month }: { month: string }) {
     shown.current = to;
     if (from === null || from === to || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const css = getComputedStyle(document.documentElement);
-    el.animate([{ width: `${from}px` }, { width: `${to}px` }], { duration: cssTimeMs(css.getPropertyValue("--dur-swap"), 260), easing: css.getPropertyValue("--ease-out").trim() || "ease-out" });
+    el.animate([{ width: `${from}px` }, { width: `${to}px` }], { duration: cssTimeMs(css.getPropertyValue("--dur-base"), 260), easing: css.getPropertyValue("--ease-decelerate").trim() || "ease-out" });
   }, [view.month]);
   return (
     <span ref={box} className="bar-month-n num" style={{ ["--dir" as string]: view.dir }}>
@@ -493,7 +493,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   // 상태 막대 색을 바탕에 맞춘다. 테마를 바꾸면 다시
   useEffect(() => {
     if (!data) return;
-    const color = getComputedStyle(document.documentElement).getPropertyValue("--ground").trim();
+    const color = getComputedStyle(document.documentElement).getPropertyValue("--bg-grouped").trim();
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", color);
   }, [path, data, dark]);
 

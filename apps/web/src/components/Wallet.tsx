@@ -199,7 +199,7 @@ function PassDetail({ p, from, onClose, onEdit, onRemove }: { p: PassInfo; from:
     const cs = getComputedStyle(el);
     el.animate(
       [{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})` }, { transform: "none" }],
-      { duration: cssTimeMs(cs.getPropertyValue("--dur-tab"), 420), easing: cs.getPropertyValue("--ease-drawer").trim() || "ease-out" },
+      { duration: cssTimeMs(cs.getPropertyValue("--dur-slow"), 420), easing: cs.getPropertyValue("--ease-sheet").trim() || "ease-out" },
     );
   }, [from]);
 
@@ -220,8 +220,8 @@ function PassDetail({ p, from, onClose, onEdit, onRemove }: { p: PassInfo; from:
     const at = back.getBoundingClientRect();
     const cs = getComputedStyle(el);
     el.animate([{ transform: "none" }, { transform: `translate(${at.left - to.left}px, ${at.top - to.top}px) scale(${at.width / to.width})` }], {
-      duration: cssTimeMs(cs.getPropertyValue("--dur-tab"), 420),
-      easing: cs.getPropertyValue("--ease-drawer").trim() || "ease-out",
+      duration: cssTimeMs(cs.getPropertyValue("--dur-slow"), 420),
+      easing: cs.getPropertyValue("--ease-sheet").trim() || "ease-out",
       fill: "forwards",
     }).onfinish = done;
   };
@@ -273,9 +273,9 @@ function PassDetail({ p, from, onClose, onEdit, onRemove }: { p: PassInfo; from:
   const week = weekDays(today).map((d) => rows.filter((r) => r.date === d).reduce((x, r) => x + r.amount, 0));
   const peak = Math.max(1, ...week);
   const weekSum = week.reduce((x, v) => x + v, 0);
-  const tint = a.kind === "card" && a.color ? `var(--pass-${a.color})` : null;
-  const k1 = a.kind === "bank" ? PERSON[a.owner] : tint ?? BUCKET[p.mix[0]] ?? "var(--control)";
-  const k2 = a.kind === "bank" ? PERSON[a.owner] : tint ?? BUCKET[p.mix[1] ?? p.mix[0]] ?? "var(--control)";
+  const tint = a.kind === "card" && a.color ? `var(--palette-pass-${a.color})` : null;
+  const k1 = a.kind === "bank" ? PERSON[a.owner] : tint ?? BUCKET[p.mix[0]] ?? "var(--label-3)";
+  const k2 = a.kind === "bank" ? PERSON[a.owner] : tint ?? BUCKET[p.mix[1] ?? p.mix[0]] ?? "var(--label-3)";
   const recent = spendingsIn(data, month)
     .filter((r) => r.account_id === a.id)
     .slice(0, 5);
@@ -408,7 +408,7 @@ function PassDetail({ p, from, onClose, onEdit, onRemove }: { p: PassInfo; from:
             {moves.map((t) => (
               <li key={t.key}>
                 <div>
-                  <span className="cat sq" style={{ background: t.done ? "var(--g-saving)" : "var(--control)", color: "var(--on-primary)" }} aria-hidden="true">
+                  <span className="cat sq" style={{ background: t.done ? "var(--bucket-saving)" : "var(--label-3)", color: "var(--on-brand)" }} aria-hidden="true">
                     {t.done ? <Check /> : <ArrowLeftRight />}
                   </span>
                   <span className="mid">
@@ -479,7 +479,7 @@ function WeekTile({ label, sum, week, peak, k1, k2 }: { label: string; sum: numb
     <div className="ptile">
       <small>{label}</small>
       <span>+{num(sum)}원</span>
-      <div className="week" role="img" aria-label={`${label}: ${week.map((v, i) => `${days[i]} ${num(v)}원`).join(", ")}`} style={{ ["--k1" as string]: `color-mix(in srgb, ${k1} 70%, var(--surface))`, ["--k2" as string]: k2 }}>
+      <div className="week" role="img" aria-label={`${label}: ${week.map((v, i) => `${days[i]} ${num(v)}원`).join(", ")}`} style={{ ["--k1" as string]: `color-mix(in srgb, ${k1} 70%, var(--bg-elevated))`, ["--k2" as string]: k2 }}>
         {week.map((v, i) => (
           <i key={i} style={{ ["--h" as string]: `${Math.round((v / peak) * 100)}%` }} />
         ))}
@@ -491,7 +491,7 @@ function WeekTile({ label, sum, week, peak, k1, k2 }: { label: string; sum: numb
 function SpendIcon({ data, r }: { data: Data; r: Spending }) {
   // 버킷 색으로 채운 둥근 사각에 흰 아이콘
   const v = spendingVisual(data, r);
-  return <CategoryIcon visual={{ ...v, bg: r.owner === "joint" ? "var(--g-living)" : "var(--g-allowance)", ink: "var(--on-primary)" }} />;
+  return <CategoryIcon visual={{ ...v, bg: r.owner === "joint" ? "var(--bucket-living)" : "var(--bucket-allowance)", ink: "var(--on-brand)" }} />;
 }
 
 function catName(data: Data, r: Spending) {

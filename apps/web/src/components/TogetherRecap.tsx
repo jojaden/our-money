@@ -47,7 +47,7 @@ function RecapPicker({ month }: { month: string }) {
         { value: "month", label: "월간" },
         { value: "year", label: "연간" },
       ]} />
-      <div className="field" style={{ marginTop: "var(--gap)" }}>
+      <div className="field" style={{ marginTop: "var(--layout-section-gap)" }}>
         <label htmlFor="together-recap-year">가계부 연도</label>
         <select id="together-recap-year" className="select" value={year} onChange={(event) => setYear(event.target.value)}>
           {Array.from({ length: latestYear - earliestYear + 1 }, (_, index) => latestYear - index).map((value) => (
@@ -107,14 +107,14 @@ function RecapRecords({ start, view, id, onMonth }: { start: string; view: View;
               <p className="help">완료한 공동 저축만 더했어요.</p>
             </Card>
             {recap.goals.length > 0 && (
-              <Card style={{ marginTop: "var(--gap)" }}>
+              <Card style={{ marginTop: "var(--layout-section-gap)" }}>
                 <CardHeader title="함께 이룬 목표" />
                 {recap.goals.map((goal) => <ListRow key={goal.id} trail={<Money value={goal.target} />}>
                   <span className="t">{goal.name}</span>
                 </ListRow>)}
               </Card>
             )}
-            <Card style={{ marginTop: "var(--gap)" }}>
+            <Card style={{ marginTop: "var(--layout-section-gap)" }}>
               <CardHeader title="각자 고른 공동 지출" />
               <RecapChoices data={data} recap={recap} />
             </Card>
@@ -134,7 +134,7 @@ function RecapRecords({ start, view, id, onMonth }: { start: string; view: View;
           <p className="help">고른 공동 지출 {year.selections}건 · 둘이 같은 지출을 고른 달 {year.matches}개월</p>
           {year.goals.length > 0 && (
             <>
-              <div className="card-head" style={{ marginTop: "var(--gap)" }}><h3>함께 이룬 목표</h3></div>
+              <div className="card-head" style={{ marginTop: "var(--layout-section-gap)" }}><h3>함께 이룬 목표</h3></div>
               {year.goals.map((goal) => (
                 <ListRow key={goal.id} trail={<Money value={goal.target} />}>
                   <div><div className="t">{goal.name}</div><div className="s">{monthLabel(goal.month)} 달성</div></div>
@@ -144,7 +144,7 @@ function RecapRecords({ start, view, id, onMonth }: { start: string; view: View;
           )}
         </Card>
       )}
-      <Card style={{ marginTop: "var(--gap)" }}>
+      <Card style={{ marginTop: "var(--layout-section-gap)" }}>
         <CardHeader title="월별 기록" />
         <div className="rows">
           {year.months.map((recap) => (

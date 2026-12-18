@@ -1,24 +1,24 @@
 <!-- @dsCard group="Moments" height=640 subtitle="그달이 끝나면 한 장으로: 쓴 돈·지난달 차이 → 나간 돈 구성 → 눈에 띈 것 → 생활비 결과" -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alan+Sans:wght@300..900&family=Noto+Sans+KR:wght@400..800&display=swap">
 <style>
-  body { margin: 0; background: var(--ground); color: var(--text); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
+  body { margin: 0; background: var(--bg-grouped); color: var(--label-1); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
   .stage { padding: 20px; }
-  .sheet { max-width: 390px; padding: 20px; box-sizing: border-box; border-radius: var(--radius-sheet); background: var(--surface); box-shadow: var(--shadow-float); }
+  .sheet { max-width: 390px; padding: 20px; box-sizing: border-box; border-radius: var(--radius-sheet); background: var(--bg-elevated); box-shadow: var(--elevation-2); }
   h2 { margin: 0 0 14px; font: 700 20px/28px var(--font-text); }
-  .label { color: var(--faint); font: 600 15px/20px var(--font-text); }
+  .label { color: var(--label-2); font: 600 15px/20px var(--font-text); }
   .amt { font: 700 34px/40px var(--font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
   .amt small { margin-left: 2px; font: 700 22px/1 var(--font-text); }
-  .sub { margin: 4px 0 0; color: var(--muted); font: 500 14.5px/20px var(--font-text); }
-  .sub b { color: var(--text); }
-  .h { margin: 18px 0 4px; color: var(--faint); font: 600 13px/18px var(--font-text); }
+  .sub { margin: 4px 0 0; color: var(--label-2); font: 500 14.5px/20px var(--font-text); }
+  .sub b { color: var(--label-1); }
+  .h { margin: 18px 0 4px; color: var(--label-2); font: 600 13px/18px var(--font-text); }
   .row { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 12px; padding: 10px 0; }
-  .row + .row { box-shadow: inset 0 0.6px 0 var(--rule); }
+  .row + .row { box-shadow: inset 0 0.6px 0 var(--line); }
   .t { font: 500 16px/22px var(--font-text); }
   .r { text-align: right; font: 700 16px/22px var(--font-display); font-variant-numeric: tabular-nums; }
-  .r small { display: block; color: var(--faint); font: 500 13px/18px var(--font-text); }
-  .track { height: 8px; margin-top: 8px; border-radius: var(--radius-chip); background: var(--well); overflow: hidden; }
-  .fill { height: 100%; border-radius: inherit; background: var(--accent); }
-  .living { margin: 0; color: var(--muted); font: 500 14.5px/22px var(--font-text); }
+  .r small { display: block; color: var(--label-2); font: 500 13px/18px var(--font-text); }
+  .track { height: 8px; margin-top: 8px; border-radius: var(--radius-full); background: var(--fill-2); overflow: hidden; }
+  .fill { height: 100%; border-radius: inherit; background: var(--brand); }
+  .living { margin: 0; color: var(--label-2); font: 500 14.5px/22px var(--font-text); }
   .living b { color: var(--positive); }
 </style>
 <div class="stage">

@@ -1,6 +1,6 @@
 <!-- @dsCard group="폼" height=195 subtitle="브랜드 노랑과 손잡이 위치" -->
 <style>
-  body{box-sizing:border-box;margin:0;padding:var(--space-16);background:var(--surface);color:var(--label-1);font:500 16px/1.4 var(--font-text)}
+  body{box-sizing:border-box;margin:0;padding:var(--space-16);background:var(--bg-elevated);color:var(--label-1);font:500 16px/1.4 var(--font-text)}
   label{display:block;margin:var(--space-8) 0 var(--space-4);color:var(--label-2)}
   .input{box-sizing:border-box;width:100%;min-width:0;height:var(--size-control-md);padding:0 var(--space-12);border:0;border-radius:var(--radius-control);background:var(--fill-1);color:inherit;font:inherit}
   .input:focus-visible,button:focus-visible{outline:var(--border-2) solid var(--focus-ring);outline-offset:var(--focus-offset)}
@@ -9,8 +9,8 @@
   .error{color:var(--negative-ink)}
 </style>
 <style>
-  button{position:relative;vertical-align:middle;width:var(--size-switch-width);height:var(--size-switch-height);margin:var(--space-8);padding:var(--space-4);border:0;border-radius:var(--radius-chip);background:var(--fill-1);box-shadow:inset 0 0 0 1px var(--control-outline)}
-  button::after{content:"";display:block;width:calc(var(--size-switch-height) - 8px);aspect-ratio:1;border-radius:50%;background:var(--surface);box-shadow:inset 0 0 0 var(--border-1) var(--control-outline),var(--elevation-1)}
+  button{position:relative;vertical-align:middle;width:var(--size-switch-width);height:var(--size-switch-height);margin:var(--space-8);padding:var(--space-4);border:0;border-radius:var(--radius-full);background:var(--fill-1);box-shadow:inset 0 0 0 1px var(--control-outline)}
+  button::after{content:"";display:block;width:calc(var(--size-switch-height) - 8px);aspect-ratio:1;border-radius:50%;background:var(--bg-elevated);box-shadow:inset 0 0 0 var(--border-1) var(--control-outline),var(--elevation-1)}
   button[aria-checked="true"]{background:var(--brand);box-shadow:inset 0 0 0 1px var(--brand-line)}
   button[aria-checked="true"]::after{background:var(--on-brand);box-shadow:var(--elevation-1);transform:translateX(calc(var(--size-switch-width) - var(--size-switch-height)))}
 </style>

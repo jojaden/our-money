@@ -463,7 +463,7 @@ export default function SettingsPage() {
                   max={100}
                   step={5}
                   value={draft.ratio_a}
-                  style={{ accentColor: "var(--text)" }}
+                  style={{ accentColor: "var(--label-1)" }}
                   onChange={(e) => setDraft({ ...draft, ratio_a: Number(e.target.value) })}
                   onPointerUp={() => commit("ratio_a")}
                   onKeyUp={() => commit("ratio_a")}

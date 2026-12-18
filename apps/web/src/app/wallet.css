@@ -5,24 +5,24 @@
 
 /* 신용카드: 이번 달 쓴 버킷 색이 옅게 번진다. 쓴 돈이 없으면 흰 카드. 통장: 어두운 바탕에 주인 색 점 */
 .pass.credit .face, .mini-pass.credit {
-  --c1: color-mix(in srgb, var(--b1) 58%, var(--surface));
-  --c2: color-mix(in srgb, var(--b2) 58%, var(--surface));
+  --c1: color-mix(in srgb, var(--b1) 58%, var(--bg-elevated));
+  --c2: color-mix(in srgb, var(--b2) 58%, var(--bg-elevated));
   background:
     radial-gradient(95% 130% at 8% 0%, var(--c1) 0%, transparent 62%),
     radial-gradient(95% 130% at 100% 100%, var(--c2) 0%, transparent 66%),
-    linear-gradient(120deg, color-mix(in srgb, var(--b1) 26%, var(--surface)), color-mix(in srgb, var(--b2) 26%, var(--surface)));
-  color: var(--text);
+    linear-gradient(120deg, color-mix(in srgb, var(--b1) 26%, var(--bg-elevated)), color-mix(in srgb, var(--b2) 26%, var(--bg-elevated)));
+  color: var(--label-1);
 }
-.pass.credit.blank .face, .mini-pass.credit.blank { background: linear-gradient(135deg, var(--surface) 0%, var(--well) 58%, var(--surface) 100%); }
+.pass.credit.blank .face, .mini-pass.credit.blank { background: linear-gradient(135deg, var(--bg-elevated) 0%, var(--fill-2) 58%, var(--bg-elevated) 100%); }
 /* 고른 색: 그 색 하나로, 왼쪽 위가 살짝 밝다. 어두운 색은 흰 글자 */
 .pass.tint .face, .mini-pass.tint {
   background:
-    radial-gradient(90% 120% at 10% 0%, color-mix(in srgb, var(--surface) 34%, transparent) 0%, transparent 60%),
-    linear-gradient(135deg, var(--pt), color-mix(in srgb, var(--pt) 82%, var(--text)));
-  color: var(--text);
+    radial-gradient(90% 120% at 10% 0%, color-mix(in srgb, var(--bg-elevated) 34%, transparent) 0%, transparent 60%),
+    linear-gradient(135deg, var(--pt), color-mix(in srgb, var(--pt) 82%, var(--label-1)));
+  color: var(--label-1);
 }
 .pass.tint.dark .face { color: var(--on-dark); }
-.pass.bank .face, .mini-pass.bank { background: var(--pass-dark); color: var(--on-dark); }
+.pass.bank .face, .mini-pass.bank { background: var(--palette-pass-dark); color: var(--on-dark); }
 .pass.bank .face::before {
   content: "";
   position: absolute;
@@ -31,7 +31,7 @@
   -webkit-mask: radial-gradient(58% 80% at 50% 118%, #000 0 40%, transparent 72%);
   mask: radial-gradient(58% 80% at 50% 118%, #000 0 40%, transparent 72%);
 }
-.pass.bank .bot { text-shadow: 0 1px 2px color-mix(in srgb, var(--pass-dark) 80%, transparent); }
+.pass.bank .bot { text-shadow: 0 1px 2px color-mix(in srgb, var(--palette-pass-dark) 80%, transparent); }
 
 .pass { position: relative; display: block; width: 100%; aspect-ratio: 1 / 0.63; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; -webkit-tap-highlight-color: transparent; }
 .pass .face {
@@ -39,15 +39,15 @@
   inset: 0;
   overflow: hidden;
   border-radius: var(--radius-pass);
-  box-shadow: var(--shadow-float), inset 0 0 0 0.5px color-mix(in srgb, var(--text) 10%, transparent), inset 0 1px 0 color-mix(in srgb, var(--surface) 55%, transparent);
+  box-shadow: var(--elevation-2), inset 0 0 0 0.5px color-mix(in srgb, var(--label-1) 10%, transparent), inset 0 1px 0 color-mix(in srgb, var(--bg-elevated) 55%, transparent);
   transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  transition: transform var(--dur-tab) var(--ease-out);
+  transition: transform var(--dur-slow) var(--ease-decelerate);
 }
 button.pass:active .face { transform: perspective(900px) scale(0.985); }
 button.pass:focus-visible { outline: none; }
 button.pass:focus-visible .face { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.pass .sheen { position: absolute; inset: 0; background: radial-gradient(60% 55% at var(--mx, 20%) var(--my, 0%), color-mix(in srgb, var(--surface) 70%, transparent), transparent 70%); mix-blend-mode: soft-light; pointer-events: none; }
-.pass .top { position: absolute; top: 0; right: 16px; left: 16px; display: flex; align-items: center; gap: 10px; height: var(--pass-peek); }
+.pass .sheen { position: absolute; inset: 0; background: radial-gradient(60% 55% at var(--mx, 20%) var(--my, 0%), color-mix(in srgb, var(--bg-elevated) 70%, transparent), transparent 70%); mix-blend-mode: soft-light; pointer-events: none; }
+.pass .top { position: absolute; top: 0; right: 16px; left: 16px; display: flex; align-items: center; gap: 10px; height: var(--wallet-peek); }
 .pass .nm { min-width: 0; overflow: hidden; font: 600 16px/22px var(--font-text); white-space: nowrap; text-overflow: ellipsis; }
 .pass .amt { margin-left: auto; font: 600 16px/22px var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pass .amt.soft { font: 500 13px/18px var(--font-text); opacity: 0.72; }
@@ -56,7 +56,7 @@ button.pass:focus-visible .face { outline: 2px solid var(--focus-ring); outline-
 .pass .ph { opacity: 0.45; }
 
 /* 작은 카드: 목록 줄의 앞 표시(36×23) */
-.mini-pass { position: relative; display: inline-block; flex: none; width: 36px; height: 23px; overflow: hidden; border-radius: 4px; box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 18%, transparent), inset 0 0 0 0.5px color-mix(in srgb, var(--text) 12%, transparent); vertical-align: middle; }
+.mini-pass { position: relative; display: inline-block; flex: none; width: 36px; height: 23px; overflow: hidden; border-radius: 4px; box-shadow: 0 1px 3px color-mix(in srgb, var(--label-1) 18%, transparent), inset 0 0 0 0.5px color-mix(in srgb, var(--label-1) 12%, transparent); vertical-align: middle; }
 .mini-pass.bank::after { content: ""; position: absolute; inset: 0; background: radial-gradient(60% 70% at 50% 120%, var(--dot) 0%, transparent 70%); opacity: 0.85; }
 .row > .mini-pass { justify-self: center; }
 .row .t .mini-pass { margin: -2px 8px 0 0; }
@@ -64,7 +64,7 @@ button.pass:focus-visible .face { outline: 2px solid var(--focus-ring); outline-
 
 /* ---------- 떠 있는 유리 버튼 ---------- */
 
-.glass-btn { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-chip); background: var(--glass); color: var(--text); box-shadow: var(--shadow-float); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); transition: transform var(--dur-press) var(--ease-press); }
+.glass-btn { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-full); background: var(--material-regular); color: var(--label-1); box-shadow: var(--elevation-2); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); transition: transform var(--dur-fast) var(--ease-spring); }
 .glass-btn:active { transform: scale(0.88); }
 .glass-btn svg { width: 22px; height: 22px; stroke-width: 2; }
 
@@ -72,17 +72,17 @@ button.pass:focus-visible .face { outline: 2px solid var(--focus-ring); outline-
 
 .wallet { max-width: 480px; }
 .wallet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-.wallet-head p { margin: 0; color: var(--faint); font: 500 14.5px/20px var(--font-text); }
+.wallet-head p { margin: 0; color: var(--label-2); font: 500 14.5px/20px var(--font-text); }
 /* 모든 카드를 한 칸에 겹치고 위 띠(pass-peek)만큼씩 내린다. 뒤에 오는 카드가 위에 놓여 맨 아래 카드만 다 보인다 */
 /* 공동 · 사람마다 따로 쌓는다. 머리는 반쪽 동전 + 이름 + 장수 */
 .pass-group + .pass-group { margin-top: 22px; }
 .pass-group-head { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font: 600 16px/22px var(--font-text); }
 .pass-group-head svg { flex: none; width: 22px; height: 22px; }
-.pass-group-head small { margin-left: auto; color: var(--faint); font: 500 13.5px/18px var(--font-text); }
+.pass-group-head small { margin-left: auto; color: var(--label-2); font: 500 13.5px/18px var(--font-text); }
 .pass-stack { display: grid; margin: 0; padding: 0; list-style: none; }
-.pass-stack > li { grid-area: 1 / 1; margin-top: calc(var(--i) * var(--pass-peek)); }
+.pass-stack > li { grid-area: 1 / 1; margin-top: calc(var(--i) * var(--wallet-peek)); }
 .hidden-passes { margin-top: 24px; }
-.hidden-passes h3 { color: var(--faint); font: 500 14.5px/20px var(--font-text); }
+.hidden-passes h3 { color: var(--label-2); font: 500 14.5px/20px var(--font-text); }
 
 /* ---------- 카드 상세 ---------- */
 
@@ -90,72 +90,72 @@ button.pass:focus-visible .face { outline: 2px solid var(--focus-ring); outline-
 /* 가로로 미는 것은 가장자리 밀어 닫기가 받고, 세로는 굴리기 */
 .pass-detail { position: fixed; inset: 0; z-index: 35; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 /* 상태 막대 높이의 1.2배까지 바탕색이 옅어지는 막 (브라우저 탭에서는 높이 0) */
-.status-scrim { position: fixed; top: 0; right: 0; left: 0; z-index: 3; height: calc(env(safe-area-inset-top, 0px) * 1.2); background: linear-gradient(var(--ground), color-mix(in srgb, var(--ground) 80%, transparent) 70%, transparent); pointer-events: none; }
-.pass-detail::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--ground); animation: pd-fade var(--dur-tab) var(--ease-out) both; }
-.pass-detail.leaving::before { animation: pd-fade var(--dur-tab) var(--ease-out) reverse both; }
+.status-scrim { position: fixed; top: 0; right: 0; left: 0; z-index: 3; height: calc(env(safe-area-inset-top, 0px) * 1.2); background: linear-gradient(var(--bg-grouped), color-mix(in srgb, var(--bg-grouped) 80%, transparent) 70%, transparent); pointer-events: none; }
+.pass-detail::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--bg-grouped); animation: pd-fade var(--dur-slow) var(--ease-decelerate) both; }
+.pass-detail.leaving::before { animation: pd-fade var(--dur-slow) var(--ease-decelerate) reverse both; }
 /* 가로 화면의 노치·둥근 모서리도 피한다 */
 .pass-bar { position: sticky; top: 0; z-index: 4; display: flex; justify-content: space-between; max-width: 512px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px)); }
 .pass-bar-end { display: flex; gap: 8px; }
 .glass-btn.danger { color: var(--negative-ink); }
-.pass-body { max-width: 512px; margin: 0 auto; padding: 4px max(16px, env(safe-area-inset-right, 0px)) calc(40px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); transition: transform var(--dur-press) var(--ease-out); }
-.pass-more { display: grid; gap: 12px; margin-top: 16px; animation: pd-rise var(--dur-tab) var(--ease-out) 120ms both; }
-.pass-detail.leaving .pass-more { animation: pd-fade 160ms var(--ease-out) reverse both; }
+.pass-body { max-width: 512px; margin: 0 auto; padding: 4px max(16px, env(safe-area-inset-right, 0px)) calc(40px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); transition: transform var(--dur-fast) var(--ease-decelerate); }
+.pass-more { display: grid; gap: 12px; margin-top: 16px; animation: pd-rise var(--dur-slow) var(--ease-decelerate) 120ms both; }
+.pass-detail.leaving .pass-more { animation: pd-fade 160ms var(--ease-decelerate) reverse both; }
 .ptiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 /* 카드·통장 메모 (설정에서 적은 것) */
-.pass-note { margin: 12px 0 0; padding: 12px 14px; border-radius: var(--radius-inner); background: var(--surface); color: var(--muted); font: 500 14.5px/21px var(--font-text); white-space: pre-wrap; overflow-wrap: anywhere; }
-.ptile { display: grid; align-content: start; gap: 2px; min-width: 0; padding: 16px; border-radius: 22px; background: var(--surface-card); box-shadow: var(--shadow-card); }
+.pass-note { margin: 12px 0 0; padding: 12px 14px; border-radius: var(--radius-inner); background: var(--bg-elevated); color: var(--label-2); font: 500 14.5px/21px var(--font-text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ptile { display: grid; align-content: start; gap: 2px; min-width: 0; padding: 16px; border-radius: 22px; background: var(--bg-elevated); box-shadow: var(--shadow-card); }
 .ptile small { font: 500 14.5px/20px var(--font-text); }
 .ptile b { font: 700 24px/30px var(--font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .ptile b.sm { font: 700 18px/26px var(--font-text); }
-.ptile span { color: var(--faint); font: 500 13.5px/18px var(--font-text); }
+.ptile span { color: var(--label-2); font: 500 13.5px/18px var(--font-text); }
 .ptile.tall { grid-row: span 2; grid-template-rows: auto auto auto 1fr; }
-.ptile .tonal { align-self: end; height: 44px; margin-top: 12px; border: 0; border-radius: var(--radius-chip); background: var(--tab-active-bg); color: var(--text); font: 600 16px/44px var(--font-text); transition: transform var(--dur-press) var(--ease-press); }
+.ptile .tonal { align-self: end; height: 44px; margin-top: 12px; border: 0; border-radius: var(--radius-full); background: var(--tab-active-bg); color: var(--label-1); font: 600 16px/44px var(--font-text); transition: transform var(--dur-fast) var(--ease-spring); }
 .ptile .tonal:active { transform: scale(0.96); }
 .ptile .quiet { align-self: end; margin-top: 12px; }
 /* 결제했어요 → 체크 원 (체크 페이지의 그 할 일과 같은 체크) */
-.ptile .done-mark { display: grid; align-self: end; justify-self: end; place-items: center; width: 64px; height: 64px; margin-top: 12px; padding: 0; border: 0; border-radius: var(--radius-chip); background: var(--tab-active-bg); color: var(--text); animation: pop var(--dur-pop) var(--ease-pop); }
+.ptile .done-mark { display: grid; align-self: end; justify-self: end; place-items: center; width: 64px; height: 64px; margin-top: 12px; padding: 0; border: 0; border-radius: var(--radius-full); background: var(--tab-active-bg); color: var(--label-1); animation: pop var(--dur-pop) var(--ease-spring); }
 .ptile .done-mark svg { width: 30px; height: 30px; stroke-width: 2.6; }
 .week { display: flex; justify-content: space-between; height: 64px; margin-top: 10px; }
-.week i { position: relative; width: 11px; overflow: hidden; border-radius: var(--radius-chip); background: var(--well); }
+.week i { position: relative; width: 11px; overflow: hidden; border-radius: var(--radius-full); background: var(--fill-2); }
 .week i::after { content: ""; position: absolute; right: 0; bottom: 0; left: 0; height: var(--h); border-radius: inherit; background: linear-gradient(180deg, var(--k2), var(--k1)); }
 .pass-sec { margin: 14px 0 0; font: 700 22px/28px var(--font-text); letter-spacing: -0.02em; }
-.pass-rows { margin: 0; padding: 0; overflow: hidden; border-radius: 22px; background: var(--surface-card); box-shadow: var(--shadow-card); list-style: none; }
-.pass-rows li + li { box-shadow: inset 0 0.6px 0 var(--rule); }
-.pass-rows li > * { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: var(--row); padding: 10px 14px 10px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.pass-rows { margin: 0; padding: 0; overflow: hidden; border-radius: 22px; background: var(--bg-elevated); box-shadow: var(--shadow-card); list-style: none; }
+.pass-rows li + li { box-shadow: inset 0 0.6px 0 var(--line); }
+.pass-rows li > * { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: var(--size-row-md); padding: 10px 14px 10px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 .pass-rows li > button { grid-template-columns: 44px minmax(0, 1fr) auto 16px; }
-.pass-rows li > button:active { background: var(--well); }
+.pass-rows li > button:active { background: var(--fill-2); }
 .pass-rows .cat { width: 44px; height: 44px; border-radius: 12px; }
 .pass-rows .cat svg { width: 22px; height: 22px; }
 .pass-rows .cat.sq { display: grid; place-items: center; }
 .pass-rows .mid { display: grid; min-width: 0; }
 .pass-rows .t { overflow: hidden; font: 600 16px/22px var(--font-text); white-space: nowrap; text-overflow: ellipsis; }
-.pass-rows .s { overflow: hidden; color: var(--faint); font: 500 13.5px/18px var(--font-text); white-space: nowrap; text-overflow: ellipsis; }
+.pass-rows .s { overflow: hidden; color: var(--label-2); font: 500 13.5px/18px var(--font-text); white-space: nowrap; text-overflow: ellipsis; }
 .pass-rows .r { display: grid; justify-items: end; gap: 4px; }
 .pass-rows .r b { font: 600 16px/22px var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pass-rows .r em { padding: 1px 8px; border-radius: var(--radius-chip); background: var(--tab-active-bg); color: var(--muted); font: 600 12px/18px var(--font-text); font-style: normal; }
-.pass-rows .chev { width: 16px; height: 16px; color: var(--control); }
-.pass-empty { margin: 0; padding: 18px; border-radius: 22px; background: var(--surface-card); color: var(--faint); font-size: 14.5px; box-shadow: var(--shadow-card); }
+.pass-rows .r em { padding: 1px 8px; border-radius: var(--radius-full); background: var(--tab-active-bg); color: var(--label-2); font: 600 12px/18px var(--font-text); font-style: normal; }
+.pass-rows .chev { width: 16px; height: 16px; color: var(--label-3); }
+.pass-empty { margin: 0; padding: 18px; border-radius: 22px; background: var(--bg-elevated); color: var(--label-2); font-size: 14.5px; box-shadow: var(--shadow-card); }
 
 @keyframes pd-fade { from { opacity: 0; } }
 @keyframes pd-rise { from { opacity: 0; transform: translateY(16px); } }
 
 /* ---------- 카드 넣는 시트 (AddPass) ---------- */
 
-.sheet.add-pass { background: var(--ground); }
-.pass-preview { width: 82%; margin: 4px auto 20px; perspective: 1200px; transition: transform var(--dur-tab) var(--ease-drawer), opacity var(--dur-tab) var(--ease-out); }
+.sheet.add-pass { background: var(--bg-grouped); }
+.pass-preview { width: 82%; margin: 4px auto 20px; perspective: 1200px; transition: transform var(--dur-slow) var(--ease-sheet), opacity var(--dur-slow) var(--ease-decelerate); }
 /* 지갑에 넣는 순간: 아래로 내려가며 작아지고 사라진다 */
 .pass-preview.dropping { opacity: 0; transform: translateY(420px) scale(0.7); }
-.flipper { position: relative; aspect-ratio: 1 / 0.63; transform-style: preserve-3d; transition: transform var(--dur-pop) var(--ease-drawer); }
+.flipper { position: relative; aspect-ratio: 1 / 0.63; transform-style: preserve-3d; transition: transform var(--dur-pop) var(--ease-sheet); }
 .flipper.flipped { transform: rotateY(180deg); }
 .flipper .pass { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .flipper .pass.back { transform: rotateY(180deg); }
-.form-group { margin: 16px 0 0; overflow: hidden; border-radius: var(--radius-control); background: var(--surface); box-shadow: var(--shadow-raise); }
+.form-group { margin: 16px 0 0; overflow: hidden; border-radius: var(--radius-control); background: var(--bg-elevated); box-shadow: var(--elevation-1); }
 .form-row { display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 50px; padding: 0 16px; }
-.form-row + .form-row { box-shadow: inset 0 0.6px 0 var(--rule); }
-.form-row > span { color: var(--muted); font: 500 15px/20px var(--font-text); }
-.form-row input, .form-row select { width: 100%; min-width: 0; height: 48px; padding: 0; border: 0; background: none; color: var(--text); font: 500 16px/20px var(--font-text); text-align: right; text-align-last: right; outline: none; }
+.form-row + .form-row { box-shadow: inset 0 0.6px 0 var(--line); }
+.form-row > span { color: var(--label-2); font: 500 15px/20px var(--font-text); }
+.form-row input, .form-row select { width: 100%; min-width: 0; height: 48px; padding: 0; border: 0; background: none; color: var(--label-1); font: 500 16px/20px var(--font-text); text-align: right; text-align-last: right; outline: none; }
 .form-row input::placeholder { color: var(--label-2); opacity: 1; }
-.form-row:focus-within > span { color: var(--accent-ink); }
+.form-row:focus-within > span { color: var(--brand-ink); }
 /* 칸 자체에 링이 없으니(outline: none) 적는 줄 전체에 링을 둘러 어디에 적는지 보이게 한다 — 이름표 색만으로는 거의 안 보인다 */
 .form-row:has(> :is(input, select, textarea):focus-visible) { border-radius: var(--radius-control); box-shadow: inset 0 0 0 2px var(--focus-ring); }
 /* 카드사·은행 고르기: 적는 동안 맞는 이름을 칩으로 */
@@ -164,59 +164,59 @@ button.pass:focus-visible .face { outline: 2px solid var(--focus-ring); outline-
 .form-suggest .chip { flex: none; }
 .form-row.wide { grid-template-columns: 1fr; gap: 10px; padding: 12px 16px 14px; }
 /* 메모: 두 줄부터 시작해 늘어나는 칸 (계좌·카드 메모) */
-.form-row textarea { width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font: 500 16px/22px var(--font-text); resize: vertical; outline: none; }
+.form-row textarea { width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: var(--label-1); font: 500 16px/22px var(--font-text); resize: vertical; outline: none; }
 .form-row textarea::placeholder { color: var(--label-2); opacity: 1; }
 /* 카드 색: "자동"(이번 달 쓴 버킷 색) + 여덟 색 */
 .swatches { display: grid; grid-template-columns: auto repeat(8, minmax(0, 32px)); justify-content: space-between; align-items: center; gap: 6px; }
-.swatch { width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: var(--radius-chip); background: linear-gradient(135deg, var(--pt), color-mix(in srgb, var(--pt) 82%, var(--text))); box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--text) 18%, transparent); transition: transform var(--dur-press) var(--ease-press); }
+.swatch { width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: var(--radius-full); background: linear-gradient(135deg, var(--pt), color-mix(in srgb, var(--pt) 82%, var(--label-1))); box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--label-1) 18%, transparent); transition: transform var(--dur-fast) var(--ease-spring); }
 .swatch:active { transform: scale(0.9); }
-.swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent-ink); }
-.swatch.auto { width: auto; height: 32px; aspect-ratio: auto; padding: 0 10px; background: linear-gradient(120deg, color-mix(in srgb, var(--g-living) 30%, var(--surface)), color-mix(in srgb, var(--g-allowance) 30%, var(--surface))); color: var(--muted); font: 600 13px/32px var(--font-text); }
+.swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--bg-elevated), 0 0 0 4px var(--brand-ink); }
+.swatch.auto { width: auto; height: 32px; aspect-ratio: auto; padding: 0 10px; background: linear-gradient(120deg, color-mix(in srgb, var(--bucket-living) 30%, var(--bg-elevated)), color-mix(in srgb, var(--bucket-allowance) 30%, var(--bg-elevated))); color: var(--label-2); font: 600 13px/32px var(--font-text); }
 .owner-pills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 8px 0; }
 .owner-pills .chip svg { width: 16px; height: 16px; margin-left: -2px; }
 .add-pass .help { margin-top: 10px; }
 /* 처음 넣을 때 1단계: 무엇을 넣을까요 — 큰 선택지 둘(아이콘 · 이름 · 하는 일 한 줄 · ›) */
 .ap-choices { display: grid; gap: 10px; }
-.ap-choice { display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px; border: 0; border-radius: var(--radius-control); background: var(--surface); box-shadow: var(--shadow-raise); color: var(--text); text-align: left; transition: transform var(--dur-press) var(--ease-press); }
+.ap-choice { display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px; border: 0; border-radius: var(--radius-control); background: var(--bg-elevated); box-shadow: var(--elevation-1); color: var(--label-1); text-align: left; transition: transform var(--dur-fast) var(--ease-spring); }
 .ap-choice:active { transform: scale(0.98); }
-.ap-choice-icon { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-small); background: var(--accent-soft); color: var(--accent-ink); }
+.ap-choice-icon { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-small); background: var(--brand-soft); color: var(--brand-ink); }
 .ap-choice-icon svg { width: 24px; height: 24px; }
 .ap-choice-text { display: grid; flex: 1; gap: 3px; min-width: 0; }
 .ap-choice-text .t { font: 700 17px/23px var(--font-text); }
-.ap-choice-text .s { color: var(--muted); font: 400 13.5px/19px var(--font-text); }
-.ap-chev { flex: none; width: 20px; height: 20px; color: var(--faint); }
+.ap-choice-text .s { color: var(--label-2); font: 400 13.5px/19px var(--font-text); }
+.ap-chev { flex: none; width: 20px; height: 20px; color: var(--label-2); }
 /* 2단계: 어느 은행·카드사 — 찾기 + 로고 격자(묶음별) */
-.ap-search { display: flex; align-items: center; gap: var(--space-8); height: var(--size-search); padding: 0 var(--space-12); border-radius: var(--radius-control); background: var(--well); color: var(--faint); }
+.ap-search { display: flex; align-items: center; gap: var(--space-8); height: var(--size-search); padding: 0 var(--space-12); border-radius: var(--radius-control); background: var(--fill-2); color: var(--label-2); }
 .ap-search:focus-within { box-shadow: 0 0 0 2px var(--focus-ring); }
 .ap-search svg { flex: none; width: 18px; height: 18px; }
 .ap-search .input-clear-wrap { flex: 1; height: 100%; }
 .ap-search .input-clear { inset-inline-end: calc(-1 * var(--space-12)); }
-.ap-search input { width: 100%; padding-inline-end: var(--size-row-sm); flex: 1; min-width: 0; height: 100%; border: 0; background: none; color: var(--text); font: 500 16px/20px var(--font-text); outline: none; }
-.ap-group { margin: 18px 2px 8px; color: var(--muted); font: 600 13px/18px var(--font-text); }
+.ap-search input { width: 100%; padding-inline-end: var(--size-row-sm); flex: 1; min-width: 0; height: 100%; border: 0; background: none; color: var(--label-1); font: 500 16px/20px var(--font-text); outline: none; }
+.ap-group { margin: 18px 2px 8px; color: var(--label-2); font: 600 13px/18px var(--font-text); }
 .ap-inst > .ap-search + div .ap-grid { margin-top: 14px; }
 .ap-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.ap-tile { display: grid; justify-items: center; gap: 6px; min-width: 0; padding: 10px 2px; border: 0; border-radius: var(--radius-small); background: none; color: var(--text); font: 500 12px/16px var(--font-text); text-align: center; word-break: keep-all; transition: background-color var(--dur-press) ease, transform var(--dur-press) var(--ease-press); }
-.ap-tile:active { background: var(--well); transform: scale(0.96); }
-.ap-own, .ap-skip { display: block; width: 100%; margin-top: 12px; padding: 14px; border: 0; border-radius: var(--radius-control); background: var(--well); color: var(--text); font: 600 15px/20px var(--font-text); }
-.ap-skip { background: none; color: var(--muted); font-weight: 500; }
+.ap-tile { display: grid; justify-items: center; gap: 6px; min-width: 0; padding: 10px 2px; border: 0; border-radius: var(--radius-small); background: none; color: var(--label-1); font: 500 12px/16px var(--font-text); text-align: center; word-break: keep-all; transition: background-color var(--dur-fast) ease, transform var(--dur-fast) var(--ease-spring); }
+.ap-tile:active { background: var(--fill-2); transform: scale(0.96); }
+.ap-own, .ap-skip { display: block; width: 100%; margin-top: 12px; padding: 14px; border: 0; border-radius: var(--radius-control); background: var(--fill-2); color: var(--label-1); font: 600 15px/20px var(--font-text); }
+.ap-skip { background: none; color: var(--label-2); font-weight: 500; }
 /* 기관 로고 하나(격자·요약 줄): 앱 아이콘처럼 모서리 radius-logo, 없으면 이름 첫 글자 */
-.inst-logo { position: relative; display: grid; flex: none; place-items: center; width: 36px; height: 36px; color: var(--text); font: 700 15px/1 var(--font-text); }
+.inst-logo { position: relative; display: grid; flex: none; place-items: center; width: 36px; height: 36px; color: var(--label-1); font: 700 15px/1 var(--font-text); }
 .inst-logo.s28 { width: 28px; height: 28px; font-size: 14px; }
 .inst-logo.s18 { width: 18px; height: 18px; font-size: 10px; }
-.inst-tile { display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; border-radius: var(--radius-logo); background: var(--well); box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent); }
-.pass .inst-tile { background: var(--surface); }
+.inst-tile { display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; border-radius: var(--radius-icon); background: var(--fill-2); box-shadow: 0 0 0 1px color-mix(in srgb, var(--label-1) 8%, transparent); }
+.pass .inst-tile { background: var(--bg-elevated); }
 .chip .inst-logo { margin-left: -4px; }
 /* 주인 표시는 타일 귀퉁이에 걸친다(타일은 잘리므로 바깥 칸에 둔다) */
-.inst-logo .inst-corner { --mark-ring: var(--surface); position: absolute; right: -6px; bottom: -6px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--surface); }
+.inst-logo .inst-corner { --mark-ring: var(--bg-elevated); position: absolute; right: -6px; bottom: -6px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--bg-elevated); }
 .inst-logo img { display: block; width: 100%; height: 100%; }
 /* 3단계 맨 위: 고른 것 한 줄 + 바꾸기 (누르면 2단계로) */
-.ap-summary { display: flex; align-items: center; gap: 12px; width: 100%; margin-bottom: 12px; padding: 10px 12px; border: 0; border-radius: var(--radius-control); background: var(--well); color: var(--text); text-align: left; }
+.ap-summary { display: flex; align-items: center; gap: 12px; width: 100%; margin-bottom: 12px; padding: 10px 12px; border: 0; border-radius: var(--radius-control); background: var(--fill-2); color: var(--label-1); text-align: left; }
 .ap-summary .t { flex: 1; min-width: 0; font: 600 15px/20px var(--font-text); }
-.ap-summary .r { flex: none; color: var(--accent-ink); font: 600 14px/20px var(--font-text); }
+.ap-summary .r { flex: none; color: var(--brand-ink); font: 600 14px/20px var(--font-text); }
 .add-pass .ap-group + .ap-tight { margin-top: 0; }
 /* 이름 칸 바로 아래: 이 이름이 어디에 나오는지 */
 /* 위 줄의 초점 링(안쪽 2px)이 글자에 걸리지 않을 만큼만 당겨 붙인다 */
-.add-pass .form-help { margin: -2px 0 0; padding: 0 16px 10px; color: var(--faint); font: 400 12.5px/18px var(--font-text); }
+.add-pass .form-help { margin: -2px 0 0; padding: 0 16px 10px; color: var(--label-2); font: 400 12.5px/18px var(--font-text); }
 
 @media (prefers-reduced-motion: reduce) {
   .pass .face, .glass-btn, .pass-preview, .flipper, .ptile .tonal, .swatch { transition: none; }

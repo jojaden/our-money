@@ -1,27 +1,27 @@
 <!-- @dsCard group="Cards" height=470 subtitle="가계부 머리 — 이번 달 누적 지출(노랑 면·선)과 지난달(회색 선), 오늘 점선. 그래프를 누르면 그날 두 달 누적이 떠요" -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alan+Sans:wght@300..900&family=Noto+Sans+KR:wght@400..800&display=swap">
 <style>
-  body { margin: 0; background: var(--ground); color: var(--text); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
+  body { margin: 0; background: var(--bg-grouped); color: var(--label-1); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
   p, h3 { margin: 0; }
   .stage { padding: 20px; }
-  .card { max-width: 390px; padding: var(--pad); box-sizing: border-box; background: var(--surface); border-radius: var(--radius-summary); box-shadow: var(--shadow-card); }
+  .card { max-width: 390px; padding: var(--cell-padding-x); box-sizing: border-box; background: var(--bg-elevated); border-radius: var(--radius-summary); box-shadow: var(--shadow-card); }
   h3 { font: 700 22px/30px var(--font-text); letter-spacing: -0.02em; }
-  .hl { font-family: var(--font-display); text-decoration: underline; text-decoration-color: var(--primary); text-decoration-thickness: 0.42em; text-underline-offset: -0.24em; text-decoration-skip-ink: none; }
-  .sub { margin-top: 6px; color: var(--faint); font-size: 14.5px; }
-  .sub b { color: var(--text); font-weight: 600; }
-  .legend { display: flex; justify-content: flex-end; gap: 14px; margin-top: 14px; color: var(--faint); font-size: 12.5px; }
-  .legend span::before { content: ""; display: inline-block; width: 14px; height: 3px; margin-right: 6px; vertical-align: middle; border-radius: 2px; background: var(--control); }
-  .legend .now::before { background: var(--primary-line); }
+  .hl { font-family: var(--font-display); text-decoration: underline; text-decoration-color: var(--brand); text-decoration-thickness: 0.42em; text-underline-offset: -0.24em; text-decoration-skip-ink: none; }
+  .sub { margin-top: 6px; color: var(--label-2); font-size: 14.5px; }
+  .sub b { color: var(--label-1); font-weight: 600; }
+  .legend { display: flex; justify-content: flex-end; gap: 14px; margin-top: 14px; color: var(--label-2); font-size: 12.5px; }
+  .legend span::before { content: ""; display: inline-block; width: 14px; height: 3px; margin-right: 6px; vertical-align: middle; border-radius: 2px; background: var(--label-3); }
+  .legend .now::before { background: var(--brand-line); }
   svg { display: block; width: 100%; margin-top: 4px; }
-  .grid { stroke: var(--rule); }
-  .ax { fill: var(--faint); font: 500 10.5px var(--font-text); }
-  .then { fill: none; stroke: var(--control); stroke-width: 2; }
-  .area { fill: var(--primary); fill-opacity: 0.32; }
-  .now { fill: none; stroke: var(--primary-line); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
-  .today { stroke: var(--control); stroke-dasharray: 3 3; }
-  .end { fill: var(--primary); stroke: var(--primary-line); stroke-width: 2; }
-  .foot { display: flex; justify-content: space-between; margin-top: 10px; color: var(--faint); font-size: 13px; }
-  .foot b { display: block; color: var(--text); font: 700 16px/22px var(--font-display); text-align: right; }
+  .grid { stroke: var(--line); }
+  .ax { fill: var(--label-2); font: 500 10.5px var(--font-text); }
+  .then { fill: none; stroke: var(--label-3); stroke-width: 2; }
+  .area { fill: var(--brand); fill-opacity: 0.32; }
+  .now { fill: none; stroke: var(--brand-line); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+  .today { stroke: var(--label-3); stroke-dasharray: 3 3; }
+  .end { fill: var(--brand); stroke: var(--brand-line); stroke-width: 2; }
+  .foot { display: flex; justify-content: space-between; margin-top: 10px; color: var(--label-2); font-size: 13px; }
+  .foot b { display: block; color: var(--label-1); font: 700 16px/22px var(--font-display); text-align: right; }
 </style>
 <div class="stage"><div class="card">
   <h3>이번 달 누적 지출은<br><span class="hl">821,900원</span>이에요</h3>

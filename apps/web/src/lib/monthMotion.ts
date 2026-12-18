@@ -60,12 +60,12 @@ export function createMonthMotion() {
       return;
     }
     const css = getComputedStyle(document.documentElement);
-    const duration = cssTimeMs(css.getPropertyValue("--dur-swap"), 260);
-    const easing = css.getPropertyValue("--ease-out").trim() || "ease-out";
+    const duration = cssTimeMs(css.getPropertyValue("--dur-base"), 260);
+    const easing = css.getPropertyValue("--ease-decelerate").trim() || "ease-out";
     // 빠지는 쪽은 ease-in 대신 토큰 ease-value (새 곡선을 만들지 않는다)
-    const leave = css.getPropertyValue("--ease-value").trim() || "ease-in-out";
+    const leave = css.getPropertyValue("--ease-standard").trim() || "ease-in-out";
     // 좌우 바뀜 거리는 토큰 하나(slide-x) — README "화면 안 좌우 바뀜"
-    const shift = (parseFloat(css.getPropertyValue("--slide-x")) || 28) * dir;
+    const shift = (parseFloat(css.getPropertyValue("--motion-slide-x")) || 28) * dir;
     // 손가락으로 끌던 자리(x)에서 넘기는 쪽으로 slide-x 만큼 더 가며 빠진다 — 거리가 짧아도 끌던 자리에서 가운데로 되돌아오지 않게
     animations = olds.map((el, i) => {
       const x = new DOMMatrixReadOnly(from[i].transform).m41;

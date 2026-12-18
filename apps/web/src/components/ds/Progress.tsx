@@ -86,7 +86,7 @@ export function useTween(key: string, to: number[], start: number[], draw: (v: n
       drawRef.current(goal);
       return;
     }
-    const dur = prev ? ms("--dur-value", 800) : ms("--dur-ring", 1100);
+    const dur = prev ? ms("--dur-value", 800) : ms("--dur-intro", 1100);
     const ease = prev ? easeValue : easeOut;
     let t0: number | null = null;
     let raf = 0;

@@ -23,7 +23,7 @@ const RULES: { re: RegExp; icon: CatIcon; ink: string }[] = [
   { re: /경조|선물|축의/, icon: "gift", ink: "#9a6cf0" },
   { re: /여행|숙박|항공/, icon: "plane", ink: "#10ab9c" },
   { re: /문화|여가|취미/, icon: "ticket", ink: "#25a8d6" },
-  { re: /이체|송금/, icon: "transfer", ink: "var(--kind-transfer)" },
+  { re: /이체|송금/, icon: "transfer", ink: "var(--method-transfer)" },
   { re: /주거|집|관리/, icon: "home", ink: "#7f8a99" },
   { re: /육아|아이|아기/, icon: "baby", ink: "#ff9b3d" },
   { re: /반려|펫|강아지|고양이/, icon: "paw", ink: "#b9845a" },
@@ -40,8 +40,8 @@ export function categoryVisual(name: string | undefined | null): CatVisual {
 export function spendingVisual(data: Data, s: Pick<Spending, "category_id" | "owner">): CatVisual {
   const cat = data.categories.find((c) => c.id === s.category_id);
   if (cat) return categoryVisual(cat.name);
-  if (s.owner === "a") return { icon: "wallet", ink: "var(--a)" };
-  if (s.owner === "b") return { icon: "wallet", ink: "var(--b)" };
+  if (s.owner === "a") return { icon: "wallet", ink: "var(--person-a)" };
+  if (s.owner === "b") return { icon: "wallet", ink: "var(--person-b)" };
   return categoryVisual(null);
 }
 

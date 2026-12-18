@@ -215,7 +215,7 @@ export default function Home() {
           </Slot>
         </div>
       </Arrange>
-      <div style={{ marginTop: "var(--gap)" }}>
+      <div style={{ marginTop: "var(--layout-section-gap)" }}>
         <Morph track=":scope > *">
           <ClosePrompt />
         </Morph>

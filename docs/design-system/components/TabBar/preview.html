@@ -1,25 +1,25 @@
 <!-- @dsCard group="Navigation" height=260 subtitle="떠 있는 캡슐 다섯 칸과 따로 뜬 원형 기록 버튼 — 칸을 눌러 보세요" -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alan+Sans:wght@300..900&family=Noto+Sans+KR:wght@400..800&display=swap">
 <style>
-  body { margin: 0; background: var(--ground); color: var(--text); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
+  body { margin: 0; background: var(--bg-grouped); color: var(--label-1); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
   .stage { padding: 20px; }
-  .phone { position: relative; max-width: 390px; height: 220px; overflow: hidden; background: var(--ground); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
-  .peek { position: absolute; left: var(--edge); right: var(--edge); top: 18px; height: 170px; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
-  .dock { position: absolute; left: var(--nav-inset); right: var(--nav-inset); bottom: var(--nav-inset); display: flex; align-items: center; gap: var(--nav-gap); }
-  .capsule { position: relative; flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); height: var(--nav-h); padding: 5px; box-sizing: border-box; border-radius: var(--radius-chip); background: color-mix(in srgb, var(--surface) 86%, transparent); -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%); box-shadow: var(--shadow-nav); }
-  .pill { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / 5); border-radius: var(--radius-chip); background: var(--tab-active-bg); transform: translateX(calc(var(--i, 0) * 100%)); transition: transform var(--dur-tab) var(--ease-drawer); }
-  .tab { position: relative; z-index: 1; display: grid; justify-items: center; align-content: center; gap: 2px; border: 0; border-radius: var(--radius-chip); background: none; color: var(--muted); font: 600 12px/16px var(--font-text); cursor: pointer; }
-  .tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--dur-press) var(--ease-press); }
+  .phone { position: relative; max-width: 390px; height: 220px; overflow: hidden; background: var(--bg-grouped); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+  .peek { position: absolute; left: var(--layout-margin); right: var(--layout-margin); top: 18px; height: 170px; background: var(--bg-elevated); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+  .dock { position: absolute; left: var(--tabbar-inset); right: var(--tabbar-inset); bottom: var(--tabbar-inset); display: flex; align-items: center; gap: var(--tabbar-gap); }
+  .capsule { position: relative; flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); height: var(--size-tabbar); padding: 5px; box-sizing: border-box; border-radius: var(--radius-full); background: color-mix(in srgb, var(--bg-elevated) 86%, transparent); -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%); box-shadow: var(--shadow-nav); }
+  .pill { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / 5); border-radius: var(--radius-full); background: var(--tab-active-bg); transform: translateX(calc(var(--i, 0) * 100%)); transition: transform var(--dur-slow) var(--ease-sheet); }
+  .tab { position: relative; z-index: 1; display: grid; justify-items: center; align-content: center; gap: 2px; border: 0; border-radius: var(--radius-full); background: none; color: var(--label-2); font: 600 12px/16px var(--font-text); cursor: pointer; }
+  .tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--dur-fast) var(--ease-spring); }
   .tab:active svg { transform: scale(0.88); }
   .tab[aria-current="page"] { color: var(--label-1); }
   .tab[aria-current="page"] svg { stroke-width: 2.4; }
-  .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .fab { flex: none; display: grid; place-items: center; width: var(--nav-h); height: var(--nav-h); border: 0; border-radius: var(--radius-chip); background: var(--primary); color: var(--on-primary); box-shadow: var(--shadow-float); cursor: pointer; transition: transform var(--dur-press) var(--ease-press); }
+  .tab:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+  .fab { flex: none; display: grid; place-items: center; width: var(--size-tabbar); height: var(--size-tabbar); border: 0; border-radius: var(--radius-full); background: var(--brand); color: var(--on-brand); box-shadow: var(--elevation-2); cursor: pointer; transition: transform var(--dur-fast) var(--ease-spring); }
   .fab:active { transform: scale(0.94); }
-  .fab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .fab:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .fab svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; }
   @media (prefers-reduced-motion: reduce) { .pill, .tab svg, .fab { transition: none; } }
-  @media (prefers-reduced-transparency: reduce) { .capsule { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+  @media (prefers-reduced-transparency: reduce) { .capsule { background: var(--bg-elevated); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 </style>
 <div class="stage">
   <div class="phone">

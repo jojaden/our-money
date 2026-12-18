@@ -1,20 +1,20 @@
 <!-- @dsCard group="Foundations" height=300 subtitle="가로 · 안쪽(inset) · 세로" -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alan+Sans:wght@300..900&family=Noto+Sans+KR:wght@400..800&display=swap">
 <style>
-  body { margin: 0; background: var(--ground); color: var(--text); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
+  body { margin: 0; background: var(--bg-grouped); color: var(--label-1); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
   .stage { display: grid; gap: 12px; max-width: 420px; padding: 16px 20px 20px; }
-  .card { padding: 16px 18px 18px; border-radius: var(--radius-card); background: var(--surface-card); box-shadow: var(--shadow-card); }
+  .card { padding: 16px 18px 18px; border-radius: var(--radius-card); background: var(--bg-elevated); box-shadow: var(--shadow-card); }
   .card h2 { margin: 0 0 10px; font: 700 15px/22px var(--font-text); }
   .line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  .cap { margin: 8px 0 0; color: var(--faint); font: 400 12.5px/18px var(--font-text); }
+  .cap { margin: 8px 0 0; color: var(--label-2); font: 400 12.5px/18px var(--font-text); }
   .pm { display: block; flex: none; }
 </style>
 <style>
   .divider { display: block; flex: none; background: var(--line); }
   .divider:not(.v) { height: 1px; } .divider.inset { margin-left: var(--separator-inset); } .divider.v { width: 1px; height: 20px; }
   .item { display: flex; align-items: center; gap: 12px; padding: 10px 0; font: 500 16px/24px var(--font-text); }
-  .lead { width: 40px; height: 40px; border-radius: 50%; background: var(--well); }
-  .chip { display: inline-flex; align-items: center; height: 38px; padding: 0 14px; border-radius: var(--radius-chip); background: var(--well); color: var(--muted); font: 600 14.5px/1 var(--font-text); }
+  .lead { width: 40px; height: 40px; border-radius: 50%; background: var(--fill-2); }
+  .chip { display: inline-flex; align-items: center; height: 38px; padding: 0 14px; border-radius: var(--radius-full); background: var(--fill-2); color: var(--label-2); font: 600 14.5px/1 var(--font-text); }
 </style>
 <div class="stage">
   <section class="card"><h2>가로 · inset</h2>

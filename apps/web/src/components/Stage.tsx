@@ -35,7 +35,7 @@ function useWarmBar() {
   useEffect(() => {
     const meta = document.querySelector('meta[name="theme-color"]');
     const before = meta?.getAttribute("content");
-    meta?.setAttribute("content", getComputedStyle(document.documentElement).getPropertyValue("--warm-100").trim());
+    meta?.setAttribute("content", getComputedStyle(document.documentElement).getPropertyValue("--stage-warm-100").trim());
     return () => {
       if (before) meta?.setAttribute("content", before);
     };
