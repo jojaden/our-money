@@ -534,6 +534,7 @@ button.owner-sum:active { opacity: 0.6; }
 /* 금액 무대 145px: 가운데 이름표와 금액, 아래 점 세 개. 넘길 때는 칸만 옮기고 무대 높이는 그대로 */
 .scene-stage { position: relative; height: 145px; }
 .scene-faces { position: absolute; inset: 0 0 17px; overflow: hidden; }
+.scene-edge { position: absolute; top: 31px; left: 0; width: 1px; height: 1px; pointer-events: none; }
 .scene-face {
   position: absolute;
   inset: 0;
@@ -553,7 +554,7 @@ button.owner-sum:active { opacity: 0.6; }
 .scene-face[aria-hidden="true"] { pointer-events: none; }
 .scene-face:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -4px; border-radius: var(--radius-summary); }
 .scene-label { display: block; margin: 8px 8px 2px; font: 610 16px/24px var(--font-text); letter-spacing: -0.03em; }
-.scene-fig { display: block; max-width: 100%; font: 700 40px/48px var(--font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.scene-fig { display: block; max-width: 100%; font: var(--t-figure-xl-weight) var(--t-figure-xl-size)/var(--t-figure-xl-lh) var(--font-display); letter-spacing: var(--t-figure-xl-ls); font-variant-numeric: tabular-nums; }
 .scene-fig .won { margin-left: 3px; line-height: 1; font-family: var(--font-text); font-size: 0.72em; font-weight: 650; letter-spacing: -0.035em; }
 .scene-none { font: 650 24px/48px var(--font-text); letter-spacing: -0.02em; opacity: 0.72; }
 .scene-face:active .scene-fig { transform: scale(0.98); transition: transform var(--dur-fast) var(--ease-spring); }
@@ -619,12 +620,12 @@ body:has(.canvas.home), .canvas.home .route-page { background: var(--bg-base); }
 .due.warn { color: var(--warning-ink); }
 
 /* 홈 목록 한 줄: 굵은 항목명·금액(17/24 600), 둘째 줄 13/19 — 할 일은 체크 원, 최근 기록은 40px 분류 원 */
-.canvas.home :is(.todo-row, .spend-row) .t { font: 600 17px/24px var(--font-text); letter-spacing: -0.025em; }
-.canvas.home :is(.todo-row, .spend-row) .s { margin-top: 2px; font: 400 13px/19px var(--font-text); letter-spacing: -0.015em; }
-.canvas.home :is(.todo-amt, .spend-amt) { font: 600 17px/24px var(--font-display); letter-spacing: -0.025em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+:is(.canvas.home .todo-row, .spend-row) .t { font: 600 17px/24px var(--font-text); letter-spacing: -0.025em; }
+:is(.canvas.home .todo-row, .spend-row) .s { margin-top: 2px; font: 400 13px/19px var(--font-text); letter-spacing: -0.015em; }
+:is(.canvas.home .todo-amt, .spend-amt) { font: 600 17px/24px var(--font-display); letter-spacing: -0.025em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .canvas.home .todo-row { padding: 11px 0 14px; column-gap: 11px; border-bottom: 1px solid var(--line); }
-.canvas.home .spend-row { padding: 9px 10px; }
-.canvas.home .group.flat .rows > .spend-row + .spend-row::before { left: 62px; }
+.spend-row { padding: 9px 10px; }
+.rows > .spend-row + .spend-row::before { left: 62px; }
 
 /* 오늘 쓴 돈(TodayLedger): 두 사람이 한 장부의 양쪽 면. 바깥은 얇은 가장자리, 가운데는 접힘 선 하나 */
 .today .today-total { display: inline-flex; align-items: center; gap: 2px; padding: 0; border: 0; background: none; color: var(--label-1); font: 600 17px/24px var(--font-display); letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
@@ -653,7 +654,7 @@ body:has(.canvas.home), .canvas.home .route-page { background: var(--bg-base); }
 .ledger-who > svg:not(.pm) { flex: none; width: 16px; height: 16px; margin-left: auto; color: var(--label-2); }
 /* 금액·최근 항목 칸은 장부 종이색으로 덮여 있다 — 기록지가 그 뒤(접힘 안쪽)로 들어가 가려진다 */
 .ledger-body { position: relative; z-index: 2; display: flex; flex-direction: column; margin: 0 2px; padding: 4px 16px 0; background: var(--ledger-paper); }
-.ledger-fig { font: 700 24px/32px var(--font-display); letter-spacing: -0.025em; white-space: normal; }
+.ledger-fig { font: var(--t-figure-m-weight) var(--t-figure-m-size)/var(--t-figure-m-lh) var(--font-display); letter-spacing: -0.025em; white-space: normal; }
 /* 좁은 면(긴 이름·큰 글자)에서는 한 단계 작은 금액 — 원 단위는 줄이지 않고 쉼표 뒤에서 줄을 바꾼다 */
 @container side (max-width: 8em) {
   .ledger-fig { font: var(--t-figure-s-weight) var(--t-figure-s-size)/var(--t-figure-s-lh) var(--font-display); }
@@ -674,7 +675,7 @@ body:has(.canvas.home), .canvas.home .route-page { background: var(--bg-base); }
   padding: 6px 0;
   border-radius: 5px;
   background: var(--ledger-paper);
-  box-shadow: 0 3px 12px #182b4625;
+  box-shadow: var(--elevation-1);
   color: var(--label-1);
   font: 700 15px/20px var(--font-display);
   text-align: center;

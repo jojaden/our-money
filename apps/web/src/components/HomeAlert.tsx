@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, X } from "lucide-react";
 import { Icon } from "./ds/Icon";
-import { still } from "./Morph";
+import { still, useMorphFlip } from "./Morph";
 import { OPEN_BELL_EVENT, useAlertFeed, type FeedItem } from "./Bell";
 import { TogetherRecapSheet } from "./TogetherRecap";
 
@@ -12,6 +12,9 @@ import { TogetherRecapSheet } from "./TogetherRecap";
 const HIDDEN_KEY = "our-money-home-alert-hidden";
 /** 이만큼(px) 넘게 옆으로 밀어야 다음·이전 알림 */
 const SWIPE_PX = 42;
+
+/** 다른 화면에서 처리하고 돌아와도 보던 자리에서 이어 간다 (이 기기·이 화면에서만) */
+let lastAt: { key: string | null; i: number } = { key: null, i: 0 };
 
 function readHidden(): string[] {
   try {
@@ -32,7 +35,11 @@ export function HomeAlert() {
   const feed = useAlertFeed();
   const [hidden, setHidden] = useState(readHidden);
   const items = feed.filter((f) => !hidden.includes(f.key));
-  const [at, setAt] = useState<{ key: string | null; i: number }>({ key: null, i: 0 });
+  const [at, setAtState] = useState(lastAt);
+  const setAt = (v: { key: string | null; i: number }) => {
+    lastAt = v;
+    setAtState(v);
+  };
   const [recap, setRecap] = useState<string | null>(null);
   const [recapOpen, setRecapOpen] = useState(false);
   const found = items.findIndex((f) => f.key === at.key);
@@ -44,6 +51,8 @@ export function HomeAlert() {
   const dir = useRef(0);
   const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
   const swiped = useRef(false);
+  // 닫기는 이 컴포넌트 상태만 바꿔 바깥 Morph 가 다시 그려지지 않는다 — 바꾸기 전 자리를 재 두고 빈자리 메우기를 건다
+  const flip = useMorphFlip();
   // 내용이 바뀌면 글만 12px 옆에서 들어온다 (카드·높이는 그대로)
   useLayoutEffect(() => {
     const d = dir.current;
@@ -63,8 +72,10 @@ export function HomeAlert() {
   const hide = () => {
     const next = [...hidden.filter((k) => feed.some((f) => f.key === k)), item.key];
     dir.current = 1;
-    setHidden(next);
-    setAt({ key: null, i });
+    flip(() => {
+      setHidden(next);
+      setAt({ key: null, i });
+    });
     try {
       localStorage.setItem(HIDDEN_KEY, JSON.stringify(next));
     } catch {}

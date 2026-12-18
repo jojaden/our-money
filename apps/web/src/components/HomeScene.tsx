@@ -154,11 +154,14 @@ export function HomeScene() {
       const finish = () => {
         frame.current = 0;
         const i = mod(dest, FACES);
+        // 보이지 않게 된 금액에 초점이 남지 않게 — 키보드로 넘겼으면 새 금액으로 옮긴다
+        const focused = stage.current?.querySelector(".scene-faces")?.contains(document.activeElement);
         draw(i);
         lastFace = i;
         if (settled.current !== i) setSaid(i);
         settled.current = i;
         setFace(i);
+        if (focused) requestAnimationFrame(() => stage.current?.querySelectorAll<HTMLElement>(".scene-face")[i]?.focus({ preventScroll: true }));
       };
       if (still() || Math.abs(delta) < 0.001) return finish();
       const begin = performance.now();
@@ -252,6 +255,8 @@ export function HomeScene() {
               }
             }}
           >
+            {/* 위쪽 막대 유리의 기준: 이름표 줄이 막대 밑으로 지나가면 유리 (움직이는 금액 칸이 아니라 고정된 자리) */}
+            <i className="scene-edge" aria-hidden="true" />
             <div className="scene-faces">
               {faces.map((f, j) => {
                 const at = faceAt(j, face, FACES);

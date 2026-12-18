@@ -37,8 +37,8 @@ function inView(el: Element) {
 
 /** 기록지가 '금액 확인'을 지나 장부 안으로 들어가기 시작하는 때 — 이때 그 면의 숫자를 놓아 dur-value 로 이어 간다 */
 const RELEASE_AT = 0.54;
-/** 저장 결과가 이만큼(ms) 안 오면 붙잡은 숫자를 그냥 놓는다 */
-const HOLD_MAX = 2500;
+/** 저장 결과가 이만큼(ms) 안 오면 붙잡은 숫자를 그냥 놓는다 — 시트 닫힘(약 0.4초)과 보통의 저장 왕복을 넘기지 않게 */
+const HOLD_MAX = 1500;
 
 type Held = Partial<Record<Person, PayerDay>>;
 
@@ -156,14 +156,16 @@ function LedgerFig({ payer, today, total }: { payer: Person; today: string; tota
   useTween(`ledger-${payer}-${today}`, [total], [total], ([v]) => {
     const el = ref.current;
     const text = num(Math.round(v));
-    if (!el || el.textContent === text) return;
-    el.textContent = text;
+    if (!el || el.dataset.v === text) return;
+    el.dataset.v = text;
+    // 좁은 면·큰 글자에서는 쉼표 뒤에서만 줄을 바꾼다
+    el.replaceChildren(...text.split(",").flatMap((g, i) => (i ? [",", document.createElement("wbr"), g] : [g])));
   });
   return (
     <span className="ledger-fig money">
       <span className="sr-only">{num(total)}원</span>
       <span aria-hidden="true">
-        <span ref={ref}>{num(total)}</span>원
+        <span ref={ref} />원
       </span>
     </span>
   );
