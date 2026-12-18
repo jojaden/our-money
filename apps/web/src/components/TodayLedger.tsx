@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { useData } from "@/lib/store";
 import type { Person } from "@/lib/types";
 import { nameOf } from "@/lib/calc";
 import { spendingVisual } from "@/lib/categories";
 import { num } from "@/lib/format";
-import { LANDED_EVENT, shouldLand, todayByPayer, type Landing } from "@/lib/today";
+import { LANDED_EVENT, SAVING_EVENT, UNSAVED_EVENT, shouldLand, todayByPayer, type Landing, type PayerDay } from "@/lib/today";
 import { Money } from "./ui";
 import { CatGlyph } from "./CatGlyphs";
 import { Icon } from "./ds/Icon";
@@ -15,6 +15,7 @@ import { PersonMark } from "./ds/PersonMark";
 import { Sheet } from "./ds/Sheet";
 import { EmptyState } from "./ds/EmptyState";
 import { useAnyLayerOpen } from "./ds/Layer";
+import { useTween } from "./ds/Progress";
 import { still } from "./Morph";
 import { SpendRow, bucketOf } from "./SpendRow";
 
@@ -34,21 +35,44 @@ function inView(el: Element) {
   return r.top >= top && r.bottom <= Math.min(innerHeight, nav);
 }
 
+/** 기록지가 '금액 확인'을 지나 장부 안으로 들어가기 시작하는 때 — 이때 그 면의 숫자를 놓아 dur-value 로 이어 간다 */
+const RELEASE_AT = 0.54;
+/** 저장 결과가 이만큼(ms) 안 오면 붙잡은 숫자를 그냥 놓는다 */
+const HOLD_MAX = 2500;
+
+type Held = Partial<Record<Person, PayerDay>>;
+
 /**
- * 방금 저장한 오늘 지출이 그 결제자 면으로 들어가는 기록지. 저장 성공 알림(LANDED_EVENT)이 오면 시트가 다 내려간 뒤 한 번만.
- * 데이터·금액은 기다리지 않는다(값은 저장과 함께 이미 바뀌기 시작한다). 겹쳐 오면(연속 입력) 새로 띄우지 않는다.
+ * 방금 저장한 오늘 지출이 그 결제자 면으로 들어가는 기록지.
+ * 데이터는 저장과 함께 바로 바뀌지만(낙관적 반영), 그 면에 보이는 금액·건수·최근 항목은 보내기 직전 값으로 잠깐 붙잡았다가
+ * 기록지가 들어오는 순간 놓는다 — 손 → 기록지 → 장부 숫자가 한 동작으로 이어진다. 저장이 안 되면(보관·거절) 바로 놓고 기록지는 없다.
+ * 시트가 다 내려간 뒤 한 번만, 면이 화면에 다 보일 때만. 겹쳐 오면(연속 입력) 새로 띄우지 않는다.
  */
-function useLanding(today: string) {
+function useLanding(today: string, days: Record<Person, PayerDay>) {
   const box = useRef<HTMLDivElement>(null);
   const layerOpen = useAnyLayerOpen();
+  const [held, setHeld] = useState<Held>({});
+  const now = useRef(days);
+  useLayoutEffect(() => {
+    now.current = days;
+  });
   const waiting = useRef<Landing | null>(null);
+  const holding = useRef(new Map<string, { payer: Person; timer: number }>());
   const seen = useRef(new Set<string>());
   const busy = useRef(false);
 
   useEffect(() => {
+    const release = (id: string) => {
+      const h = holding.current.get(id);
+      if (!h) return;
+      window.clearTimeout(h.timer);
+      holding.current.delete(id);
+      setHeld((v) => ({ ...v, [h.payer]: undefined }));
+    };
+    const sideOf = (payer: Person) => box.current?.querySelector<HTMLElement>(`[data-payer="${payer}"]`) ?? null;
     const fly = (l: Landing) => {
-      const side = box.current?.querySelector<HTMLElement>(`[data-payer="${l.payer}"]`);
-      if (!side || !inView(side)) return;
+      const side = sideOf(l.payer);
+      if (!side || !inView(side)) return release(l.id);
       busy.current = true;
       const paper = document.createElement("span");
       paper.className = "ledger-paper";
@@ -57,24 +81,26 @@ function useLanding(today: string) {
       what.textContent = l.memo;
       paper.append(what, `${num(l.amount)}원`);
       side.append(paper);
-      const body = side.querySelector(".ledger-body");
-      body?.animate([{ transform: "none" }, { transform: "translateY(5px)", offset: 0.6 }, { transform: "none" }], { duration: PRESS_MS, delay: PAPER_MS - PRESS_MS, easing: "ease-out" });
+      side.querySelector(".ledger-body")?.animate([{ transform: "none" }, { transform: "translateY(5px)", offset: 0.6 }, { transform: "none" }], { duration: PRESS_MS, delay: PAPER_MS - PRESS_MS, easing: "ease-out" });
       const a = paper.animate(
         [
           { transform: "translateY(-161px) rotate(-10deg) scale(.82)", opacity: 0 },
           { transform: "translateY(-123px) rotate(-5deg)", opacity: 1, offset: 0.21, easing: "ease-out" },
-          { transform: "translateY(-110px) rotate(-3deg)", offset: 0.54, easing: "cubic-bezier(.45,0,.25,1)" },
+          { transform: "translateY(-110px) rotate(-3deg)", offset: RELEASE_AT, easing: "cubic-bezier(.45,0,.25,1)" },
           { transform: "translateY(4px)", opacity: 1 },
         ],
         { duration: PAPER_MS, easing: "linear" },
       );
+      const t = window.setTimeout(() => release(l.id), PAPER_MS * RELEASE_AT);
       const done = () => {
+        window.clearTimeout(t);
+        release(l.id);
         paper.remove();
         busy.current = false;
       };
       a.finished.then(done, done);
     };
-    // 시트가 완전히 내려가(.sheet 가 없어지면) 띄운다 — 1.2초 넘게 걸리면 그만둔다
+    // 시트가 완전히 내려가(.sheet 가 없어지면) 띄운다 — 1.2초 넘게 걸리면 숫자만 놓는다
     const start = () => {
       const l = waiting.current;
       if (!l) return;
@@ -83,7 +109,10 @@ function useLanding(today: string) {
         if (waiting.current !== l) return;
         if (document.querySelector(".sheet")) {
           if (performance.now() - t0 < 1200) requestAnimationFrame(wait);
-          else waiting.current = null;
+          else {
+            waiting.current = null;
+            release(l.id);
+          }
           return;
         }
         waiting.current = null;
@@ -91,18 +120,53 @@ function useLanding(today: string) {
       };
       requestAnimationFrame(wait);
     };
-    const on = (e: Event) => {
+    const onSaving = (e: Event) => {
       const l = (e as CustomEvent<Landing>).detail;
-      if (!shouldLand(l, today, seen.current, busy.current || waiting.current !== null, still())) return;
+      const side = sideOf(l.payer);
+      if (!side || !inView(side) || holding.current.size || !shouldLand(l, today, seen.current, busy.current || waiting.current !== null, still())) return;
+      const snap = now.current[l.payer];
+      holding.current.set(l.id, { payer: l.payer, timer: window.setTimeout(() => release(l.id), HOLD_MAX) });
+      setHeld((v) => ({ ...v, [l.payer]: snap }));
+    };
+    const onLanded = (e: Event) => {
+      const l = (e as CustomEvent<Landing>).detail;
+      if (!holding.current.has(l.id) || !shouldLand(l, today, seen.current, busy.current || waiting.current !== null, still())) return release(l.id);
       seen.current.add(l.id);
       waiting.current = l;
       if (!layerOpen) start();
     };
-    if (!layerOpen) start();
-    window.addEventListener(LANDED_EVENT, on);
-    return () => window.removeEventListener(LANDED_EVENT, on);
+    const onUnsaved = (e: Event) => release((e as CustomEvent<{ id: string }>).detail.id);
+    // 시트가 닫히면(layerOpen 이 꺼지면) 기다리던 기록지를 띄운다 — 다음 프레임에서
+    if (!layerOpen) requestAnimationFrame(start);
+    window.addEventListener(SAVING_EVENT, onSaving);
+    window.addEventListener(LANDED_EVENT, onLanded);
+    window.addEventListener(UNSAVED_EVENT, onUnsaved);
+    return () => {
+      window.removeEventListener(SAVING_EVENT, onSaving);
+      window.removeEventListener(LANDED_EVENT, onLanded);
+      window.removeEventListener(UNSAVED_EVENT, onUnsaved);
+    };
   }, [today, layerOpen]);
-  return box;
+  return { box, held };
+}
+
+/** 장부 금액 — 같은 사람의 오늘 합계가 바뀌면 지금 보이는 값에서 dur-value 로 한 번 이어 간다(날이 바뀌면 세지 않는다) */
+function LedgerFig({ payer, today, total }: { payer: Person; today: string; total: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useTween(`ledger-${payer}-${today}`, [total], [total], ([v]) => {
+    const el = ref.current;
+    const text = num(Math.round(v));
+    if (!el || el.textContent === text) return;
+    el.textContent = text;
+  });
+  return (
+    <span className="ledger-fig money">
+      <span className="sr-only">{num(total)}원</span>
+      <span aria-hidden="true">
+        <span ref={ref}>{num(total)}</span>원
+      </span>
+    </span>
+  );
 }
 
 /**
@@ -115,9 +179,9 @@ export function TodayLedger() {
   const [who, setWho] = useState<Who | null>(null);
   // 닫히는 동안에도 마지막으로 연 쪽을 그대로 보여 준다 (null 이 되자마자 바뀌면 닫히는 시트 내용이 바뀐다)
   const [shown, setShown] = useState<Who>("a");
-  const box = useLanding(today);
   const s = data.settings;
   const days = todayByPayer(data.spendings, today);
+  const { box, held } = useLanding(today, days);
   const open = (w: Who) => {
     setShown(w);
     setWho(w);
@@ -129,13 +193,14 @@ export function TodayLedger() {
         <h2 id="today-h">오늘 쓴 돈</h2>
         <button type="button" className="today-total" aria-haspopup="dialog" onClick={() => open("all")}>
           <span className="sr-only">두 사람 합계 </span>
-          <Money value={days.a.total + days.b.total} />
+          <Money value={(held.a ?? days.a).total + (held.b ?? days.b).total} />
           <Icon icon={ChevronRight} />
         </button>
       </div>
       <div ref={box} className="ledger">
         {PEOPLE.map((p) => {
-          const day = days[p];
+          // 기록지가 들어오는 동안은 보내기 직전 값 (시트·합계 내역은 늘 실제 값)
+          const day = held[p] ?? days[p];
           const latest = day.items[0];
           const cat = latest && data.categories.find((c) => c.id === latest.category_id)?.name;
           return (
@@ -146,7 +211,7 @@ export function TodayLedger() {
                 <Icon icon={ChevronRight} />
               </span>
               <span className="ledger-body">
-                <Money className="ledger-fig" value={day.total} />
+                <LedgerFig payer={p} today={today} total={day.total} />
                 <span className="ledger-foot">
                   {latest ? (
                     <span className="ledger-last">

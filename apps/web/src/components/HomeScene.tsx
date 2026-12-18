@@ -85,19 +85,19 @@ export function HomeScene() {
   const allowance = allowanceStatus(data, month, me, today);
   const cardDue = cardBills(data, month).reduce((sum, b) => sum + b.dueAmount, 0);
   const myName = nameOf(s, me);
+  const prog = periodProgress(month, cycle, today);
   const faces = [
     { caption: living.left < 0 ? "공동 생활비 초과" : "남은 공동 생활비", value: Math.abs(living.left) as number | null, key: `living-${month}-${living.left < 0 ? "over" : "left"}` },
     allowance.budget > 0
       ? { caption: allowance.left < 0 ? `${myName}의 용돈 초과` : `${myName}의 남은 용돈`, value: Math.abs(allowance.left) as number | null, key: `allow-${me}-${month}-${allowance.left < 0 ? "over" : "left"}` }
       : { caption: `${myName}의 용돈`, value: null, key: `allow-${me}-${month}-none` },
-    { caption: "이번 달 카드값", value: cardDue as number | null, key: `cards-${month}` },
+    { caption: `${prog.state === "current" ? "이번 달" : monthLabel(month)} 카드값`, value: cardDue as number | null, key: `cards-${month}` },
   ];
   const fig0 = useFigure(`scene-${faces[0].key}`, faces[0].value);
   const fig1 = useFigure(`scene-${faces[1].key}`, faces[1].value);
   const fig2 = useFigure(`scene-${faces[2].key}`, faces[2].value);
   const figs = [fig0, fig1, fig2];
 
-  const prog = periodProgress(month, cycle, today);
   const last = periodOf(month, cycle).last;
   const when =
     prog.state === "current"

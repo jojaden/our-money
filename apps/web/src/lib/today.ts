@@ -45,6 +45,10 @@ export function todayByPayer(spendings: readonly Spending[], today: string): Rec
 
 /** 새 지출 저장이 서버에서 끝났을 때(Receipt) 홈 장부에 알리는 창 이벤트 */
 export const LANDED_EVENT = "om:spending-landed";
+/** 새 오늘 지출을 보내기 직전(SpendingSheet) — 장부가 그 면의 보이는 값을 기록지가 들어올 때까지 붙잡는다 */
+export const SAVING_EVENT = "om:spending-saving";
+/** 보낸 지출이 저장되지 않음(보관·거절·충돌) — 붙잡은 값을 바로 놓는다 */
+export const UNSAVED_EVENT = "om:spending-unsaved";
 
 export interface Landing {
   id: string;

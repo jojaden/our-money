@@ -1,31 +1,31 @@
-<!-- @dsCard group="Cards" height=420 subtitle="오늘 쓴 돈 — 결제한 사람별 두 면, 원 단위 그대로. 기록 없는 면은 0원 · 기록 없음 · 0건" -->
+<!-- @dsCard group="Cards" height=420 subtitle="오늘 쓴 돈 — 결제한 사람별 두 면(356×131), 원 단위 그대로. 기록 없는 면은 0원 · 기록 없음 · 0건. 새 오늘 기록은 기록지가 그 면 금액 칸 뒤로 들어간다" -->
 <style>
   body { margin: 0; background: var(--bg-base); color: var(--label-1); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
   .stage { display: grid; gap: 20px; max-width: 390px; padding: 20px 16px; }
-  .head { display: flex; justify-content: space-between; align-items: baseline; margin: 0 8px 8px; }
-  .head h2 { margin: 0; font: 700 19px/26px var(--font-text); letter-spacing: -0.02em; }
+  .head { display: flex; justify-content: space-between; align-items: center; margin: 14px 5px 7px; }
+  .head h2 { margin: 0; font: 700 19px/25px var(--font-text); letter-spacing: -0.03em; }
   .head b { font: 600 17px/24px var(--font-display); font-variant-numeric: tabular-nums; }
-  .ledger { display: grid; grid-template-columns: 1fr 1fr; padding: 14px 0 12px; border-radius: var(--radius-summary); background: var(--ledger-paper); box-shadow: inset 0 0 0 1px var(--ledger-edge); }
-  .side { display: flex; flex-direction: column; min-width: 0; padding: 2px 16px; }
+  .ledger { display: grid; grid-template-columns: 1fr 1fr; margin: 0 1px; padding: 15px 0 13px; border-radius: var(--radius-summary); background: var(--ledger-paper); box-shadow: inset 0 0 0 1px var(--ledger-edge); }
+  .side { display: flex; flex-direction: column; min-width: 0; padding: 0 17px; }
   .side + .side { box-shadow: inset 1px 0 var(--ledger-edge); }
-  .who { display: flex; align-items: center; gap: 6px; font: 600 15px/20px var(--font-text); }
-  .who i { margin-left: auto; color: var(--label-3); font-style: normal; }
+  .who { display: flex; align-items: center; gap: 4px; padding-bottom: 6px; font: 680 15px/24px var(--font-text); }
+  .who i { margin-left: auto; color: var(--label-2); font-style: normal; }
   .pm { width: 24px; height: 24px; border-radius: 50%; }
   .a { background: var(--person-a-soft); box-shadow: inset 0 -9px 0 -3px var(--person-a-ink); }
   .b { background: var(--person-b-soft); box-shadow: inset 0 -9px 0 -3px var(--person-b-ink); }
-  .fig { margin-top: 8px; font: 700 24px/32px var(--font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-  .foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 9px; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--label-2); font: 500 13px/18px var(--font-text); }
+  .fig { margin-top: 4px; font: 700 24px/32px var(--font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 9px; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--label-2); font: 400 13px/19px var(--font-text); }
 </style>
 <div class="stage">
   <section>
-    <div class="head"><h2>오늘 쓴 돈</h2><b>37,400원</b></div>
+    <div class="head"><h2>오늘 쓴 돈</h2><b>37,400원 ›</b></div>
     <div class="ledger">
       <div class="side"><span class="who"><span class="pm a"></span>현빈<i>›</i></span><span class="fig">32,600원</span><span class="foot"><span>장보기</span><span>1건</span></span></div>
       <div class="side"><span class="who"><span class="pm b"></span>예진<i>›</i></span><span class="fig">4,800원</span><span class="foot"><span>커피</span><span>1건</span></span></div>
     </div>
   </section>
   <section>
-    <div class="head"><h2>오늘 쓴 돈</h2><b>1,234,567원</b></div>
+    <div class="head"><h2>오늘 쓴 돈</h2><b>1,234,567원 ›</b></div>
     <div class="ledger">
       <div class="side"><span class="who"><span class="pm a"></span>현빈<i>›</i></span><span class="fig">0원</span><span class="foot"><span>기록 없음</span><span>0건</span></span></div>
       <div class="side"><span class="who"><span class="pm b"></span>예진<i>›</i></span><span class="fig">1,234,<wbr>567원</span><span class="foot"><span>가전</span><span>3건</span></span></div>

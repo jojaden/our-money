@@ -599,7 +599,7 @@ body:has(.canvas.home), .canvas.home .route-page { background: var(--bg-base); }
 .home-alert-text small { margin-top: 3px; color: var(--label-2); font: 500 12px/17px var(--font-text); letter-spacing: -0.02em; }
 .home-alert-text :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 글자를 크게 키우면 줄여 자르지 않고 줄을 바꿔 다 읽히게 (높이가 늘어난다) */
-@container alert (max-width: 20em) { .home-alert-text :is(b, small) { white-space: normal; } }
+@container alert (max-width: 16em) { .home-alert-text :is(b, small) { white-space: normal; } }
 .home-alert-count { flex: none; height: 44px; padding: 0 8px; border: 0; background: none; color: var(--label-2); font: 600 13px/1 var(--font-display); font-variant-numeric: tabular-nums; }
 .home-alert-hide { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--label-2); }
 .home-alert-hide svg { width: 20px; height: 20px; stroke-width: 2.4; }

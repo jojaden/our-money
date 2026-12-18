@@ -82,6 +82,8 @@ export function HomeAlert() {
   return (
     <div
       className="home-alert"
+      // 옆으로 밀기는 알림 넘기기 몫 — 달 넘기기(PageMotion)가 가져가지 않게
+      data-no-swipe=""
       onPointerDown={(e) => {
         swiped.current = false;
         if (e.pointerType !== "mouse") swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
