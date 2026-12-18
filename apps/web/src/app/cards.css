@@ -587,21 +587,57 @@ button.owner-sum:active { opacity: 0.6; }
 /* 홈은 평평한 흰 바탕(bg-base) — 오늘 쓴 돈·할 일·최근 기록은 바탕에 놓인 목록이고, 아래 카드들은 옅은 회색 면으로 구분한다 */
 body:has(.canvas.home), .canvas.home .route-page { background: var(--bg-base); }
 .canvas.home { --bg-elevated: var(--bg-on-base); }
-.canvas.home .group.flat > .group-head { margin: 8px var(--text-inset) 8px; }
-.canvas.home .group.flat > .group-head h2 { color: var(--label-1); font: 700 19px/26px var(--font-text); letter-spacing: -0.02em; }
-.canvas.home .flat-body { padding-inline: var(--text-inset); --mark-ring: var(--bg-base); }
+/* 홈 알림 한 장(HomeAlert): 집 바로 아래 72px. 작은 노란 종 · 제목과 한 줄 설명 · (여러 건이면) 1 / N · 닫기 */
+.home-alert-slot:has(.home-alert) { padding-top: 14px; }
+.home-alert { container: alert / inline-size; display: flex; align-items: center; min-height: 72px; padding: 0 3px 0 13px; border-radius: var(--radius-summary); background: var(--fill-2); color: var(--label-1); touch-action: pan-y; }
+.home-alert-read { display: flex; flex: 1; align-items: center; gap: 11px; min-width: 0; min-height: 72px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.home-alert-read:focus-visible, .home-alert button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: var(--radius-control); }
+.home-alert-ic { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--brand); color: var(--on-brand); }
+.home-alert-ic svg { width: 18px; height: 18px; }
+.home-alert-text { display: flex; flex-direction: column; min-width: 0; }
+.home-alert-text b { font: 660 15px/21px var(--font-text); letter-spacing: -0.025em; }
+.home-alert-text small { margin-top: 3px; color: var(--label-2); font: 500 12px/17px var(--font-text); letter-spacing: -0.02em; }
+.home-alert-text :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 글자를 크게 키우면 줄여 자르지 않고 줄을 바꿔 다 읽히게 (높이가 늘어난다) */
+@container alert (max-width: 20em) { .home-alert-text :is(b, small) { white-space: normal; } }
+.home-alert-count { flex: none; height: 44px; padding: 0 8px; border: 0; background: none; color: var(--label-2); font: 600 13px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.home-alert-hide { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--label-2); }
+.home-alert-hide svg { width: 20px; height: 20px; stroke-width: 2.4; }
+.home-alert-read:active .home-alert-ic { transform: scale(0.94); }
+
+/* 홈 묶음 머리: 위 14·아래 7, 제목 19/25 굵게, 오른쪽은 합계(17/24) 또는 회색 링크(14px) */
+.canvas.home .group.flat > .group-head { align-items: center; margin: 14px 5px 7px; }
+.canvas.home .group.flat > .group-head h2 { color: var(--label-1); font: 700 19px/25px var(--font-text); letter-spacing: -0.03em; }
+.canvas.home .group.flat > .group-head .aside { font-size: 14px; font-weight: 400; }
+.canvas.home .flat-body { padding-inline: 5px; --mark-ring: var(--bg-base); }
+/* 폰 홈은 묶음 머리의 위 여백(14px)이 묶음 사이 간격이다 — 격자 간격을 겹쳐 더하지 않는다 */
+@media (max-width: 1023px) { .canvas.home .grid { row-gap: 0; } }
 .who-line { display: flex; align-items: center; gap: 4px; }
 .who-line .pm { flex: none; }
+.who-line > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.due.bad { color: var(--negative); }
+.due.warn { color: var(--warning-ink); }
+
+/* 홈 목록 한 줄: 굵은 항목명·금액(17/24 600), 둘째 줄 13/19 — 할 일은 체크 원, 최근 기록은 40px 분류 원 */
+.canvas.home :is(.todo-row, .spend-row) .t { font: 600 17px/24px var(--font-text); letter-spacing: -0.025em; }
+.canvas.home :is(.todo-row, .spend-row) .s { margin-top: 2px; font: 400 13px/19px var(--font-text); letter-spacing: -0.015em; }
+.canvas.home :is(.todo-amt, .spend-amt) { font: 600 17px/24px var(--font-display); letter-spacing: -0.025em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.canvas.home .todo-row { padding: 11px 0 14px; column-gap: 11px; border-bottom: 1px solid var(--line); }
+.canvas.home .spend-row { padding: 9px 10px; }
+.canvas.home .group.flat .rows > .spend-row + .spend-row::before { left: 62px; }
 
 /* 오늘 쓴 돈(TodayLedger): 두 사람이 한 장부의 양쪽 면. 바깥은 얇은 가장자리, 가운데는 접힘 선 하나 */
-.today .today-total { color: var(--label-1); font: var(--t-figure-row-weight) var(--t-figure-row-size)/var(--t-figure-row-lh) var(--font-display); font-variant-numeric: tabular-nums; }
-.ledger { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 14px 0 12px; border-radius: var(--radius-summary); background: var(--ledger-paper); box-shadow: inset 0 0 0 1px var(--ledger-edge); }
+.today .today-total { display: inline-flex; align-items: center; gap: 2px; padding: 0; border: 0; background: none; color: var(--label-1); font: 600 17px/24px var(--font-display); letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
+.today .today-total svg { width: 16px; height: 16px; color: var(--label-3); }
+.today .today-total:active { opacity: 0.6; }
+.ledger { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin: 0 1px; padding: 15px 0 13px; border-radius: var(--radius-summary); background: var(--ledger-paper); box-shadow: inset 0 0 0 1px var(--ledger-edge); }
 .ledger-side {
   container: side / inline-size;
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 2px 16px;
+  padding: 0;
   border: 0;
   background: none;
   color: var(--label-1);
@@ -612,20 +648,39 @@ body:has(.canvas.home), .canvas.home .route-page { background: var(--bg-base); }
 .ledger-side:active { transform: scale(0.98); }
 .ledger-side:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-control); }
 .ledger-side + .ledger-side { box-shadow: inset 1px 0 var(--ledger-edge); }
-.ledger-who { display: flex; align-items: center; gap: 6px; min-height: 27px; font: 600 15px/20px var(--font-text); }
-.ledger-who b { min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.ledger-who > svg:not(.pm) { flex: none; width: 18px; height: 18px; margin-left: auto; color: var(--label-3); }
-.ledger-fig { margin-top: 8px; font: var(--t-figure-m-weight) var(--t-figure-m-size)/var(--t-figure-m-lh) var(--font-display); letter-spacing: -0.02em; white-space: normal; }
+.ledger-who { position: relative; z-index: 2; display: flex; align-items: center; gap: 4px; padding: 0 17px 6px; font: 680 15px/24px var(--font-text); }
+.ledger-who b { min-width: 0; overflow: hidden; font-weight: inherit; text-overflow: ellipsis; white-space: nowrap; }
+.ledger-who > svg:not(.pm) { flex: none; width: 16px; height: 16px; margin-left: auto; color: var(--label-2); }
+/* 금액·최근 항목 칸은 장부 종이색으로 덮여 있다 — 기록지가 그 뒤(접힘 안쪽)로 들어가 가려진다 */
+.ledger-body { position: relative; z-index: 2; display: flex; flex-direction: column; margin: 0 2px; padding: 4px 16px 0; background: var(--ledger-paper); }
+.ledger-fig { font: 700 24px/32px var(--font-display); letter-spacing: -0.025em; white-space: normal; }
 /* 좁은 면(긴 이름·큰 글자)에서는 한 단계 작은 금액 — 원 단위는 줄이지 않고 쉼표 뒤에서 줄을 바꾼다 */
 @container side (max-width: 8em) {
   .ledger-fig { font: var(--t-figure-s-weight) var(--t-figure-s-size)/var(--t-figure-s-lh) var(--font-display); }
 }
-.ledger-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 9px; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--label-2); font: 500 13px/18px var(--font-text); }
+.ledger-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 9px; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--label-2); font: 400 13px/19px var(--font-text); }
 .ledger-last { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .ledger-last > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ledger-glyph { display: inline-flex; flex: none; }
 .ledger-glyph svg { width: 16px; height: 16px; }
 .ledger-count { flex: none; font-variant-numeric: tabular-nums; }
+/* 방금 적은 기록지 — 위에서 내려와 이름 줄 아래 금액 칸 뒤로 들어간다 (TodayLedger useLanding) */
+.ledger-paper {
+  position: absolute;
+  top: 42px;
+  left: 10%;
+  z-index: 1;
+  width: 80%;
+  padding: 6px 0;
+  border-radius: 5px;
+  background: var(--ledger-paper);
+  box-shadow: 0 3px 12px #182b4625;
+  color: var(--label-1);
+  font: 700 15px/20px var(--font-display);
+  text-align: center;
+  pointer-events: none;
+}
+.ledger-paper > span { display: block; margin: 0 12px 6px; padding-bottom: 5px; border-bottom: 1px dashed var(--line-strong); font: 600 13px/18px var(--font-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
   .ledger-side { transition: none; }
 }

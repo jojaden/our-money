@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { categoryName } from "@/lib/categories";
-import { monthLabel, shortDate } from "@/lib/format";
+import { monthLabel } from "@/lib/format";
 import { houseAchievements } from "@/lib/house";
 import type { Data } from "@/lib/types";
 import { Money } from "./ui";
@@ -47,7 +46,8 @@ export function HouseSheet({ data, month, open, onOpenChange }: {
 function HouseBody({ data, month }: { data: Data; month: string }) {
   const [style, setStyle] = useState(readStyle);
   const [storageFailed, setStorageFailed] = useState(false);
-  const { goals, spending, closedAt } = houseAchievements(data, month);
+  // 둘이 고른 공동 지출(사진)은 더 보이지 않는다 — 고르는 화면을 없앴다(지난 기록은 DB 에 남긴다)
+  const { goals, closedAt } = houseAchievements(data, month);
   const closed = closedAt ? new Date(closedAt) : null;
 
   function decorate(next: Style) {
@@ -62,10 +62,10 @@ function HouseBody({ data, month }: { data: Data; month: string }) {
 
   return (
     <>
-      <HouseIllustration style={style} trophy={goals.length > 0} photo={Boolean(spending)} lantern={Boolean(closed)} />
+      <HouseIllustration style={style} trophy={goals.length > 0} lantern={Boolean(closed)} />
       <section className="group" aria-labelledby="house-achievements">
         <div className="group-head"><h2 id="house-achievements">{monthLabel(month)} 함께 이룬 일</h2></div>
-        {goals.length || spending || closed ? (
+        {goals.length || closed ? (
           <ul className="rows" style={{ padding: 0, margin: 0, listStyle: "none" }}>
             {goals.map((goal) => (
               <li className="row no-lead" key={goal.id}>
@@ -75,14 +75,6 @@ function HouseBody({ data, month }: { data: Data; month: string }) {
                 </div>
               </li>
             ))}
-            {spending && (
-              <li className="row no-lead">
-                <div>
-                  <div className="t">{spending.memo || categoryName(data.categories, spending.category_id) || "공동 지출"}</div>
-                  <div className="s wrap">사진 · 둘이 고른 지출 · {shortDate(spending.date)} · <Money value={spending.amount} /></div>
-                </div>
-              </li>
-            )}
             {closed && (
               <li className="row no-lead">
                 <div>
@@ -119,7 +111,7 @@ function HouseBody({ data, month }: { data: Data; month: string }) {
   );
 }
 
-function HouseIllustration({ style, trophy, photo, lantern }: { style: Style; trophy: boolean; photo: boolean; lantern: boolean }) {
+function HouseIllustration({ style, trophy, lantern }: { style: Style; trophy: boolean; lantern: boolean }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 340 184" style={{ display: "block", width: "100%", maxWidth: 420, margin: "0 auto 16px", borderRadius: "var(--radius-card)" }}>
       <rect width="340" height="184" fill="#ede6d8" />
@@ -154,11 +146,6 @@ function HouseIllustration({ style, trophy, photo, lantern }: { style: Style; tr
       {trophy && <g transform="translate(120 111)">
         <path d="M3 3H0a4 4 0 0 0 5 4m6-4h3a4 4 0 0 1-5 4" fill="none" stroke="#ffe6a2" strokeWidth="1.3" />
         <path d="M3 1h8v4a4 4 0 0 1-8 0Zm3 7h2v4h3v2H3v-2h3Z" fill="#ffe6a2" />
-      </g>}
-      {photo && <g transform="translate(204 110) rotate(7 7 7)">
-        <rect width="14" height="16" rx="1" fill="#fff0d6" />
-        <rect x="2" y="2" width="10" height="10" rx="1" fill="#9db1aa" />
-        <path d="m2 12 4-5 3 3 2-2 1 4Z" fill="#4d6756" />
       </g>}
       {lantern && <g>
         <circle cx="194" cy="112" r="14" fill="#f2b95f" opacity=".22" />

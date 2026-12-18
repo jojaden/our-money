@@ -2,9 +2,9 @@ import type { Owner } from "@/lib/types";
 
 export type PersonMarkSize = 16 | 24 | 40;
 
-// 24칸 도화지에 머리 원 하나와 어깨 — 원 안에 다 들어가서 따로 자르지 않는다
-const HEAD = { cx: 12, cy: 9.2, r: 3.6 };
-const SHOULDERS = "M4.8 20.4c.9-3.7 3.8-5.6 7.2-5.6s6.3 1.9 7.2 5.6z";
+// 32칸 도화지의 머리 원과 몸통을 24칸 원 안에 0.75배로 넣는다 — 몸통 아래가 원 안에서 둥글게 끝나 따로 자르지 않는다
+const HEAD = { cx: 16, cy: 12, r: 5 };
+const BODY = "M6 25C7 15 25 15 26 25Q16 33 6 25";
 
 // 바탕은 -soft, 사람 모양은 -ink: 밝은 --person-a 를 모양에 쓰면 라이트에서 바탕과 2:1 이라 그래픽 기준(3:1)에 못 미친다
 const SOFT = { a: "var(--person-a-soft)", b: "var(--person-b-soft)" } as const;
@@ -13,9 +13,12 @@ const INK = { a: "var(--person-a-ink)", b: "var(--person-b-ink)" } as const;
 function Person({ who, x, y, d }: { who: "a" | "b"; x: number; y: number; d: number }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${d / 24})`}>
-      <circle cx={12} cy={12} r={12} fill={SOFT[who]} />
-      <circle cx={HEAD.cx} cy={HEAD.cy} r={HEAD.r} fill={INK[who]} />
-      <path d={SHOULDERS} fill={INK[who]} />
+      {/* 24px 기준 1px 외곽선(잉크 34%) — 밝은 바탕에서 파스텔 원의 가장자리를 잡아 준다. 어두운 테마는 없앤다(controls.css) */}
+      <circle className="pm-ring" cx={12} cy={12} r={11.5} fill={SOFT[who]} stroke={INK[who]} strokeWidth={1} />
+      <g transform="scale(.75)" fill={INK[who]}>
+        <circle cx={HEAD.cx} cy={HEAD.cy} r={HEAD.r} />
+        <path d={BODY} />
+      </g>
     </g>
   );
 }

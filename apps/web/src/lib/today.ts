@@ -42,3 +42,32 @@ export function todayByPayer(spendings: readonly Spending[], today: string): Rec
   for (const p of [out.a, out.b]) p.items.sort((x, y) => y.created_at.localeCompare(x.created_at) || y.id.localeCompare(x.id));
   return out;
 }
+
+/** 새 지출 저장이 서버에서 끝났을 때(Receipt) 홈 장부에 알리는 창 이벤트 */
+export const LANDED_EVENT = "om:spending-landed";
+
+export interface Landing {
+  id: string;
+  date: string;
+  payer: Person;
+  memo: string;
+  amount: number;
+}
+
+/**
+ * 기록지를 띄울지: 오늘 거래일이고, 이 기록으로 처음이며(재전송·동기화로 다시 오면 안 띄운다),
+ * 다른 기록지가 내려오는 중이 아니고(연속 입력), 움직임 줄이기가 아닐 때만.
+ */
+export function shouldLand(l: Pick<Landing, "id" | "date">, today: string, seen: ReadonlySet<string>, busy: boolean, reduced: boolean): boolean {
+  return l.date === today && !seen.has(l.id) && !busy && !reduced;
+}
+
+/**
+ * 함께 돌아보기 알림: 기기 현지 달력의 말일에만, 그 달력 달("2026-12")을 돌아본다.
+ * 가계부 기간(cycle_start)과 따로 — 기간이 25일에 시작해도 12월 31일에는 다음 가계부 달이 아니라 12월을 연다.
+ */
+export function recapMonthOn(today: string): string | null {
+  const [y, m, d] = today.split("-").map(Number);
+  const last = new Date(y, m, 0).getDate();
+  return d === last ? today.slice(0, 7) : null;
+}

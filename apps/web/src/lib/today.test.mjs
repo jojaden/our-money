@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dateText, dayPart, msToNextPart, todayByPayer } from "./today.ts";
+import { dateText, dayPart, msToNextPart, recapMonthOn, shouldLand, todayByPayer } from "./today.ts";
 
 const at = (h, m = 0) => new Date(2026, 11, 17, h, m);
 
@@ -44,4 +44,23 @@ test("오늘 기록이 없으면 0원 · 0건", () => {
 test("홈 위쪽 막대의 오늘", () => {
   assert.equal(dateText("2026-12-18"), "12월 18일");
   assert.equal(dateText("2027-01-05"), "1월 5일");
+});
+
+test("기록지는 오늘의 새 기록이 처음 저장됐을 때 한 번만", () => {
+  const today = "2026-12-18";
+  const row = { id: "s1", date: today };
+  assert.equal(shouldLand(row, today, new Set(), false, false), true);
+  assert.equal(shouldLand({ id: "s1", date: "2026-12-17" }, today, new Set(), false, false), false, "지난 날짜");
+  assert.equal(shouldLand(row, today, new Set(["s1"]), false, false), false, "재전송·동기화");
+  assert.equal(shouldLand(row, today, new Set(), true, false), false, "연속 입력");
+  assert.equal(shouldLand(row, today, new Set(), false, true), false, "움직임 줄이기");
+});
+
+test("함께 돌아보기는 달력 말일에만, 그 달력 달을", () => {
+  assert.equal(recapMonthOn("2026-12-31"), "2026-12");
+  assert.equal(recapMonthOn("2026-12-30"), null);
+  assert.equal(recapMonthOn("2027-02-28"), "2027-02");
+  assert.equal(recapMonthOn("2028-02-28"), null, "윤년 2월은 29일이 말일");
+  assert.equal(recapMonthOn("2028-02-29"), "2028-02");
+  assert.equal(recapMonthOn("2026-11-30"), "2026-11");
 });

@@ -1,27 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { Banknote, CircleCheck } from "lucide-react";
-import { Icon } from "@/components/ds/Icon";
 import { useData } from "@/lib/store";
-import { addMonths, currentMonth, periodProgress, spendingsIn } from "@/lib/calc";
+import { currentMonth, periodProgress, spendingsIn } from "@/lib/calc";
 import { monthName } from "@/lib/format";
 import { FirstRun, MonthHeader } from "@/components/MonthHeader";
-import { Money } from "@/components/ui";
 import { EmptyState } from "@/components/ds/EmptyState";
-import { asking, byUrgency, dueState, useTasks, waiting } from "@/components/tasks";
-import { TaskRow } from "@/components/TaskRow";
+import { useTasks } from "@/components/tasks";
 import { usePrimaryAction, useSheets } from "@/components/Shell";
 import { ClosePrompt } from "@/components/ClosePrompt";
 import { TogetherCard } from "@/components/TogetherCard";
-import { TogetherRecapButton } from "@/components/TogetherRecap";
+import { HomeAlert } from "@/components/HomeAlert";
 import { Morph } from "@/components/Morph";
 import { Arrange, Slot } from "@/components/Arrange";
 import { useFirstHint } from "@/components/hints";
-import { ListRow } from "@/components/ds/ListRow";
 import { HomeScene } from "@/components/HomeScene";
 import { TodayLedger } from "@/components/TodayLedger";
 import { SpendRow } from "@/components/SpendRow";
+import { HomeTodo } from "@/components/HomeTodo";
 
 /**
  * 홈에서 옮길 수 있는 카드와 처음 순서 (폰). 공동 생활비·내 용돈·이번 달 카드값은 맨 위 금액(HomeScene)에서 넘겨 보고 눌러 상세를 연다 —
@@ -30,10 +26,8 @@ import { SpendRow } from "@/components/SpendRow";
 const HOME_CARDS = ["today", "todo", "recent"];
 
 export default function Home() {
-  const { data, month, today, me, setMonth } = useData();
-  const { tasks, started } = useTasks(month);
-  const nextMonth = addMonths(month, 1);
-  const ahead = useTasks(nextMonth);
+  const { data, month, today } = useData();
+  const { started } = useTasks(month);
   const { openSpending } = useSheets();
   usePrimaryAction("지출 기록", "spending", () => openSpending());
   useFirstHint("arrange", "카드를 꾹 누르면 순서를 옮길 수 있어요", started, true);
@@ -43,26 +37,24 @@ export default function Home() {
     return (
       <>
         <MonthHeader />
+        <Morph track=":scope > *">
+          <HomeAlert />
+        </Morph>
         <FirstRun />
-        {Boolean(data.months.length || data.spendings.length) && <TogetherRecapButton key={month} month={month} />}
       </>
     );
   }
 
   const isNow = periodProgress(month, s.cycle_start, today).state === "current";
-  const ownOpen = tasks.filter((task) => !task.done && (task.person === me || task.person === "joint"));
-  const ready = ownOpen.filter((task) => !waiting(task, today)).sort(byUrgency);
-  const overdue = ready.find((task) => dueState(task.due, today, false) === "overdue" && !asking(task, today));
-  const paydayTransfer = ready.find((task) => task.kind === "transfer" && task.payday === today);
-  // 월급은 가계부 달이 넘어가기 전에 들어올 수 있어요.
-  const nextPaydayTransfers = ahead.paydays.find((group) => group.person === me && group.date === today)?.transfers.filter((task) => !task.done) ?? [];
-  const showNextPayday = !overdue && !paydayTransfer && nextPaydayTransfers.length > 0;
-  const primaryTask = overdue ?? paydayTransfer ?? ready[0];
   const recent = spendingsIn(data, month).slice(0, 4);
 
   return (
     <>
       <HomeScene />
+      {/* 집 바로 아래 알림 한 장 — 마지막 건을 닫으면 Morph 가 빈자리를 아래 내용으로 메운다 */}
+      <Morph className="home-alert-slot" track=":scope > *">
+        <HomeAlert />
+      </Morph>
 
       <Arrange page="home" defaults={HOME_CARDS}>
         <div className="col span-7">
@@ -76,39 +68,7 @@ export default function Home() {
 
         <div className="col span-5">
           <Slot k="todo">
-            <section className="group flat" aria-labelledby="todo-h">
-              <div className="group-head">
-                <h2 id="todo-h">내 할 일</h2>
-                {ownOpen.length > 0 && <span className="aside">이번 달 {ownOpen.length}건 남았어요</span>}
-              </div>
-              <Morph className="flat-body" track=":scope > *, .rows > *">
-                {showNextPayday ? (
-                  <ListRow
-                    href="/check"
-                    onClick={() => setMonth(nextMonth)}
-                    lead={<Icon icon={Banknote} />}
-                    trail={<div className="r"><Money value={nextPaydayTransfers.reduce((sum, task) => sum + task.amount, 0)} /></div>}
-                  >
-                    <div>
-                      <div className="t">오늘 월급에서 옮길 돈</div>
-                      <div className="s">{Number(nextMonth.slice(5))}월 플랜 · {nextPaydayTransfers.length}건</div>
-                    </div>
-                  </ListRow>
-                ) : primaryTask ? (
-                  <div className="rows">
-                    <TaskRow key={primaryTask.key} task={primaryTask} />
-                  </div>
-                ) : (
-                  <p className="done-line">
-                    {ownOpen.length === 0 && <Icon icon={CircleCheck} />}
-                    <span>{ownOpen.length > 0 ? "월급날에 옮길 돈이 있어요" : "이번 달에 남은 내 할 일이 없어요"}</span>
-                  </p>
-                )}
-                <Link className="more-row" href="/check">
-                  전체 할 일 보기
-                </Link>
-              </Morph>
-            </section>
+            <HomeTodo />
           </Slot>
 
           <Slot k="recent">

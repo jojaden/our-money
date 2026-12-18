@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, BellOff, BellRing, CalendarCheck, CalendarDays, CalendarPlus, CreditCard, Heart, ReceiptText, Repeat, Smartphone, TrendingUp, Wallet, X } from "lucide-react";
+import { Bell, BellOff, BellRing, CalendarCheck, CalendarDays, CalendarPlus, CreditCard, Heart, HeartHandshake, ReceiptText, Repeat, Smartphone, TrendingUp, Wallet, X } from "lucide-react";
 import { Icon } from "./ds/Icon";
 import type { Person } from "@/lib/types";
 import { METHOD_LABEL } from "@/lib/types";
@@ -13,7 +13,9 @@ import { eventKind } from "@/lib/ics";
 import { dateWithDay, eul, iga, num, parseYmd, shortDate } from "@/lib/format";
 import { isNudgeForMe, isPartnerJointSpend } from "@/lib/partner";
 import { appCan, toApp, useInApp, useInstall, useNotifyOn } from "@/lib/native";
-import { asking, byUrgency, dueState, eventTasks, useTasks, waiting, type Task } from "./tasks";
+import { asking, byUrgency, dueState, dueText, eventTasks, useTasks, waiting, type Task } from "./tasks";
+import { recapMonthOn } from "@/lib/today";
+import { TogetherRecapSheet } from "./TogetherRecap";
 import { TaskRow } from "./TaskRow";
 import { afterSheet } from "./ds/Layer";
 import { Sheet } from "./ds/Sheet";
@@ -141,6 +143,63 @@ function useAlerts() {
   }, [data, month, s, tasks, paydays, today, toggleCheck, me]);
 }
 
+/** 홈 한 장 알림과 알림함이 함께 쓰는 한 건 — 무엇을 누르면 어디로 가는지까지 */
+export interface FeedItem {
+  key: string;
+  title: string;
+  sub: string;
+  /** href: 그 화면으로, bell: 알림함을 열어 그 자리에서(마감하기·켜기 등), recap: 함께 돌아보기 시트 */
+  act: { href: string } | { bell: true } | { recap: string };
+}
+
+/** 그 달력 달 함께 돌아보기 알림의 키 — 그날만 있고, 홈에서 닫아도 알림함에는 남는다 */
+const recapKey = (month: string) => `recap:${month}`;
+
+/**
+ * 지금 챙길 것을 알림함과 같은 순서·같은 문구로 한 줄씩 — 홈은 이 중 하나를 집 아래 한 장으로 보인다.
+ * 키는 알림함의 '새로 생김(배지)' 키와 같다. 처리(완료·확인)하면 원본에서 빠져 두 곳에서 함께 사라진다.
+ */
+export function useAlertFeed() {
+  const { data, today } = useData();
+  const a = useAlerts();
+  const close = usePendingClose();
+  const app = useInApp();
+  const notifyOff = useNotifyOn(app && appCan("remind")) === false;
+  const install = useInstall();
+  const s = data.settings;
+  const recap = recapMonthOn(today);
+  const items: FeedItem[] = [];
+  if (recap) items.push({ key: recapKey(recap), title: `${Number(recap.slice(5))}월 함께 돌아보기`, sub: "이번 달에 함께 모은 돈을 확인해 보세요.", act: { recap } });
+  if (close) items.push({ key: `close:${close.month}`, title: `${close.label}을 마감할까요?`, sub: close.summary, act: { bell: true } });
+  if (a.nudge) items.push({ key: `nudge:${a.nudge.id}`, title: a.nudge.title, sub: `${iga(nameOf(s, a.nudge.created_by!))} 알렸어요 · 체크에서 옮기고 체크해 주세요`, act: { href: "/check" } });
+  for (const p of a.pace) items.push({ key: p.key, title: p.title, sub: p.sub, act: { bell: true } });
+  if (a.jointSpends.length) {
+    const js = a.jointSpends;
+    items.push({ key: `js:${js[0].id}`, title: `${nameOf(s, js[0].created_by!)} 공동 지출 ${js.length}건 · ${num(js.reduce((x, y) => x + y.amount, 0))}원`, sub: js.slice(0, 2).map((x) => `${x.memo || "기록"} ${num(x.amount)}원`).join(" · "), act: { href: "/ledger" } });
+  }
+  for (const e of a.added) items.push({ key: `added:${e.id}`, title: e.title, sub: [`${nameOf(s, e.created_by!)} 추가`, eventKind(e)].filter(Boolean).join(" · "), act: { href: "/calendar" } });
+  const task = (t: Task, key = t.key): FeedItem => ({ key, title: t.title, sub: [dueText(t.due, today), t.amount ? `${num(t.amount)}원` : ""].filter(Boolean).join(" · "), act: { href: t.todo ? "/calendar" : "/check" } });
+  for (const t of [...a.pinned, ...a.late]) items.push(task(t));
+  for (const t of a.asks) items.push({ key: `ask:${t.key}`, title: `${t.title} ${num(t.amount)}원`, sub: `${shortDate(t.due!)} ${METHOD_LABEL[t.item!.method]} 날이 지났어요`, act: { href: "/check" } });
+  if (a.reviews.length) {
+    const r = a.reviews[0];
+    items.push(
+      a.reviews.length === 1
+        ? { key: `rv:${r.id}`, title: "카드 지출 확인", sub: `${r.memo || "기록"}에서 쓴 ${num(r.amount)}원을 확인해 주세요.`, act: { href: "/ledger/all/?review=1" } }
+        : { key: `rv:${r.id}`, title: `확인할 지출 ${a.reviews.length}건`, sub: "카드·분류·누구 돈을 확인해 주세요.", act: { href: "/ledger/all/?review=1" } },
+    );
+  }
+  for (const t of a.soon) items.push(task(t));
+  for (const u of a.upcoming) items.push({ key: u.key, title: u.title, sub: `${u.pill} · ${u.sub}`, act: { href: u.href } });
+  if (a.week) items.push({ key: a.week.key, title: "지난주 돌아보기", sub: `지난주에 ${num(a.week.total)}원 썼어요`, act: { href: summaryHref(a.week.week) } });
+  if (notifyOff) items.push({ key: "device:notify-off", title: "폰 알림이 꺼져 있어요", sub: "일정·월급날·나갈 돈 미리 알림이 오지 않아요", act: { bell: true } });
+  if (install) items.push({ key: "device:install", title: "홈 화면에 앱으로 설치", sub: "주소창 없이 앱처럼 바로 열려요", act: { bell: true } });
+  return items;
+}
+
+/** 홈 알림의 종을 누른 것처럼 알림함을 연다 (보이는 종 하나만 받는다) */
+export const OPEN_BELL_EVENT = "om:open-bell";
+
 function readSeen(): Set<string> {
   try {
     return new Set(JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]") as string[]);
@@ -167,10 +226,17 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
   const notifyOff = useNotifyOn(app && appCan("remind")) === false;
   const install = useInstall();
   const device = [...(notifyOff ? ["device:notify-off"] : []), ...(install ? ["device:install"] : [])];
-  const keys = [...(close ? [`close:${close.month}`] : []), ...a.keys, ...device];
+  // 함께 돌아보기는 달력 말일 하루만 — 홈 알림을 닫아도 여기서 다시 연다
+  const recap = recapMonthOn(today);
+  const keys = [...(recap ? [recapKey(recap)] : []), ...(close ? [`close:${close.month}`] : []), ...a.keys, ...device];
   const [open, setOpen] = useState(false);
+  const [recapOpen, setRecapOpen] = useState(false);
   const [seen, setSeen] = useState(readSeen);
   const unseen = keys.filter((k) => !seen.has(k)).length;
+  // 배지는 새 알림이 실제로 늘었을 때만 한 번 튄다 — 줄거나 다시 그려질 때는 그대로
+  const [badge, setBadge] = useState({ count: unseen, pop: 0 });
+  if (badge.count !== unseen) setBadge({ count: unseen, pop: unseen > badge.count ? badge.pop + 1 : badge.pop });
+  const btn = useRef<HTMLButtonElement>(null);
 
   const show = () => {
     // 지금 있는 것만 남겨 쌓이지 않게 — 달력 표만 먼저 온 동안은 아직 없는 알림을 지우지 않게 본 것에 더한다
@@ -185,6 +251,18 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
     afterSheet(() => router.push(href));
     setOpen(false);
   };
+  const showRef = useRef(show);
+  useEffect(() => {
+    showRef.current = show;
+  });
+  // 홈 알림에서 '알림함에서 하기'를 누르면 — 화면에 보이는 종(폰 막대 또는 데스크톱 레일) 하나만 연다
+  useEffect(() => {
+    const on = () => {
+      if (btn.current?.offsetParent) showRef.current();
+    };
+    window.addEventListener(OPEN_BELL_EVENT, on);
+    return () => window.removeEventListener(OPEN_BELL_EVENT, on);
+  }, []);
   const empty = keys.length === 0;
 
   const group = (title: string, tasks: Task[]) =>
@@ -201,11 +279,12 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
 
   return (
     <>
-      <button type="button" className={rail ? "rail-btn bell" : "sq bell"} aria-haspopup="dialog" aria-label={unseen > 0 ? `알림 ${unseen}개 새로 있음` : "알림"} onClick={show}>
+      <button ref={btn} type="button" className={rail ? "rail-btn bell" : "sq bell"} aria-haspopup="dialog" aria-label={unseen > 0 ? `알림 ${unseen}개 새로 있음` : "알림"} onClick={show}>
         <Icon icon={Bell} />
         {rail && <span className="tip">알림</span>}
-        {unseen > 0 && <Badge key={unseen} count={unseen} max={9} variant="alert" />}
+        {unseen > 0 && <Badge key={badge.pop} count={unseen} max={9} variant="alert" />}
       </button>
+      {recap && <TogetherRecapSheet month={recap} open={recapOpen} onOpenChange={setRecapOpen} />}
       <Sheet open={open} onOpenChange={setOpen} title="알림">
         {empty ? (
           <EmptyState
@@ -215,6 +294,29 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
           />
         ) : (
           <>
+            {recap && (
+              <div className="field" key="recap">
+                <h3 className="sum-h">함께 돌아보기</h3>
+                <div className="rows" style={{ ["--inset" as string]: "52px" }}>
+                  <ListRow
+                    onClick={() => {
+                      afterSheet(() => setRecapOpen(true));
+                      setOpen(false);
+                    }}
+                    lead={
+                      <span className="alert-ic dday" aria-hidden="true">
+                        <Icon icon={HeartHandshake} />
+                      </span>
+                    }
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div className="t">{Number(recap.slice(5))}월 함께 돌아보기</div>
+                      <div className="s">이번 달에 함께 모은 돈과 이룬 목표를 볼 수 있어요</div>
+                    </div>
+                  </ListRow>
+                </div>
+              </div>
+            )}
             {a.week && (
               <div className="field" key="week">
                 <h3 className="sum-h">지난주 돌아보기</h3>

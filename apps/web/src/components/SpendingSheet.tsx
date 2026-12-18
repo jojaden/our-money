@@ -389,7 +389,7 @@ export function SpendingSheet({ open, session, onOpenChange, editing, preset }: 
       return;
     }
     if (editing) toast(`수정했어요 · ${remainingText(data, row)}`);
-    else receipt(data, row);
+    else receipt(data, row, "saved", !more);
   };
 
   const del = async () => {

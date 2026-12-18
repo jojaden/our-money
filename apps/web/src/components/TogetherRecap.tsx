@@ -1,31 +1,27 @@
 import { useEffect, useState } from "react";
-import { currentMonth, nameOf, periodOf } from "@/lib/calc";
-import { categoryName } from "@/lib/categories";
-import { monthLabel, shortDate } from "@/lib/format";
+import { currentMonth, periodOf } from "@/lib/calc";
+import { monthLabel } from "@/lib/format";
 import { FIRST_SPENDING_DATE } from "@/lib/ledger";
 import { useData } from "@/lib/store";
 import { recapMonths, togetherMonthRecap, togetherYearRecap } from "@/lib/together-recap";
-import type { Data, Spending } from "@/lib/types";
 import { Money } from "./ui";
 import { Sheet } from "./ds/Sheet";
 import { EmptyState } from "./ds/EmptyState";
 import { Segmented } from "./ds/Segmented";
-import { Button } from "./ds/Button";
 import { Card, CardHeader } from "./ds/Card";
 import { ListRow } from "./ds/ListRow";
 
 type View = "month" | "year";
-type MonthRecap = ReturnType<typeof togetherMonthRecap>;
 
-export function TogetherRecapButton({ month }: { month: string }) {
-  const [open, setOpen] = useState(false);
+/**
+ * 함께 돌아보기 — 달력 말일의 홈 알림·알림함에서 연다(month: 그 달력 달). 월간·연간을 고른다.
+ * 둘이 고르던 '잘 쓴 공동 지출'은 더 보이지 않는다(지난 기록은 DB 에 그대로 둔다).
+ */
+export function TogetherRecapSheet({ month, open, onOpenChange }: { month: string; open: boolean; onOpenChange: (v: boolean) => void }) {
   return (
-    <div className="card-foot">
-      <Button variant="tinted" size="sm" onClick={() => setOpen(true)}>월간·연간 돌아보기</Button>
-      <Sheet open={open} onOpenChange={setOpen} title="함께 돌아보기">
-        {open && <RecapPicker month={month} />}
-      </Sheet>
-    </div>
+    <Sheet open={open} onOpenChange={onOpenChange} title="함께 돌아보기">
+      {open && <RecapPicker month={month} />}
+    </Sheet>
   );
 }
 
@@ -114,10 +110,6 @@ function RecapRecords({ start, view, id, onMonth }: { start: string; view: View;
                 </ListRow>)}
               </Card>
             )}
-            <Card style={{ marginTop: "var(--layout-section-gap)" }}>
-              <CardHeader title="각자 고른 공동 지출" />
-              <RecapChoices data={data} recap={recap} />
-            </Card>
           </>
         )}
       </section>
@@ -131,7 +123,6 @@ function RecapRecords({ start, view, id, onMonth }: { start: string; view: View;
         <Card>
           <CardHeader title="함께 모은 돈" aside={<Money value={year.saved} />} />
           <p className="help">기록이 있는 {year.recorded}개월의 완료한 공동 저축</p>
-          <p className="help">고른 공동 지출 {year.selections}건 · 둘이 같은 지출을 고른 달 {year.matches}개월</p>
           {year.goals.length > 0 && (
             <>
               <div className="card-head" style={{ marginTop: "var(--layout-section-gap)" }}><h3>함께 이룬 목표</h3></div>
@@ -152,29 +143,11 @@ function RecapRecords({ start, view, id, onMonth }: { start: string; view: View;
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="t">{monthLabel(recap.month)} 돌아보기</div>
                 <div className="s">{recap.saved === null ? "기록 없음" : <>공동 저축 <Money value={recap.saved} /></>}</div>
-                {Boolean(recap.a || recap.b) && <RecapChoices data={data} recap={recap} />}
               </div>
             </ListRow>
           ))}
         </div>
       </Card>
     </section>
-  );
-}
-
-function RecapChoices({ data, recap }: { data: Data; recap: MonthRecap }) {
-  const a = nameOf(data.settings, "a");
-  const b = nameOf(data.settings, "b");
-  const describe = (spending: Spending) => (
-    <>{spending.memo || categoryName(data.categories, spending.category_id) || "공동 지출"} · {shortDate(spending.date)} · <Money value={spending.amount} /></>
-  );
-  if (recap.match) {
-    return <div className="s wrap">{a}·{b} 같은 지출 선택 · {describe(recap.match)}</div>;
-  }
-  return (
-    <>
-      <div className="s wrap">{a} · {recap.a ? describe(recap.a) : "선택 없음"}</div>
-      <div className="s wrap">{b} · {recap.b ? describe(recap.b) : "선택 없음"}</div>
-    </>
   );
 }
