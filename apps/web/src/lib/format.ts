@@ -10,12 +10,27 @@ export function signed(n: number): string {
   return (n > 0 ? "+" : "−") + nf.format(Math.abs(Math.round(n)));
 }
 
-/** 차트 라벨용 짧은 금액: 1,250만 / 3.2억 */
+/** 그래프 눈금 전용 어림 금액: 1,250만 / 3.2억 — 반올림하므로 기록·몫 같은 금액에는 쓰지 않는다(numKo) */
 export function short(n: number): string {
   const abs = Math.abs(n);
   if (abs >= 100_000_000) return `${(n / 100_000_000).toFixed(1).replace(/\.0$/, "")}억`;
   if (abs >= 10_000) return `${nf.format(Math.round(n / 10_000))}만`;
   return nf.format(n);
+}
+
+/** 좁은 자리의 금액을 한국식 단위로 정확히: 132,000 → 13만 2천, 1,234,500 → 123만 4,500, 120,000,000 → 1억 2,000만 */
+export function numKo(n: number): string {
+  const v = Math.round(n);
+  const sign = v < 0 ? "−" : "";
+  const abs = Math.abs(v);
+  const eok = Math.floor(abs / 100_000_000);
+  const man = Math.floor((abs % 100_000_000) / 10_000);
+  const rest = abs % 10_000;
+  const parts: string[] = [];
+  if (eok) parts.push(`${nf.format(eok)}억`);
+  if (man) parts.push(`${nf.format(man)}만`);
+  if (rest) parts.push(parts.length && rest % 1_000 === 0 ? `${rest / 1_000}천` : nf.format(rest));
+  return sign + (parts.join(" ") || "0");
 }
 
 export function pad(n: number): string {

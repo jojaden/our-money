@@ -3,7 +3,7 @@
 
 import type { CalEvent, Check, Data, MonthItem, Owner, Person, Spending } from "./types";
 import { actualAmount, cardBills, checkId, dateInMonth, findCheck, itemsOf, monthOf, monthRow, nameOf, needsPayCheck, paydayDate, paydayNominal } from "./calc";
-import { dateWithDay, parseYmd, short, ymd } from "./format";
+import { dateWithDay, numKo, parseYmd, ymd } from "./format";
 
 /** 일정 한 번 (기간이면 start~end, 끝 날 포함) */
 export interface Occurrence {
@@ -225,7 +225,7 @@ export function widgetCalendar(data: Data, today: string): WidgetCalendar {
       // 체크(카드값·이체·납부·할 일)는 끝낸 것도 담는다 — 위젯이 줄을 긋고 흐리게 보인다
       const isCheck = x.kind === "card" || x.kind === "item" || Boolean(x.event?.todo);
       // 들어올 돈은 +, 나갈 돈은 − (웹 금액 표기와 같다). 일정은 시간이 있으면 시간
-      const money = x.amount ? `${x.kind === "payday" ? "+" : "−"}${short(x.amount)}` : "";
+      const money = x.amount ? `${x.kind === "payday" ? "+" : "−"}${numKo(x.amount)}` : "";
       const note = (x.kind === "event" && timeText(x.event!)) || money;
       const u: WidgetUp = { s: x.occ?.start ?? date, e: end, t: x.title, c: dotOf(x), n: note, in: x.kind === "payday" };
       if (isCheck) {

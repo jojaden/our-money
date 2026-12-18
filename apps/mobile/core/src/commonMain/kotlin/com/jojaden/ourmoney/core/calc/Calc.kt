@@ -77,34 +77,15 @@ fun ratioA(s: Settings, m: Month?, items: List<MonthItem>): Double {
     return s.ratioA.coerceIn(0, 100) / 100.0
 }
 
-/** 공동 금액을 두 사람 몫으로 나눈다. 원 단위로 반올림하고 나머지는 B 몫. 정산처럼 정확해야 하는 곳 */
+/** 공동 금액을 두 사람 몫으로 나눈다. A 몫을 원 단위로 반올림하고 나머지는 B 몫 — 금액은 천·만 원 단위로 끊지 않는다(웹 split 과 같다) */
 fun split(amount: Long, rA: Double): Pair<Long, Long> {
     val a = (amount * rA).roundHalfUp()
     return a to (amount - a)
 }
 
-/**
- * 몫을 1천·5천 원 단위로 끊는 것은 이 달 플랜부터. 그 전 달은 원 단위 그대로 — 이미 체크한 이체 금액이 바뀌지 않게 (웹 ROUND_FROM 과 같다)
- */
-const val ROUND_FROM = "2026-12"
-
-/**
- * 누가 낼지 안 정한 공동 항목의 두 사람 몫 (웹 shareSplit 와 같음) — A 몫을 5만 원 이상 항목은 5천 원, 그 밖은 1천 원 단위로
- * 반올림하고(항목 금액을 넘지 않게) 나머지는 B 몫.
- */
-fun shareSplit(amount: Long, rA: Double): Pair<Long, Long> {
-    val unit = if (amount >= 50_000) 5_000L else 1_000L
-    val a = ((amount * rA / unit).roundHalfUp() * unit).coerceIn(0L, amount)
-    return a to (amount - a)
-}
-
-/** 그 달의 비율 나누기: ROUND_FROM 부터 단위로 끊고(shareSplit), 그 전 달은 원 단위(split) — 웹 partsOf 와 같다 */
-fun partsOf(month: String, amount: Long, rA: Double): Pair<Long, Long> =
-    if (month >= ROUND_FROM) shareSplit(amount, rA) else split(amount, rA)
-
 fun shareOf(item: MonthItem, person: Person, rA: Double): Long = when (item.fundOf()) {
     person.owner -> item.amount
-    Owner.JOINT -> partsOf(item.month, item.amount, rA).let { if (person == Person.A) it.first else it.second }
+    Owner.JOINT -> split(item.amount, rA).let { if (person == Person.A) it.first else it.second }
     else -> 0
 }
 
@@ -463,7 +444,7 @@ private fun cardShare(i: MonthItem, cardId: String, ratioOf: (String) -> Double)
     if (second == PaySource(i.method, i.cardId, i.accountId)) return if (a) i.actualAmount else 0
     val b = second.method == Method.CARD_AUTO && second.cardId == cardId
     if (!a && !b) return 0
-    val parts = partsOf(i.month, i.actualAmount, ratioOf(i.month))
+    val parts = split(i.actualAmount, ratioOf(i.month))
     return (if (a) parts.first else 0) + (if (b) parts.second else 0)
 }
 

@@ -10,7 +10,7 @@ import type { Account, Group, Method, Month, MonthItem, Owner, Person, PlanItem 
 import { GROUP_LABEL, METHOD_LABEL } from "@/lib/types";
 import { blankMonth, useData } from "@/lib/store";
 import { deleteOp, upsertOp, type Op } from "@/lib/repo";
-import { monthRow, nameOf, partnerOf, partsOf, ratioA, sourceFor, split as splitBy } from "@/lib/calc";
+import { monthRow, nameOf, partnerOf, ratioA, sourceFor, split as splitBy } from "@/lib/calc";
 import { iga, monthLabel, num } from "@/lib/format";
 import { logoOf } from "@/lib/institutions";
 import { itemNames, itemNotes, suggest } from "@/lib/suggest";
@@ -618,7 +618,7 @@ export function ItemSheet({
       )}
       {!splitOn && !fundedBy && amount > 0 && (
         <p className="help">
-          {s.split_mode === "residual" ? `남는 돈 비율(${pctA} : ${100 - pctA})` : "분담 비율"}대로 {nameOf(s, "a")} {num(partsOf(month, amount, rA).a)}원 · {nameOf(s, "b")} {num(partsOf(month, amount, rA).b)}원씩 각자 월급통장에서 옮겨요.
+          {s.split_mode === "residual" ? `남는 돈 비율(${pctA} : ${100 - pctA})` : "분담 비율"}대로 {nameOf(s, "a")} {num(splitBy(amount, rA).a)}원 · {nameOf(s, "b")} {num(splitBy(amount, rA).b)}원씩 각자 월급통장에서 옮겨요.
           {!item && " 나누는 방법은 플랜 ‘월급이 나뉘는 곳’의 ‘공동비’를 눌러 바꿔요."}
         </p>
       )}
@@ -706,7 +706,7 @@ export function ItemSheet({
           <div className="split-head">
             <PersonMark owner={p} size={24} />
             <span className="split-name">{nameOf(s, p)} 몫</span>
-            {amount > 0 && <span className="split-amt num">{num(partsOf(month, amount, rA)[p])}원</span>}
+            {amount > 0 && <span className="split-amt num">{num(splitBy(amount, rA)[p])}원</span>}
           </div>
           <SourcePicker
             id={`it-src-${p}`}

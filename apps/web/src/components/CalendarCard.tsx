@@ -4,20 +4,13 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import type { Mark } from "@/lib/calendar";
 import { isCheckOn, markDone } from "@/lib/calendar";
 import { useData } from "@/lib/store";
-import { dateWithDay, num } from "@/lib/format";
+import { dateWithDay, num, numKo } from "@/lib/format";
 import { holidayName, specialDayName } from "@/lib/holidays";
 import type { CalLayer } from "@/lib/calendarLayer";
 
 import { calendarGridIndex } from "./ds/logic";
 
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
-
-/** 칸 안의 짧은 금액: 8,400 / 3.2만 / 120만 */
-function short(n: number): string {
-  if (n < 10_000) return num(n);
-  const man = n / 10_000;
-  return `${man >= 100 || Number.isInteger(man) ? Math.round(man) : man.toFixed(1)}만`;
-}
 
 /** 큰 글자에서 칸보다 넓어지면 숫자 가운데("10.|9만")가 아니라 "만" 앞에서 나뉘게 */
 const breakAtUnit = (s: string) => (s.endsWith("만") ? <>{s.slice(0, -1)}<wbr />만</> : s);
@@ -257,8 +250,8 @@ export function CalendarCard({
                         {plainCount > 1 && <b>{plainCount}</b>}
                       </span>
                     )}
-                    {payday && <span className="amt in">{income > 0 ? breakAtUnit(`+${short(income)}`) : "월급"}</span>}
-                    {amount > 0 && <span className="amt">{breakAtUnit(short(amount))}</span>}
+                    {payday && <span className="amt in">{income > 0 ? breakAtUnit(`+${numKo(income)}`) : "월급"}</span>}
+                    {amount > 0 && <span className="amt">{breakAtUnit(numKo(amount))}</span>}
                   </button>
                 </div>
               );

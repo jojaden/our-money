@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import type { Month, MonthItem, Person, PlanItem, Settings } from "@/lib/types";
 import { GROUP_LABEL } from "@/lib/types";
-import { clearSecond, fundOf, itemRows, lanes, nameOf, partsOf, personalOf, ratioA, ROUND_FROM } from "@/lib/calc";
+import { clearSecond, fundOf, itemRows, lanes, nameOf, personalOf, ratioA, split } from "@/lib/calc";
 import { iga, num } from "@/lib/format";
 import { useData } from "@/lib/store";
 import { upsertOp } from "@/lib/repo";
@@ -24,7 +24,7 @@ type Who = Person | "ratio";
  * 비율로 쪼개면 두 사람 사이로 돈이 쓸데없이 오가므로, 항목마다 누구 월급에서 다 낼지 고른다(funded_by, migrations/025).
  * 1) 맨 위: 두 사람의 쓸 수 있는 돈 — 목록을 굴려도 붙어 있고 고를 때마다 바뀐다
  * 2) 고정비·생활비·저축마다 [나눠서 | 현빈 | 예진] — 고르면 바로 저장. 상대의 개인 항목도 대신 낼 수 있다. 직접 나눈 항목은 항목 시트에서
- * 3) '나눠서'로 둔 공동 항목이 있을 때만 세 방식(정한 비율 · 월급 비율 · 남는 돈)으로 나눈다 — 몫은 5천·1천 원 단위로 끊는다(shareSplit)
+ * 3) '나눠서'로 둔 공동 항목이 있을 때만 세 방식(정한 비율 · 월급 비율 · 남는 돈)으로 나눈다
  * 4) 맨 아래 접힌 '자세히 보기': 월급 − 내는 개인 고정비·저축 = 남는 돈 − 공동 몫 − 용돈 = 쓸 수 있는 돈 (lanes()·personalOf() 를 더하면 맞는다)
  */
 export function ShareCalc({ s, m, items, onOpenItem }: { s: Settings; m: Month; items: MonthItem[]; onOpenItem: (item: MonthItem) => void }) {
@@ -60,11 +60,11 @@ export function ShareCalc({ s, m, items, onOpenItem }: { s: Settings; m: Month; 
   // 비율로 나누는 공동 항목(직접 나누지 않았고 누가 낼지 안 정한 것) — 세 방식을 이 합계로 견준다
   const ratioRows = rows.filter((r) => !r.partner && fundOf(r.item) === "joint");
   const byRatio = ratioRows.reduce((a, r) => a + r.item.amount, 0);
-  // 이체·표와 같은 금액이 나오게 항목마다 나눠 더한다 (합계를 한 번에 나누면 단위 반올림이 어긋난다)
+  // 이체·표와 같은 금액이 나오게 항목마다 나눠 더한다 (합계를 한 번에 나누면 원 반올림이 어긋난다)
   const shareAt = (r: number) =>
     ratioRows.reduce(
       (acc, x) => {
-        const e = partsOf(m.id, x.item.amount, r);
+        const e = split(x.item.amount, r);
         return { a: acc.a + e.a, b: acc.b + e.b };
       },
       { a: 0, b: 0 },
@@ -121,10 +121,11 @@ export function ShareCalc({ s, m, items, onOpenItem }: { s: Settings; m: Month; 
           );
         })}
       </RadioGroup>
-      <p className="share-note">
-        {m.id >= ROUND_FROM ? `${nameOf(s, "a")} 몫을 5천 원(5만 원 미만 항목은 1천 원) 단위로 끊고 나머지가 ${nameOf(s, "b")} 몫이에요. ` : ""}
-        {s.split_mode === "fixed" && <Link href="/settings/?s=split">비율 바꾸기</Link>}
-      </p>
+      {s.split_mode === "fixed" && (
+        <p className="share-note">
+          <Link href="/settings/?s=split">비율 바꾸기</Link>
+        </p>
+      )}
     </>
   );
 
