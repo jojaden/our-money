@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { LogIn } from "lucide-react";
+import { Icon } from "./ds/Icon";
 import { Button } from "./ds/Button";
 
 /**
@@ -70,7 +71,7 @@ export function StageScreen({
       </div>
       <div className="actions">
         <Button size="lg" block className={primary ? undefined : "stage-secondary"} onClick={onAction}>
-          {login && <LogIn aria-hidden="true" />}
+          {login && <Icon icon={LogIn} />}
           {action}
         </Button>
         {fine && <p className="fine">{fine}</p>}

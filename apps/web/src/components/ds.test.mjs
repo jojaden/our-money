@@ -25,6 +25,7 @@ function load(file, requires = {}) {
 }
 
 const logic = load("logic.ts");
+const iconModule = load("Icon.tsx");
 const format = { num: (n) => new Intl.NumberFormat("ko-KR").format(Math.round(n)) };
 
 /** 함수 부품을 끝까지 펼쳐 DOM 요소만 남긴다 */
@@ -213,7 +214,7 @@ test("ListRow: 앞 표시가 없으면 no-lead, href 면 링크, onClick 이면 
 });
 
 test("Disclosure: 상태를 aria-expanded 와 글로 알리고, clip 은 미리 보기 글만 자른다", () => {
-  const { Disclosure } = load("Disclosure.tsx", { "lucide-react": { ChevronDown: () => jsx("svg", { "aria-hidden": "true" }) } });
+  const { Disclosure } = load("Disclosure.tsx", { "lucide-react": { ChevronDown: () => jsx("svg", { "aria-hidden": "true" }) }, "./Icon": iconModule });
   let flips = 0;
   const closed = expand(Disclosure({ open: false, onToggle: () => flips++, more: "보기", ruled: true, className: "others", children: "끝낸 4건" }));
   assert.equal(closed.type, "button");
@@ -368,6 +369,9 @@ test("type 기본은 button, 아이콘 단독 버튼은 label 이 aria-label 이
   const icon = expand(h.IconButton({ icon: () => null, label: "닫기" }));
   assert.equal(icon.props["aria-label"], "닫기");
   assert.equal(icon.props.className, "iconbtn");
+  const close = expand(h.IconButton({ icon: () => null, label: "닫기", variant: "close", className: "sheet-close" }));
+  assert.equal(close.props.className, "cal-close sheet-close");
+  assert.equal(expand(h.IconButton({ icon: () => null, label: "추가", variant: "glass" })).props.className, "glass-btn");
 });
 
 test("금액 입력은 빈 값·0원·부호·쉼표가 든 붙여넣기를 구분한다", () => {
@@ -400,7 +404,7 @@ test("라디오 묶음은 화살표로 순환하고 Home·End로 첫째·마지�
 });
 
 test("Input은 도움말과 오류를 함께 읽고, 지우기 버튼에 이름을 준다", () => {
-  const { Input } = load("Input.tsx", { react: { useRef: () => ({ current: null }) }, "lucide-react": { X: () => null } });
+  const { Input } = load("Input.tsx", { react: { useRef: () => ({ current: null }) }, "lucide-react": { X: () => null }, "./Icon": iconModule });
   let cleared = false;
   const tree = expand(Input({ id: "memo", value: "장보기", "aria-describedby": "hint", error: "err", clear: { label: "메모 지우기", onClear: () => { cleared = true; } } }));
   const [field] = find(tree, (n) => n.type === "input");
@@ -415,7 +419,7 @@ test("Input은 도움말과 오류를 함께 읽고, 지우기 버튼에 이름�
 });
 
 test("AmountInput은 미설정·0원·불러오는 중을 구분하고 숫자 자판을 요청한다", () => {
-  const { Input } = load("Input.tsx", { react: { useRef: () => ({ current: null }) }, "lucide-react": { X: () => null } });
+  const { Input } = load("Input.tsx", { react: { useRef: () => ({ current: null }) }, "lucide-react": { X: () => null }, "./Icon": iconModule });
   const { AmountInput } = load("AmountInput.tsx", { "@/lib/format": format, "./Input": { Input }, "./logic": logic });
   const values = [];
   const field = (props) => find(expand(AmountInput({ id: "amount", onChange: (value) => values.push(value), ...props })), (n) => n.type === "input")[0];

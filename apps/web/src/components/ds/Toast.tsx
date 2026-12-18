@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { Icon } from "./Icon";
 import { useStore, type Toast } from "@/lib/store";
 import { Morph } from "../Morph";
 
@@ -76,7 +77,7 @@ function ToastItem({ t, dismiss }: { t: Toast; dismiss: (id: number) => void }) 
       )}
       {t.error && (
         <button type="button" className="toast-close" aria-label="알림 닫기" onClick={() => dismiss(t.id)}>
-          <X aria-hidden="true" />
+          <Icon icon={X} />
         </button>
       )}
     </div>

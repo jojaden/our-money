@@ -6,6 +6,7 @@ import { DateField } from "./ds/DateField";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
+import { Icon } from "./ds/Icon";
 import type { Account, Data, Owner, PayKind, Spending } from "@/lib/types";
 import { REVIEW_LABEL } from "@/lib/types";
 import { useData, type SaveResult } from "@/lib/store";
@@ -426,7 +427,7 @@ export function SpendingSheet({ open, session, onOpenChange, editing, preset }: 
       headerAction={
         editing && (
           <Button variant="danger" size="sm" onClick={() => void del()}>
-            <Trash2 aria-hidden="true" /> 삭제
+            <Icon icon={Trash2} /> 삭제
           </Button>
         )
       }

@@ -9,6 +9,7 @@ import Link from "next/link";
 import { PrimaryIcon, usePrimary } from "./Shell";
 import { Button } from "./ds/Button";
 import { Card } from "./ds/Card";
+import { buttonClasses } from "./ds/logic";
 
 function rangeText(month: string, cycle: number) {
   const p = periodOf(month, cycle);
@@ -107,7 +108,7 @@ export function FirstRun({ inPlan = false }: { inPlan?: boolean }) {
       )}
       <div className="firstrun-actions">
         {missingSalary && (
-          <Link className="btn" href={setup.href}>
+          <Link className={buttonClasses({})} href={setup.href}>
             {setup.label}
           </Link>
         )}
@@ -123,7 +124,7 @@ export function FirstRun({ inPlan = false }: { inPlan?: boolean }) {
           </Button>
         )}
         {!inPlan && (
-          <Link className="btn secondary" href="/plan">
+          <Link className={buttonClasses({ variant: "tinted" })} href="/plan">
             플랜에서 하나씩 만들기
           </Link>
         )}

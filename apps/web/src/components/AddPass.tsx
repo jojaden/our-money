@@ -7,6 +7,7 @@ import { Textarea } from "./ds/Textarea";
 
 import { useEffect, useState } from "react";
 import { ChevronRight, CreditCard, Landmark, Search, Trash2 } from "lucide-react";
+import { Icon } from "./ds/Icon";
 import type { Account, AccountKind, Owner, PassColor } from "@/lib/types";
 import { PASS_COLORS, PASS_COLOR_LABEL } from "@/lib/types";
 import { useData } from "@/lib/store";
@@ -219,7 +220,7 @@ export function AddPass({
       headerAction={
         account && (
           <Button variant="plain" size="sm" onClick={archive}>
-            <Trash2 aria-hidden="true" /> 삭제
+            <Icon icon={Trash2} /> 삭제
           </Button>
         )
       }
@@ -239,7 +240,7 @@ export function AddPass({
               ["card", CreditCard, "신용·체크카드", "지출을 적을 때 어느 카드로 냈는지 고르고, 결제일이 되면 카드값을 챙겨 줘요."],
               ["bank", Landmark, "통장·증권 계좌", "월급이 들어오고 이체·카드값이 빠져나가는 계좌예요. 플랜에서 어디서 어디로 옮길지 고를 때 써요."],
             ] as const
-          ).map(([k, Icon, label, desc]) => (
+          ).map(([k, Glyph, label, desc]) => (
             <button
               key={k}
               type="button"
@@ -252,13 +253,13 @@ export function AddPass({
               }}
             >
               <span className="ap-choice-icon" aria-hidden="true">
-                <Icon />
+                <Icon icon={Glyph} />
               </span>
               <span className="ap-choice-text">
                 <span className="t">{label}</span>
                 <span className="s">{desc}</span>
               </span>
-              <ChevronRight className="ap-chev" aria-hidden="true" />
+              <Icon icon={ChevronRight} className="ap-chev" />
             </button>
           ))}
           <p className="help">잔액은 관리하지 않아요. 카드번호 전체도 받지 않아요(통장 계좌번호는 원하면 적어 둘 수 있어요).</p>
@@ -269,7 +270,7 @@ export function AddPass({
       {step === "inst" && (
         <div className="ap-inst" key="inst">
           <div className="ap-search">
-            <Search aria-hidden="true" />
+            <Icon icon={Search} />
             <SearchField className="" onClear={() => setInstQuery("")}
               value={instQuery}
               onChange={(e) => setInstQuery(e.target.value)}

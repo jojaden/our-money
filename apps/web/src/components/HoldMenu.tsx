@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
 import { afterSheet, useBackToClose } from "./ds/Layer";
+import { Icon } from "./ds/Icon";
 import { still, tokens } from "./Morph";
 import { haptic } from "@/lib/native";
 
@@ -319,7 +320,7 @@ function HoldLayer({ place, open, actions, label, onClose, onGone }: { place: Pl
             onClick={() => pick(a)}
           >
             {a.label}
-            <a.icon aria-hidden="true" />
+            <Icon icon={a.icon} />
           </button>
         ))}
       </div>

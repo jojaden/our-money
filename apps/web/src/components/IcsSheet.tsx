@@ -5,6 +5,7 @@ import { DateField } from "./ds/DateField";
 
 import { useState } from "react";
 import { Share2, Download } from "lucide-react";
+import { Icon } from "./ds/Icon";
 import { useData } from "@/lib/store";
 import { occurrences, type Range } from "@/lib/calendar";
 import { eventKind, toIcs } from "@/lib/ics";
@@ -48,7 +49,7 @@ export function IcsSheet({ open, onOpenChange }: { open: boolean; onOpenChange: 
       title="일정 내보내기"
       footer={
         <Button size="lg" block disabled={events.length === 0 || (app && !share)} onClick={save}>
-          {share ? <Share2 aria-hidden="true" /> : <Download aria-hidden="true" />}{" "}
+          {share ? <Icon icon={Share2} /> : <Icon icon={Download} />}{" "}
           {events.length === 0 ? "내보낼 일정이 없어요" : app && !share ? "앱을 새로 받으면 공유할 수 있어요" : share ? "공유하기" : ".ics 파일 내려받기"}
         </Button>
       }

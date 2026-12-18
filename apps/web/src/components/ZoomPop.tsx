@@ -3,6 +3,7 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { IconButton } from "./ds/Button";
 import { still, tokens } from "./Morph";
 import { useBackToClose, useLayer } from "./ds/Layer";
 
@@ -94,9 +95,7 @@ export function ZoomPop({
       >
         <div className="zoom-head">
           <h2 id={titleId}>{title}</h2>
-          <button type="button" className="cal-close" aria-label="닫기" onClick={() => onOpenChange(false)}>
-            <X aria-hidden="true" />
-          </button>
+          <IconButton variant="close" icon={X} label="닫기" onClick={() => onOpenChange(false)} />
         </div>
         <div className="zoom-body">{children}</div>
       </div>

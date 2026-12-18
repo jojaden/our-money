@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { Icon } from "./ds/Icon";
 import type { Group, MonthItem, Person, Settings } from "@/lib/types";
 import { GROUP_LABEL, GROUP_ORDER } from "@/lib/types";
 import { nameOf, other, paydayDate, shareOf, type Lane } from "@/lib/calc";
@@ -129,7 +130,7 @@ export function SplitBar({
                   {r.label} <span className="p">{r.amount < 0 ? "" : `${pct(r.amount)}%`}</span>
                 </span>
                 <Money value={r.amount} className={r.amount < 0 ? "neg" : ""} />
-                {expandable ? <ChevronDown className="chev" aria-hidden="true" /> : <span className="chev" aria-hidden="true" />}
+                {expandable ? <Icon icon={ChevronDown} className="chev" /> : <span className="chev" aria-hidden="true" />}
               </button>
               {open === r.key && expandable && (
                 <ul className="split-detail">

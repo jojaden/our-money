@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef } from "react";
 import { CircleAlert, TrendingDown, TrendingUp } from "lucide-react";
+import { Icon } from "./ds/Icon";
 import type { LivingStatus } from "@/lib/calc";
 import { PAY_KIND_LABEL } from "@/lib/types";
 import { num, shortDate } from "@/lib/format";
@@ -158,7 +159,7 @@ function PacePill({ status }: { status: LivingStatus }) {
   if (status.budget > 0 && status.left < 0) {
     return (
       <p className="pace-pill bad">
-        <CircleAlert aria-hidden="true" />
+        <Icon icon={CircleAlert} />
         예산을 {num(-status.left)}원 넘었어요
       </p>
     );
@@ -167,7 +168,7 @@ function PacePill({ status }: { status: LivingStatus }) {
   const diff = status.spent - status.pace;
   return (
     <p className={`pace-pill ${diff > 0 ? "warn" : "good"}`}>
-      {diff > 0 ? <TrendingUp aria-hidden="true" /> : <TrendingDown aria-hidden="true" />}
+      {diff > 0 ? <Icon icon={TrendingUp} /> : <Icon icon={TrendingDown} />}
       예상보다 {num(Math.abs(diff))}원 {diff > 0 ? "더" : "덜"} 썼어요
     </p>
   );

@@ -3,6 +3,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeftRight, Check, ChevronRight, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Icon } from "./ds/Icon";
+import { IconButton } from "./ds/Button";
 import type { Account, Data, Group, Owner, Spending } from "@/lib/types";
 import { BUCKET, PERSON, cardMix, passArt, useRemovePass } from "./pass";
 import { useData } from "@/lib/store";
@@ -116,9 +118,7 @@ export function Wallet({ onAdd, onEdit, active = true }: { onAdd: () => void; on
         <p>
           카드 {cards.length}장 · 통장 {banks.length}개
         </p>
-        <button id="add-pass" type="button" className="glass-btn" aria-label="카드·통장 추가" onClick={onAdd} style={{ scrollMarginTop: "calc(env(safe-area-inset-top, 0px) + 72px)" }}>
-          <Plus aria-hidden="true" />
-        </button>
+        <IconButton id="add-pass" variant="glass" icon={Plus} label="카드·통장 추가" onClick={onAdd} style={{ scrollMarginTop: "calc(env(safe-area-inset-top, 0px) + 72px)" }} />
       </div>
       {groups.map((g) => (
         <section key={g.owner} className="pass-group" aria-labelledby={`pass-g-${g.owner}`}>
@@ -313,7 +313,7 @@ function PassDetail({ p, from, onClose, onEdit, onRemove }: { p: PassInfo; from:
               <b>다 냈어요</b>
               <span>{billing ? `${billing}에서 ` : ""}{num(due)}원</span>
               <button type="button" className="done-mark" aria-pressed="true" aria-label="결제 완료 취소" onClick={pay}>
-                <Check aria-hidden="true" />
+                <Icon icon={Check} />
               </button>
             </>
           ) : (
@@ -357,7 +357,7 @@ function PassDetail({ p, from, onClose, onEdit, onRemove }: { p: PassInfo; from:
                     <b>{num(r.amount)}원</b>
                     <em>{nameOf(s, r.owner)}</em>
                   </span>
-                  <ChevronRight className="chev" aria-hidden="true" />
+                  <Icon icon={ChevronRight} className="chev" />
                 </button>
               </li>
             ))}
@@ -409,7 +409,7 @@ function PassDetail({ p, from, onClose, onEdit, onRemove }: { p: PassInfo; from:
               <li key={t.key}>
                 <div>
                   <span className="cat sq" style={{ background: t.done ? "var(--bucket-saving)" : "var(--label-3)", color: "var(--on-brand)" }} aria-hidden="true">
-                    {t.done ? <Check /> : <ArrowLeftRight />}
+                    {t.done ? <Icon icon={Check} /> : <Icon icon={ArrowLeftRight} />}
                   </span>
                   <span className="mid">
                     <span className="t">{t.transfer?.to === a.id ? `${t.from} → 여기` : `여기 → ${t.to}`}</span>
@@ -446,16 +446,10 @@ function PassDetail({ p, from, onClose, onEdit, onRemove }: { p: PassInfo; from:
       {/* 상태 막대 보호: 홈 화면 앱에서 굴린 내용이 상태 막대 글자 밑으로 지나갈 때 */}
       <div className="status-scrim" aria-hidden="true" />
       <div className="pass-bar">
-        <button ref={closeBtn} type="button" className="glass-btn" aria-label="지갑으로 돌아가기" onClick={() => close()}>
-          <X aria-hidden="true" />
-        </button>
+        <IconButton ref={closeBtn} variant="glass" icon={X} label="지갑으로 돌아가기" onClick={() => close()} />
         <div className="pass-bar-end">
-          <button type="button" className="glass-btn" aria-label={`${a.name} 고치기`} onClick={onEdit}>
-            <Pencil aria-hidden="true" />
-          </button>
-          <button type="button" className="glass-btn danger" aria-label={`${a.name} 삭제`} onClick={() => close(onRemove)}>
-            <Trash2 aria-hidden="true" />
-          </button>
+          <IconButton variant="glass" icon={Pencil} label={`${a.name} 고치기`} onClick={onEdit} />
+          <IconButton variant="glass" className="danger" icon={Trash2} label={`${a.name} 삭제`} onClick={() => close(onRemove)} />
         </div>
       </div>
       <div ref={body} className="pass-body">
