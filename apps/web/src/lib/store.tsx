@@ -69,6 +69,7 @@ interface Store {
   setMe: (p: Person) => void;
   month: string;
   setMonth: (m: string) => void;
+  setLinkedMonth: (m: string, href: string) => void;
   today: string;
   reload: (table?: TableName) => Promise<void>;
   exportSpendings: () => Promise<Spending[]>;
@@ -571,6 +572,34 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }, [monthMotion]);
 
+  // 알림·선이체로 다른 기간을 열 때만 출발한 달을 기록한다. 같은 페이지의 시트 닫기는 제외한다.
+  const applyLinkedMonth = useCallback((target: string) => {
+    monthMotion.cancel();
+    setMonthState(target);
+    try {
+      sessionStorage.setItem(MONTH_KEY, target);
+    } catch {}
+  }, [monthMotion]);
+  const setLinkedMonth = (target: string, href: string) => {
+    if (target === month) return;
+    const destination = new URL(href, location.href);
+    if (destination.pathname !== location.pathname || destination.search !== location.search) {
+      history.replaceState({ ...history.state, returnMonth: month }, "");
+    }
+    applyLinkedMonth(target);
+  };
+  useEffect(() => {
+    const restore = (event: PopStateEvent) => {
+      const state = { ...event.state };
+      if (!state.returnMonth || state.sheet) return;
+      applyLinkedMonth(state.returnMonth);
+      delete state.returnMonth;
+      history.replaceState(state, "");
+    };
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [applyLinkedMonth]);
+
   const setMe = useCallback((p: Person) => {
     setMeState(p);
     try {
@@ -960,6 +989,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setMe,
     month,
     setMonth,
+    setLinkedMonth,
     today,
     reload,
     exportSpendings,

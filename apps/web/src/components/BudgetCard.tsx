@@ -1,125 +1,176 @@
 "use client";
 
-import Link from "next/link";
-import { useRef } from "react";
-import { CircleAlert, TrendingDown, TrendingUp } from "lucide-react";
-import { Icon } from "./ds/Icon";
-import type { LivingStatus } from "@/lib/calc";
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ChevronRight, CircleAlert, CreditCard, TrendingDown, TrendingUp, Wallet } from "lucide-react";
+import { allowanceStatus, cardBills, livingStatus, nameOf, sum, type LivingStatus } from "@/lib/calc";
 import { PAY_KIND_LABEL } from "@/lib/types";
-import { num, shortDate } from "@/lib/format";
+import { monthLabel, num, shortDate } from "@/lib/format";
+import { useData } from "@/lib/store";
+import { Icon } from "./ds/Icon";
 import { Progress, drawMeter, useTween } from "./ds/Progress";
-import { Card } from "./ds/Card";
+import { Sheet } from "./ds/Sheet";
+import { afterSheet } from "./ds/Layer";
+import { Button } from "./ds/Button";
+import { ListRow } from "./ds/ListRow";
+import { MiniCard } from "./pass";
+import { Money } from "./ui";
 
 const KINDS = ["card", "cash", "transfer"] as const;
+export type BudgetBucket = "living" | "allowance";
 
-/**
- * 예산 하나의 남은 돈 — 숫자가 가장 크고, 그 아래 예산 대비 가로 막대, 그다음 상태·설명 (docs/design-system/components/BudgetCard).
- * 홈 첫 카드(공동 생활비)와 내 용돈 작은 카드가 같은 모양이고 크기만 다르다. 막대의 눈금은 오늘까지 써도 되는 선.
- * 막대·남은 돈은 한 값으로 같은 박자에 움직이고, 글 줄과 속도 알약은 바로 바뀐다.
- */
-export function BudgetCard({
-  id,
-  title,
-  status,
-  bucket,
-  link,
-  compact = false,
-  className = "",
-  empty,
-}: {
-  id: string;
-  title: React.ReactNode;
-  status: LivingStatus;
-  bucket: "living" | "allowance";
-  link?: { href: string; label: string };
-  compact?: boolean;
-  className?: string;
-  empty?: React.ReactNode;
-}) {
-  const root = useRef<HTMLElement>(null);
+function periodText({ period, pace, daysLeft }: LivingStatus) {
+  return `${shortDate(period.start)} – ${shortDate(period.last)}${pace !== null ? ` · 오늘 포함 ${daysLeft}일` : ""}`;
+}
+
+function usage({ budget, spent }: LivingStatus) {
+  return budget ? `예산의 ${Math.round(spent / budget * 100)}% 사용` : "예산 미설정";
+}
+
+function Balance({ status: { spent, budget, left } }: { status: LivingStatus }) {
   const fill = useRef<HTMLElement>(null);
-  const cap = useRef<HTMLSpanElement>(null);
   const fig = useRef<HTMLSpanElement>(null);
-  const { budget, spent, left, pace } = status;
-  const showReserve = bucket === "living" && status.reserved > 0;
-
-  useTween(`budget-${bucket}`, [spent, budget], [0, budget], ([v, b]) => {
-    const over = v > b;
+  useTween("budget-living", [spent, budget], [0, budget], ([v, b]) => {
     drawMeter(fill.current, b > 0 ? v / b : v > 0 ? 1 : 0);
-    root.current?.toggleAttribute("data-over", over);
-    if (cap.current) cap.current.textContent = over ? "예산 초과" : "남은 돈";
-    // 큰 글자에서 카드 밖으로 넘치지 않게 쉼표 뒤에만 줄바꿈 자리(<wbr>)를 둔다. "원"은 전역 keep-all 로 마지막 묶음에 붙는다
-    const text = num(Math.round(Math.abs(b - v)));
-    if (fig.current && fig.current.textContent !== text) fig.current.replaceChildren(...text.split(",").flatMap((g, i) => (i ? [",", document.createElement("wbr"), g] : [g])));
+    const text = num(Math.abs(b - v));
+    if (fig.current && fig.current.textContent !== text) {
+      fig.current.replaceChildren(...text.split(",").flatMap((g, i) => i ? [",", document.createElement("wbr"), g] : [g]));
+    }
   });
-
-  const kind = compact ? "compact" : "lead";
-  const head = (
-    <div className="budget-head">
-      <h2 id={id}>{title}</h2>
-      {link && (
-        <Link className="aside" href={link.href}>
-          {link.label}
-        </Link>
-      )}
-    </div>
-  );
-  if (budget === 0 && spent === 0 && empty) {
-    return (
-      <Card as="section" className={`budget ${kind} ${bucket} ${className}`} aria-labelledby={id}>
-        {head}
-        <p className="empty">{empty}</p>
-      </Card>
-    );
-  }
-
-  const pct = budget > 0 ? Math.round((spent / budget) * 100) : 0;
-  const mile = pace !== null && budget > 0 ? pace / budget : null;
-  const label = `예산의 ${pct}% 사용${mile !== null ? `, 오늘까지 예상 ${Math.round(mile * 100)}%` : ""}`;
-  const daily =
-    budget > 0 && left <= 0 ? (
-      <p className="daily">이번 달 예산을 다 썼어요</p>
-    ) : showReserve && status.available <= 0 ? (
-      <p className="daily">일상에 쓸 수 있는 돈이 없어요</p>
-    ) : status.perDay !== null ? (
-      <p className="daily">
-        {compact ? "" : `남은 ${status.daysLeft}일, `}하루 <b>{num(status.perDay)}원</b>
-        {compact ? "" : "씩 쓸 수 있어요"}
-      </p>
-    ) : null;
-
   return (
-    <Card as="section" className={`budget ${kind} ${bucket} ${className}`} ref={root} aria-labelledby={id}>
-      {head}
-      <div className="budget-body">
-        {/* 움직이는 숫자는 aria-hidden, 읽어 주는 글은 끝 값 그대로 */}
-        <p className="cap">
-          <span className="sr-only">{left < 0 ? "예산 초과" : "남은 돈"}</span>
-          <span ref={cap} aria-hidden="true" />
-        </p>
-        <p className="fig">
-          <span className="sr-only">{num(Math.abs(left))}원</span>
-          <span aria-hidden="true">
-            <span ref={fig} />
-            <span className="won">원</span>
-          </span>
-        </p>
-        <Progress fillRef={fill} mile={mile} mileText={compact ? undefined : "오늘"} label={label} />
-        <p className="used">
-          {/* 내 한 달 기준이 공동과 다르면 어느 기간을 센 것인지 */}
-          {status.own && <>{shortDate(status.period.start)}~{shortDate(status.period.last)} · </>}
-          {num(budget)}원 중 {num(spent)}원 썼어요 · {pct}%
-        </p>
-        {showReserve && (
-          <p className="used">일정 예약 {num(status.reserved)}원 · 일상 가용액 {num(status.available)}원</p>
-        )}
-        <div className="budget-foot">
-          <PacePill status={status} />
-          {daily}
+    <>
+      <span className="sr-only">{num(Math.abs(left))}원</span>
+      <span className={left < 0 ? "money excess" : "money"} aria-hidden="true">
+        <span ref={fig} /><span className="unit">원</span>
+      </span>
+      <Progress fillRef={fill} over={left < 0} />
+    </>
+  );
+}
+
+function warning(s: LivingStatus) {
+  if (s.left < 0) return "예산 초과";
+  if (s.reserved > 0 && s.available <= 0) return "일정에 남겨 둔 돈을 빼면 쓸 수 있는 돈이 없어요";
+  if (s.budget && s.pace !== null && s.spent > s.pace) return `예상보다 ${num(s.spent - s.pace)}원 더 썼어요`;
+}
+
+export function BudgetCard({ bucket }: { bucket: BudgetBucket }) {
+  const { data, month, today, me } = useData();
+  const [open, setOpen] = useState(false);
+  const living = bucket === "living";
+  const s = living ? livingStatus(data, month, today) : allowanceStatus(data, month, me, today);
+  const empty = !s.budget && !s.spent && !s.reserved;
+  const warn = warning(s);
+  return (
+    <>
+      {living ? (
+        <button className="home-balance" type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+          <span className="balance-label">{empty ? "공동 생활비" : s.left < 0 ? "공동 생활비 초과" : "남은 공동 생활비"} <Icon icon={ChevronRight} size={16} /></span>
+          {empty ? <strong>생활비 예산 정하기</strong> : <Balance status={s} />}
+          <span className="home-pair"><span>{usage(s)}</span><span>{periodText(s)}</span></span>
+          {warn && s.left >= 0 && <span className="home-warning">{warn}</span>}
+        </button>
+      ) : (
+        <div className="rows">
+          <ListRow onClick={() => setOpen(true)} aria-haspopup="dialog" lead={<span className="home-icon"><Icon icon={Wallet} /></span>}
+            trail={<div className="r">{empty ? "용돈 추가" : <Money value={Math.abs(s.left)} />} <Icon icon={ChevronRight} size={16} /></div>}>
+            <div>
+              <div className="t">내 용돈</div>
+              <div className="s wrap">{nameOf(data.settings, me)} · {empty ? "예산 미설정" : warn || "남은 금액"}</div>
+            </div>
+          </ListRow>
         </div>
-        <Kinds byKind={status.byKind} />
+      )}
+      <BudgetSheet status={s} bucket={bucket} month={month} open={open} onOpenChange={setOpen} />
+    </>
+  );
+}
+
+export function BudgetSheet({ bucket, month, open, onOpenChange, status: s }: {
+  status: LivingStatus;
+  bucket: BudgetBucket; month: string; open: boolean; onOpenChange: (open: boolean) => void;
+}) {
+  const { data, me, setLinkedMonth } = useData();
+  const router = useRouter();
+  const living = bucket === "living";
+  const empty = !s.budget && !s.spent && !s.reserved;
+  const go = () => {
+    afterSheet(() => {
+      const href = living && !empty ? "/ledger/" : "/plan/";
+      setLinkedMonth(month, href);
+      router.push(href);
+    });
+    onOpenChange(false);
+  };
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange} keep={false} title={living ? "공동 생활비" : `${nameOf(data.settings, me)} 용돈`}
+      footer={<Button block onClick={go}>{empty ? "플랜에서 예산 정하기" : living ? "가계부로 이동" : "플랜에서 용돈 확인"}</Button>}>
+      <div className="budget">
+        <p className="home-note">{periodText(s)}{s.own && " · 개인 기간"}</p>
+        {empty ? <p className="empty">플랜에 {living ? "생활비" : "용돈"} 항목을 추가해 주세요.</p> : (
+          <>
+            <div className="home-pair main-amount">{s.left < 0 ? "예산 초과" : "남은 돈"}<Money value={Math.abs(s.left)} /></div>
+            <Progress value={s.budget ? s.spent / s.budget : s.spent ? 1 : 0} over={s.left < 0} mile={s.pace !== null && s.budget ? s.pace / s.budget : null} />
+            <div className="home-pair"><span>{usage(s)}</span>{s.pace !== null && s.budget > 0 && <span>오늘 기준 {Math.round(s.pace / s.budget * 100)}%</span>}</div>
+            <div className="home-pair stat">예산<Money value={s.budget} /></div>
+            <div className="home-pair stat">쓴 돈<Money value={s.spent} /></div>
+            <PacePill status={s} />
+            {s.reserved > 0 && (
+              <>
+                <div className="home-pair stat">일정에 남겨 둔 돈<Money value={s.reserved} /></div>
+                <div className="home-pair stat">일상에 쓸 수 있는 돈<Money value={s.available} /></div>
+              </>
+            )}
+            {s.pace !== null && <div className="home-pair stat">하루에 쓸 수 있는 돈<Money value={s.perDay ?? 0} /></div>}
+            <Kinds byKind={s.byKind} />
+          </>
+        )}
       </div>
-    </Card>
+    </Sheet>
+  );
+}
+
+export function CardBills() {
+  const { data, month } = useData();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const bills = cardBills(data, month).filter((b) => b.dueAmount > 0 || b.usingAmount > 0);
+  const due = sum(bills, (b) => b.dueAmount);
+  const go = (href: string) => {
+    afterSheet(() => router.push(href));
+    setOpen(false);
+  };
+  return (
+    <div className="rows">
+      <ListRow onClick={() => setOpen(true)} aria-haspopup="dialog" lead={<span className="home-icon"><Icon icon={CreditCard} /></span>}
+        trail={<div className="r"><Money value={due} /> <Icon icon={ChevronRight} size={16} /></div>}>
+        <div>
+          <div className="t">카드값</div>
+          <div className="s">{monthLabel(month)} 결제분{!due && bills.length > 0 && " · 다음 결제 있음"}</div>
+        </div>
+      </ListRow>
+      <Sheet open={open} onOpenChange={setOpen} title="카드값" keep={false} footer={
+        <>
+          <Button variant="tinted" onClick={() => go("/settings/?s=wallet")}>지갑으로</Button>
+          <Button onClick={() => go("/check/")}>체크에서 준비 확인</Button>
+        </>
+      }>
+        <div className="home-pair main-amount">{monthLabel(month)} 결제분<Money value={due} /></div>
+        {!bills.length && <p className="empty">결제할 카드값이 없어요.</p>}
+        {open && bills.map((b) => (
+          <div className="rows home-bill" key={b.card.id}>
+            <ListRow lead={<MiniCard account={b.card} />} trail={<div className="r"><Money value={b.dueAmount} /></div>}>
+              <div>
+                <div className="t">{b.card.name}</div>
+                <div className="s wrap">{!b.dueDate ? "결제일 미지정" : b.dueAmount ? `${shortDate(b.dueDate)} 결제` : "이달 결제분 없음"}</div>
+              </div>
+            </ListRow>
+            <p className="home-note">{b.usage ? `${shortDate(b.usage.start)}~${shortDate(b.usage.last)} 사용분` : b.billing?.name}</p>
+            <div className="home-pair stat">{b.usage ? "다음 결제" : "쓰는 중"}<Money value={b.usingAmount} /></div>
+          </div>
+        ))}
+      </Sheet>
+    </div>
   );
 }
 
@@ -164,7 +215,7 @@ function PacePill({ status }: { status: LivingStatus }) {
       </p>
     );
   }
-  if (status.pace === null) return null;
+  if (!status.budget || status.pace === null || status.pace === status.spent) return null;
   const diff = status.spent - status.pace;
   return (
     <p className={`pace-pill ${diff > 0 ? "warn" : "good"}`}>

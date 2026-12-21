@@ -5,7 +5,7 @@
 ## 무엇을 옮기나
 | 화면 | 처음 순서 (`Slot` 이름) | 고정 |
 |---|---|---|
-| 홈 | `living` · `allowance` · `todo` · `cards` · `recent` | 마감 안내·알림(늘 맨 위) |
+| 홈 | `living` · `todo` · `today` · `allowance` · `cards` · `recent` | 확인할 지출·지난달 마감·함께한 달 |
 | 플랜 | `flow` · `income` · `fixed` · `living` · `allowance` · `saving` · `goals` · `import` | — |
 | 체크 | `summary` · `payday` · `fixed` · `saving` · `cards` · `settle` · `todos` · `close` | — |
 | 가계부 | `curve` · `cat` · `stat` · `list` | — |
@@ -37,7 +37,7 @@
 
 ## 하지 말 것
 - 데스크톱 두 열에서 옮기게 하지 않습니다(열 사이 이동은 다른 문제).
-- 화면 머리(달 제목)·홈의 마감 안내·알림은 옮기지 않습니다 — 늘 맨 위에서 지금 할 일을 알립니다.
+- 화면 머리와 홈의 알림은 따로 옮기지 않습니다. 생활비가 첫 카드이면 그 아래, 옮겼으면 첫 카드 위에 안내합니다. 오늘 쓴 돈은 다른 달에서 숨겨도 저장된 자리를 유지합니다.
 - 흔드는 동안 카드 안의 버튼·체크가 눌리게(Tab 으로 가게) 두지 않습니다.
 
 ## 앱

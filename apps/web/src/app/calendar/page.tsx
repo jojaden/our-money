@@ -180,7 +180,7 @@ function Calendar() {
     window.scrollTo(0, 0);
     slideIn(document.querySelectorAll(".page-enter > *"), mode === "sum" ? 1 : -1);
   }, [mode]);
-  return range ? <PeriodView range={range} /> : <CalendarMonth />;
+  return range ? <PeriodView range={range} /> : <CalendarMonth key={q.get("day")} initialDay={q.get("day")} />;
 }
 
 /** 모아 보기 — "‹ 달력"으로 돌아가고, 기간 제목을 누르면 달 고르기 시트의 "기간"이 열린다 */
@@ -220,7 +220,7 @@ function carry(next: typeof carried) {
 }
 
 /** 월 달력은 화면을 꽉 채우고, 날짜 내역은 누를 때 아래 패널로, 이번 달 할 일·일정·D-day 는 달력 아래(내려서 본다)에 둔다. */
-function CalendarMonth() {
+function CalendarMonth({ initialDay }: { initialDay: string | null }) {
   const { data, month, today, setMonth, upsert, toast } = useData();
   const router = useRouter();
   const { openSpending } = useSheets();
@@ -228,10 +228,11 @@ function CalendarMonth() {
   const marks = marksIn(data, cells[0], cells[cells.length - 1]);
   const spent = spentByDay(data, cells[0], cells[cells.length - 1]);
   const inMonth = (d: string) => d.slice(0, 7) === month;
-  const [picked, setPicked] = useState<string | null>(() => carried && inMonth(carried.date) ? carried.date : null);
+  const linked = initialDay && inMonth(initialDay) && cells.includes(initialDay) ? initialDay : null;
+  const [picked, setPicked] = useState<string | null>(() => carried && inMonth(carried.date) ? carried.date : linked);
   const day = picked && inMonth(picked) ? picked : inMonth(today) ? today : `${month}-01`;
   // 날짜 패널(그날 내역)만 시트로 연다. 모아 보기는 달력 아래에 있다
-  const [panelOpen, setPanelOpen] = useState(Boolean(carried?.openDay));
+  const [panelOpen, setPanelOpen] = useState(Boolean(carried?.openDay || linked));
   useFirstHint("hold", "일정·할 일 줄을 꾹 누르면 수정·복사·공유 메뉴가 나와요", panelOpen);
   const returnPanel = useRef(false);
   const [moreTab, setMoreTab] = useState<"month" | "dday">("month");

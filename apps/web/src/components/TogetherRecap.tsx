@@ -10,7 +10,8 @@ import { Money } from "./ui";
 import { Sheet } from "./ds/Sheet";
 import { EmptyState } from "./ds/EmptyState";
 import { Segmented } from "./ds/Segmented";
-import { Button } from "./ds/Button";
+import { ChevronRight, History } from "lucide-react";
+import { Icon } from "./ds/Icon";
 import { Card, CardHeader } from "./ds/Card";
 import { ListRow } from "./ds/ListRow";
 
@@ -20,9 +21,11 @@ type MonthRecap = ReturnType<typeof togetherMonthRecap>;
 export function TogetherRecapButton({ month }: { month: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="card-foot">
-      <Button variant="tinted" size="sm" onClick={() => setOpen(true)}>월간·연간 돌아보기</Button>
-      <Sheet open={open} onOpenChange={setOpen} title="함께 돌아보기">
+    <div className="rows">
+      <ListRow onClick={() => setOpen(true)} lead={<span className="home-icon"><Icon icon={History} /></span>} trail={<Icon icon={ChevronRight} size={16} />}>
+        <div className="t">월간·연간 돌아보기</div>
+      </ListRow>
+      <Sheet open={open} onOpenChange={setOpen} title="함께 돌아보기" keep={false}>
         {open && <RecapPicker month={month} />}
       </Sheet>
     </div>

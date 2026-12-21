@@ -9,6 +9,7 @@ import "./cards.css";
 import "./moments.css";
 import "./wallet.css";
 import "./shell.css";
+import "./home.css";
 
 
 export const metadata: Metadata = {

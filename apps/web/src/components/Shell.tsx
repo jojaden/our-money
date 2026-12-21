@@ -427,7 +427,7 @@ function TopBar({ path }: { path: string }) {
   const now = data ? currentMonth(data.settings.cycle_start, today) : month;
   const demo = auth.state === "demo" && (
     <Link href="/settings" className="pill warning">
-      예시 데이터
+      예시<span className="demo-label"> 데이터</span>
     </Link>
   );
   return (
@@ -493,7 +493,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   // 상태 막대 색을 바탕에 맞춘다. 테마를 바꾸면 다시
   useEffect(() => {
     if (!data) return;
-    const color = getComputedStyle(document.documentElement).getPropertyValue("--bg-grouped").trim();
+    const color = getComputedStyle(document.documentElement).getPropertyValue(path === "/" ? "--bg-base" : "--bg-grouped").trim();
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", color);
   }, [path, data, dark]);
 

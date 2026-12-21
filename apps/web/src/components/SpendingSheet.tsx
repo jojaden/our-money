@@ -286,7 +286,8 @@ export function SpendingSheet({ open, session, onOpenChange, editing, preset }: 
 
   function buildRow(): Spending {
     const acc = account && account !== MINE ? data.accounts.find((a) => a.id === account) : null;
-    const paidBy = acc && acc.owner !== "joint" ? acc.owner : me;
+    const samePayment = editing && editing.pay_kind === payKind && editing.account_id === (acc?.id ?? null);
+    const paidBy = samePayment ? editing.paid_by : acc && acc.owner !== "joint" ? acc.owner : me;
     return {
       id: editing?.id ?? newId(),
       date,

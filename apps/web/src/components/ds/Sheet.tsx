@@ -86,8 +86,11 @@ export function Sheet({
   usePageViewport(open && !!page, content);
   // 연 곳 기억: Drawer.Trigger 없이 open 으로 열어 Radix 가 돌려줄 곳을 모른다 — 열리는 순간의 초점을 잡아 두고, 닫히면(Esc·뒤로 가기·닫기·바깥) 그리로 돌려준다
   const opener = useRef<HTMLElement | null>(null);
+  const group = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
-    if (open) opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    if (!open) return;
+    opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    group.current = opener.current?.closest("[data-focus-group]") ?? null;
   }, [open]);
   const nudge = () => {
     if (still()) return;
@@ -117,9 +120,10 @@ export function Sheet({
             content.current?.focus({ preventScroll: true });
           }}
           onCloseAutoFocus={(event) => {
-            const el = opener.current;
+            // 수정하거나 지운 행이 사라지면 같은 목록의 제목으로 돌아간다.
+            const el = opener.current?.isConnected ? opener.current : group.current?.querySelector<HTMLElement>("[data-focus-title]");
             opener.current = null;
-            // 연 버튼이 사라졌으면(줄 지우기·메뉴 닫힘) Radix 기본 동작에 맡긴다
+            group.current = null;
             if (!el?.isConnected || el.closest("[inert]")) return;
             event.preventDefault();
             el.focus({ preventScroll: true });

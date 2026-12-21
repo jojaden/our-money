@@ -7,6 +7,7 @@ import { Icon } from "./ds/Icon";
 import { useData } from "@/lib/store";
 import { nameOf } from "@/lib/calc";
 import { Money } from "./ui";
+import { PersonMark } from "./ds/PersonMark";
 import { Checkbox } from "./ds/Checkbox";
 import { MiniCard } from "./pass";
 import { PaidAmountSheet } from "./PaidAmountSheet";
@@ -24,7 +25,7 @@ const accountLabelStyle = { minWidth: 0, whiteSpace: "normal", overflowWrap: "an
 /**
  * fix: 옮길 곳을 모르는('계좌 미지정') 이체 줄에 그 자리에서 정하는 버튼을 둔다 (체크 화면만 — 시트는 체크 화면이 연다)
  */
-export function TaskRow({ task, expandable = false, fix }: { task: Task; expandable?: boolean; fix?: RouteFix }) {
+export function TaskRow({ task, expandable = false, fix, home }: { task: Task; home?: boolean; expandable?: boolean; fix?: RouteFix }) {
   const { data, today, toast } = useData();
   const s = data.settings;
   const [open, setOpen] = useState(false);
@@ -45,7 +46,7 @@ export function TaskRow({ task, expandable = false, fix }: { task: Task; expanda
   const editable = task.kind === "pay" && task.done && task.item;
   const state = dueState(task.due, today, task.done);
   const auto = isAutoPay(task);
-  const label = `${task.title} 완료`;
+  const label = home && asking(task, today) ? `${task.title} 나갔어요` : `${task.title} 완료`;
   // 옮길 곳을 모르는 항목들 — 끝낸 줄은 두지 않는다(정하면 이체 id 가 바뀌어 체크가 '옮길 돈이 없어졌어요' 줄로 떨어진다)
   // 남의 항목을 대신 낼 때 도착(주인의 월급통장)을 모르면 항목이 아니라 그 사람의 월급통장을 정해야 한다
   const needSalary = fix && !task.done && task.transfer && task.transfer.to === null ? task.transfer.viaSalaryOf ?? null : null;
@@ -87,7 +88,7 @@ export function TaskRow({ task, expandable = false, fix }: { task: Task; expanda
             ) : task.kind === "event" && !task.amount ? null : (
               <Money value={task.amount} />
             )}
-            <div style={{ marginTop: 2 }}>{meta}</div>
+            {!home && <div style={{ marginTop: 2 }}>{meta}</div>}
           </div>
         }
       >
@@ -107,7 +108,10 @@ export function TaskRow({ task, expandable = false, fix }: { task: Task; expanda
               {task.bill ? task.bill.card.name : task.title}
             </div>
           )}
-          {expandable && task.transfer && task.transfer.parts.length > 1 ? (
+          {home && <div className="task-person">
+            <PersonMark owner={task.person} size={16} />{nameOf(s, task.person)} {meta}
+          </div>}
+          {home && task.kind === "transfer" ? <span className="sr-only">{task.sub}</span> : expandable && task.transfer && task.transfer.parts.length > 1 ? (
             <button
               type="button"
               className="s parts-toggle"

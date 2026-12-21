@@ -52,7 +52,7 @@ flowchart LR
 | 이번 달 할 일 | 콕 찌르기 | 납부 · 카드값 · 정산 | 한 장 결산 |
 |:---:|:---:|:---:|:---:|
 | <img src="docs/screenshots/home-todo.jpg" width="180" alt="이번 달 할 일"> | <img src="docs/screenshots/nudge.jpg" width="180" alt="콕 찌르기"> | <img src="docs/screenshots/check-bills.jpg" width="180" alt="납부 · 카드값 · 정산"> | <img src="docs/screenshots/report.jpg" width="180" alt="한 장 결산"> |
-| 홈에서 남은 돈과 급한 일 3건 | 상대 월급날 안 옮긴 돈을 알리고 카톡으로도 | 저축 납입 · 카드값 준비 · 두 사람 정산 | 지난달 쓴 돈 · 구성 · 눈에 띈 것 |
+| 남은 공동 생활비와 내 할 일, 오늘 쓴 돈 | 상대 월급날 안 옮긴 돈을 알리고 카톡으로도 | 저축 납입 · 카드값 준비 · 두 사람 정산 | 지난달 쓴 돈 · 구성 · 눈에 띈 것 |
 
 ### 가계부
 
