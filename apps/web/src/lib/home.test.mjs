@@ -131,3 +131,16 @@ test("그날 내역의 합은 달력 칸과 같다: 할부는 산 날 전액, �
   assert.deepEqual(dayRecords(data, "2026-12-16"), []);
   for (const d of ["2026-11-16", "2026-12-16", "2026-12-17"]) assert.equal(sum(d), cells.get(d) ?? 0);
 });
+
+test("주간 띠: 고르지 않은 월은 기간 마지막 날, 제목은 오늘이 든 주에서 센다", async () => {
+  const { defaultDay, weekTitle, dayAmountParts } = await import("./homeDay.ts");
+  const today = "2026-12-17";
+  assert.equal(defaultDay("2026-12", 25, today), today);
+  assert.equal(defaultDay("2026-11", 25, today), "2026-11-24");
+  assert.equal(defaultDay("2027-01", 25, today), "2027-01-24");
+  assert.equal(defaultDay("2026-12", 25, "2026-12-25"), "2026-12-24");
+  assert.deepEqual(["2026-12-19", "2026-12-20", "2026-12-12", "2026-12-05", "2027-01-01"].map((d) => weekTitle(d, today)), ["이번 주", "다음 주", "지난주", "11월 29일 주간", "12월 27일 주간"]);
+  assert.deepEqual(dayAmountParts(27800), [["27,", "800"]]);
+  assert.deepEqual(dayAmountParts(132000), [["13", "만"], ["2", "천"]]);
+  assert.deepEqual(dayAmountParts(123456789), [["1", "억"], ["2,", "345", "만"], ["6,", "789"]]);
+});

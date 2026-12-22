@@ -8,12 +8,13 @@ import { useMatch } from "@/lib/media";
 import { FirstRun, MonthHeader } from "@/components/MonthHeader";
 import { BudgetCard } from "@/components/BudgetCard";
 import { HomeDue, useHomeDue } from "@/components/HomeDue";
-import { DayRecords, RecentRecords } from "@/components/HomeRecords";
+import { RecentRecords } from "@/components/HomeRecords";
 import { usePrimaryAction, useSheets } from "@/components/Shell";
 import { ClosePrompt } from "@/components/ClosePrompt";
 import { TogetherCard } from "@/components/TogetherCard";
 import { TogetherRecapButton } from "@/components/TogetherRecap";
 import { Arrange, Slot } from "@/components/Arrange";
+import { WeekStrip, useHomeDay } from "@/components/WeekStrip";
 import { useFirstHint } from "@/components/hints";
 import { Tag } from "@/components/ds/Tag";
 
@@ -25,7 +26,8 @@ export default function Home() {
   useFirstHint("arrange", "카드를 꾹 누르면 순서를 옮길 수 있어요", Boolean(plan), true);
   const phone = useMatch("(max-width: 1023px)");
   const livingFirst = !phone || normalize(cardOrder.home, HOME_CARDS)[0] === "living";
-  const { recent, current } = homeRecords(data, month, today);
+  const { recent } = homeRecords(data, month, today);
+  const { day, picked, current, go } = useHomeDay();
   const due = useHomeDue();
   const reviewing = Boolean(due?.reviews.length);
   // 확인할 지출이 있으면 그것부터 — 지난달 마감 안내는 맨 아래로 물린다
@@ -39,6 +41,7 @@ export default function Home() {
         {closeTop}
         {reviewing && <div className="slot"><HomeDue due={due!} /></div>}
         <FirstRun key={`start:${month}`} />
+        {picked && <div className="slot"><WeekStrip day={day} onPick={go} /></div>}
         {closeEnd}
         {Boolean(data.months.length || data.spendings.length) && <TogetherRecapButton key={month} month={month} />}
       </>
@@ -59,7 +62,7 @@ export default function Home() {
         </div>
         <div className="col span-5">
           {due && <Slot k="todo"><HomeDue due={due} /></Slot>}
-          {current && <Slot k="today"><DayRecords date={today} /></Slot>}
+          <Slot k="today"><WeekStrip day={day} onPick={go} /></Slot>
           <Slot k="recent"><RecentRecords rows={recent} current={current} /></Slot>
         </div>
       </Arrange>
