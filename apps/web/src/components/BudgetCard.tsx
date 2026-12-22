@@ -6,6 +6,7 @@ import { ChevronRight, CircleAlert, CreditCard, TrendingDown, TrendingUp, Wallet
 import { allowanceStatus, cardBills, livingStatus, nameOf, sum, type LivingStatus } from "@/lib/calc";
 import { PAY_KIND_LABEL } from "@/lib/types";
 import { monthLabel, num, shortDate } from "@/lib/format";
+import { balanceNote, budgetWarning } from "@/lib/home";
 import { useData } from "@/lib/store";
 import { Icon } from "./ds/Icon";
 import { Progress, drawMeter, useTween } from "./ds/Progress";
@@ -19,15 +20,20 @@ import { Money } from "./ui";
 const KINDS = ["card", "cash", "transfer"] as const;
 export type BudgetBucket = "living" | "allowance";
 
-function periodText({ period, pace, daysLeft }: LivingStatus) {
-  return `${shortDate(period.start)} – ${shortDate(period.last)}${pace !== null ? ` · 오늘 포함 ${daysLeft}일` : ""}`;
+function periodText({ period }: LivingStatus) {
+  return `${shortDate(period.start)} – ${shortDate(period.last)}`;
+}
+
+function todayMile({ pace, budget }: LivingStatus) {
+  return pace !== null && budget ? pace / budget : null;
 }
 
 function usage({ budget, spent }: LivingStatus) {
   return budget ? `예산의 ${Math.round(spent / budget * 100)}% 사용` : "예산 미설정";
 }
 
-function Balance({ status: { spent, budget, left } }: { status: LivingStatus }) {
+function Balance({ status }: { status: LivingStatus }) {
+  const { spent, budget, left } = status;
   const fill = useRef<HTMLElement>(null);
   const fig = useRef<HTMLSpanElement>(null);
   useTween("budget-living", [spent, budget], [0, budget], ([v, b]) => {
@@ -43,15 +49,9 @@ function Balance({ status: { spent, budget, left } }: { status: LivingStatus }) 
       <span className={left < 0 ? "money excess" : "money"} aria-hidden="true">
         <span ref={fig} /><span className="unit">원</span>
       </span>
-      <Progress fillRef={fill} over={left < 0} />
+      <Progress fillRef={fill} over={left < 0} mile={todayMile(status)} mileText="오늘" />
     </>
   );
-}
-
-function warning(s: LivingStatus) {
-  if (s.left < 0) return "예산 초과";
-  if (s.reserved > 0 && s.available <= 0) return "일정에 남겨 둔 돈을 빼면 쓸 수 있는 돈이 없어요";
-  if (s.budget && s.pace !== null && s.spent > s.pace) return `예상보다 ${num(s.spent - s.pace)}원 더 썼어요`;
 }
 
 export function BudgetCard({ bucket }: { bucket: BudgetBucket }) {
@@ -60,7 +60,7 @@ export function BudgetCard({ bucket }: { bucket: BudgetBucket }) {
   const living = bucket === "living";
   const s = living ? livingStatus(data, month, today) : allowanceStatus(data, month, me, today);
   const empty = !s.budget && !s.spent && !s.reserved;
-  const warn = warning(s);
+  const note = balanceNote(s);
   return (
     <>
       {living ? (
@@ -68,7 +68,7 @@ export function BudgetCard({ bucket }: { bucket: BudgetBucket }) {
           <span className="balance-label">{empty ? "공동 생활비" : s.left < 0 ? "공동 생활비 초과" : "남은 공동 생활비"} <Icon icon={ChevronRight} size={16} /></span>
           {empty ? <strong>생활비 예산 정하기</strong> : <Balance status={s} />}
           <span className="home-pair"><span>{usage(s)}</span><span>{periodText(s)}</span></span>
-          {warn && s.left >= 0 && <span className="home-warning">{warn}</span>}
+          {note && <span className={note.warn ? "home-answer warn" : "home-answer"}>{note.before}{note.amount && <b>{note.amount}</b>}{note.after}</span>}
         </button>
       ) : (
         <div className="rows">
@@ -76,7 +76,7 @@ export function BudgetCard({ bucket }: { bucket: BudgetBucket }) {
             trail={<div className="r">{empty ? "용돈 추가" : <Money value={Math.abs(s.left)} />} <Icon icon={ChevronRight} size={16} /></div>}>
             <div>
               <div className="t">내 용돈</div>
-              <div className="s wrap">{nameOf(data.settings, me)} · {empty ? "예산 미설정" : warn || "남은 금액"}</div>
+              <div className="s wrap">{nameOf(data.settings, me)} · {empty ? "예산 미설정" : budgetWarning(s) || "남은 금액"}</div>
             </div>
           </ListRow>
         </div>
@@ -106,11 +106,11 @@ export function BudgetSheet({ bucket, month, open, onOpenChange, status: s }: {
     <Sheet open={open} onOpenChange={onOpenChange} keep={false} title={living ? "공동 생활비" : `${nameOf(data.settings, me)} 용돈`}
       footer={<Button block onClick={go}>{empty ? "플랜에서 예산 정하기" : living ? "가계부로 이동" : "플랜에서 용돈 확인"}</Button>}>
       <div className="budget">
-        <p className="home-note">{periodText(s)}{s.own && " · 개인 기간"}</p>
+        <p className="home-note">{periodText(s)}{s.pace !== null && ` · 오늘 포함 ${s.daysLeft}일`}{s.own && " · 개인 기간"}</p>
         {empty ? <p className="empty">플랜에 {living ? "생활비" : "용돈"} 항목을 추가해 주세요.</p> : (
           <>
             <div className="home-pair main-amount">{s.left < 0 ? "예산 초과" : "남은 돈"}<Money value={Math.abs(s.left)} /></div>
-            <Progress value={s.budget ? s.spent / s.budget : s.spent ? 1 : 0} over={s.left < 0} mile={s.pace !== null && s.budget ? s.pace / s.budget : null} />
+            <Progress value={s.budget ? s.spent / s.budget : s.spent ? 1 : 0} over={s.left < 0} mile={todayMile(s)} />
             <div className="home-pair"><span>{usage(s)}</span>{s.pace !== null && s.budget > 0 && <span>오늘 기준 {Math.round(s.pace / s.budget * 100)}%</span>}</div>
             <div className="home-pair stat">예산<Money value={s.budget} /></div>
             <div className="home-pair stat">쓴 돈<Money value={s.spent} /></div>

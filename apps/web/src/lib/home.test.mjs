@@ -2,8 +2,8 @@ import "./testImports.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 const { buildDemoData } = await import("./demo-data.ts");
-const { homeRecords } = await import("./home.ts");
-const { currentMonth, periodProgress, addMonths } = await import("./calc.ts");
+const { balanceNote, homeRecords } = await import("./home.ts");
+const { currentMonth, periodProgress, addMonths, livingStatus } = await import("./calc.ts");
 
 test("12월 17일에는 가계부 시작일에 따라 선택 월과 이전 월이 달라진다", () => {
   const today = "2026-12-17";
@@ -38,4 +38,26 @@ test("가계부 월이 바뀌는 날에만 오늘 기록의 위치가 바뀌고 
   assert.deepEqual(dec.daily, []);
   assert.equal(dec.recent.length, 4);
   assert.ok(dec.recent.every((r) => r.date < today));
+});
+
+test("생활비 한 줄은 상태마다 답이 다르다", () => {
+  const line = (over) => {
+    const s = { budget: 1400000, spent: 700000, left: 700000, reserved: 0, available: 700000, pace: 1000000, daysLeft: 8, perDay: 87500, ...over };
+    const note = balanceNote(s);
+    return note && [Boolean(note.warn), `${note.before}${note.amount ?? ""}${note.after ?? ""}`];
+  };
+  assert.deepEqual(line({}), [false, "오늘부터 8일간 하루 87,500원씩 쓸 수 있어요"]);
+  assert.deepEqual(line({ daysLeft: 1, perDay: 700000 }), [false, "오늘 700,000원 쓸 수 있어요"]);
+  assert.deepEqual(line({ pace: 667333 }), [true, "예상보다 32,667원 더 썼어요"]);
+  assert.deepEqual(line({ reserved: 700000, available: 0, perDay: null }), [true, "일정에 남겨 둔 돈을 빼면 쓸 수 있는 돈이 없어요"]);
+  assert.equal(line({ spent: 1500000, left: -100000, available: -100000, perDay: null }), null);
+  assert.deepEqual(line({ budget: 0, spent: 0, left: 0, available: 0, pace: 0, perDay: null }), [false, "8일 남았어요"]);
+  assert.deepEqual(line({ left: 5, available: 5, spent: 999995, perDay: 0 }), [false, "8일 남았어요"]);
+  assert.equal(line({ pace: null, daysLeft: 0, perDay: null }), null);
+});
+
+test("예약이 있으면 한 줄의 하루 금액도 예약을 뺀 돈으로 나눈다", () => {
+  const data = buildDemoData("2026-12-12");
+  data.events = [{ ...data.events[0], owner: "joint", todo: false, start_date: "2026-12-22", end_date: null, repeat: "none", dday: false, living_reserve: 300000 }];
+  assert.equal(balanceNote(livingStatus(data, "2026-12", "2026-12-12")).amount, "38,838원");
 });

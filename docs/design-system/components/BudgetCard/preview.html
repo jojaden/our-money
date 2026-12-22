@@ -10,14 +10,18 @@
   .track { position: relative; height: 9px; border-radius: var(--radius-full); background: var(--fill-1); }
   .track::before { content: ""; display: block; width: 67%; height: 100%; border-radius: inherit; background: var(--brand); }
   .detail { margin-top: 12px; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; background: var(--bg-elevated); }
-  .detail .track::after { content: ""; position: absolute; inset: -4px auto -4px 77%; width: 2px; background: var(--label-1); }
+  .track::after { content: ""; position: absolute; inset: -4px auto -4px 77%; width: 2px; background: var(--label-1); }
+  .track.today { margin-top: 26px; }
+  .track i { position: absolute; bottom: calc(100% + 6px); left: 77%; transform: translateX(-50%); color: var(--label-2); font: 600 11px/14px var(--font-text); }
+  .answer { margin: -4px 0 20px; font: 500 15px/22px var(--font-text); }
   h2 { margin: 0; font-size: 20px; }
 </style>
 <section>
   <small>남은 공동 생활비 ›</small>
   <div class="fig">394,900<small>원</small></div>
-  <div class="track"></div>
-  <div class="pair meta"><span>예산의 67% 사용</span><span>11/25 – 12/24 · 오늘 포함 8일</span></div>
+  <div class="track today"><i>오늘</i></div>
+  <div class="pair meta"><span>예산의 67% 사용</span><span>11/25 – 12/24</span></div>
+  <p class="answer">오늘부터 8일간 하루 <b>44,362원</b>씩 쓸 수 있어요</p>
   <div class="pair"><b>내 용돈</b><b>148,000원 ›</b></div>
   <div class="pair"><b>카드값</b><b>286,400원 ›</b></div>
 </section>

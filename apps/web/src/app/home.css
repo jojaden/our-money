@@ -39,9 +39,15 @@ body:has(.canvas.home), .home .route-page { background: var(--bg-base); }
 .home-balance .excess { color: var(--negative-ink); }
 .home-balance .meter { height: 9px; margin: 0 0 9px; }
 .home-balance .meter:not(.over) { --meter-line: var(--brand); }
+/* '오늘' 글자가 들어갈 자리. 글자가 커지면 함께 벌어지게 눈금 글자 크기(11px)의 em 으로 */
+.home-balance .meter:has(.mile) { font-size: 11px; margin-top: 2.4em; }
+.home-balance .mile { transition: opacity var(--dur-intro) var(--ease-decelerate); }
+@starting-style { .home-balance .mile { opacity: 0; } }
 .home-pair { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; color: var(--label-2); font: 500 13px/18px var(--font-text); }
-.home-warning, .home-note, .payer-more { color: var(--label-2); font: 500 14px/20px var(--font-text); }
-.home-warning { display: block; color: var(--warning-ink); margin-top: 8px; }
+.home-note, .payer-more { color: var(--label-2); font: 500 14px/20px var(--font-text); }
+.home-answer { display: block; margin-top: 8px; color: var(--label-1); font: 500 15px/22px var(--font-text); }
+.home-answer b { font-weight: 700; }
+.home-answer.warn { color: var(--warning-ink); }
 .home-pair.stat { font-size: 14.5px; margin-block: 16px; }
 .home-pair.stat .money { color: var(--label-1); font: 600 16px/22px var(--font-display); }
 .home-pair.main-amount { color: var(--label-1); margin: 20px 0 12px; font: 700 17px/24px var(--font-text); }
