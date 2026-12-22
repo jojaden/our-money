@@ -59,9 +59,9 @@ export default function Home() {
             {livingFirst && closeTop}
           </Slot>
           <Slot k="allowance"><BudgetCard bucket="allowance" /></Slot>
+          {due && <Slot k="todo"><HomeDue due={due} /></Slot>}
         </div>
         <div className="col span-5">
-          {due && <Slot k="todo"><HomeDue due={due} /></Slot>}
           <Slot k="today"><WeekStrip day={day} onPick={go} /></Slot>
           <Slot k="recent"><RecentRecords rows={recent} current={current} /></Slot>
         </div>

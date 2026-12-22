@@ -10,6 +10,8 @@ body:has(.canvas.home), .home .route-page { background: var(--bg-base); }
 .home [data-card="living"] { padding-top: 16px; padding-bottom: 20px; }
 .home [data-card="living"]:first-child { padding-top: 4px; }
 .home [data-card="allowance"] { padding-block: 5px; }
+.home [data-card="todo"] { padding-block: 4px 8px; }
+.home [data-card="today"] { padding-top: 4px; }
 .home [data-card="allowance"] + [data-card="todo"], .home [data-card="todo"] + [data-card="today"] { border-top: 0; }
 .home [data-card="living"]:has(+ [data-card="allowance"]) { padding-bottom: 12px; }
 .home-mine .r { color: var(--label-1); font: 600 15px/22px var(--font-text); }
@@ -21,7 +23,7 @@ body:has(.canvas.home), .home .route-page { background: var(--bg-base); }
 .home .day-sum { margin-left: auto; }
 .home .group-head .day-sum .money { color: var(--label-1); font: 700 20px/26px var(--font-display); }
 .home .group-head:has(.day-sum) { flex-wrap: wrap; margin-right: 0; }
-.week-head { gap: 0; margin-right: -9px; }
+.home .group-head.week-head { gap: 0; margin: 0 -9px 2px 0; }
 .week-head h2 { margin-right: auto; }
 .week-head .iconbtn { color: var(--label-1); }
 .week-today { min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--label-2); font: 600 14px/20px var(--font-text); }
@@ -37,7 +39,7 @@ body:has(.canvas.home), .home .route-page { background: var(--bg-base); }
 .week-day[aria-pressed="true"], .week-day[aria-pressed="true"] .n { color: var(--brand-ink); font-weight: 700; }
 .week-day[aria-pressed="true"] .v { font-weight: 700; }
 .week-day[aria-pressed="true"]:not([aria-current]) .n { background: var(--label-1); color: var(--bg-base); }
-.day-body { margin-top: 18px; padding-top: 12px; border-top: var(--border-1) solid var(--fill-1); }
+.day-body { margin-top: 14px; padding-top: 10px; border-top: var(--border-1) solid var(--fill-1); }
 @media (prefers-reduced-motion: no-preference) {
   .week-strip::before { transition: transform var(--dur-base) var(--ease-decelerate); }
   .day-body { animation: day-in var(--dur-fast) ease; }
