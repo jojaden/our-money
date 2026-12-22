@@ -2,7 +2,8 @@ import "./testImports.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 const { buildDemoData } = await import("./demo-data.ts");
-const { balanceNote, homeRecords } = await import("./home.ts");
+const { HOME_CARDS, balanceNote, homeRecords } = await import("./home.ts");
+const { normalize } = await import("./arrange.ts");
 const { currentMonth, periodProgress, addMonths, livingStatus } = await import("./calc.ts");
 
 test("12월 17일에는 가계부 시작일에 따라 선택 월과 이전 월이 달라진다", () => {
@@ -60,4 +61,20 @@ test("예약이 있으면 한 줄의 하루 금액도 예약을 뺀 돈으로 �
   const data = buildDemoData("2026-12-12");
   data.events = [{ ...data.events[0], owner: "joint", todo: false, start_date: "2026-12-22", end_date: null, repeat: "none", dday: false, living_reserve: 300000 }];
   assert.equal(balanceNote(livingStatus(data, "2026-12", "2026-12-12")).amount, "38,838원");
+});
+
+test("저장해 둔 홈 카드 순서를 지키고, 바꾼 적이 없거나 망가졌으면 새 기본 순서로 연다", () => {
+  const order = (saved) => normalize(saved, HOME_CARDS);
+  assert.deepEqual(order(undefined), HOME_CARDS);
+  assert.deepEqual(order("living"), HOME_CARDS);
+  assert.deepEqual(order([null, 3, "없는 카드"]), HOME_CARDS);
+  const old = ["living", "todo", "today", "allowance", "cards", "recent"];
+  const mine = ["recent", "today", "today", "living", "allowance", "cards", "todo"];
+  const kept = (keys) => keys.filter((k, i) => HOME_CARDS.includes(k) && keys.indexOf(k) === i);
+  assert.deepEqual(order(old), kept(old));
+  assert.deepEqual(order(mine), kept(mine));
+  // 저장한 뒤에 생긴 카드는 기본 자리에
+  const grown = order(["recent", "living"]);
+  assert.equal(grown[0], "recent");
+  assert.deepEqual([...grown].sort(), [...HOME_CARDS].sort());
 });

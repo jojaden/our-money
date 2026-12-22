@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import type { ArrangePage } from "@/lib/types";
 import { useData } from "@/lib/store";
 import { useMatch } from "@/lib/media";
+import { normalize } from "@/lib/arrange";
 import { haptic } from "@/lib/native";
 import { still } from "./Morph";
 import { useBackToClose } from "./ds/Layer";
@@ -25,16 +26,6 @@ const LIFT_H = 200;
 const OPEN = 64;
 /** 흔들림: 카드 크기와 상관없이 가장 먼 모서리가 이만큼(px) 움직이게 각도를 맞춘다 */
 const JIGGLE_PX = 1.6;
-
-/** 저장된 순서에서 모르는 이름은 빼고, 빠진 카드는 기본 자리에 넣는다 */
-export function normalize(saved: string[] | undefined, defaults: string[]): string[] {
-  // 저장된 값이 배열이 아니면(손상) 처음 순서로
-  const out = (Array.isArray(saved) ? saved : []).filter((k, i, a) => typeof k === "string" && defaults.includes(k) && a.indexOf(k) === i);
-  defaults.forEach((k, i) => {
-    if (!out.includes(k)) out.splice(Math.min(i, out.length), 0, k);
-  });
-  return out;
-}
 
 /** 카드마다 흔들림 박자·시작점을 조금씩 다르게 — 이름에서 늘 같은 값 */
 function hash(k: string): number {

@@ -2,11 +2,11 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronRight, CircleAlert, CreditCard, TrendingDown, TrendingUp, Wallet } from "lucide-react";
+import { ChevronRight, CircleAlert, CreditCard, TrendingDown, TrendingUp } from "lucide-react";
 import { allowanceStatus, cardBills, livingStatus, nameOf, sum, type LivingStatus } from "@/lib/calc";
 import { PAY_KIND_LABEL } from "@/lib/types";
 import { monthLabel, num, shortDate } from "@/lib/format";
-import { balanceNote, budgetWarning } from "@/lib/home";
+import { balanceNote } from "@/lib/home";
 import { useData } from "@/lib/store";
 import { Icon } from "./ds/Icon";
 import { Progress, drawMeter, useTween } from "./ds/Progress";
@@ -14,6 +14,7 @@ import { Sheet } from "./ds/Sheet";
 import { afterSheet } from "./ds/Layer";
 import { Button } from "./ds/Button";
 import { ListRow } from "./ds/ListRow";
+import { PersonMark } from "./ds/PersonMark";
 import { MiniCard } from "./pass";
 import { Money } from "./ui";
 
@@ -72,12 +73,14 @@ export function BudgetCard({ bucket }: { bucket: BudgetBucket }) {
         </button>
       ) : (
         <div className="rows">
-          <ListRow onClick={() => setOpen(true)} aria-haspopup="dialog" lead={<span className="home-icon"><Icon icon={Wallet} /></span>}
-            trail={<div className="r">{empty ? "용돈 추가" : <Money value={Math.abs(s.left)} />} <Icon icon={ChevronRight} size={16} /></div>}>
-            <div>
-              <div className="t">내 용돈</div>
-              <div className="s wrap">{nameOf(data.settings, me)} · {empty ? "예산 미설정" : budgetWarning(s) || "남은 금액"}</div>
-            </div>
+          <ListRow className="home-mine" onClick={() => setOpen(true)} aria-haspopup="dialog" lead={<PersonMark owner={me} size={24} />}
+            trail={
+              <div className="r">
+                {empty ? "용돈 추가" : s.left < 0 ? <span className="excess"><Money value={-s.left} /> 넘었어요</span> : <span><Money value={s.left} /> 남음</span>}{" "}
+                <Icon icon={ChevronRight} size={16} />
+              </div>
+            }>
+            <div className="t">내 용돈</div>
           </ListRow>
         </div>
       )}

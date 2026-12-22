@@ -10,7 +10,10 @@ body:has(.canvas.home), .home .route-page { background: var(--bg-base); }
 .home [data-card="living"] { padding-top: 16px; padding-bottom: 20px; }
 .home [data-card="living"]:first-child { padding-top: 4px; }
 .home [data-card="allowance"], .home [data-card="cards"] { padding-block: 5px; }
-.home [data-card="allowance"] + [data-card="cards"], .home [data-card="cards"] + [data-card="allowance"] { border-top: 0; }
+.home [data-card="living"]:has(+ [data-card="allowance"]) { padding-bottom: 12px; }
+.home-mine .r { color: var(--label-1); font: 600 15px/22px var(--font-text); }
+.home-mine .r .money { font: 600 15px/22px var(--font-display); }
+.home-mine .excess { color: var(--negative-ink); }
 .home .group-head { align-items: center; margin: 0 4px 8px 0; min-height: 36px; }
 .home .group-head h2 { color: var(--label-1); font: 700 19px/26px var(--font-text); letter-spacing: -0.03em; }
 .home .group-head small, .home .group-head .aside { font: 500 13.5px/20px var(--font-text); color: var(--label-2); }

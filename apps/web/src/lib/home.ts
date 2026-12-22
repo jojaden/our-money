@@ -2,10 +2,10 @@ import { currentMonth, spendingsIn, type LivingStatus } from "./calc";
 import { num } from "./format";
 import type { Data } from "./types";
 
-export const HOME_CARDS = ["living", "todo", "today", "allowance", "cards", "recent"];
+export const HOME_CARDS = ["living", "allowance", "todo", "today", "cards", "recent"];
 
 /** 예산을 넘었거나 빨리 쓰고 있을 때의 한 줄 */
-export function budgetWarning(s: LivingStatus): string | undefined {
+function budgetWarning(s: LivingStatus): string | undefined {
   if (s.left < 0) return "예산 초과";
   if (s.reserved > 0 && s.available <= 0) return "일정에 남겨 둔 돈을 빼면 쓸 수 있는 돈이 없어요";
   if (s.budget && s.pace !== null && s.spent > s.pace) return `예상보다 ${num(s.spent - s.pace)}원 더 썼어요`;
