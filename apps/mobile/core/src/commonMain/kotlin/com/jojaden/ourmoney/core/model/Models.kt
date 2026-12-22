@@ -293,6 +293,8 @@ data class Spending(
     @SerialName("created_by") val createdBy: Person? = null,
     @SerialName("updated_at") val updatedAt: String? = null,
     @SerialName("updated_by") val updatedBy: Person? = null,
+    /** 생활비를 남겨 둔 공동 일정과 연결 (migrations/028) */
+    @SerialName("event_id") val eventId: String? = null,
 )
 
 @Serializable
@@ -316,6 +318,26 @@ data class User(
     val name: String = "",
 )
 
+@Serializable
+enum class Repeat {
+    @SerialName("none") NONE,
+    @SerialName("monthly") MONTHLY,
+    @SerialName("yearly") YEARLY,
+}
+
+/** 일정. 계산(생활비 예약)에 쓰는 칸만 둔다 — 일정 화면과 저장은 웹에 있으므로 이 모델로 저장하면 나머지 칸을 잃는다 */
+@Serializable
+data class CalEvent(
+    val id: String,
+    @SerialName("start_date") val startDate: String,
+    val owner: Owner,
+    val repeat: Repeat = Repeat.NONE,
+    val todo: Boolean = false,
+    val dday: Boolean = false,
+    /** 공동 생활비에서 이 일정에 남겨 둘 금액 (migrations/028) */
+    @SerialName("living_reserve") val livingReserve: Long? = null,
+)
+
 /** 앱이 한 번에 들고 있는 전체 데이터 */
 data class AppData(
     val settings: Settings = Settings(),
@@ -327,6 +349,7 @@ data class AppData(
     val categories: List<Category> = emptyList(),
     val spendings: List<Spending> = emptyList(),
     val users: List<User> = emptyList(),
+    val events: List<CalEvent> = emptyList(),
 )
 
 val GROUP_ORDER = listOf(Group.FIXED, Group.LIVING, Group.ALLOWANCE, Group.SAVING)

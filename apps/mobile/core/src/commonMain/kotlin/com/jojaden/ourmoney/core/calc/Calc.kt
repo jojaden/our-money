@@ -3,6 +3,7 @@ package com.jojaden.ourmoney.core.calc
 import com.jojaden.ourmoney.core.model.Account
 import com.jojaden.ourmoney.core.model.AccountKind
 import com.jojaden.ourmoney.core.model.AppData
+import com.jojaden.ourmoney.core.model.CalEvent
 import com.jojaden.ourmoney.core.model.Check
 import com.jojaden.ourmoney.core.model.CheckKind
 import com.jojaden.ourmoney.core.model.GROUP_ORDER
@@ -14,6 +15,7 @@ import com.jojaden.ourmoney.core.model.Owner
 import com.jojaden.ourmoney.core.model.PayKind
 import com.jojaden.ourmoney.core.model.Person
 import com.jojaden.ourmoney.core.model.PlanItem
+import com.jojaden.ourmoney.core.model.Repeat
 import com.jojaden.ourmoney.core.model.Settings
 import com.jojaden.ourmoney.core.model.SplitMode
 import com.jojaden.ourmoney.core.model.Spending
@@ -341,6 +343,10 @@ data class BudgetStatus(
     val budget: Long,
     val spent: Long,
     val left: Long,
+    /** 단발 공동 일정에 남겨 둔 생활비 중 아직 쓰지 않은 금액 (공동 생활비만) */
+    val reserved: Long,
+    /** 남은 돈에서 예약을 뺀 금액 — 하루 금액은 이것으로 나눈다 */
+    val available: Long,
     val byKind: Map<PayKind, Long>,
     /** 오늘까지 써도 되는 금액 (기간 경과 비율 × 예산) */
     val pace: Long?,
@@ -352,6 +358,9 @@ data class BudgetStatus(
     /** 공동 기간과 다른 개인 기간인가 */
     val own: Boolean,
 )
+
+fun CalEvent.hasLivingReserve(): Boolean =
+    owner == Owner.JOINT && repeat == Repeat.NONE && !todo && !dday && (livingReserve ?: 0) > 0
 
 /**
  * 예산 대비 사용. owner 가 JOINT 면 공동 생활비, 사람이면 그 사람의 용돈.
@@ -374,15 +383,29 @@ fun AppData.budgetStatus(month: String, owner: Owner, today: String = todayStrin
     val prog = periodProgress(key, cycle, today)
     val period = cycle.period(key)
     val left = budget - spent
+    val reserves = mutableMapOf<String, Long>()
+    if (owner == Owner.JOINT) {
+        // 시작일이 속한 생활비 기간 한 곳에 예약을 잡고, 그 기간 예산에 이미 반영된 회차만 사용액에 넣는다.
+        for (event in events) if (event.hasLivingReserve() && event.startDate in period) reserves[event.id] = event.livingReserve!!
+        for (row in rows) {
+            val id = row.eventId ?: continue
+            val reserve = reserves[id] ?: continue
+            reserves[id] = maxOf(0, reserve - row.amount)
+        }
+    }
+    val reserved = reserves.values.sum()
+    val available = left - reserved
     val current = prog.state == PeriodState.CURRENT
     return BudgetStatus(
         budget = budget,
         spent = spent,
         left = left,
+        reserved = reserved,
+        available = available,
         byKind = byKind,
         pace = if (current) (budget * prog.ratio).roundHalfUp() else null,
         daysLeft = prog.daysLeft,
-        perDay = if (current && prog.daysLeft > 0 && left > 0) left / prog.daysLeft else null,
+        perDay = if (current && prog.daysLeft > 0 && available > 0) available / prog.daysLeft else null,
         periodStart = period.start,
         periodLast = period.last,
         own = person != null && settings.ownCycle(person),
