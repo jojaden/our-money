@@ -31,7 +31,8 @@ body:has(.canvas.home), .home .route-page { background: var(--bg-base); }
 .week-strip::before { content: ""; box-sizing: border-box; position: absolute; z-index: -1; inset: 0 auto 0 0; width: calc(100% / 7); border-inline: 1px solid transparent; border-radius: var(--radius-lg); background: var(--brand-soft) padding-box; transform: translateX(calc(var(--col) * 100%)); }
 .week-day { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 8px 0 9px; border: 0; border-radius: var(--radius-lg); background: none; color: var(--label-2); font: 500 13px/18px var(--font-text); text-align: center; }
 .week-day .n { min-width: 1.88em; border-radius: var(--radius-full); color: var(--label-1); font: 600 16px/1.88 var(--font-display); letter-spacing: -0.03em; }
-.week-day .v { max-width: 100%; font: 500 11.5px/1.42 var(--font-display); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+/* 옆 칸 금액과 붙어 한 숫자로 읽히지 않게 양옆을 비운다 */
+.week-day .v { max-width: 100%; padding-inline: 1.5px; font: 500 11.5px/1.42 var(--font-display); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .week-day .v > span { display: inline-block; max-width: 100%; }
 .week-day[aria-current] .n { box-shadow: inset 0 0 0 1.6px var(--brand-line); }
 .week-day:is(.future, .beyond) .n { color: var(--label-2); font-weight: 450; }
