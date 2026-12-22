@@ -2,7 +2,7 @@ import "./testImports.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 const { buildDemoData } = await import("./demo-data.ts");
-const { HOME_CARDS, balanceNote, homeRecords } = await import("./home.ts");
+const { HOME_CARDS, balanceNote, billNote, dueRows, homeRecords, reviewAsk } = await import("./home.ts");
 const { normalize } = await import("./arrange.ts");
 const { currentMonth, periodProgress, addMonths, livingStatus } = await import("./calc.ts");
 
@@ -77,4 +77,41 @@ test("저장해 둔 홈 카드 순서를 지키고, 바꾼 적이 없거나 망�
   const grown = order(["recent", "living"]);
   assert.equal(grown[0], "recent");
   assert.deepEqual([...grown].sort(), [...HOME_CARDS].sort());
+});
+
+test("챙길 것은 지난 일 → 오늘 일 → 확인할 지출 → 다음 일 순으로 세 줄까지, 건수는 전부 센다", () => {
+  const pick = (ready, early = 0, reviews = 0) => {
+    const { count, rows } = dueRows({ ready, overdue: (t) => t.startsWith("지난"), today: (t) => t.startsWith("오늘"), early, reviews });
+    return [count, ...rows.map((r) => (r.kind === "task" ? r.task : r.kind))];
+  };
+  assert.deepEqual(pick(["지난1", "오늘1", "다음1", "다음2"], 0, 2), [6, "지난1", "오늘1", "review"]);
+  assert.deepEqual(pick(["다음1", "다음2"], 0, 1), [3, "review", "다음1"]);
+  assert.deepEqual(pick(["지난1"], 0, 1), [2, "지난1", "review"]);
+  assert.deepEqual(pick(["지난1", "지난2", "지난3", "지난4"], 0, 1), [5, "지난1", "지난2", "지난3"]);
+  assert.deepEqual(pick(["다음1"], 3, 0), [4, "early", "다음1"]);
+  assert.deepEqual(pick(["다음1"]), [1, "다음1"]);
+  assert.deepEqual(pick([]), [0]);
+});
+
+test("확인할 지출은 실제 사유를 말한다", () => {
+  assert.equal(reviewAsk(["category"]), "분류를 확인해 주세요");
+  assert.equal(reviewAsk(["card", "owner"]), "카드·누구 돈을 확인해 주세요");
+  assert.equal(reviewAsk(["category", "duplicate"]), "두 번 기록됐는지 확인해 주세요");
+  assert.equal(reviewAsk(["duplicate", "canceled"]), "승인이 취소됐는지 확인해 주세요");
+});
+
+test("카드값 한 줄은 가장 가까운 출금일을 말하고 사흘 전부터 강조한다", () => {
+  const bill = (dueAmount, dueDate, usingAmount = 0) => ({ dueAmount, dueDate, usingAmount });
+  const note = (bills, today = "2026-12-17") => {
+    const n = billNote(bills, "2026-12", today);
+    return n && [n.title, n.sub, n.amount, n.soon];
+  };
+  assert.deepEqual(note([bill(100, "2026-12-25"), bill(50, "2026-12-25")]), ["12월 카드값", "12월 25일 출금 예정", 150, false]);
+  assert.deepEqual(note([bill(100, "2026-12-23"), bill(50, "2026-12-20"), bill(7, "2026-12-01")]), ["12월 카드값", "12월 20일부터 출금 예정", 157, true]);
+  assert.deepEqual(note([bill(100, "2026-12-17")]), ["12월 카드값", "오늘 출금 예정", 100, true]);
+  assert.deepEqual(note([bill(100, "2026-12-14")]), ["12월 카드값", "12월 14일 출금", 100, false]);
+  assert.deepEqual(note([bill(100, null)]), ["12월 카드값", "결제일 미지정", 100, false]);
+  assert.deepEqual(note([bill(0, "2026-12-25", 300)]), ["다음 카드값", "이번 달 결제 없음", 300, false]);
+  assert.equal(note([bill(0, "2026-12-25")]), null);
+  assert.equal(note([]), null);
 });

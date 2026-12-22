@@ -9,7 +9,8 @@ body:has(.canvas.home), .home .route-page { background: var(--bg-base); }
 .home .slot + .slot, .home-together, .home-bill { border-top: var(--border-1) solid var(--fill-1); }
 .home [data-card="living"] { padding-top: 16px; padding-bottom: 20px; }
 .home [data-card="living"]:first-child { padding-top: 4px; }
-.home [data-card="allowance"], .home [data-card="cards"] { padding-block: 5px; }
+.home [data-card="allowance"] { padding-block: 5px; }
+.home [data-card="allowance"] + [data-card="todo"], .home [data-card="todo"] + [data-card="today"] { border-top: 0; }
 .home [data-card="living"]:has(+ [data-card="allowance"]) { padding-bottom: 12px; }
 .home-mine .r { color: var(--label-1); font: 600 15px/22px var(--font-text); }
 .home-mine .r .money { font: 600 15px/22px var(--font-display); }
@@ -25,8 +26,6 @@ body:has(.canvas.home), .home .route-page { background: var(--bg-base); }
 .home .row .s.wrap { overflow-wrap: anywhere; text-overflow: clip; }
 .home .cat { width: 32px; height: 32px; }
 .home .cat svg { width: 20px; height: 20px; }
-.home .done-line { min-height: var(--size-control-md); }
-.home .task-person { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--label-2); font: 500 13px/18px var(--font-text); margin-top: 3px; }
 .home [data-card="todo"] .row .t { white-space: normal; overflow-wrap: anywhere; }
 .home-pair .money, .home .group-head .money { white-space: normal; }
 .payer-head > span:not(.money) { min-width: 0; }
@@ -57,20 +56,30 @@ body:has(.canvas.home), .home .route-page { background: var(--bg-base); }
 .main-amount .money { font: 700 21px/26px var(--font-display); }
 .home-bill { padding-top: 12px; }
 .home-icon { display: grid; place-items: center; width: 36px; height: 36px; background: var(--fill-3); border-radius: var(--radius-full); }
-.home-review { display: flex; gap: 12px; align-items: center; background: color-mix(in srgb, var(--brand-soft) 40%, var(--bg-base)); padding: 12px 16px; font: 600 16px/22px var(--font-text); border-radius: var(--radius-summary); }
-.home-review > svg { margin-left: auto; flex: none; }
-.home-review small { display: block; color: var(--label-2); font: 500 13px/18px var(--font-text); }
-.home-review .home-icon { color: var(--brand-ink); background: var(--brand-soft); }
 .home .close-prompt, .home .firstrun { background: var(--fill-3); box-shadow: none; }
-.home .close-prompt, .home-review { margin: 16px 0; }
-.home .slot .close-prompt, .home .slot .home-review { margin-bottom: 0; }
+.home .close-prompt { margin: 16px 0; }
+.home .slot .close-prompt { margin-bottom: 0; }
+.home .group-head .count { color: var(--label-2); font: 600 17px/26px var(--font-display); }
+.home .due-group { padding: 2px 16px; border-radius: var(--radius-xl); background: var(--fill-3); background: light-dark(var(--fill-3), var(--bg-elevated)); }
+.due-group .home-icon, .home-icon.bill { width: 34px; height: 34px; }
+.due-group .check { margin-inline: -5px; }
+.due-group > * { position: relative; }
+.due-group > * + *::before { content: ""; position: absolute; inset: 0 0 auto 48px; height: 1px; background: var(--fill-1); }
+.home .row .s { font-size: 13px; }
+.home .row .s.overdue { color: var(--negative-ink); }
+.home .row .s.soon { color: var(--warning-ink); }
+.due-group .home-icon { background: light-dark(var(--bg-elevated), var(--fill-3)); }
+.due-group .home-icon.review { color: var(--brand-ink); background: var(--brand-soft); }
+.home-icon.bill { color: var(--calendar-saturday); background: color-mix(in srgb, var(--calendar-saturday) 13%, var(--bg-elevated)); }
+.due-ok { padding: 0 15px; border-radius: var(--radius-control); background: var(--bg-elevated); background: light-dark(var(--bg-elevated), var(--fill-1)); color: var(--label-1); font: 600 13.5px/32px var(--font-text); }
+.home-bills { margin-top: 4px; padding-left: 16px; }
 .payer-head { min-height: 50px; padding: 10px 12px; background: var(--fill-3); border-radius: var(--radius-cta); font: 700 16px/22px var(--font-text); overflow-wrap: anywhere; }
 .payer-head > svg { flex: none; }
 .payer-head .money { margin-left: auto; font: 700 17px/22px var(--font-display); text-align: right; }
 .payer + .payer { margin-top: 12px; }
 .payer .rows { padding: 0 12px; }
 .payer-more { min-height: var(--size-control-md); justify-content: flex-end; padding-inline: 12px; }
-.home-balance:active, .payer-head:active, .home-review:active { opacity: 0.7; }
+.home-balance:active, .payer-head:active { opacity: 0.7; }
 @media (min-width: 1024px) {
   .home .grid { column-gap: 40px; }
   .home .col { grid-template-columns: minmax(0, 1fr); }

@@ -1,8 +1,8 @@
-import { currentMonth, spendingsIn, type LivingStatus } from "./calc";
-import { num } from "./format";
-import type { Data } from "./types";
+import { currentMonth, spendingsIn, sum, type CardBill, type LivingStatus } from "./calc";
+import { eul, monthDay, num, parseYmd } from "./format";
+import { REVIEW_LABEL, type Data, type Spending } from "./types";
 
-export const HOME_CARDS = ["living", "allowance", "todo", "today", "cards", "recent"];
+export const HOME_CARDS = ["living", "allowance", "todo", "today", "recent"];
 
 /** 예산을 넘었거나 빨리 쓰고 있을 때의 한 줄 */
 function budgetWarning(s: LivingStatus): string | undefined {
@@ -31,4 +31,47 @@ export function homeRecords(data: Data, month: string, today: string) {
   // 오늘과 같은 날짜에 배분된 이전 구매의 할부 회차는 월 기록에 남긴다.
   const recent = spendingsIn(data, month).filter((x) => !current || (x.inst?.orig ?? x).date !== today).slice(0, 4);
   return { daily, recent, current };
+}
+
+export type DueRow<T> = { kind: "task"; task: T } | { kind: "early" } | { kind: "review" };
+const DUE_ROWS = 3;
+
+/**
+ * '챙길 것'에 올릴 줄과 건수. ready 는 지금 할 수 있는 일을 급한 순서로 — 자동으로 나가는 카드값은 넣지 않는다.
+ * 줄은 셋까지: 기한 지남 → 오늘 할 일·월급날 이체 → 확인할 지출 → 그 밖의 다음 일 하나. 건수는 보이지 않는 것까지 센다.
+ */
+export function dueRows<T>({ ready, overdue, today, early, reviews }: { ready: T[]; overdue: (t: T) => boolean; today: (t: T) => boolean; early: number; reviews: number }): { count: number; rows: DueRow<T>[] } {
+  const late = ready.filter(overdue);
+  const now = ready.filter((t) => !overdue(t) && today(t));
+  const next = ready.find((t) => !overdue(t) && !today(t));
+  const task = (t: T) => ({ kind: "task", task: t }) as const;
+  const rows: DueRow<T>[] = [...late.map(task), ...now.map(task)];
+  if (early) rows.push({ kind: "early" });
+  if (reviews) rows.push({ kind: "review" });
+  if (next) rows.push(task(next));
+  return { count: ready.length + early + reviews, rows: rows.slice(0, DUE_ROWS) };
+}
+
+/** 확인할 지출의 사유를 할 일로: "분류를 확인해 주세요" */
+export function reviewAsk(review: NonNullable<Spending["review"]>): string {
+  if (review.includes("canceled")) return "승인이 취소됐는지 확인해 주세요";
+  if (review.includes("duplicate")) return "두 번 기록됐는지 확인해 주세요";
+  return `${eul(review.map((f) => REVIEW_LABEL[f]).join("·"))} 확인해 주세요`;
+}
+
+/** 홈 카드값 한 줄. 이번 달 결제가 없으면 다음 결제분, 둘 다 없으면 null */
+export function billNote(bills: CardBill[], month: string, today: string): { title: string; sub: string; soon: boolean; amount: number } | null {
+  const due = bills.filter((b) => b.dueAmount > 0);
+  if (!due.length) {
+    const amount = sum(bills, (b) => b.usingAmount);
+    return amount > 0 ? { title: "다음 카드값", sub: "이번 달 결제 없음", soon: false, amount } : null;
+  }
+  const base = { title: `${Number(month.slice(5))}월 카드값`, amount: sum(due, (b) => b.dueAmount), soon: false };
+  const dates = [...new Set(due.flatMap((b) => b.dueDate ?? []))].sort();
+  if (!dates.length) return { ...base, sub: "결제일 미지정" };
+  const left = dates.filter((d) => d >= today);
+  if (!left.length) return { ...base, sub: `${monthDay(dates.at(-1)!)} 출금` };
+  const days = Math.round((parseYmd(left[0]).getTime() - parseYmd(today).getTime()) / 86_400_000);
+  const when = days === 0 ? "오늘" : monthDay(left[0]);
+  return { ...base, soon: days <= 3, sub: `${when}${left.length > 1 ? "부터" : ""} 출금 예정` };
 }

@@ -85,6 +85,12 @@ export function monthLabel(key: string): string {
   return y === thisYear ? `${m}월` : `${y}년 ${m}월`;
 }
 
+/** "12월 16일" */
+export function monthDay(s: string): string {
+  const d = parseYmd(s);
+  return `${d.getMonth() + 1}월 ${d.getDate()}일`;
+}
+
 export function shortDate(s: string): string {
   const d = parseYmd(s);
   return `${d.getMonth() + 1}/${d.getDate()}`;

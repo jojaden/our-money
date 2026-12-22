@@ -96,8 +96,9 @@ interface Store {
   unsent: () => number;
   startMonth: (month: string, opts?: { from?: string | null; oneOffs?: boolean }) => Promise<boolean>;
   startMonthResult: (month: string, opts?: { from?: string | null; oneOffs?: boolean }) => Promise<SaveResult>;
-  toggleCheck: (c: Omit<Check, "done_at" | "done_by">, done: boolean) => Promise<void>;
-  togglePaid: (item: MonthItem) => Promise<void>;
+  /** 저장했거나 기기에 보관했으면 true */
+  toggleCheck: (c: Omit<Check, "done_at" | "done_by">, done: boolean) => Promise<boolean>;
+  togglePaid: (item: MonthItem) => Promise<boolean>;
   /** 이 기기에서 직접 완료로 체크한 횟수 — 100% 축하는 이게 늘었을 때만 다시 띄운다 (실시간 동기화의 되풀이로는 늘지 않는다) */
   doneSeq: number;
   /** 로그인한 사람(me)의 이름 바꾸기 — 다른 사람 이름은 그 사람만 바꾼다 */
@@ -959,8 +960,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     async (c: Omit<Check, "done_at" | "done_by">, done: boolean) => {
       haptic(done ? [12, 40, 12] : 8);
       if (done) setDoneSeq((n) => n + 1);
-      if (done) await upsert("checks", [{ ...c, done_at: new Date().toISOString(), done_by: me }]);
-      else await remove("checks", [c.id]);
+      return done ? upsert("checks", [{ ...c, done_at: new Date().toISOString(), done_by: me }]) : remove("checks", [c.id]);
     },
     [upsert, remove, me],
   );
@@ -973,6 +973,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       // 완료를 취소하면 적어 둔 실제 금액도 지운다 (다시 완료할 때는 플랜 금액부터). 지운 금액은 되돌리기로 살린다
       const ok = await upsert("month_items", [{ ...item, paid, paid_at: paid ? new Date().toISOString() : null, paid_by: paid ? me : null, paid_amount: paid ? item.paid_amount ?? null : null }]);
       if (ok && !paid && item.paid_amount != null) toast(`완료를 취소해서 적어 둔 실제 금액 ${num(item.paid_amount)}원을 지웠어요`, () => void upsert("month_items", [item]));
+      return ok;
     },
     [upsert, me, toast],
   );

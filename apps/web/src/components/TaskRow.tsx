@@ -7,13 +7,12 @@ import { Icon } from "./ds/Icon";
 import { useData } from "@/lib/store";
 import { nameOf } from "@/lib/calc";
 import { Money } from "./ui";
-import { PersonMark } from "./ds/PersonMark";
 import { Checkbox } from "./ds/Checkbox";
 import { MiniCard } from "./pass";
 import { PaidAmountSheet } from "./PaidAmountSheet";
 import { asking, dueState, dueText, isAutoPay, waiting, type RouteFix, type Task } from "./tasks";
 import { useMorphFlip } from "./Morph";
-import { shortDate } from "@/lib/format";
+import { monthDay, ro, shortDate } from "@/lib/format";
 import { accountNumberRun } from "@/lib/payee";
 import { Button } from "./ds/Button";
 import { Tag } from "./ds/Tag";
@@ -93,7 +92,9 @@ export function TaskRow({ task, expandable = false, fix, home }: { task: Task; h
         }
       >
         <div style={{ minWidth: 0 }}>
-          {task.kind === "transfer" ? (
+          {home && task.transfer?.to ? (
+            <div className="t">{ro(task.to!)} 보내기</div>
+          ) : task.kind === "transfer" ? (
             <div className="t flow">
               <span className="acc" style={accountLabelStyle}>{task.from}</span>
               <span className="acc" style={accountLabelStyle}>
@@ -108,10 +109,8 @@ export function TaskRow({ task, expandable = false, fix, home }: { task: Task; h
               {task.bill ? task.bill.card.name : task.title}
             </div>
           )}
-          {home && <div className="task-person">
-            <PersonMark owner={task.person} size={16} />{nameOf(s, task.person)} {meta}
-          </div>}
-          {home && task.kind === "transfer" ? <span className="sr-only">{task.sub}</span> : expandable && task.transfer && task.transfer.parts.length > 1 ? (
+          {home && homeMeta(task, today)}
+          {home && task.kind === "transfer" ? <span className="sr-only">{task.from}에서 · {task.sub}</span> : expandable && task.transfer && task.transfer.parts.length > 1 ? (
             <button
               type="button"
               className="s parts-toggle"
@@ -178,6 +177,15 @@ export function TaskRow({ task, expandable = false, fix, home }: { task: Task; h
       {task.item && task.kind === "pay" && <PaidAmountSheet key={session} open={editing} onOpenChange={setEditing} item={task.item} />}
     </>
   );
+}
+
+/** 홈의 기한 줄: 알약 대신 글로 "11월 26일 기한 지남" */
+function homeMeta(task: Task, today: string) {
+  if (!task.due) return null;
+  const day = task.due === today ? "오늘" : monthDay(task.due);
+  if (asking(task, today)) return <div className="s wrap">{day} 나갔나요?</div>;
+  if (task.due < today) return <div className="s wrap overdue">{day} 기한 지남</div>;
+  return <div className="s wrap">{task.early ? "미리 · " : ""}{day}{isAutoPay(task) ? "" : "까지"}</div>;
 }
 
 /** 받는 곳 글 — 계좌번호 조각은 줄을 바꿔도 끊기지 않게 */

@@ -3,10 +3,10 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight, CircleAlert, CreditCard, TrendingDown, TrendingUp } from "lucide-react";
-import { allowanceStatus, cardBills, livingStatus, nameOf, sum, type LivingStatus } from "@/lib/calc";
-import { PAY_KIND_LABEL } from "@/lib/types";
+import { allowanceStatus, cardBills, livingStatus, nameOf, sum, type CardBill, type LivingStatus } from "@/lib/calc";
+import { PAY_KIND_LABEL, type Data } from "@/lib/types";
 import { monthLabel, num, shortDate } from "@/lib/format";
-import { balanceNote } from "@/lib/home";
+import { balanceNote, billNote } from "@/lib/home";
 import { useData } from "@/lib/store";
 import { Icon } from "./ds/Icon";
 import { Progress, drawMeter, useTween } from "./ds/Progress";
@@ -133,23 +133,29 @@ export function BudgetSheet({ bucket, month, open, onOpenChange, status: s }: {
   );
 }
 
-export function CardBills() {
-  const { data, month } = useData();
+/** 이번 달이나 다음에 결제할 카드값이 있는 카드 */
+export function openBills(data: Data, month: string): CardBill[] {
+  return cardBills(data, month).filter((b) => b.dueAmount > 0 || b.usingAmount > 0);
+}
+
+export function CardBillsRow({ bills }: { bills: CardBill[] }) {
+  const { month, today } = useData();
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const bills = cardBills(data, month).filter((b) => b.dueAmount > 0 || b.usingAmount > 0);
+  const note = billNote(bills, month, today);
   const due = sum(bills, (b) => b.dueAmount);
+  if (!note) return null;
   const go = (href: string) => {
     afterSheet(() => router.push(href));
     setOpen(false);
   };
   return (
-    <div className="rows">
-      <ListRow onClick={() => setOpen(true)} aria-haspopup="dialog" lead={<span className="home-icon"><Icon icon={CreditCard} /></span>}
-        trail={<div className="r"><Money value={due} /> <Icon icon={ChevronRight} size={16} /></div>}>
+    <div className="rows home-bills">
+      <ListRow onClick={() => setOpen(true)} aria-haspopup="dialog" lead={<span className="home-icon bill"><Icon icon={CreditCard} /></span>}
+        trail={<div className="r"><Money value={note.amount} /> <Icon icon={ChevronRight} size={16} /></div>}>
         <div>
-          <div className="t">카드값</div>
-          <div className="s">{monthLabel(month)} 결제분{!due && bills.length > 0 && " · 다음 결제 있음"}</div>
+          <div className="t">{note.title}</div>
+          <div className={note.soon ? "s wrap soon" : "s wrap"}>{note.sub}</div>
         </div>
       </ListRow>
       <Sheet open={open} onOpenChange={setOpen} title="카드값" keep={false} footer={
@@ -159,7 +165,6 @@ export function CardBills() {
         </>
       }>
         <div className="home-pair main-amount">{monthLabel(month)} 결제분<Money value={due} /></div>
-        {!bills.length && <p className="empty">결제할 카드값이 없어요.</p>}
         {open && bills.map((b) => (
           <div className="rows home-bill" key={b.card.id}>
             <ListRow lead={<MiniCard account={b.card} />} trail={<div className="r"><Money value={b.dueAmount} /></div>}>
