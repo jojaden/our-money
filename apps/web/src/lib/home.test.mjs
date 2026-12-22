@@ -2,7 +2,8 @@ import "./testImports.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 const { buildDemoData } = await import("./demo-data.ts");
-const { HOME_CARDS, balanceNote, billNote, dueRows, homeRecords, reviewAsk } = await import("./home.ts");
+const { HOME_CARDS, balanceNote, billNote, dayRecords, dueRows, homeRecords, reviewAsk } = await import("./home.ts");
+const { spentByDay } = await import("./calendar.ts");
 const { normalize } = await import("./arrange.ts");
 const { currentMonth, periodProgress, addMonths, livingStatus } = await import("./calc.ts");
 
@@ -22,8 +23,8 @@ test("오늘 산 할부는 결제자와 원금을 그대로 두고 지난달 구
   const data = buildDemoData(today);
   const purchase = { ...data.spendings[0], date: today, owner: "joint", paid_by: "b", pay_kind: "card", amount: 30000, installment_months: 3 };
   data.spendings = [purchase, { ...purchase, id: "past", date: "2026-11-17" }];
-  const { daily, recent } = homeRecords(data, "2026-12", today);
-  assert.deepEqual(daily, [purchase]);
+  const { recent } = homeRecords(data, "2026-12", today);
+  assert.deepEqual(dayRecords(data, today), [purchase]);
   assert.deepEqual(recent.map((r) => [r.id, r.date, r.amount, r.inst.no]), [["past", today, 10000, 2]]);
   assert.equal(recent[0].inst.orig, data.spendings[1]);
 });
@@ -32,11 +33,9 @@ test("가계부 월이 바뀌는 날에만 오늘 기록의 위치가 바뀌고 
   const today = "2026-12-25";
   const data = buildDemoData(today);
   const jan = homeRecords(data, "2027-01", today);
-  assert.ok(jan.current && jan.daily.length);
-  assert.ok(jan.daily.every((x) => x.date === today));
+  assert.ok(jan.current);
   const dec = homeRecords(data, "2026-12", today);
   assert.equal(dec.current, false);
-  assert.deepEqual(dec.daily, []);
   assert.equal(dec.recent.length, 4);
   assert.ok(dec.recent.every((r) => r.date < today));
 });
@@ -114,4 +113,21 @@ test("카드값 한 줄은 가장 가까운 출금일을 말하고 사흘 전부
   assert.deepEqual(note([bill(0, "2026-12-25", 300)]), ["다음 카드값", "이번 달 결제 없음", 300, false]);
   assert.equal(note([bill(0, "2026-12-25")]), null);
   assert.equal(note([]), null);
+});
+
+test("그날 내역의 합은 달력 칸과 같다: 할부는 산 날 전액, 회차만 배분된 날은 없음", () => {
+  const data = buildDemoData("2026-12-17");
+  const base = { ...data.spendings[0], owner: "joint", pay_kind: "card", installment_months: 1 };
+  data.spendings = [
+    { ...base, id: "inst", date: "2026-11-16", paid_by: "b", amount: 90000, installment_months: 3 },
+    { ...base, id: "a1", date: "2026-12-17", paid_by: "a", amount: 1234 },
+    { ...base, id: "b1", date: "2026-12-17", paid_by: "b", amount: 100 },
+  ];
+  const cells = spentByDay(data, "2026-11-01", "2026-12-31");
+  const sum = (d) => dayRecords(data, d).reduce((n, x) => n + x.amount, 0);
+  assert.equal(sum("2026-11-16"), 90000);
+  assert.deepEqual(dayRecords(data, "2026-11-16").map((x) => x.paid_by), ["b"]);
+  assert.equal(sum("2026-12-17"), 1334);
+  assert.deepEqual(dayRecords(data, "2026-12-16"), []);
+  for (const d of ["2026-11-16", "2026-12-16", "2026-12-17"]) assert.equal(sum(d), cells.get(d) ?? 0);
 });

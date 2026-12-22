@@ -8,7 +8,7 @@ import { useMatch } from "@/lib/media";
 import { FirstRun, MonthHeader } from "@/components/MonthHeader";
 import { BudgetCard } from "@/components/BudgetCard";
 import { HomeDue, useHomeDue } from "@/components/HomeDue";
-import { RecentRecords, TodayRecords } from "@/components/HomeRecords";
+import { DayRecords, RecentRecords } from "@/components/HomeRecords";
 import { usePrimaryAction, useSheets } from "@/components/Shell";
 import { ClosePrompt } from "@/components/ClosePrompt";
 import { TogetherCard } from "@/components/TogetherCard";
@@ -25,7 +25,7 @@ export default function Home() {
   useFirstHint("arrange", "카드를 꾹 누르면 순서를 옮길 수 있어요", Boolean(plan), true);
   const phone = useMatch("(max-width: 1023px)");
   const livingFirst = !phone || normalize(cardOrder.home, HOME_CARDS)[0] === "living";
-  const { daily, recent, current } = homeRecords(data, month, today);
+  const { recent, current } = homeRecords(data, month, today);
   const due = useHomeDue();
   const reviewing = Boolean(due?.reviews.length);
   // 확인할 지출이 있으면 그것부터 — 지난달 마감 안내는 맨 아래로 물린다
@@ -59,7 +59,7 @@ export default function Home() {
         </div>
         <div className="col span-5">
           {due && <Slot k="todo"><HomeDue due={due} /></Slot>}
-          {current && <Slot k="today"><TodayRecords rows={daily} /></Slot>}
+          {current && <Slot k="today"><DayRecords date={today} /></Slot>}
           <Slot k="recent"><RecentRecords rows={recent} current={current} /></Slot>
         </div>
       </Arrange>

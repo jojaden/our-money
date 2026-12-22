@@ -25,12 +25,16 @@ export function balanceNote(s: LivingStatus): { warn?: boolean; before: string; 
     : { before: `오늘부터 ${s.daysLeft}일간 하루 `, amount, after: "씩 쓸 수 있어요" };
 }
 
+/** 그날 결제한 것(할부는 산 날 전액) — 합이 달력 칸의 spentByDay 와 같다 */
+export function dayRecords(data: Data, date: string): Spending[] {
+  return data.spendings.filter((x) => x.date === date).sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
 export function homeRecords(data: Data, month: string, today: string) {
   const current = month === currentMonth(data.settings.cycle_start, today);
-  const daily = current ? data.spendings.filter((x) => x.date === today).sort((a, b) => b.created_at.localeCompare(a.created_at)) : [];
   // 오늘과 같은 날짜에 배분된 이전 구매의 할부 회차는 월 기록에 남긴다.
   const recent = spendingsIn(data, month).filter((x) => !current || (x.inst?.orig ?? x).date !== today).slice(0, 4);
-  return { daily, recent, current };
+  return { recent, current };
 }
 
 export type DueRow<T> = { kind: "task"; task: T } | { kind: "early" } | { kind: "review" };

@@ -91,6 +91,11 @@ export function monthDay(s: string): string {
   return `${d.getMonth() + 1}월 ${d.getDate()}일`;
 }
 
+/** "화요일" */
+export function weekday(s: string): string {
+  return `${WEEK[parseYmd(s).getDay()]}요일`;
+}
+
 export function shortDate(s: string): string {
   const d = parseYmd(s);
   return `${d.getMonth() + 1}/${d.getDate()}`;
