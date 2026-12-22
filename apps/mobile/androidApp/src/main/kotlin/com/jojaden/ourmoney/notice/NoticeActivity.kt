@@ -16,7 +16,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** 카드 알림 모으기 화면 — 웹(설정)에서 "카드 알림"을 누르면 열린다. 알림 접근, 결제가 할 일과 맞을 때 알릴 권한, 모은 알림 */
 class NoticeActivity : ComponentActivity() {
@@ -24,6 +28,8 @@ class NoticeActivity : ComponentActivity() {
     private var enabled by mutableStateOf(false)
     private var samples by mutableStateOf(emptyList<NoticeSample>())
     private var apps by mutableStateOf(emptyList<NoticeApp>())
+    private var reception by mutableStateOf(CardNoticeListener.state.value)
+    private var readFailed by mutableStateOf(false)
     private var canNotify by mutableStateOf(true)
     /** 알림 권한을 "다시 묻지 않음"으로 거절했으면 설정 화면으로 보낸다 */
     private var notifyBlocked by mutableStateOf(false)
@@ -31,29 +37,47 @@ class NoticeActivity : ComponentActivity() {
     // 알림 권한(Android 13+): 확인 → (화면의 설명 글이 이유) → 요청 → 영구 거절이면 다음에 누를 때 설정으로
     private val notifyPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         canNotify = granted
-        notifyBlocked = !granted && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+        notifyBlocked = !granted && Build.VERSION.SDK_INT >= 33 && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                var loadedRevision = -1L
+                CardNoticeListener.state.collect { status ->
+                    reception = status
+                    if (loadedRevision != status.revision) {
+                        reload()
+                        loadedRevision = status.revision
+                    }
+                }
+            }
+        }
         setContent {
             NoticeScreen(
                 enabled = enabled,
                 canNotify = canNotify,
+                reception = reception,
+                readFailed = readFailed,
+                onRefresh = ::refresh,
                 samples = samples,
                 apps = apps,
                 onToggleApp = { pkg, on ->
-                    TrustedApps.set(this, pkg, on)
-                    apps = appsOf(samples)
+                    lifecycleScope.launch {
+                        withContext(CardNoticeListener.io) { TrustedApps.set(applicationContext, pkg, on) }
+                        reload()
+                    }
                 },
                 onOpenSettings = ::openListenerSettings,
                 onAllowNotify = ::allowNotify,
                 onCopy = ::copyMasked,
                 onClear = {
-                    NoticeSamples.clear(this)
-                    samples = emptyList()
-                    apps = emptyList()
+                    lifecycleScope.launch {
+                        withContext(CardNoticeListener.io) { NoticeSamples.clear(applicationContext) }
+                        reload()
+                    }
                 },
             )
         }
@@ -61,10 +85,27 @@ class NoticeActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        enabled = packageName in NotificationManagerCompat.getEnabledListenerPackages(this)
-        samples = NoticeSamples.list(this)
-        apps = appsOf(samples)
+        refresh()
+    }
+
+    private fun refresh() {
+        enabled = CardNoticeListener.hasAccess(this)
         canNotify = MatchNotifier.canNotify(this)
+        if (enabled) CardNoticeListener.refresh(this)
+    }
+
+    private suspend fun reload() {
+        val result = withContext(CardNoticeListener.io) {
+            runCatching {
+                val list = NoticeSamples.list(applicationContext)
+                list to appsOf(list)
+            }
+        }
+        readFailed = result.isFailure
+        result.onSuccess { (list, sources) ->
+            samples = list
+            apps = sources
+        }
     }
 
     /** 모은 알림을 보낸 앱들 — 이름을 못 읽으면(패키지 공개 범위) 패키지 이름으로 */
