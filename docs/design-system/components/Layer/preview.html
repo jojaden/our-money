@@ -1,4 +1,4 @@
-<!-- @dsCard group="Feedback" height=300 subtitle="카드 상세와 고치기를 차례로 열고 Escape로 한 겹씩 닫기" -->
+<!-- @dsCard group="Feedback" height=420 subtitle="겹은 Escape로 한 겹씩 닫기 · 넓은 화면의 상세 판은 목록 자리에서 열기" -->
 <style>
 body,dialog,button,input { font: 500 16px/1.5 var(--font-text); color: var(--label-1); background: var(--bg-grouped); }
 body { margin: 20px; }
@@ -8,6 +8,11 @@ button,input { padding: 10px 12px; border-radius: var(--radius-control); border:
 button { cursor: pointer; }
 h2 { margin: 0 0 12px; font-size: 18px; }
 input { margin: 6px 0 12px; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 24px; max-width: 520px; }
+.split p { margin: 0; }
+#pane { padding: 16px; border: 1px solid var(--fill-1); border-radius: var(--radius-sheet); background: var(--bg-elevated); }
+.list.behind { visibility: hidden; }
+.cell { display: grid; } .cell > * { grid-area: 1 / 1; align-self: start; }
 </style>
 <button onclick="document.querySelector('#detail').showModal()">공동 카드 상세 보기</button>
 <dialog id="detail" aria-labelledby="name">
@@ -20,3 +25,20 @@ input { margin: 6px 0 12px; }
   <label>카드 이름<input value="공동 카드"></label>
   <button onclick="this.closest('dialog').close()">닫기</button>
 </dialog>
+<div class="split">
+  <p>남은 공동 생활비<br><strong>710,000원</strong></p>
+  <div class="cell">
+    <div class="list" id="list"><button id="row" onclick="openPane()">과일가게 −23,000원</button></div>
+    <div id="pane" role="region" aria-label="기록 수정" tabindex="-1" hidden>
+      <h2>기록 수정</h2>
+      <label>어디에 썼나요<input value="과일가게"></label>
+      <button onclick="closePane()">닫기</button>
+    </div>
+  </div>
+</div>
+<script>
+const pane = document.querySelector('#pane'), list = document.querySelector('#list');
+function openPane() { pane.hidden = false; list.classList.add('behind'); pane.focus(); }
+function closePane() { pane.hidden = true; list.classList.remove('behind'); document.querySelector('#row').focus(); }
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pane.hidden) closePane(); });
+</script>
