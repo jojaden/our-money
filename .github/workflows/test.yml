@@ -89,4 +89,4 @@ jobs:
           packages: "platforms;android-37.0 build-tools;37.0.0 platform-tools"
       - uses: gradle/actions/setup-gradle@v6
       - name: core 계산 테스트 · 디버그 APK
-        run: ./gradlew --no-daemon :core:jvmTest :androidApp:assembleDebug
+        run: ./gradlew --no-daemon :core:jvmTest :androidApp:testDebugUnitTest :androidApp:assembleDebug

@@ -1,13 +1,22 @@
 package com.jojaden.ourmoney.notice
 
 import android.app.Notification
+import android.app.NotificationManager
 import android.content.ComponentName
+import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import androidx.core.app.NotificationManagerCompat
 import com.jojaden.ourmoney.core.notice.parseNotice
-import java.util.concurrent.ExecutorService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.io.IOException
 import java.util.concurrent.Executors
 
 /**
@@ -19,41 +28,145 @@ import java.util.concurrent.Executors
  */
 class CardNoticeListener : NotificationListenerService() {
 
-    /** 파일 읽고 쓰기와 해석은 메인 스레드(웹 화면과 같은 스레드) 밖에서, 온 순서대로 */
-    private val work: ExecutorService = Executors.newSingleThreadExecutor()
+    override fun onListenerConnected() {
+        current = this
+        state.update { Reception(connected = true, revision = it.revision) }
+        scan(reconnected = true)
+    }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        if (sbn.packageName == packageName || sbn.isOngoing) return
-        val extras = sbn.notification.extras
-        // 결제 알림은 짧다 — 긴 글은 잘라서 모으고 읽는다
-        val title = (extras.getCharSequence(Notification.EXTRA_TITLE) ?: extras.getCharSequence(Notification.EXTRA_TITLE_BIG))?.toString().orEmpty().take(MAX_TEXT)
-        val text = bodyOf(extras).take(MAX_TEXT)
-        val pkg = sbn.packageName
-        val at = sbn.postTime
-        val message = sbn.notification.category == Notification.CATEGORY_MESSAGE
-        work.execute {
-            // 알림 하나가 잘못돼도 다음 알림은 계속 읽는다
-            runCatching {
-                if (!looksLikePayment(pkg, "$title\n$text")) return@runCatching
-                NoticeSamples.add(this, NoticeSample(at, pkg, title, text))
-                val level = TrustedApps.level(this, pkg, message)
-                if (level == TrustedApps.Level.OFF) return@runCatching
-                parseNotice(title, text)?.let { onPayment(this, it, at, ask = level == TrustedApps.Level.ASK) }
+        if (sbn.packageName == packageName) return
+        worker.launch {
+            val result = receive(sbn)
+            if (current === this@CardNoticeListener) {
+                state.update {
+                    it.copy(
+                        posted = it.posted + 1, lastAt = sbn.postTime, lastResult = result,
+                        revision = when (result) {
+                            Result.NO_AMOUNT, Result.NO_KEYWORD, Result.SKIPPED, Result.SEEN -> it.revision
+                            else -> it.revision + 1
+                        },
+                    )
+                }
             }
         }
     }
 
-    /** 시스템이 연결을 끊어도(절전·메모리 정리·앱 업데이트) 다시 붙는다 — 안 붙으면 알림이 조용히 읽히지 않는다 */
+    private fun scan(reconnected: Boolean = false) {
+        worker.launch {
+            if (current !== this@CardNoticeListener) return@launch
+            val active = runCatching { activeNotifications }.getOrNull()
+            if (active == null) {
+                if (current === this@CardNoticeListener) {
+                    state.update { it.copy(scannedAt = 0, scan = "알림창을 읽지 못했어요. 알림 접근을 확인해 주세요.") }
+                }
+                return@launch
+            }
+            // 승인을 먼저 처리해야 같은 알림창에 쌓인 취소와 짝지을 수 있다.
+            val results = active.filter { it.packageName != packageName }.sortedBy { it.postTime }.map { receive(it) }
+            if (current !== this@CardNoticeListener) return@launch
+            val counts = results.groupingBy { it }.eachCount()
+            val summary = (listOf("알림창 ${results.size}건 확인") + counts.map { (result, count) ->
+                "${result.label} ${count}건"
+            }).joinToString(" · ")
+            state.update { it.copy(scan = summary, revision = it.revision + 1, scannedAt = System.currentTimeMillis()) }
+            if (reconnected && Result.COLLECTED in counts) recovered.emit(Unit)
+            receipts.prune(active.mapTo(mutableSetOf()) { it.postTime })
+        }
+    }
+
+    private fun receive(sbn: StatusBarNotification): Result = try {
+        collectNotice(sbn)
+    } catch (_: IOException) {
+        Result.STORAGE
+    } catch (_: Exception) {
+        // 실패한 알림은 처리 이력에 넣지 않는다. 오류에도 원문을 남기지 않는다.
+        Result.FAILED
+    }
+
+    private fun collectNotice(sbn: StatusBarNotification): Result {
+        val notification = sbn.notification
+        if (sbn.isOngoing || notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return Result.SKIPPED
+        val extras = notification.extras
+        val title = (extras.getCharSequence(Notification.EXTRA_TITLE) ?: extras.getCharSequence(Notification.EXTRA_TITLE_BIG))?.toString().orEmpty().take(MAX_TEXT)
+        val text = bodyOf(extras).take(MAX_TEXT)
+        val pkg = sbn.packageName
+        val at = sbn.postTime
+        val body = "$title\n$text"
+        if (!MONEY.containsMatchIn(body)) return Result.NO_AMOUNT
+        if (pkg !in KNOWN && !WORDS.containsMatchIn(body)) return Result.NO_KEYWORD
+
+        val sample = NoticeSample(at, pkg, title, text)
+        if (receipts.seen(sbn.key, sample)) return Result.SEEN
+        NoticeSamples.add(this, sample)
+        val level = TrustedApps.level(this, pkg, notification.category == Notification.CATEGORY_MESSAGE)
+        if (level != TrustedApps.Level.OFF) {
+            parseNotice(title, text)?.let { onPayment(this, it, at, ask = level == TrustedApps.Level.ASK) }
+        }
+        receipts.remember(sbn.key, sample)
+        return if (level == TrustedApps.Level.OFF) Result.DISABLED else Result.COLLECTED
+    }
+
+    private val receipts by lazy { NoticeReceipts(this) }
+
+    private fun disconnect() {
+        if (current === this) {
+            current = null
+            state.update { it.copy(connected = false) }
+        }
+    }
+
     override fun onListenerDisconnected() {
-        runCatching { requestRebind(ComponentName(this, CardNoticeListener::class.java)) }
+        disconnect()
+        refresh(this)
     }
 
     override fun onDestroy() {
-        work.shutdown()
+        disconnect()
         super.onDestroy()
     }
 
+    enum class Result(val label: String) {
+        COLLECTED("결제 알림 수집"), DISABLED("목록에만 수집"), SEEN("이미 수집함"),
+        SKIPPED("진행 중이거나 묶음인 알림"), NO_AMOUNT("원화 금액 없음"), NO_KEYWORD("결제 문구 없음"),
+        STORAGE("저장소 오류"), FAILED("알림 처리 실패"),
+    }
+
+    data class Reception(
+        val connected: Boolean = false,
+        val rebindFailed: Boolean = false,
+        val posted: Int = 0,
+        val lastAt: Long = 0,
+        val lastResult: Result? = null,
+        val revision: Long = 0,
+        val scannedAt: Long = 0,
+        val scan: String = "알림창을 확인하고 있어요.",
+    )
+
     companion object {
+        // 서비스가 교체돼도 실시간 수신·복구·웹 조회가 서로 앞지르지 않게 한 줄로 처리한다.
+        internal val io = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+        private val worker = CoroutineScope(io)
+        @Volatile private var current: CardNoticeListener? = null
+        internal val state = MutableStateFlow(Reception())
+        internal val recovered = MutableSharedFlow<Unit>()
+
+        fun hasAccess(context: Context): Boolean =
+            if (Build.VERSION.SDK_INT >= 27) {
+                context.getSystemService(NotificationManager::class.java)
+                    .isNotificationListenerAccessGranted(ComponentName(context, CardNoticeListener::class.java))
+            } else {
+                context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
+            }
+
+        fun refresh(context: Context) {
+            if (!hasAccess(context)) return
+            val listener = current
+            if (listener != null) listener.scan()
+            else runCatching { requestRebind(ComponentName(context, CardNoticeListener::class.java)) }
+                .onFailure { state.update { it.copy(rebindFailed = true) } }
+        }
+
         /** 제목·본문 각각 이만큼만 모으고 읽는다 */
         private const val MAX_TEXT = 500
 
@@ -98,9 +211,5 @@ class CardNoticeListener : NotificationListenerService() {
 
         private val MONEY = Regex("""[0-9][0-9,]*\s*원""")
         private val WORDS = Regex("승인|결제|취소|사용|출금")
-
-        /** 알려진 앱이거나, 다른 앱이라도 "금액 + 승인·결제" 모양이면 모은다 (패키지 이름을 알아내려고) */
-        fun looksLikePayment(pkg: String, body: String): Boolean =
-            MONEY.containsMatchIn(body) && (pkg in KNOWN || WORDS.containsMatchIn(body))
     }
 }

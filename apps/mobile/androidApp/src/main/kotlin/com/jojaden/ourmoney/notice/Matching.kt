@@ -196,7 +196,11 @@ object MatchNotifier {
                 .addAction(0, "체크하기", action(context, e.id, MatchActionReceiver.CONFIRM))
                 .addAction(0, "아니에요", action(context, e.id, MatchActionReceiver.DISMISS))
         }
-        runCatching { NotificationManagerCompat.from(context).notify(e.id.hashCode(), b.build()) }
+        try {
+            NotificationManagerCompat.from(context).notify(e.id.hashCode(), b.build())
+        } catch (_: SecurityException) {
+            // 권한 확인 직후 차단돼도 대기열에 넣은 거래는 유지한다.
+        }
     }
 
     private fun action(context: Context, id: String, what: String): PendingIntent = PendingIntent.getBroadcast(
@@ -279,6 +283,11 @@ object SpendQueue {
     private fun same(a: Entry, p: Payment): Boolean =
         a.amount == p.amount && (a.last4 != null && a.last4 == p.last4 || a.merchant != null && a.merchant == p.counterpart)
 
+    private fun duplicate(a: Entry, p: Payment, at: Long): Boolean =
+        !a.cancel && a.amount == p.amount && kotlin.math.abs(at - a.at) < SAME_MS &&
+            (a.last4 == null || p.last4 == null || a.last4 == p.last4) &&
+            (a.merchant == null || p.counterpart == null || a.merchant == p.counterpart)
+
     @Synchronized
     fun add(context: Context, p: Payment, at: Long) {
         val now = list(context).filter { at - it.at < KEEP_MS }
@@ -287,7 +296,7 @@ object SpendQueue {
             // 아직 넘기지 않은 결제의 취소면 둘 다 없던 것으로
             val paid = now.firstOrNull { !it.cancel && same(it, p) }
             if (paid != null) return write(context, now - paid)
-        } else if (now.any { !it.cancel && it.amount == p.amount && kotlin.math.abs(at - it.at) < SAME_MS }) {
+        } else if (now.any { duplicate(it, p, at) }) {
             return
         }
         val e = Entry(UUID.randomUUID().toString(), cancel, p.amount, p.counterpart?.take(60), p.last4, p.months, at, p.hint.takeIf { it.isNotBlank() })

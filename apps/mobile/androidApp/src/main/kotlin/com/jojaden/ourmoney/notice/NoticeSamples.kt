@@ -1,6 +1,7 @@
 package com.jojaden.ourmoney.notice
 
 import android.content.Context
+import android.util.AtomicFile
 import com.jojaden.ourmoney.core.notice.Payment
 import com.jojaden.ourmoney.core.notice.PaymentKind
 import com.jojaden.ourmoney.core.notice.parseNotice
@@ -20,28 +21,33 @@ object NoticeSamples {
     private const val MAX = 50
     private const val FILE = "notice-samples.json"
 
-    private fun file(context: Context) = File(context.filesDir, FILE)
+    private fun file(context: Context) = AtomicFile(File(context.filesDir, FILE))
 
     @Synchronized
     fun list(context: Context): List<NoticeSample> {
         val f = file(context)
-        if (!f.exists()) return emptyList()
-        return runCatching {
-            val arr = JSONArray(f.readText())
-            (0 until arr.length()).map { i ->
-                val o = arr.getJSONObject(i)
-                NoticeSample(o.getLong("at"), o.getString("pkg"), o.optString("title"), o.optString("text"))
-            }
-        }.getOrDefault(emptyList())
+        if (!f.baseFile.exists()) return emptyList()
+        val arr = JSONArray(f.readFully().decodeToString())
+        return (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            NoticeSample(o.getLong("at"), o.getString("pkg"), o.optString("title"), o.optString("text"))
+        }
     }
 
     @Synchronized
     fun add(context: Context, s: NoticeSample) {
-        // 같은 알림이 고쳐 올라오면(진행 표시 등) 한 번만
-        val all = (listOf(s) + list(context).filterNot { it.pkg == s.pkg && it.text == s.text }).take(MAX)
+        val all = (list(context) + s).distinct().sortedByDescending { it.at }.take(MAX)
         val arr = JSONArray()
         all.forEach { arr.put(JSONObject().put("at", it.at).put("pkg", it.pkg).put("title", it.title).put("text", it.text)) }
-        file(context).writeText(arr.toString())
+        val f = file(context)
+        val out = f.startWrite()
+        try {
+            out.write(arr.toString().toByteArray())
+            f.finishWrite(out)
+        } catch (e: Exception) {
+            f.failWrite(out)
+            throw e
+        }
     }
 
     @Synchronized
