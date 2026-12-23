@@ -344,15 +344,17 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 .mark-dot.k-payday.a, .mark-dot.k-event.a { background: var(--person-a); }
 .mark-dot.k-payday.b, .mark-dot.k-event.b { background: var(--person-b); }
 .mark-dot.k-card, .mark-dot.k-item { background: var(--bucket-fixed); }
-/* 달력의 "일정 5개" · "쓴 돈 29만" 알약 — 위쪽 막대 달 이름 옆(Shell TopBar #bar-summary). 누르면 그 알약에서 가운데로 커지는 창(ZoomPop).
-   칸이 모자라면 줄바꿈으로 뒤의 알약이 높이 32px 밖으로 밀려 가려진다(잘린 글자가 보이지 않게) */
-.bar-summary { display: flex; flex: 1 1 0; flex-wrap: wrap; align-content: flex-start; gap: 0 4px; min-width: 0; height: 32px; overflow: hidden; }
-.sum-chip { flex: none; min-height: 32px; padding: 4px 10px; border: 0; border-radius: var(--radius-full); background: var(--tab-active-bg); color: var(--label-1); font: 600 13.5px/1 var(--font-text); font-variant-numeric: tabular-nums; transition: transform var(--dur-fast) var(--ease-spring); }
-.sum-chip:active { transform: scale(0.96); }
-.sum-chip.icon { display: grid; place-items: center; width: 32px; padding: 0; }
-/* 막대에 다 들어가지 않을 때(좁은 폰·큰 글자) 달력 위에 두는 같은 알약 줄 */
-.cal-summary { display: flex; flex: none; flex-wrap: wrap; gap: 4px; margin: 2px 0 6px; }
-.sum-chip.icon svg { width: 18px; height: 18px; stroke-width: 2; }
+/* 월간 달력 위 한 줄: 일정 수·쓴 돈(누르면 그 글자에서 커지는 창 ZoomPop) · 표시 항목 · 모아 보기. 글자가 커지면 왼쪽 두 개가 두 줄로 */
+.cal-summary { display: flex; flex: none; align-items: center; gap: 4px; min-height: var(--size-control-md); margin-right: -10px; padding-left: calc(var(--text-inset) - 6px); }
+.cal-sums { display: flex; flex: 1; flex-wrap: wrap; align-items: center; min-width: 0; }
+.cal-sum { min-height: 32px; padding: 4px 6px; border: 0; border-radius: var(--radius-control); background: none; color: var(--label-2); font: 500 14px/20px var(--font-text); font-variant-numeric: tabular-nums; text-align: left; transition: transform var(--dur-fast) var(--ease-spring); }
+.cal-sum :is(b, .money) { color: var(--label-1); font-weight: 600; }
+.cal-sum + .cal-sum { position: relative; margin-left: 13px; }
+.cal-sum + .cal-sum::before { content: ""; position: absolute; top: 50%; left: -7px; width: 1px; height: 12px; background: var(--line); translate: 0 -50%; }
+.cal-sum:active { transform: scale(0.96); }
+.cal-summary .iconbtn { flex: none; color: var(--label-1); }
+.cal-summary .iconbtn.on { color: var(--brand-ink); }
+.cal-layer-note { margin-top: 12px; color: var(--label-2); font: 400 14px/20px var(--font-text); }
 /* 가운데로 커지는 창: 시트(z 40)보다 아래라 안에서 연 일정·지출 시트가 위에 겹친다 */
 .zoom-pop { position: fixed; inset: 0; z-index: 35; display: grid; place-items: center; padding: calc(env(safe-area-inset-top, 0px) + 56px) 16px calc(env(safe-area-inset-bottom, 0px) + 24px); background: var(--scrim); }
 .zoom-panel { display: flex; flex-direction: column; width: min(480px, 100%); max-height: 100%; overflow: hidden; border-radius: var(--radius-card); background: var(--bg-elevated); box-shadow: var(--elevation-2); outline: none; }
@@ -463,7 +465,7 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
   .cal { margin-inline: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cal-close, .ev-open, .cal-down { transition: none; animation: none; }
+  .cal-close, .ev-open, .cal-sum { transition: none; animation: none; }
 }
 
 /* 할 일 일정: 앞 동그라미는 체크, 가운데는 눌러서 고치기 */
@@ -499,12 +501,6 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 
 /* ---------- 달력 화면의 두 칸: 달력(첫 화면) ↔ 아래 모아 보기 (components/calendarStage.ts) ---------- */
 .cal-more { margin-top: 28px; }
-/* 아래가 더 있다는 반투명 화살표: 가운데로 커진 일정 추가 버튼 바로 위. 모아 보기를 한 번 내려 보면 다시 두지 않는다 */
-.cal-down { position: fixed; left: 50%; bottom: calc(var(--fab-clear) + env(safe-area-inset-bottom, 0px) + var(--fab-wide-h) + 12px); z-index: 29; display: grid; place-items: center; width: 44px; height: 32px; margin-left: -22px; padding: 0; border: 0; background: transparent; color: var(--label-2); }
-/* 통통 튀기는 처음 왔을 때만(본 뒤에는 가만히 둔다), 움직임 줄이기에서는 없음 */
-@media (prefers-reduced-motion: no-preference) { .cal-down.fresh { animation: cal-down 1.8s var(--ease-decelerate) infinite; } }
-.cal-down svg { width: 28px; height: 28px; stroke-width: 2.2; }
-@keyframes cal-down { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
 @media (max-width: 1023px) {
   /* 두 칸 사이는 스냅: 모아 보기에서 올라오다 놓으면 가까운 칸으로. 달력에서 내려가는 저항은 calendarStage 가 맡는다. 모아 보기가 길면 그 안은 자유롭게 굴린다 */
   :root[data-cal] { scroll-snap-type: y mandatory; scroll-padding-top: calc(var(--size-control-md) + 12px + env(safe-area-inset-top, 0px)); }
@@ -516,7 +512,7 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
     padding-bottom: calc(var(--fab-wide-h) + var(--fab-clear) * 2 + env(safe-area-inset-bottom, 0px));
     scroll-snap-align: start;
   }
-  .cal-stage .page-head { margin-bottom: 0; } /* 머리는 읽는 제목뿐 — 요약은 위쪽 막대로 올라갔다 */
+  .cal-stage .page-head { margin-bottom: 0; } /* 머리는 읽는 제목뿐 */
   /* 막대 위아래를 줄인 만큼(16px) 요일 줄을 키우고 굵게 */
   .cal-stage .cal-week span { padding: 6px 0 14px; color: var(--label-2); font: 700 15px/22px var(--font-text); }
   .cal-stage .calendar-month, .cal-stage .cal { display: flex; flex: 1; flex-direction: column; min-height: 0; }
@@ -534,7 +530,4 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
   /* 달력만 보일 때 세로 끌기는 브라우저 대신 calendarStage 가 받는다(고무줄 저항). 옆으로 넘기기는 그대로 */
   /* 메뉴만 펼친 peek 도 같다 — 누르는 순간 focus 로 접히지만 touch-action 은 누르기 전 모습으로 정해진다 */
   :root:is([data-cal="focus"], [data-cal="peek"]) .cal-page { touch-action: pan-x pinch-zoom; }
-}
-@media (min-width: 1024px) {
-  .cal-down { display: none; }
 }

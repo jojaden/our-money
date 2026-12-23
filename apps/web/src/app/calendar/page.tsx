@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, Layers, ListChecks, X } from "lucide-react";
+import { CalendarPlus, ChevronLeft, X } from "lucide-react";
 import { Icon } from "@/components/ds/Icon";
 import type { CalEvent, Spending } from "@/lib/types";
 import { HoldMenu } from "@/components/HoldMenu";
@@ -13,7 +12,7 @@ import { useData } from "@/lib/store";
 import { actualAmount, findCheck, nameOf } from "@/lib/calc";
 import { ddayText, eventTodo, marksIn, monthGrid, nextOccurrence, rangeDays, rangeOf, rangeText, spentByDay, type Mark, type Range } from "@/lib/calendar";
 import { leaveSummary, resetSummary } from "@/lib/summaryNav";
-import { dateWithDay, dayLabel, monthLabel, numKo, parseYmd, shortDate } from "@/lib/format";
+import { dateWithDay, dayLabel, monthLabel, parseYmd, shortDate } from "@/lib/format";
 import { MonthHeader } from "@/components/MonthHeader";
 import { CategoryIcon, Money } from "@/components/ui";
 import { afterSheet } from "@/components/ds/Layer";
@@ -24,7 +23,8 @@ import { EventSheet, quickEvent } from "@/components/EventSheet";
 import type { QuickDraft } from "@/components/QuickAdd";
 import { MonthTodo } from "@/components/MonthTodo";
 import { CalendarCard } from "@/components/CalendarCard";
-import { CAL_LAYER_NAME, CAL_LAYER_NEXT, setCalLayer, useCalLayer } from "@/lib/calendarLayer";
+import { CalendarSummary } from "@/components/CalendarSummary";
+import { useCalLayer } from "@/lib/calendarLayer";
 import { useCalendarStage } from "@/components/calendarStage";
 import { Morph, slideIn } from "@/components/Morph";
 import { PeriodSummary } from "@/components/PeriodSummary";
@@ -32,9 +32,6 @@ import { SpendingDays } from "@/components/SpendingDays";
 import { ZoomPop } from "@/components/ZoomPop";
 import { usePrimaryAction, useSheets } from "@/components/Shell";
 import { spendingVisual } from "@/lib/categories";
-
-const noopSubscribe = () => () => {};
-const barSummarySlot = () => document.getElementById("bar-summary");
 import { holidayName, specialDayName } from "@/lib/holidays";
 import { useFirstHint } from "@/components/hints";
 import { Button, IconButton } from "@/components/ds/Button";
@@ -236,7 +233,7 @@ function CalendarMonth({ initialDay }: { initialDay: string | null }) {
   useFirstHint("hold", "일정·할 일 줄을 꾹 누르면 수정·복사·공유 메뉴가 나와요", panelOpen);
   const returnPanel = useRef(false);
   const [moreTab, setMoreTab] = useState<"month" | "dday">("month");
-  const { more, page, hint, fresh, openMore } = useCalendarStage();
+  const { more, page, openMore } = useCalendarStage();
   const [sheet, setSheet] = useState<{ open: boolean; key: number; event?: CalEvent; date: string; draft?: QuickDraft; from?: CalEvent }>({ open: false, key: 0, date: day });
   // 달을 넘겨도 화면은 그대로라(Shell PageMotion) 고른 날·날짜 패널은 달이 바뀔 때 여기서 맞춘다 — 다른 달 날짜를 눌러 넘어왔으면(carried) 그 날
   const [shownMonth, setShownMonth] = useState(month);
@@ -316,74 +313,15 @@ function CalendarMonth({ initialDay }: { initialDay: string | null }) {
     setPopFrom(el);
     setPop(true);
   };
-  // 위쪽 막대(Shell TopBar)의 자리 — 막대가 그리는 자리에 이 화면의 요약 알약을 포털로 넣는다(그린 뒤에야 생기므로 읽는 쪽이 다시 확인한다)
-  const barSlot = useSyncExternalStore(noopSubscribe, barSummarySlot, () => null);
   const layer = useCalLayer();
-  const LayerIcon = layer === "all" ? Layers : layer === "check" ? ListChecks : CalendarDays;
-  const barSummary = (
-    <>
-      {/* 보기 바꾸기: 일정과 체크 → 체크만 → 일정만 → …  (달력 칸이 일정과 체크로 빽빽할 때 한쪽만 이름까지 읽는다) */}
-      <button type="button" className="sum-chip icon" aria-label={`달력 보기: ${CAL_LAYER_NAME[layer]}. 누르면 ${CAL_LAYER_NAME[CAL_LAYER_NEXT[layer]]}`} onClick={() => setCalLayer(CAL_LAYER_NEXT[layer])}>
-        <Icon icon={LayerIcon} />
-      </button>
-      {monthEvents > 0 && (
-        <button type="button" className="sum-chip" aria-haspopup="dialog" onClick={(e) => openPop("events", e.currentTarget)}>
-          일정 {monthEvents}개
-        </button>
-      )}
-      {monthSpent > 0 && (
-        <button type="button" className="sum-chip" aria-haspopup="dialog" aria-label={`이번 달 쓴 돈 ${monthSpent.toLocaleString("ko-KR")}원`} onClick={(e) => openPop("spent", e.currentTarget)}>
-          쓴 돈 {numKo(monthSpent)}
-        </button>
-      )}
-    </>
-  );
-
-  // 막대 자리는 높이 32px 한 줄이라, 넘친 알약은 가려져 누를 수 없었다(360px 폰은 기본 글자에서도 보기 버튼만 보였다).
-  // 다 들어가면 막대에, 아니면 달력 위 한 줄에 둔다. 알약 폭은 어느 자리에서나 같아 둘을 오가며 흔들리지 않는다.
-  // 정수로 반올림한 폭은 1~2px 넘침을 "들어감"으로 볼 수 있어 소수 폭으로 잰다. 요약 창이 열린 동안은 옮기지 않는다(창이 줄어들 자리와 초점을 돌려줄 알약이 그대로 있게)
-  const stageSlot = useRef<HTMLDivElement>(null);
-  const focusedChip = useRef(-1);
-  const [inBar, setInBar] = useState(true);
-  useLayoutEffect(() => {
-    const host = inBar ? barSlot : stageSlot.current;
-    if (!barSlot || !host || pop) return;
-    if (focusedChip.current >= 0) {
-      const chip = host.children[focusedChip.current];
-      if (chip instanceof HTMLElement) chip.focus({ preventScroll: true });
-      focusedChip.current = -1;
-    }
-    const fit = () => {
-      const chips = [...host.children].map((chip) => chip.getBoundingClientRect());
-      const need = chips.reduce((sum, r) => sum + r.width, 0) + 4 * Math.max(0, chips.length - 1);
-      const tall = Math.max(0, ...chips.map((r) => r.height));
-      const room = barSlot.getBoundingClientRect();
-      const fits = need <= room.width && tall <= room.height;
-      if (fits === inBar) return;
-      // 포털과 본문 사이를 옮기면 같은 버튼도 새 DOM 노드로 바뀐다.
-      focusedChip.current = [...host.children].findIndex((chip) => chip === document.activeElement);
-      setInBar(fits);
-    };
-    // 첫 그림 전에 정한다 — 관찰 콜백만 기다리면 폰에서 들어올 때마다 막대에 한 번 그렸다가 내린다
-    fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(barSlot);
-    for (const chip of host.children) observer.observe(chip);
-    return () => observer.disconnect();
-  }, [barSlot, inBar, pop, monthEvents, monthSpent, layer]);
   return (
     <>
       {/* 폰: 처음엔 달력만 화면에 꽉 차고(하단 메뉴는 숨고 일정 추가 버튼이 가운데로), 아래로 내리면 모아 보기와 메뉴가 나온다 */}
       <div className="cal-page" ref={page}>
         <div className="cal-stage">
-          {/* 1일~말일은 달력이 보여 주니 기간 줄은 빼고, 일정·쓴 돈 요약은 위쪽 막대의 알약으로 옮겼다(날짜 칸이 그만큼 길어진다). 막대에 다 들어가지 않으면 달력 위 한 줄 */}
+          {/* 1일~말일은 달력이 보여 주니 기간 줄은 뺀다 */}
           <MonthHeader name="달력" sub="" />
-          {barSlot && inBar && createPortal(barSummary, barSlot)}
-          {barSlot && !inBar && (
-            <div ref={stageSlot} className="cal-summary">
-              {barSummary}
-            </div>
-          )}
+          <CalendarSummary events={monthEvents} spent={monthSpent} onOpen={openPop} onMore={openMore} />
           <section className="calendar-month" aria-label="월 달력">
             <CalendarCard month={month} cells={cells} marks={marks} spent={spent} day={day} today={today} layer={layer} onPick={pick} />
           </section>
@@ -399,11 +337,6 @@ function CalendarMonth({ initialDay }: { initialDay: string | null }) {
           </Morph>
         </section>
       </div>
-      {hint && (
-        <button type="button" className={`cal-down ${fresh ? "fresh" : ""}`} aria-label="아래로 내려 모아 보기" onClick={openMore}>
-          <Icon icon={ChevronDown} />
-        </button>
-      )}
       <Sheet
         open={panelOpen}
         onOpenChange={(open) => { if (!open) setPanelOpen(false); }}

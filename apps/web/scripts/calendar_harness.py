@@ -71,11 +71,10 @@ class CalendarCase(unittest.TestCase):
         cls.browser = pw.chromium.launch()
         cls.addClassCleanup(cls.browser.close)
 
-    def open(self, width=390, height=844, now=NOW, path="/calendar/", seen=True, zoom=1, events=(), spendings=(), theme="dark", motion="reduce", touch=True, scale=1):
+    def open(self, width=390, height=844, now=NOW, path="/calendar/", zoom=1, events=(), spendings=(), theme="dark", motion="reduce", touch=True, scale=1):
         context = self.browser.new_context(viewport={"width": width, "height": height}, is_mobile=touch, has_touch=touch, locale="ko-KR", timezone_id="Asia/Seoul", reduced_motion=motion, device_scale_factor=scale)
         self.addCleanup(context.close)
-        keep = {"our-money-theme": theme, **({"our-money-cal-more-seen": "1"} if seen else {})}
-        context.add_init_script(f"try{{for(const [k,v] of Object.entries({keep!r}))if(localStorage.getItem(k)===null)localStorage.setItem(k,v)}}catch(e){{}}")
+        context.add_init_script(f"try{{localStorage.setItem('our-money-theme',{theme!r})}}catch(e){{}}")
         page = context.new_page()
         page.clock.set_fixed_time(now)
         open_route(page, self.base + path)

@@ -1,14 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { still, tokens } from "./Morph";
+import { useEffect, useRef } from "react";
+import { still } from "./Morph";
 
-/** 모아 보기를 한 번이라도 내려 본 기기 — 그 뒤로는 화살표·살짝 보여 주기를 하지 않는다 */
-const SEEN_KEY = "our-money-cal-more-seen";
 /** 폰·태블릿(하단 메뉴가 있는 폭) */
 const PHONE = "(max-width: 1023px)";
-/** 살짝 보여 주기는 앱을 켜 둔 동안 한 번만 */
-let peeked = false;
 
 /**
  * 달력 화면의 두 칸: 달력(첫 화면) ↔ 모아 보기(아래).
@@ -18,19 +14,10 @@ let peeked = false;
  *   포커스가 메뉴 밖으로 나가거나, 메뉴 안에서 Esc 를 누르면 다시 focus. 시간이 지났다고 접지는 않는다.
  * - 달력만 보일 때 위로 끌면 고무줄처럼 버틴다: 손가락의 일부만 따라 올라가고, 놓을 때 충분히 끌었거나 빠르게 튕겼으면
  *   모아 보기로 넘어가고 아니면 제자리로 돌아온다. 끄는 동안은 translate 만 바꾸고 React 상태는 건드리지 않는다.
- * - 아직 모아 보기를 내려 본 적 없는 기기: 아래 반투명 화살표를 두고, 처음 들어오면 화면을 살짝 올려 아래가 더 있다는 것을 보여 준 뒤 되돌린다.
  */
 export function useCalendarStage() {
   const more = useRef<HTMLElement>(null);
   const page = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
-  const [seen, setSeen] = useState(() => {
-    try {
-      return localStorage.getItem(SEEN_KEY) === "1";
-    } catch {
-      return true;
-    }
-  });
 
   useEffect(() => {
     const root = document.documentElement;
@@ -40,14 +27,6 @@ export function useCalendarStage() {
     const io = new IntersectionObserver(
       ([e]) => {
         root.dataset.cal = e.isIntersecting ? "open" : "focus";
-        setOpen(e.isIntersecting);
-        if (!e.isIntersecting) return;
-        setSeen(true);
-        try {
-          localStorage.setItem(SEEN_KEY, "1");
-        } catch {
-          // 저장이 막혀도 이번에는 숨긴다
-        }
       },
       // 모아 보기 위쪽이 화면 가운데보다 올라오면 "내려 봤다"
       { rootMargin: "0px 0px -50% 0px" },
@@ -89,25 +68,6 @@ export function useCalendarStage() {
       document.removeEventListener("focusin", into);
     };
   }, []);
-
-  // 처음 들어오면 아래가 더 있다는 것을 살짝 보여 준다: 화면이 올라가 모아 보기 머리가 비치고, 잠깐 머문 뒤 제자리로 (transform 만)
-  useEffect(() => {
-    if (seen || peeked || still() || !matchMedia(PHONE).matches) return;
-    const t = window.setTimeout(() => {
-      peeked = true;
-      page.current?.animate(
-        [
-          { transform: "none" },
-          { transform: "translateY(-96px)", offset: 0.4 },
-          { transform: "translateY(-96px)", offset: 0.62 },
-          { transform: "none" },
-        ],
-        // 1.5초는 올라가기·머물기·내려오기 세 마디를 합친 길이(마디는 offset), 곡선은 토큰 ease-value
-        { duration: 1500, easing: tokens().value },
-      );
-    }, 700);
-    return () => window.clearTimeout(t);
-  }, [seen]);
 
   // 고무줄 끌기 (폰·태블릿, 달력만 보일 때. 세로 굴리기는 CSS touch-action 으로 브라우저가 하지 않는다)
   useEffect(() => {
@@ -185,7 +145,5 @@ export function useCalendarStage() {
   }, []);
 
   const openMore = () => more.current?.scrollIntoView({ behavior: still() ? "auto" : "smooth", block: "start" });
-
-  // 아래 화살표는 달력만 보일 때 늘 둔다(본 뒤에도 아래 내용의 단서). 통통 튀는 것은 처음 왔을 때만
-  return { more, page, hint: !open, fresh: !seen, openMore };
+  return { more, page, openMore };
 }

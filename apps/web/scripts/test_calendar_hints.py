@@ -30,7 +30,7 @@ class CalendarAndHints(unittest.TestCase):
         for width, height, scale in [(320, 568, 1), (360, 568, 1), (320, 640, 2), (375, 667, 2)]:
             with self.subTest(width=width, height=height, scale=scale):
                 p.set_viewport_size({"width": width, "height": height})
-                p.add_style_tag(content=f".cal-day .amt {{font-size:{10.5 * scale}px}} .sum-chip {{font-size:{13.5 * scale}px}}")
+                p.add_style_tag(content=f".cal-day .amt {{font-size:{10.5 * scale}px}} .cal-sum {{font-size:{14 * scale}px}}")
                 p.locator(".cal-summary").wait_for()
                 self.assertTrue(p.locator(".cal-day .amt").evaluate_all("""items => items.every(el =>
                     el.getBoundingClientRect().bottom <= el.closest('.cal-day').getBoundingClientRect().bottom)"""))
@@ -39,7 +39,7 @@ class CalendarAndHints(unittest.TestCase):
         p = self.page
         open_route(p, self.base + "/calendar/")
         for width, index in [(740, 0), (360, 1)]:
-            button = p.locator('.sum-chip[aria-haspopup="dialog"]').nth(index)
+            button = p.locator('.cal-sum').nth(index)
             button.click()
             p.locator(".zoom-panel").wait_for()
             p.set_viewport_size({"width": width, "height": 740})

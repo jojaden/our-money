@@ -250,8 +250,8 @@ export function CalendarCard({
                         {plainCount > 1 && <b>{plainCount}</b>}
                       </span>
                     )}
-                    {payday && <span className="amt in">{income > 0 ? breakAtUnit(`+${numKo(income)}`) : "월급"}</span>}
-                    {amount > 0 && <span className="amt">{breakAtUnit(numKo(amount))}</span>}
+                    {layer !== "event" && payday && <span className="amt in">{income > 0 ? breakAtUnit(`+${numKo(income)}`) : "월급"}</span>}
+                    {layer !== "event" && amount > 0 && <span className="amt">{breakAtUnit(numKo(amount))}</span>}
                   </button>
                 </div>
               );
