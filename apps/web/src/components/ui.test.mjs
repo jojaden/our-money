@@ -242,7 +242,7 @@ function loadTsx(file, requires, globals) {
 }
 const nodes = (node) => [node].flat(Infinity).flatMap((n) => (n && typeof n === "object" ? [n, ...nodes(n.props?.children ?? [])] : []));
 
-/** 시트를 열 때 잡은 초점이 닫힐 때 어디로 가는지만 본다 */
+/** ds/Sheet 를 가짜 DOM 으로 실행해 초점이 어디로 가는지 본다 */
 function focusHarness() {
   const focused = [];
   class HTMLElement {
@@ -253,15 +253,24 @@ function focusHarness() {
     querySelector(selector) { return this.find[selector] ?? null; }
     focus() { focused.push(this.name); }
   }
-  const document = { body: {}, activeElement: null, find: {}, querySelector(selector) { return this.find[selector] ?? null; } };
+  const clicks = [];
+  const document = {
+    body: {},
+    activeElement: null,
+    find: {},
+    querySelector(selector) { return this.find[selector] ?? null; },
+    addEventListener: (_, fn) => clicks.push(fn),
+    removeEventListener: () => {},
+  };
   const refs = [];
   const effects = [];
+  const passive = [];
   let cursor = 0;
   const react = {
     useId: () => "id",
     useRef: (value) => refs[cursor++] ?? (refs[cursor - 1] = { current: value }),
     useLayoutEffect: (fn) => effects.push(fn),
-    useEffect: () => {},
+    useEffect: (fn) => passive.push(fn),
   };
   const { Sheet } = loadTsx("./ds/Sheet.tsx", {
     react,
@@ -270,7 +279,7 @@ function focusHarness() {
     "./Icon": {},
     "./Button": {},
     vaul: { Drawer: { Root: "Root", Portal: "Portal", Overlay: "Overlay", Content: "Content", Title: "Title" } },
-    "../Morph": { Morph: "Morph" },
+    "../Morph": { Morph: "Morph", still: () => true },
     "./Layer": { useBackToClose: () => {} },
   }, { document, HTMLElement, window: {}, CSS: { escape: (value) => value } });
   return {
@@ -284,6 +293,15 @@ function focusHarness() {
       const tree = Sheet({ open: true, onOpenChange: () => {}, title: "기록 수정", children: null });
       effects.forEach((fn) => fn());
       return nodes(tree).find((n) => n.type === "Content").props.onCloseAutoFocus;
+    },
+    /** 상세 판으로 열고, 판 요소를 붙인 뒤 바깥 누름 핸들러를 돌려준다 */
+    openPane(element, props) {
+      cursor = 0;
+      const tree = Sheet({ open: true, title: "기록 수정", children: null, host: {}, ...props });
+      nodes(tree).find((n) => n.props.role === "region").props.ref.current = element;
+      [...effects, ...passive].forEach((fn) => fn());
+      focused.length = 0;
+      return clicks.at(-1);
     },
   };
 }
@@ -315,6 +333,35 @@ test("시트 안의 줄과 묶음이 함께 사라지면 초점은 열려 있는
   title.isConnected = false; // 그 사람의 마지막 줄이라 묶음째 빠진다
   close({ preventDefault: () => {} });
   assert.deepEqual(h.focused, ["열린 시트"]);
+});
+
+test("판에 적던 내용이 있으면 바깥 누름은 일을 하지 않고 판으로 초점을 옮긴 뒤 까닭을 알린다", () => {
+  const h = focusHarness();
+  const pane = new h.HTMLElement("판");
+  const field = new h.HTMLElement("판의 입력칸");
+  pane.contains = (el) => el === pane || el === field;
+  const calls = [];
+  const outside = h.openPane(pane, { keep: true, onBlocked: () => calls.push("알림"), onOpenChange: () => calls.push("닫힘") });
+  const button = { focus: () => calls.push("버튼 초점"), click: () => calls.push("버튼 누름") };
+  const press = () => {
+    const event = {
+      button: 0,
+      target: { closest: () => button },
+      defaultPrevented: false,
+      preventDefault() { this.defaultPrevented = true; },
+      stopPropagation: () => {},
+    };
+    outside(event);
+    return event;
+  };
+  h.document.activeElement = button;
+  assert.equal(press().defaultPrevented, true);
+  assert.deepEqual(h.focused, ["판"]);
+  assert.deepEqual(calls, ["알림"]);
+  h.document.activeElement = field; // 이미 판 안이면 초점을 옮기지 않는다
+  press();
+  assert.deepEqual(h.focused, ["판"]);
+  assert.deepEqual(calls, ["알림", "알림"]);
 });
 
 test("화면에서 연 시트는 다시 만들어진 줄을 줄 이름으로 찾아 돌아간다", () => {
