@@ -53,8 +53,6 @@ export function HomeDue({ due }: { due: Due }) {
   const { month, setLinkedMonth, upsert, remove, toast } = useData();
   const { count, rows, early, reviews, bills } = due;
   const nextMonth = addMonths(month, 1);
-  // 확인하면 그 자리에 다음 확인할 지출이 바로 올라온다 — 두 번 눌러 그것까지 확인하지 않게
-  const confirmedRef = useRef(0);
   const complete = async (task: Task) => {
     if (!(await task.toggle())) return false;
     // task.toggle 은 끝내기 전 상태를 쥐고 있어 다시 부르면 또 끝낸다 — 되돌리기는 끝낸 기록을 직접 물린다
@@ -87,7 +85,7 @@ export function HomeDue({ due }: { due: Due }) {
               </div>
             ) : (
               <DueItem key={`review:${reviews[0].id}`}>
-                <ReviewRow reviews={reviews} confirmedRef={confirmedRef} />
+                <ReviewRow reviews={reviews} />
               </DueItem>
             ),
           )}
@@ -98,10 +96,21 @@ export function HomeDue({ due }: { due: Due }) {
   );
 }
 
-/** 확인 버튼 뒤에 이만큼은 다음 줄의 확인을 받지 않는다 (ms) */
+/** 확인 버튼 뒤에 이만큼은 본문의 누름을 받지 않는다 (ms) */
 const CONFIRM_GAP = 600;
 
-function ReviewRow({ reviews, confirmedRef }: { reviews: Spending[]; confirmedRef: React.RefObject<number> }) {
+/** 확인하면 다음 줄이나 지난달 마감 안내가 누른 자리와 초점에 바로 온다 — 두 번 누른 둘째가 그것을 누르지 않게 */
+function holdSecondTap() {
+  const hold = (event: MouseEvent) => {
+    if (!(event.target as Element).closest(".canvas")) return; // 토스트의 되돌리기는 바로 눌려야 한다
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  document.addEventListener("click", hold, true);
+  window.setTimeout(() => document.removeEventListener("click", hold, true), CONFIRM_GAP);
+}
+
+function ReviewRow({ reviews }: { reviews: Spending[] }) {
   const { data, batchResult, upsert, latest, toast } = useData();
   const { openSpending } = useSheets();
   const first = reviews[0];
@@ -126,8 +135,7 @@ function ReviewRow({ reviews, confirmedRef }: { reviews: Spending[]; confirmedRe
   };
   const confirm = async (el: HTMLElement) => {
     if (!values) return open(el);
-    if (Date.now() - confirmedRef.current < CONFIRM_GAP) return;
-    confirmedRef.current = Date.now();
+    holdSecondTap();
     el.focus({ preventScroll: true });
     // 읽은 rev 를 그대로 보낸다 — 그사이 다른 폰이 고쳤으면 저장소가 다시 읽고 알린다
     const result = await batchResult([upsertOp("spendings", [{ ...first, review: [] }])]);

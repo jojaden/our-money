@@ -327,3 +327,124 @@ test("화면에서 연 시트는 다시 만들어진 줄을 줄 이름으로 찾
   close({ preventDefault: () => {} });
   assert.deepEqual(h.focused, ["새 줄"]);
 });
+
+/** 홈의 누름을 DOM 순서(문서의 캡처 → 누른 것의 onClick)대로 흘려본다 */
+function dueHarness() {
+  const calls = [];
+  const clock = { now: 10_000 };
+  const holds = new Set();
+  const timers = [];
+  const setTimeout = (fn, ms) => timers.push({ fn, at: clock.now + ms });
+  const document = { addEventListener: (_, fn) => holds.add(fn), removeEventListener: (_, fn) => holds.delete(fn) };
+  const names = (name) => name;
+  const { HomeDue } = loadTsx("./HomeDue.tsx", {
+    react: { useRef: (value) => ({ current: value }), useLayoutEffect: () => {} },
+    "next/link": { default: names("Link") },
+    "lucide-react": {},
+    "@/lib/calc": { addMonths: () => "2026-01" },
+    "@/lib/format": { num: (n) => String(n), monthLabel: (m) => m },
+    "@/lib/home": { reviewValues: (_, s) => (s.category_id ? ["식비"] : null), reviewAsk: () => "분류를 골라 주세요" },
+    "@/lib/repo": { upsertOp: (table, rows) => ({ table, rows }) },
+    "@/lib/store": {
+      useData: () => ({
+        month: "2025-12",
+        data: { categories: [] },
+        batchResult: () => { calls.push("확인 저장"); return Promise.resolve("saved"); },
+        latest: () => null,
+        toast: () => {},
+      }),
+    },
+    "./BudgetCard": { CardBillsRow: names("CardBillsRow") },
+    "./ds/Icon": {},
+    "./ds/ListRow": { ListRow: names("ListRow") },
+    "./Morph": { Morph: names("Morph") },
+    "./Shell": { useSheets: () => ({ openSpending: (s) => calls.push(`시트 ${s.id}`) }) },
+    "./TaskRow": { TaskRow: names("TaskRow") },
+    "./tasks": {},
+    "./ui": { Money: names("Money") },
+  }, { document, window: { setTimeout } });
+  const task = { key: "t-1", kind: "transfer", toggle: async () => { calls.push("할 일 완료"); return false; } };
+  const render = (reviews) => {
+    const section = HomeDue({ due: { count: 2, rows: [{ kind: "review" }, { kind: "task", task }], early: [], reviews, bills: [] } });
+    const review = nodes(section).find((n) => typeof n.type === "function" && n.type.name === "ReviewRow");
+    const row = nodes(review.type(review.props));
+    return {
+      confirm: row.find((n) => n.props.className === "due-confirm"),
+      link: row.find((n) => n.type === "ListRow" && n.props.href),
+      check: { props: { onClick: () => nodes(section).find((n) => n.type === "TaskRow").props.task.toggle() } },
+    };
+  };
+  const tap = (target, { canvas = true } = {}) => {
+    for (const timer of timers.splice(0)) {
+      if (timer.at <= clock.now) timer.fn();
+      else timers.push(timer);
+    }
+    const event = {
+      target: Object.assign(target, { closest: (selector) => (selector === ".canvas" && canvas ? {} : null) }),
+      currentTarget: { focus: () => {} },
+      defaultPrevented: false,
+      stopped: false,
+      preventDefault() { this.defaultPrevented = true; },
+      stopPropagation() { this.stopped = true; },
+    };
+    for (const hold of holds) hold(event);
+    if (!event.stopped) target.props.onClick?.(event);
+    return event;
+  };
+  return { calls, clock, render, tap };
+}
+
+const valued = { id: "c1", amount: 32500, category_id: "food", review: ["category"] };
+const empty = { id: "n1", amount: 32500, category_id: null, review: ["category"] };
+const canceled = { id: "x1", amount: 32500, category_id: "food", review: ["canceled"] };
+
+test("확인 직후의 두 번째 누름은 값이 빈 다음 지출의 시트를 열지 않고, 잠시 뒤에는 연다", () => {
+  const h = dueHarness();
+  const first = h.render([valued, empty]);
+  h.tap(first.confirm);
+  h.clock.now += 120;
+  const next = h.render([empty]);
+  h.tap(next.confirm);
+  assert.deepEqual(h.calls, ["확인 저장"]);
+  h.clock.now += 700;
+  h.tap(next.confirm);
+  assert.deepEqual(h.calls, ["확인 저장", "시트 n1"]);
+});
+
+test("확인 직후의 두 번째 누름은 취소·중복 줄의 목록 링크를 따라가지 않는다", () => {
+  const h = dueHarness();
+  const first = h.render([valued, canceled]);
+  h.tap(first.confirm);
+  h.clock.now += 120;
+  const next = h.render([canceled]);
+  assert.equal(h.tap(next.link).defaultPrevented, true);
+  h.clock.now += 700;
+  assert.equal(h.tap(next.link).defaultPrevented, false);
+});
+
+test("확인 직후의 두 번째 누름은 초점이 옮겨 간 할 일을 끝내지 않는다", () => {
+  const h = dueHarness();
+  const view = h.render([valued]);
+  h.tap(view.confirm);
+  h.clock.now += 120;
+  h.tap(view.check);
+  assert.deepEqual(h.calls, ["확인 저장"]);
+  h.clock.now += 700;
+  h.tap(view.check);
+  assert.deepEqual(h.calls, ["확인 저장", "할 일 완료"]);
+});
+
+test("확인 직후의 두 번째 누름은 그 자리에 밀려온 챙길 것 밖의 버튼(지난달 마감)도 누르지 않는다", () => {
+  const h = dueHarness();
+  const view = h.render([valued]);
+  h.tap(view.confirm);
+  const close = { props: { onClick: () => h.calls.push("지난달 마감") } };
+  const undo = { props: { onClick: () => h.calls.push("되돌리기") } };
+  h.clock.now += 120;
+  h.tap(close);
+  h.tap(undo, { canvas: false }); // 토스트는 본문 밖이라 바로 눌린다
+  assert.deepEqual(h.calls, ["확인 저장", "되돌리기"]);
+  h.clock.now += 700;
+  h.tap(close);
+  assert.deepEqual(h.calls, ["확인 저장", "되돌리기", "지난달 마감"]);
+});
