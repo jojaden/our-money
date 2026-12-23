@@ -60,7 +60,7 @@ export interface Task {
   settlement?: Settlement;
   /** 일정 할 일 (그 회차) */
   todo?: EventTodo;
-  toggle: () => void;
+  toggle: () => Promise<boolean>;
 }
 
 /** 체크 화면이 이체 줄에 건네는 '어디서 나가는지 정하기' — 시트는 체크 화면이 열어 줄이 바뀌어도 닫히는 동안 남는다 */
@@ -181,7 +181,7 @@ function build(
       doneBy: c?.done_by ?? null,
       person: t.person,
       transfer: t,
-      toggle: () => void toggleCheck({ id, month, kind: "transfer", amount: t.amount }, !c),
+      toggle: () => toggleCheck({ id, month, kind: "transfer", amount: t.amount }, !c),
     };
   });
 
@@ -209,7 +209,7 @@ function build(
       done: true,
       doneBy: c.done_by,
       person,
-      toggle: () => void toggleCheck({ id: c.id, month, kind: "transfer", amount: c.amount }, false),
+      toggle: () => toggleCheck({ id: c.id, month, kind: "transfer", amount: c.amount }, false),
     });
   }
 
@@ -233,7 +233,7 @@ function build(
       doneBy: i.paid_by,
       person: payer,
       item: i,
-      toggle: () => void togglePaid(i),
+      toggle: () => togglePaid(i),
     };
   });
 
@@ -253,7 +253,7 @@ function build(
         doneBy: c?.done_by ?? null,
         person: b.card.owner,
         bill: b,
-        toggle: () => void toggleCheck({ id, month, kind: "card", amount: b.dueAmount }, !c),
+        toggle: () => toggleCheck({ id, month, kind: "card", amount: b.dueAmount }, !c),
       };
     });
 
@@ -277,7 +277,7 @@ function build(
       settlement: st,
       // 비율이나 지출이 바뀌어 정산 금액이 달라졌으면 차액을 말한다
       drift: c && c.amount !== st.amount ? `체크한 뒤 금액이 바뀌었어요: ${c.amount < st.amount ? `${num(st.amount - c.amount)}원 더 보내야 해요` : `${num(c.amount - st.amount)}원 덜 보내도 돼요`}` : undefined,
-      toggle: () => void toggleCheck({ id, month, kind: "settle", amount: st.amount }, !c),
+      toggle: () => toggleCheck({ id, month, kind: "settle", amount: st.amount }, !c),
     };
   } else if (settled) {
     // 정산을 체크했는데 지금은 정산할 돈이 없다 — 체크만 남아 묻히지 않게 끝낸 줄로 남긴다
@@ -292,7 +292,7 @@ function build(
       done: true,
       doneBy: settled.done_by,
       person: settled.done_by,
-      toggle: () => void toggleCheck({ id: settleId, month, kind: "settle", amount: settled.amount }, false),
+      toggle: () => toggleCheck({ id: settleId, month, kind: "settle", amount: settled.amount }, false),
     };
   }
 
@@ -325,7 +325,7 @@ export function eventTasks(data: Data, from: string, to: string, toggleCheck: Re
       doneBy: t.check?.done_by ?? null,
       person: e.owner,
       todo: t,
-      toggle: () => void toggleCheck({ id: t.id, month: t.month, kind: "event", amount: e.amount ?? 0 }, !t.check),
+      toggle: () => toggleCheck({ id: t.id, month: t.month, kind: "event", amount: e.amount ?? 0 }, !t.check),
     };
   });
 }

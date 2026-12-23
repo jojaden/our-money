@@ -37,7 +37,7 @@ STATES = [
     ("plan-owner", "/plan/", PLAN_OWNER),
     ("plan-item", "/plan/", PLAN_OWNER),
     ("house", "/", "button:text-is('우리 집')"),
-    ("together-recap", "/", "button:text-is('월간·연간 돌아보기')"),
+    ("together-recap", "/", "button:has(.t:text-is('월간·연간 돌아보기'))"),
     ("simulation", "/plan/", "button:has(strong:text-is('가정 계산'))"),
     ("settings-wallet", "/settings/", "nav.set-list >> text=지갑"),
 ]
@@ -73,7 +73,8 @@ def open_route(page, url: str) -> None:
     page.goto(url, wait_until="domcontentloaded")
     page.locator("main.canvas").wait_for(state="visible")
     page.locator(".stage-screen.loading").wait_for(state="hidden")
-    content = ".cal-grid" if url.endswith("/calendar/") else ".page-head, .settings-wrap"
+    # 홈 머리는 읽는 제목만 남아 크기가 0이라 보이는 것으로 치지 않는다 — 홈은 카드 칸(Arrange 슬롯)을 기다린다
+    content = ".cal-grid" if url.endswith("/calendar/") else ".page-head, .settings-wrap, .slot[data-card]"
     page.locator("main.canvas").locator(content).filter(visible=True).first.wait_for()
     page.evaluate("document.fonts.ready")
 

@@ -39,10 +39,10 @@ export default function AllSpendingsPage() {
   const q = useSearchParams();
   const review = q.get("review") === "1";
   const from = q.get("from") === "home" ? "home" : q.get("from") === "ledger" ? "ledger" : null;
-  return <SpendingsList key={q.toString()} review={review} search={!review && q.get("search") === "1"} from={from} />;
+  return <SpendingsList key={q.toString()} review={review} globalReview={q.get("scope") === "all"} search={!review && q.get("search") === "1"} from={from} />;
 }
 
-function SpendingsList({ review: needsReview, search, from }: { review: boolean; search: boolean; from: keyof typeof ORIGIN | null }) {
+function SpendingsList({ review: needsReview, globalReview, search, from }: { review: boolean; globalReview: boolean; search: boolean; from: keyof typeof ORIGIN | null }) {
   const { data, month, today } = useData();
   const which = monthName(month, currentMonth(data.settings.cycle_start, today));
   const s = data.settings;
@@ -55,11 +55,12 @@ function SpendingsList({ review: needsReview, search, from }: { review: boolean;
   const setNeedsReview = (review: boolean) => {
     const q = new URLSearchParams();
     if (from) q.set("from", from);
+    if (globalReview) q.set("scope", "all");
     if (review) q.set("review", "1");
     router.replace(`/ledger/all/${q.size ? `?${q}` : ""}`, { scroll: false });
   };
 
-  const allPeriods = needsReview && from === null;
+  const allPeriods = needsReview && (from === null || globalReview);
   const monthly = allPeriods || search ? [] : spendingsIn(data, month);
   const reviews = allPeriods ? spendingsToReview(data) : monthly.filter((r) => r.review?.length);
   const all = needsReview ? reviews : monthly;

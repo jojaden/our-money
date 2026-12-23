@@ -12,7 +12,7 @@ import { MiniCard } from "./pass";
 import { PaidAmountSheet } from "./PaidAmountSheet";
 import { asking, dueState, dueText, isAutoPay, waiting, type RouteFix, type Task } from "./tasks";
 import { useMorphFlip } from "./Morph";
-import { shortDate } from "@/lib/format";
+import { monthDay, ro, shortDate } from "@/lib/format";
 import { accountNumberRun } from "@/lib/payee";
 import { Button } from "./ds/Button";
 import { Tag } from "./ds/Tag";
@@ -24,7 +24,7 @@ const accountLabelStyle = { minWidth: 0, whiteSpace: "normal", overflowWrap: "an
 /**
  * fix: 옮길 곳을 모르는('계좌 미지정') 이체 줄에 그 자리에서 정하는 버튼을 둔다 (체크 화면만 — 시트는 체크 화면이 연다)
  */
-export function TaskRow({ task, expandable = false, fix }: { task: Task; expandable?: boolean; fix?: RouteFix }) {
+export function TaskRow({ task, expandable = false, fix, home }: { task: Task; home?: boolean; expandable?: boolean; fix?: RouteFix }) {
   const { data, today, toast } = useData();
   const s = data.settings;
   const [open, setOpen] = useState(false);
@@ -45,7 +45,7 @@ export function TaskRow({ task, expandable = false, fix }: { task: Task; expanda
   const editable = task.kind === "pay" && task.done && task.item;
   const state = dueState(task.due, today, task.done);
   const auto = isAutoPay(task);
-  const label = `${task.title} 완료`;
+  const label = home && asking(task, today) ? `${task.title} 나갔어요` : `${task.title} 완료`;
   // 옮길 곳을 모르는 항목들 — 끝낸 줄은 두지 않는다(정하면 이체 id 가 바뀌어 체크가 '옮길 돈이 없어졌어요' 줄로 떨어진다)
   // 남의 항목을 대신 낼 때 도착(주인의 월급통장)을 모르면 항목이 아니라 그 사람의 월급통장을 정해야 한다
   const needSalary = fix && !task.done && task.transfer && task.transfer.to === null ? task.transfer.viaSalaryOf ?? null : null;
@@ -87,12 +87,14 @@ export function TaskRow({ task, expandable = false, fix }: { task: Task; expanda
             ) : task.kind === "event" && !task.amount ? null : (
               <Money value={task.amount} />
             )}
-            <div style={{ marginTop: 2 }}>{meta}</div>
+            {!home && <div style={{ marginTop: 2 }}>{meta}</div>}
           </div>
         }
       >
         <div style={{ minWidth: 0 }}>
-          {task.kind === "transfer" ? (
+          {home && task.transfer?.to ? (
+            <div className="t">{ro(task.to!)} 보내기</div>
+          ) : task.kind === "transfer" ? (
             <div className="t flow">
               <span className="acc" style={accountLabelStyle}>{task.from}</span>
               <span className="acc" style={accountLabelStyle}>
@@ -107,7 +109,8 @@ export function TaskRow({ task, expandable = false, fix }: { task: Task; expanda
               {task.bill ? task.bill.card.name : task.title}
             </div>
           )}
-          {expandable && task.transfer && task.transfer.parts.length > 1 ? (
+          {home && homeMeta(task, today)}
+          {home && task.kind === "transfer" ? <span className="sr-only">{task.from}에서 · {task.sub}</span> : expandable && task.transfer && task.transfer.parts.length > 1 ? (
             <button
               type="button"
               className="s parts-toggle"
@@ -174,6 +177,15 @@ export function TaskRow({ task, expandable = false, fix }: { task: Task; expanda
       {task.item && task.kind === "pay" && <PaidAmountSheet key={session} open={editing} onOpenChange={setEditing} item={task.item} />}
     </>
   );
+}
+
+/** 홈의 기한 줄: 알약 대신 글로 "11월 26일 기한 지남" */
+function homeMeta(task: Task, today: string) {
+  if (!task.due) return null;
+  const day = task.due === today ? "오늘" : monthDay(task.due);
+  if (asking(task, today)) return <div className="s wrap">{day} 나갔나요?</div>;
+  if (task.due < today) return <div className="s wrap overdue">{day} 기한 지남</div>;
+  return <div className="s wrap">{task.early ? "미리 · " : ""}{day}{isAutoPay(task) ? "" : "까지"}</div>;
 }
 
 /** 받는 곳 글 — 계좌번호 조각은 줄을 바꿔도 끊기지 않게 */

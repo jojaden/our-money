@@ -285,6 +285,37 @@ class CalcTest {
         assertEquals(15_500, data.allowanceStatus("2026-11", Person.A, "2026-11-03").spent)
     }
 
+    // 웹 reserve.test.mjs 와 같은 경우들
+    private val trip = CalEvent("trip", "2026-11-20", Owner.JOINT, livingReserve = 300_000)
+    private val hotel = Spending("hotel", "2026-11-03", 80_000, null, PayKind.CARD, "card-joint", Owner.JOINT, Person.A, "숙소", eventId = "trip")
+    private fun reserveData(vararg spendings: Spending, events: List<CalEvent> = listOf(trip)) =
+        AppData(settings = settings, accounts = accounts, months = listOf(month), monthItems = nov, spendings = spendings.toList(), events = events)
+
+    @Test fun living_reserve_is_not_counted_twice_and_can_be_unlinked() {
+        val empty = reserveData().livingStatus("2026-11", "2026-11-03")
+        assertEquals(1_400_000, empty.left)
+        assertEquals(300_000, empty.reserved)
+        assertEquals(1_100_000, empty.available)
+        assertEquals(22, empty.daysLeft)
+        assertEquals(50_000, empty.perDay)
+        val linked = reserveData(hotel).livingStatus("2026-11", "2026-11-03")
+        assertEquals(220_000, linked.reserved)
+        assertEquals(1_100_000, linked.available)
+        assertEquals(1_020_000, reserveData(hotel.copy(eventId = null)).livingStatus("2026-11", "2026-11-03").available)
+        assertEquals(1_320_000, reserveData(hotel, events = emptyList()).livingStatus("2026-11", "2026-11-03").available)
+        assertEquals(0, reserveData(events = listOf(trip.copy(repeat = Repeat.MONTHLY))).livingStatus("2026-11", "2026-11-03").reserved)
+        assertNull(reserveData(events = listOf(trip.copy(livingReserve = 1_500_000))).livingStatus("2026-11", "2026-11-03").perDay)
+    }
+
+    @Test fun living_reserve_installment_overspend_personal_and_period_edge() {
+        fun reserved(s: Spending, e: CalEvent = trip) = reserveData(s, events = listOf(e)).livingStatus("2026-11", "2026-11-03").reserved
+        val twoMonths = hotel.copy(installmentMonths = 2)
+        assertEquals(260_000, reserved(twoMonths))
+        assertEquals(0, reserved(twoMonths.copy(amount = 700_000)))
+        assertEquals(300_000, reserved(twoMonths.copy(owner = Owner.A)))
+        assertEquals(0, reserved(twoMonths, trip.copy(startDate = "2026-11-25")))
+    }
+
     @Test fun carry_over_keeps_last_month_amounts_and_adds_new_recurring() {
         val plan = listOf(
             PlanItem("rent", Group.FIXED, "rent", 1_100_000, Owner.JOINT, "acc-fixed", Method.ACCOUNT_AUTO),

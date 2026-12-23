@@ -6,6 +6,7 @@ import { getRepo, hasSupabase, currentMember, supabase, LIST_TABLES, SNAPSHOT_KE
 import { addMonths, currentMonth, itemsFromMonth, latestMonthBefore, monthRow, nameOf, paydayDate, paydayNextOf, periodOf, snapshotItems, withUserNames } from "./calc";
 import { createMonthMotion } from "./monthMotion";
 import { haptic } from "./native";
+import { markArrival } from "./fresh";
 import { num } from "./format";
 
 type Auth =
@@ -69,6 +70,7 @@ interface Store {
   setMe: (p: Person) => void;
   month: string;
   setMonth: (m: string) => void;
+  setLinkedMonth: (m: string, href: string) => void;
   today: string;
   reload: (table?: TableName) => Promise<void>;
   exportSpendings: () => Promise<Spending[]>;
@@ -91,12 +93,15 @@ interface Store {
   batchResult: (ops: Op[], opts?: { quiet?: boolean }) => Promise<SaveResult>;
   /** 보내지 못하고 폰에 보관 중인 저장 수 (연결되면 자동으로 보낸다). 보내는 중인 것은 세지 않는다 */
   pending: number;
+  /** 부르는 순간의 데이터 — 알림의 되돌리기처럼 그린 뒤 한참 지나 부르는 곳이 지금 줄을 읽는다 */
+  latest: () => Data | null;
   /** 아직 서버가 받았다고 하지 않은 저장 수 (보내는 중 + 보관 중) — 로그아웃 전에 묻는 데 쓴다 */
   unsent: () => number;
   startMonth: (month: string, opts?: { from?: string | null; oneOffs?: boolean }) => Promise<boolean>;
   startMonthResult: (month: string, opts?: { from?: string | null; oneOffs?: boolean }) => Promise<SaveResult>;
-  toggleCheck: (c: Omit<Check, "done_at" | "done_by">, done: boolean) => Promise<void>;
-  togglePaid: (item: MonthItem) => Promise<void>;
+  /** 저장했거나 기기에 보관했으면 true */
+  toggleCheck: (c: Omit<Check, "done_at" | "done_by">, done: boolean) => Promise<boolean>;
+  togglePaid: (item: MonthItem) => Promise<boolean>;
   /** 이 기기에서 직접 완료로 체크한 횟수 — 100% 축하는 이게 늘었을 때만 다시 띄운다 (실시간 동기화의 되풀이로는 늘지 않는다) */
   doneSeq: number;
   /** 로그인한 사람(me)의 이름 바꾸기 — 다른 사람 이름은 그 사람만 바꾼다 */
@@ -393,6 +398,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     drawn.current = data !== null;
   }, [data]);
+  const dataNow = useRef(data);
+  useLayoutEffect(() => {
+    dataNow.current = data;
+  }, [data]);
+  const latest = useCallback(() => dataNow.current, []);
   useLayoutEffect(() => {
     if (!repo || !hasSupabase) return;
     const snap = readSnapshot();
@@ -497,7 +507,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const unsub = repo.subscribe((c) => {
       // 바뀐 줄을 바로 붙인다. 무엇이 바뀌었는지 모를 때만 다시 읽는다
       if (c.type !== "RELOAD") {
-        setData((d) => (d ? applyChange(d, c) : d));
+        setData((d) => {
+          if (!d) return d;
+          // 다시 읽기(앱 복귀·재연결)로 온 줄과 가려진 동안 온 줄은 표시하지 않는다
+          if (c.type === "INSERT" && c.table === "spendings" && document.visibilityState === "visible" && !d.spendings.some((x) => x.id === c.row.id)) markArrival(String(c.row.id));
+          return applyChange(d, c);
+        });
         return;
       }
       window.clearTimeout(timer);
@@ -570,6 +585,34 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       sessionStorage.setItem(MONTH_KEY, m);
     } catch {}
   }, [monthMotion]);
+
+  // 알림·선이체로 다른 기간을 열 때만 출발한 달을 기록한다. 같은 페이지의 시트 닫기는 제외한다.
+  const applyLinkedMonth = useCallback((target: string) => {
+    monthMotion.cancel();
+    setMonthState(target);
+    try {
+      sessionStorage.setItem(MONTH_KEY, target);
+    } catch {}
+  }, [monthMotion]);
+  const setLinkedMonth = (target: string, href: string) => {
+    if (target === month) return;
+    const destination = new URL(href, location.href);
+    if (destination.pathname !== location.pathname || destination.search !== location.search) {
+      history.replaceState({ ...history.state, returnMonth: month }, "");
+    }
+    applyLinkedMonth(target);
+  };
+  useEffect(() => {
+    const restore = (event: PopStateEvent) => {
+      const state = { ...event.state };
+      if (!state.returnMonth || state.sheet) return;
+      applyLinkedMonth(state.returnMonth);
+      delete state.returnMonth;
+      history.replaceState(state, "");
+    };
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [applyLinkedMonth]);
 
   const setMe = useCallback((p: Person) => {
     setMeState(p);
@@ -930,8 +973,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     async (c: Omit<Check, "done_at" | "done_by">, done: boolean) => {
       haptic(done ? [12, 40, 12] : 8);
       if (done) setDoneSeq((n) => n + 1);
-      if (done) await upsert("checks", [{ ...c, done_at: new Date().toISOString(), done_by: me }]);
-      else await remove("checks", [c.id]);
+      return done ? upsert("checks", [{ ...c, done_at: new Date().toISOString(), done_by: me }]) : remove("checks", [c.id]);
     },
     [upsert, remove, me],
   );
@@ -944,6 +986,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       // 완료를 취소하면 적어 둔 실제 금액도 지운다 (다시 완료할 때는 플랜 금액부터). 지운 금액은 되돌리기로 살린다
       const ok = await upsert("month_items", [{ ...item, paid, paid_at: paid ? new Date().toISOString() : null, paid_by: paid ? me : null, paid_amount: paid ? item.paid_amount ?? null : null }]);
       if (ok && !paid && item.paid_amount != null) toast(`완료를 취소해서 적어 둔 실제 금액 ${num(item.paid_amount)}원을 지웠어요`, () => void upsert("month_items", [item]));
+      return ok;
     },
     [upsert, me, toast],
   );
@@ -960,6 +1003,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setMe,
     month,
     setMonth,
+    setLinkedMonth,
     today,
     reload,
     exportSpendings,
@@ -970,6 +1014,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     batch,
     batchResult,
     pending,
+    latest,
     unsent: () => outbox.current.length,
     startMonth,
     startMonthResult,

@@ -48,7 +48,7 @@ export function newId() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `sp-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export function SpendingSheet({ open, session, onOpenChange, editing, preset }: { open: boolean; session: number; onOpenChange: (v: boolean) => void; editing?: Spending; /** 자주 쓰는 지출로 채워서 열고 금액칸에 초점 */ preset?: Preset }) {
+export function SpendingSheet({ open, session, onOpenChange, editing, preset, host }: { open: boolean; session: number; onOpenChange: (v: boolean) => void; editing?: Spending; /** 자주 쓰는 지출로 채워서 열고 금액칸에 초점 */ preset?: Preset; /** 시트 대신 판으로 열 자리 (ds/Sheet) */ host?: HTMLElement | null }) {
   const { data, me, today, upsert, batchResult, remove, toast } = useData();
   const receipt = useReceipt();
   const s = data.settings;
@@ -286,7 +286,8 @@ export function SpendingSheet({ open, session, onOpenChange, editing, preset }: 
 
   function buildRow(): Spending {
     const acc = account && account !== MINE ? data.accounts.find((a) => a.id === account) : null;
-    const paidBy = acc && acc.owner !== "joint" ? acc.owner : me;
+    const samePayment = editing && editing.pay_kind === payKind && editing.account_id === (acc?.id ?? null);
+    const paidBy = samePayment ? editing.paid_by : acc && acc.owner !== "joint" ? acc.owner : me;
     return {
       id: editing?.id ?? newId(),
       date,
@@ -421,8 +422,10 @@ export function SpendingSheet({ open, session, onOpenChange, editing, preset }: 
     <Sheet
       open={open}
       page
+      host={host}
       onOpenChange={onOpenChange}
       keep={dirty}
+      onBlocked={() => toast("적던 내용이 있어요 · 저장하거나 닫은 뒤에 눌러 주세요", undefined, { key: "pane-blocked" })}
       title={editing ? "기록 수정" : "얼마 썼나요?"}
       headerAction={
         editing && (

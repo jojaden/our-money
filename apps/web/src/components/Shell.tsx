@@ -9,6 +9,7 @@ import { appCan, toApp, useInApp } from "@/lib/native";
 import { useTheme } from "@/lib/theme";
 import { useRouter } from "next/navigation";
 import { StoreProvider, useStore } from "@/lib/store";
+import { useMatch } from "@/lib/media";
 import { signInWithGoogle, signOut } from "@/lib/repo";
 import { addMonths, currentMonth, type MonthSpending } from "@/lib/calc";
 import { monthLabel } from "@/lib/format";
@@ -45,12 +46,13 @@ const TABS = [
 ];
 
 interface SheetCtx {
-  /** preset: 자주 쓰는 지출로 채워서 연다 (가계부 바로 기록의 "금액 바꾸기") */
-  openSpending: (s?: Spending, preset?: Preset) => void;
+  /** preset: 자주 쓰는 지출로 채워서 연다 (가계부 바로 기록의 "금액 바꾸기"). pane: 넓은 화면에서 시트 대신 setPaneHost 로 받은 자리에 연다 */
+  openSpending: (s?: Spending, preset?: Preset, opts?: { pane?: boolean }) => void;
+  setPaneHost: (el: HTMLElement | null) => void;
   /** 달 고르기 — 큰 제목·위쪽 막대의 "11월". 모아 보기에서 열면 그 기간으로 "기간"이 열린다 */
   openMonths: (o?: { range?: Range }) => void;
 }
-const SheetContext = createContext<SheetCtx>({ openSpending: () => {}, openMonths: () => {} });
+const SheetContext = createContext<SheetCtx>({ openSpending: () => {}, openMonths: () => {}, setPaneHost: () => {} });
 export const useSheets = () => useContext(SheetContext);
 
 /** 화면마다 주된 버튼 하나 — 폰은 아래 원형 버튼, 데스크톱은 머리줄 버튼. 없는 화면(체크·설정)은 원형 버튼이 빠지고 캡슐이 넓어진다 */
@@ -291,6 +293,8 @@ function PageMotion({ path, children }: { path: string; children: React.ReactNod
     if (e.pointerType === "mouse" || !box.current?.querySelector(".page-head[data-month-head]")) return;
     // 카드를 옮기는 동안은 달을 넘기지 않는다
     if (document.documentElement.hasAttribute("data-arranging")) return;
+    // 상세 판이 열려 있으면 그 달을 보는 중이다
+    if (document.querySelector(".detail-pane")) return;
     const t = e.target as HTMLElement;
     // 가로로 스크롤되는 줄, 차트, 입력, 시트 위에서는 넘기지 않는다
     if (t.closest(".chips.scroll, .presets, .daily-plot, input, textarea, select, .sheet, [data-no-swipe]")) return;
@@ -427,7 +431,7 @@ function TopBar({ path }: { path: string }) {
   const now = data ? currentMonth(data.settings.cycle_start, today) : month;
   const demo = auth.state === "demo" && (
     <Link href="/settings" className="pill warning">
-      예시 데이터
+      예시<span className="demo-label"> 데이터</span>
     </Link>
   );
   return (
@@ -475,9 +479,11 @@ function TopBar({ path }: { path: string }) {
 const OPEN_PATHS: Record<string, string> = { calendar: "/calendar/", check: "/check/" };
 
 function Frame({ children }: { children: React.ReactNode }) {
-  const [sheet, setSheet] = useState<{ open: boolean; session: number; editing?: Spending; preset?: Preset }>({ open: false, session: 0 });
+  const [sheet, setSheet] = useState<{ open: boolean; session: number; editing?: Spending; preset?: Preset; pane?: boolean }>({ open: false, session: 0 });
+  const [paneHost, setPaneHost] = useState<HTMLElement | null>(null);
+  const wide = useMatch("(min-width: 1024px)");
   // 할부의 2회차 줄을 눌러도 원래 기록을 고친다
-  const openSpending = useCallback((s?: Spending, preset?: Preset) => setSheet((previous) => ({ open: true, session: previous.session + 1, editing: (s as MonthSpending | undefined)?.inst?.orig ?? s, preset })), []);
+  const openSpending = useCallback((s?: Spending, preset?: Preset, opts?: { pane?: boolean }) => setSheet((previous) => ({ open: true, session: previous.session + 1, editing: (s as MonthSpending | undefined)?.inst?.orig ?? s, preset, pane: opts?.pane })), []);
   // 열 때마다 보고 있는 달의 해에서 시작하도록 key 를 바꾼다
   const [months, setMonths] = useState<{ open: boolean; key: number; range?: Range }>({ open: false, key: 0 });
   const [primary, setPrimary] = useState<Primary | null>(null);
@@ -493,7 +499,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   // 상태 막대 색을 바탕에 맞춘다. 테마를 바꾸면 다시
   useEffect(() => {
     if (!data) return;
-    const color = getComputedStyle(document.documentElement).getPropertyValue("--bg-grouped").trim();
+    const color = getComputedStyle(document.documentElement).getPropertyValue(path === "/" ? "--bg-base" : "--bg-grouped").trim();
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", color);
   }, [path, data, dark]);
 
@@ -514,7 +520,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   }, [app, router]);
 
   return (
-    <SheetContext.Provider value={{ openSpending, openMonths }}>
+    <SheetContext.Provider value={{ openSpending, openMonths, setPaneHost }}>
       <PrimarySet.Provider value={setPrimary}>
         <PrimaryNow.Provider value={primary}>
           <div className={data ? "shell" : undefined}>
@@ -529,7 +535,7 @@ function Frame({ children }: { children: React.ReactNode }) {
                   <PageTransition><PageMotion path={path}>{children}</PageMotion></PageTransition>
                 </Suspense>
               </main>
-              {all && <SpendingSheet open={sheet.open} session={sheet.session} editing={sheet.editing} preset={sheet.preset} onOpenChange={(open) => setSheet((s) => s.session === sheet.session ? { ...s, open } : s)} />}
+              {all && <SpendingSheet open={sheet.open} session={sheet.session} editing={sheet.editing} preset={sheet.preset} host={sheet.pane && wide ? paneHost : null} onOpenChange={(open) => setSheet((s) => s.session === sheet.session ? { ...s, open } : s)} />}
               {/* 그달 체크를 모두 끝낸 순간 100% 축하 — 어느 화면에서 끝내든 */}
               {all && <CelebrateWatch />}
               {/* 상대가 공동 일정을 더하면 토스트 (켜져 있을 때) */}

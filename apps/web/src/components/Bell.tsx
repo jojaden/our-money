@@ -14,6 +14,7 @@ import { dateWithDay, eul, iga, num, parseYmd, shortDate } from "@/lib/format";
 import { isNudgeForMe, isPartnerJointSpend } from "@/lib/partner";
 import { appCan, toApp, useInApp, useInstall, useNotifyOn } from "@/lib/native";
 import { asking, byUrgency, dueState, eventTasks, useTasks, waiting, type Task } from "./tasks";
+import { BudgetSheet, type BudgetBucket } from "./BudgetCard";
 import { TaskRow } from "./TaskRow";
 import { afterSheet } from "./ds/Layer";
 import { Sheet } from "./ds/Sheet";
@@ -42,7 +43,7 @@ interface Upcoming {
   pill: string;
   icon: "payday" | "event" | "dday";
   person?: Person | "joint";
-  href: string;
+  planMonth?: string;
 }
 
 function daysUntil(today: string, d: string) {
@@ -87,7 +88,7 @@ function useAlerts() {
         const d = paydayDate(m, s, person);
         const n = daysUntil(today, d);
         if (n < 0 || n > PAYDAY_AHEAD) continue;
-        upcoming.push({ key: `payday:${person}:${d}`, date: d, title: `${nameOf(s, person)} 월급날`, sub: dateWithDay(d), pill: n === 0 ? "오늘" : `D-${n}`, icon: "payday", person, href: "/check" });
+        upcoming.push({ key: `payday:${person}:${d}`, date: d, title: `${nameOf(s, person)} 월급날`, sub: dateWithDay(d), pill: n === 0 ? "오늘" : `D-${n}`, icon: "payday", person, planMonth: m });
       }
     }
     for (const e of data.events) {
@@ -97,7 +98,7 @@ function useAlerts() {
       const n = daysUntil(today, o.start);
       if (n < 0 || n > e.remind_days) continue;
       const when = o.start === o.end ? dateWithDay(o.start) : `${dateWithDay(o.start)}부터`;
-      upcoming.push({ key: `event:${e.id}@${o.start}`, date: o.start, title: e.title, sub: [when, timeText(e), e.owner !== "joint" ? nameOf(s, e.owner) : ""].filter(Boolean).join(" · "), pill: ddayText(o, today), icon: e.dday ? "dday" : "event", person: e.owner, href: "/calendar" });
+      upcoming.push({ key: `event:${e.id}@${o.start}`, date: o.start, title: e.title, sub: [when, timeText(e), e.owner !== "joint" ? nameOf(s, e.owner) : ""].filter(Boolean).join(" · "), pill: ddayText(o, today), icon: e.dday ? "dday" : "event", person: e.owner });
     }
     upcoming.sort((a, b) => a.date.localeCompare(b.date));
     const reviews = spendingsToReview(data);
@@ -118,9 +119,9 @@ function useAlerts() {
       const st = owner === "joint" ? livingStatus(data, month, today) : allowanceStatus(data, month, owner, today);
       if (st.budget <= 0) return [];
       const label = owner === "joint" ? "공동 생활비" : "내 용돈";
-      if (st.left < 0) return [{ key: `pace:${owner}:${today}:over`, title: `${label} 예산을 ${num(-st.left)}원 넘었어요`, sub: `예산 ${num(st.budget)}원 · 쓴 돈 ${num(st.spent)}원` }];
+      if (st.left < 0) return [{ owner, key: `pace:${owner}:${today}:over`, title: `${label} 예산을 ${num(-st.left)}원 넘었어요`, sub: `예산 ${num(st.budget)}원 · 쓴 돈 ${num(st.spent)}원` }];
       if (st.pace !== null && st.spent > st.pace)
-        return [{ key: `pace:${owner}:${today}:fast`, title: `${eul(label)} 예상보다 ${num(st.spent - st.pace)}원 더 썼어요`, sub: `남은 돈 ${num(st.left)}원${st.perDay !== null ? ` · 하루 ${num(st.perDay)}원씩 쓰면 맞아요` : ""}` }];
+        return [{ owner, key: `pace:${owner}:${today}:fast`, title: `${eul(label)} 예상보다 ${num(st.spent - st.pace)}원 더 썼어요`, sub: `남은 돈 ${num(st.left)}원${st.perDay !== null ? ` · 하루 ${num(st.perDay)}원씩 쓰면 맞아요` : ""}` }];
       return [];
     });
 
@@ -158,7 +159,9 @@ const ICON = { payday: Wallet, event: CalendarDays, dday: Heart };
  */
 export function BellButton({ rail = false }: { rail?: boolean }) {
   const router = useRouter();
-  const { data, today, loaded } = useData();
+  const { data, today, loaded, setLinkedMonth, me } = useData();
+  const current = currentMonth(data.settings.cycle_start, today);
+  const [budget, setBudget] = useState<BudgetBucket | null>(null);
   const a = useAlerts();
   // 지난달을 아직 마감하지 않았으면 맨 위에 (홈 카드에서 "나중에"를 눌러도 여기엔 남는다)
   const close = usePendingClose();
@@ -181,10 +184,14 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
     } catch {}
     setOpen(true);
   };
-  const go = (href: string) => {
-    afterSheet(() => router.push(href));
+  const go = (href: string, target?: string) => {
+    afterSheet(() => {
+      if (target) setLinkedMonth(target, href);
+      router.push(href);
+    });
     setOpen(false);
   };
+  const calendar = (date: string) => go(`/calendar/?day=${date}`, date.slice(0, 7));
   const empty = keys.length === 0;
 
   const group = (title: string, tasks: Task[]) =>
@@ -252,7 +259,7 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                 <h3 className="sum-h">콕 찔렀어요</h3>
                 <div className="rows" style={{ ["--inset" as string]: "52px" }}>
                   <ListRow
-                    onClick={() => go("/check")}
+                    onClick={() => go("/check/", current)}
                     lead={
                       <span className={`alert-ic ${a.nudge.created_by}`} aria-hidden="true">
                         <Icon icon={BellRing} />
@@ -274,7 +281,10 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                   {a.pace.map((p) => (
                     <ListRow
                       key={p.key}
-                      onClick={() => go("/")}
+                      onClick={() => {
+                        afterSheet(() => setBudget(p.owner === "joint" ? "living" : "allowance"));
+                        setOpen(false);
+                      }}
                       lead={
                         <span className="alert-ic dday" aria-hidden="true">
                           <Icon icon={TrendingUp} />
@@ -295,7 +305,7 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                 <h3 className="sum-h">상대 공동 지출</h3>
                 <div className="rows" style={{ ["--inset" as string]: "52px" }}>
                   <ListRow
-                    onClick={() => go("/ledger")}
+                    onClick={() => go("/ledger/", current)}
                     lead={
                       <span className={`alert-ic ${a.jointSpends[0].created_by}`} aria-hidden="true">
                         <Icon icon={ReceiptText} />
@@ -325,7 +335,7 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                     return (
                       <ListRow
                         key={e.id}
-                        onClick={() => go("/calendar")}
+                        onClick={() => calendar(o.start)}
                         lead={
                           <span className="alert-ic event joint" aria-hidden="true">
                             <Icon icon={CalendarPlus} />
@@ -410,7 +420,7 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                     return (
                       <ListRow
                         key={u.key}
-                        onClick={() => go(u.href)}
+                        onClick={() => u.planMonth ? go("/check/", u.planMonth) : calendar(u.date)}
                         lead={
                           <span className={`alert-ic ${u.icon} ${u.person ?? ""}`} aria-hidden="true">
                             <Icon icon={Glyph} />
@@ -485,6 +495,7 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
           </>
         )}
       </Sheet>
+      {budget && <BudgetSheet open status={budget === "living" ? livingStatus(data, current, today) : allowanceStatus(data, current, me, today)} bucket={budget} month={current} onOpenChange={() => setBudget(null)} />}
     </>
   );
 }
