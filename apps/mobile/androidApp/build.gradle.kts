@@ -58,4 +58,6 @@ dependencies {
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
 }

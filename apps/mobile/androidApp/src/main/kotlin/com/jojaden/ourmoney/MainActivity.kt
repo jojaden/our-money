@@ -34,6 +34,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.jojaden.ourmoney.notice.CardNoticeListener
 import com.jojaden.ourmoney.notice.Expects
 import com.jojaden.ourmoney.notice.MatchQueue
 import com.jojaden.ourmoney.notice.NoticeActivity
@@ -42,6 +46,8 @@ import com.jojaden.ourmoney.remind.Reminders
 import com.jojaden.ourmoney.widget.CalendarStore
 import com.jojaden.ourmoney.widget.WidgetPreviews
 import com.jojaden.ourmoney.widget.CalendarWidget
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
@@ -125,6 +131,12 @@ class MainActivity : ComponentActivity() {
             }
         })
 
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                CardNoticeListener.recovered.collect { notifyResume() }
+            }
+        }
+
         if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) {
             web.loadUrl(callbackUrl(intent) ?: openUrl(intent) ?: BuildConfig.WEB_URL)
         }
@@ -132,7 +144,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        // 결제 알림으로 맞춘 것이 있으면 웹이 가져가 체크하게 (앱으로 돌아올 때마다)
+        CardNoticeListener.refresh(this)
+        notifyResume()
+    }
+
+    private fun notifyResume() {
         web.evaluateJavascript("window.dispatchEvent(new Event('ourmoney-resume'))", null)
     }
 
@@ -157,9 +173,13 @@ class MainActivity : ComponentActivity() {
             "calendar" -> CalendarStore.save(this, raw)
             "calendar-clear" -> CalendarStore.clear(this)
             "expect" -> Expects.save(this, msg.optJSONArray("items"))
-            "matches" -> reply.postMessage(
-                JSONObject().put("type", "matches").put("items", MatchQueue.forWeb(this)).put("spends", SpendQueue.forWeb(this)).toString(),
-            )
+            "matches" -> lifecycleScope.launch {
+                val response = withContext(CardNoticeListener.io) {
+                    JSONObject().put("type", "matches").put("items", MatchQueue.forWeb(applicationContext))
+                        .put("spends", SpendQueue.forWeb(applicationContext)).toString()
+                }
+                if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) reply.postMessage(response)
+            }
             "applied" -> msg.optJSONArray("ids")?.let { arr ->
                 val ids = (0 until minOf(arr.length(), 200)).map { arr.optString(it) }.filter { it.isNotEmpty() }.toSet()
                 MatchQueue.remove(this, ids)

@@ -3,6 +3,7 @@ package com.jojaden.ourmoney.notice
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -22,14 +23,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jojaden.ourmoney.DsColors
 import com.jojaden.ourmoney.core.notice.parseNotice
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val Ink = Color(0xFF1C1C1E)
-private val Muted = Color(0xFF6E6E73)
-private val Card = Color(0xFFFFFFFF)
+private val Ink = Color(DsColors.LABEL_1)
+private val Muted = Color(DsColors.LABEL_2)
+private val Card = Color(DsColors.BG_ELEVATED)
 
 /** 알림을 보낸 앱 한 줄 — 가계부에 쓰는지 */
 data class NoticeApp(val pkg: String, val label: String, val on: Boolean, val messenger: Boolean)
@@ -42,6 +44,9 @@ data class NoticeApp(val pkg: String, val label: String, val on: Boolean, val me
 fun NoticeScreen(
     enabled: Boolean,
     canNotify: Boolean,
+    reception: CardNoticeListener.Reception,
+    readFailed: Boolean,
+    onRefresh: () -> Unit,
     samples: List<NoticeSample>,
     apps: List<NoticeApp>,
     onToggleApp: (pkg: String, on: Boolean) -> Unit,
@@ -50,8 +55,8 @@ fun NoticeScreen(
     onCopy: () -> Unit,
     onClear: () -> Unit,
 ) {
-    val time = SimpleDateFormat("M/d HH:mm", Locale.KOREA)
-    Scaffold(containerColor = Color(0xFFF2F2F7)) { inner ->
+    val time = remember { SimpleDateFormat("M/d HH:mm:ss", Locale.KOREA) }
+    Scaffold(containerColor = Color(DsColors.BG_GROUPED)) { inner ->
         // 목록이 시스템 막대 뒤로 지나가도 첫 줄과 끝 줄은 가리지 않게 (edge-to-edge)
         LazyColumn(
             contentPadding = inner,
@@ -61,21 +66,38 @@ fun NoticeScreen(
             item(key = "head", contentType = "head") {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("카드 알림 모으기", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink)
+                    val connected = enabled && reception.connected
                     Text(
-                        if (enabled) "알림을 읽고 있어요. 결제 알림이 여기에 모이고, 이번 달 고정비·이체와 맞으면 체크해 둬요. 알림 글은 폰 밖으로 보내지 않아요."
-                        else "카드·은행 결제 알림을 읽으려면 알림 접근을 허용해 주세요.",
+                        when {
+                            !enabled -> "카드·은행 결제 알림을 읽으려면 알림 접근을 허용해 주세요."
+                            !connected && reception.rebindFailed -> "다시 연결하지 못했어요. 알림 접근 설정을 확인해 주세요."
+                            !connected -> "알림 접근은 켜져 있지만 연결되지 않았어요. 계속 연결되지 않으면 알림 접근을 껐다 켜 주세요."
+                            else -> "알림 수신 연결됨 · 이번 연결에서 받은 알림 ${reception.posted}건"
+                        },
                         fontSize = 15.sp,
-                        color = Muted,
+                        color = Ink,
                     )
+                    if (connected) {
+                        reception.lastResult?.let {
+                            Text("마지막 수신 ${time.format(Date(reception.lastAt))} · ${it.label}", fontSize = 14.sp, color = Muted)
+                        }
+                        val checked = if (reception.scannedAt > 0) "${time.format(Date(reception.scannedAt))} · " else ""
+                        Text(checked + reception.scan, fontSize = 14.sp, color = Muted)
+                        Text("알림창에 남은 알림만 다시 읽어요. 이미 모은 결제는 건너뛰어요.", fontSize = 13.sp, color = Muted)
+                    }
+                    if (readFailed) Text("모은 알림을 불러오지 못했어요.", fontSize = 15.sp, color = Ink)
                     if (enabled && !canNotify) {
                         Text("결제가 할 일과 맞으면 폰 알림으로 알려 드려요. 알림을 허용하면 \"체크할까요?\"도 거기서 물어봐요.", fontSize = 15.sp, color = Muted)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!enabled) Button(onClick = onOpenSettings) { Text("알림 접근 허용") }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (enabled) Button(onClick = onRefresh) { Text(if (connected) "알림창 다시 읽기" else "다시 연결") }
+                        if (!connected) OutlinedButton(onClick = onOpenSettings) { Text(if (enabled) "알림 접근 설정" else "알림 접근 허용") }
                         if (enabled && !canNotify) Button(onClick = onAllowNotify) { Text("알림 허용") }
                         if (samples.isNotEmpty()) {
                             Button(onClick = onCopy) { Text("숫자 가려서 복사") }
-                            OutlinedButton(onClick = onClear) { Text("모두 지우기") }
+                        }
+                        if (samples.isNotEmpty() || readFailed) {
+                            OutlinedButton(onClick = onClear) { Text("목록 지우기") }
                         }
                     }
                 }
@@ -109,13 +131,12 @@ fun NoticeScreen(
                     }
                 }
             }
-            if (samples.isEmpty()) {
+            if (samples.isEmpty() && !readFailed) {
                 item(key = "empty", contentType = "empty") {
                     Text("아직 모은 알림이 없어요.", Modifier.padding(horizontal = 20.dp), fontSize = 15.sp, color = Muted)
                 }
             }
-            // 같은 앱·같은 글은 한 번만 모으므로(NoticeSamples.add) 시각·앱·글 전체가 겹치지 않는 키다 (글의 hashCode 는 겹칠 수 있다)
-            items(samples, key = { "${it.at}:${it.pkg}:${it.text}" }, contentType = { "sample" }) { s ->
+            items(samples, key = { "${it.at}:${it.pkg}:${it.title.length}:${it.title}${it.text}" }, contentType = { "sample" }) { s ->
                 Column(
                     Modifier
                         .padding(horizontal = 16.dp)
