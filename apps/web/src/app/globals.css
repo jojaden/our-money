@@ -520,7 +520,8 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
   /* 막대 위아래를 줄인 만큼(16px) 요일 줄을 키우고 굵게 */
   .cal-stage .cal-week span { padding: 6px 0 14px; color: var(--label-2); font: 700 15px/22px var(--font-text); }
   .cal-stage .calendar-month, .cal-stage .cal { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-  .cal-stage .cal-grid { flex: 1; min-height: 0; grid-auto-rows: minmax(min-content, 1fr); overflow-y: auto; }
+  /* 스크롤 상자 안에서는 바깥의 touch-action(.page-enter 의 pan-y)이 통하지 않는다. 여기서 다시 막지 않으면 브라우저가 가로 밀기를 가져가 pointercancel 로 달 넘기기가 끊긴다 */
+  .cal-stage .cal-grid { flex: 1; min-height: 0; grid-auto-rows: minmax(min-content, 1fr); overflow-y: auto; touch-action: pan-y pinch-zoom; }
   .cal-stage .cal-day { min-height: var(--size-control-md); }
   /* 접었다 펼치는 일정 이름은 행 높이 계산에서 빼고 기간 막대와 +N 한 줄만 보장한다. */
   .cal-stage .cal-events:has(.cal-item, .cal-lanes) { contain: size; min-height: calc(var(--n) * (var(--ln-h) + var(--ln-gap)) + var(--ln-h)); }

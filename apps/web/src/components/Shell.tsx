@@ -322,6 +322,14 @@ function PageMotion({ path, children }: { path: string; children: React.ReactNod
     const r = (dx * w * 0.55) / (w + 0.55 * Math.abs(dx));
     slide(`translateX(${r}px)`, String(1 - Math.min(0.35, Math.abs(r) / w)), "none");
   };
+  const back = () => slide("translateX(0)", "1", "transform var(--dur-slow) var(--ease-sheet), opacity 300ms ease");
+  // 브라우저가 가져갔거나 전화·두 번째 손가락으로 끊긴 끌기는 놓은 것이 아니다 — 거리와 속도에 상관없이 제자리로
+  const onCancel = (e: React.PointerEvent) => {
+    const s0 = g.current;
+    if (!s0 || s0.id !== e.pointerId) return;
+    g.current = null;
+    if (s0.lock === "x") back();
+  };
   const onUp = (e: React.PointerEvent) => {
     const s0 = g.current;
     g.current = null;
@@ -333,7 +341,7 @@ function PageMotion({ path, children }: { path: string; children: React.ReactNod
       // 끈 자리에서 그대로 빠져나가게 인라인 위치는 두고 넘긴다 (monthMotion 이 이어받고, 새 달은 새로 그린다)
       shift(s0.dx < 0 ? 1 : -1);
     } else {
-      slide("translateX(0)", "1", "transform var(--dur-slow) var(--ease-sheet), opacity 300ms ease");
+      back();
     }
   };
 
@@ -347,7 +355,7 @@ function PageMotion({ path, children }: { path: string; children: React.ReactNod
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
-      onPointerCancel={onUp}
+      onPointerCancel={onCancel}
     >
       {children}
     </div>

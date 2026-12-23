@@ -61,9 +61,14 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+class Server(http.server.ThreadingHTTPServer):
+    # 기본 5칸은 화면이 파일을 한꺼번에 받을 때 넘쳐 연결이 끊기고, 앱이 로딩 화면에서 멈춘다
+    request_queue_size = 128
+
+
 def serve(port: int) -> http.server.ThreadingHTTPServer:
     handler = functools.partial(Quiet, directory=str(OUT))
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
+    server = Server(("127.0.0.1", port), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 
