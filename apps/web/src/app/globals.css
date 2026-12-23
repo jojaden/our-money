@@ -253,19 +253,21 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 /* ---------- 달력: 넓은 월 보기, 날짜 일정 패널, 메뉴의 월 전체 목록 ---------- */
 
 /* 카드 없이 화면 너비를 다 쓴다: 바깥 여백(--layout-margin)을 거슬러 가장자리 4px까지, 가로 안전 영역(노치)은 피한다 */
-.cal { margin-inline: calc(max(4px, env(safe-area-inset-left, 0px)) - var(--layout-margin)) calc(max(4px, env(safe-area-inset-right, 0px)) - var(--layout-margin)); }
+.cal { container: cal / inline-size; font-size: 12px; margin-inline: calc(max(4px, env(safe-area-inset-left, 0px)) - var(--layout-margin)) calc(max(4px, env(safe-area-inset-right, 0px)) - var(--layout-margin)); }
 .cal-week, .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-/* 칸 안쪽 여백, 날짜 숫자 높이, 기간 막대 높이·사이 — 기간 막대(.cal-line)가 칸의 빈자리(.cal-lanes)와 같은 자리에 오도록 함께 쓴다 */
-.cal-grid { --cal-pad-t: 4px; --cal-pad-x: 2px; --cal-num: 22px; --cal-num-gap: 3px; --ln-h: 15px; --ln-gap: 2px; gap: 3px 2px; }
+/* 칸 안의 치수는 격자의 글자 크기(em)를 따른다 — 글자가 커지면 날짜·막대·빈자리가 함께 커져 기간 막대(.cal-line)가 칸의 빈자리(.cal-lanes)에 늘 맞는다 */
+.cal-grid { --cal-pad-t: 5px; --cal-pad-x: 1.5px; --cal-num: 2.3em; --cal-num-gap: 3px; --ln-h: 1.55em; --ln-gap: 2px; font: 600 clamp(10.5px, 3vw, 12px)/1.25 var(--font-text); }
 .cal-week span { padding: 2px 0 8px; color: var(--label-2); font: 600 12px/16px var(--font-text); text-align: center; }
 .cal-grid-row, .cal-grid-cell { display: contents; }
 .cal-week .sun, .cal-day.sun .n { color: var(--negative-ink); }
 .cal-week .sat, .cal-day.sat .n { color: var(--calendar-saturday); }
 /* 기념일은 초록(일요일은 쉬는 날 빨강 그대로), 공휴일은 토요일이어도 빨강 (토요일 줄보다 뒤에 둔다) */
-.cal-day.sp:not(.sun) .n { color: var(--positive); }
+.cal-day.sp:not(.sun) .n { color: var(--positive-ink); }
 .cal-day.hol .n { color: var(--negative-ink); }
+/* 칸은 상자 없이 주 사이 선만. 선은 자리를 차지하지 않게 그림자로 그린다(테두리면 기간 막대와 1px 어긋난다) */
 .cal-day {
   position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -274,71 +276,75 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
   min-width: 0;
   padding: var(--cal-pad-t) var(--cal-pad-x) 6px;
   border: 0;
-  border-radius: var(--radius-small);
-  background: var(--fill-2);
+  background: none;
+  box-shadow: inset 0 var(--border-1) 0 var(--fill-1);
   color: var(--label-1);
-  transition: background-color var(--dur-fast) ease;
+  font: inherit;
 }
-/* 다른 달 칸: 통째로 투명하게 하면 칠한 일정 글자가 2:1 아래로 떨어진다 → 바탕을 빼고 글자·칠만 옅은 토큰으로 (글자 3:1 이상) */
-.cal-day.out { background: transparent; }
+.cal-day::before { content: ""; position: absolute; z-index: -1; inset: 3px 0 2px; border-radius: var(--radius-small); transition: background-color var(--dur-fast) ease; }
+.cal-day.picked::before { background: var(--brand-soft); }
+.cal-day:focus-visible { outline-offset: -2px; }
+/* 다른 달 칸: 통째로 투명하게 하면 칠한 일정 글자가 2:1 아래로 떨어진다 → 글자·칠만 옅은 토큰으로 (글자 3:1 이상) */
 .cal-day.out :is(.n, .cal-item, .amt, .cal-over) { color: var(--label-2); }
 .cal-day.out .cal-item.fill { background: var(--who-soft); }
-.cal-day.out .cal-item:is(.hol, .sp) { background: var(--fill-2); }
-.cal-day .n { display: grid; flex: none; place-items: center; width: var(--cal-num); height: var(--cal-num); border-radius: 50%; font: 600 13px/1 var(--font-display); font-variant-numeric: tabular-nums; }
-.cal-day.today .n { background: var(--brand); color: var(--on-brand); }
-.cal-day.picked { background: var(--brand-soft); box-shadow: inset 0 0 0 1.5px var(--brand-line); }
+/* 날짜 숫자: 오늘은 고르면 brand 로 채우고, 다른 날을 고르면 테두리만 남는다. 고른 날은 진한 원 (홈의 한 주 띠와 같다) */
+.cal-day .n { position: relative; display: grid; flex: none; place-items: center; width: 1.7em; height: 1.7em; border-radius: 50%; font: 600 1.353em/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.cal-day.today .n { box-shadow: inset 0 0 0 1.6px var(--brand-line); }
+.cal-day.picked .n { background: var(--label-1); color: var(--bg-base); }
+.cal-day.today.picked .n { background: var(--brand); box-shadow: none; color: var(--on-brand); }
+/* 날짜 옆 납부 표시: 남았으면 고리(둘 이상이면 남은 수), 다 냈으면 채운 점 */
+.cal-pay { position: absolute; top: 50%; left: calc(50% + 1.05em); display: flex; align-items: center; gap: 1px; color: var(--label-2); font: 600 0.65em/1 var(--font-display); translate: 0 -50%; }
+.cal-pay b { font-weight: 600; }
+.cal-pay i { width: 6px; height: 6px; border-radius: 50%; box-shadow: inset 0 0 0 1.4px var(--control-outline); }
+.cal-pay i.on { background: var(--control-outline); box-shadow: none; }
+/* 큰 글자나 아주 좁은 칸: 건수가 옆 날짜에 닿아 고리만 남긴다(건수는 읽는 이름과 날짜 창에 있다) */
+@container cal (max-width: 25em) { .cal-pay b { display: none; } }
+.cal-day:is(.today, .picked) .cal-pay { top: 4px; left: calc(100% - 3px); }
 /* 칸 안 목록: 남는 높이를 다 쓰고, 넘치는 것은 그린 뒤 재서 숨기고 "+N"(.cal-over)으로 접는다 (CalendarCard fitCells) */
 .cal-events { position: relative; display: flex; flex: 1; flex-direction: column; gap: 2px; width: 100%; min-width: 0; min-height: 0; overflow: hidden; }
 .cal-events > [hidden] { display: none; }
 /* 일정·체크 한 줄: 좁은 칸이라 두 줄까지 접어 쓰고 단어 중간에서도 줄을 바꾼다 */
-.cal-item { --who: var(--person-joint); --who-soft: var(--person-joint-soft); flex: none; display: -webkit-box; overflow: hidden; padding: 1px 3px; border-radius: 3px; color: var(--label-1); font: 600 10.5px/13px var(--font-text); text-align: left; word-break: break-all; /* 전역 keep-all 을 풀어 동그라미 뒤 첫 줄부터 채운다 */ -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.cal-item { --who: var(--person-joint); --who-soft: var(--person-joint-soft); flex: none; display: -webkit-box; overflow: hidden; padding-inline: 2px; border-block: 0.15em solid transparent; /* 안쪽 여백이면 접힌 셋째 줄이 그 안에 비친다 */ border-radius: 4px; color: var(--label-1); letter-spacing: -0.045em; text-align: center; word-break: break-all; /* 전역 keep-all 을 풀어 첫 줄부터 채운다 */ -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .o-a { --who: var(--person-a); --who-soft: var(--person-a-soft); }
 .o-b { --who: var(--person-b); --who-soft: var(--person-b-soft); }
 /* 일정 색은 공동·현빈·예진(owner). 하루 종일은 그 색으로 칠하고(위 글자는 on-primary — 노랑·주황·분홍 모두 6:1 이상),
    시간이 있으면 왼쪽 막대 + 옅은 바탕 */
 .cal-item.fill { background: var(--who); color: var(--on-brand); }
-.cal-item.timed { padding-left: 4px; background: var(--who-soft); box-shadow: inset 2px 0 0 var(--who); }
+.cal-item.timed { padding-left: 4px; background: linear-gradient(var(--who), var(--who)) 0 0 / 2px 100% no-repeat border-box, var(--who-soft); }
 /* 체크(카드값·이체·납부, 할 일 일정): 앞에 빈 동그라미, 끝내면 채운 동그라미(완료 체크 원과 같은 primary)와 옅은 글자 */
 .cal-item.chk { padding-inline: 1px; color: var(--label-2); font-weight: 500; }
 .cal-item .ring { display: inline-block; width: 8px; height: 8px; margin-right: 3px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--control-outline); vertical-align: -0.5px; }
 .cal-item.fill .ring { box-shadow: inset 0 0 0 1.5px currentColor; }
 .cal-item.done { opacity: 0.55; text-decoration: line-through; }
 .cal-item.done .ring { background: var(--brand); box-shadow: inset 0 0 0 1.5px var(--brand-line); }
-/* 공휴일 이름: 날짜와 같은 빨강으로 칠한 칸 한 줄 (하루 종일 일정처럼), 위 글자는 on-negative */
-/* 공휴일·기념일 이름 칸: "크리스마스"·"대체공휴일" 다섯 글자가 한 줄에 들어가게 글자를 살짝 좁힌다 */
+/* 공휴일·기념일 이름: 칠하지 않고 날짜와 같은 색 글자로. "크리스마스"·"대체공휴일" 다섯 글자가 한 줄에 들어가게 살짝 좁힌다 */
 /* 두 줄까지: 띄어쓰기에서 먼저 바꾸고("크리스마스 / 이브"), 한 단어가 칸보다 길면 그 안에서 ("밸런타인데 / 이") */
-.cal-item:is(.hol, .sp) { padding-inline: 2px; font-size: 10px; letter-spacing: -0.05em; word-break: keep-all; overflow-wrap: anywhere; }
-.cal-item.hol { background: var(--negative); color: var(--on-negative); }
-/* 쉬는 날은 아닌 기념일: 같은 모양을 초록으로 */
-.cal-item.sp { background: var(--positive); color: var(--on-positive); }
-.cal-over { flex: none; color: var(--label-2); font: 600 10px/13px var(--font-text); text-align: left; }
+.cal-item:is(.hol, .sp) { padding-inline: 0; font-size: 0.91em; letter-spacing: -0.065em; word-break: keep-all; overflow-wrap: anywhere; }
+.cal-day:not(.out) .cal-item.hol { color: var(--negative-ink); }
+.cal-day:not(.out) .cal-item.sp { color: var(--positive-ink); }
+.cal-over { flex: none; color: var(--label-2); font-size: 0.91em; text-align: center; }
 /* 기간 일정: 날짜 바로 아래 맨 위에 걸친 칸을 잇는 칠한 막대에 이름(owner 색). 시작·끝나는 날은 칸 안쪽에서 둥글게 끝나고,
    주를 넘어가는 쪽은 칸 끝까지 이어진다(주마다 이름을 다시 쓴다). 칸에는 막대 수만큼 빈자리(.cal-lanes)를 둬 하루 일정이 그 아래로 비킨다 */
 .cal-lanes { flex: none; height: calc(var(--n) * (var(--ln-h) + var(--ln-gap)) - var(--ln-gap)); }
-.cal-line { --who: var(--person-joint); position: relative; z-index: 1; align-self: start; min-width: 0; height: var(--ln-h); margin-top: calc(var(--cal-pad-t) + var(--cal-num) + var(--cal-num-gap) + var(--lane) * (var(--ln-h) + var(--ln-gap))); padding: 0 4px; overflow: hidden; background: var(--who); color: var(--on-brand); font: 600 10.5px/15px var(--font-text); text-overflow: clip; white-space: nowrap; pointer-events: none; }
-.cal-line.head { margin-left: var(--cal-pad-x); border-top-left-radius: 3px; border-bottom-left-radius: 3px; }
-.cal-line.tail { margin-right: var(--cal-pad-x); border-top-right-radius: 3px; border-bottom-right-radius: 3px; }
+.cal-line { --who: var(--person-joint); position: relative; z-index: 1; align-self: start; min-width: 0; height: var(--ln-h); margin-top: calc(var(--cal-pad-t) + var(--cal-num) + var(--cal-num-gap) + var(--lane) * (var(--ln-h) + var(--ln-gap))); padding: 0 4px; overflow: hidden; background: var(--who); color: var(--on-brand); letter-spacing: -0.045em; line-height: var(--ln-h); text-align: center; text-overflow: clip; white-space: nowrap; pointer-events: none; }
+.cal-line.head { margin-left: var(--cal-pad-x); border-top-left-radius: 4px; border-bottom-left-radius: 4px; }
+.cal-line.tail { margin-right: var(--cal-pad-x); border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
 /* 7일 이상 이어지는 일정: 이름 막대 대신 칸 아래 여백(6px) 안에 2px 선 — 두 줄이면 1px 띄워 위로. 칸 안의 자리는 쓰지 않는다 */
 .cal-thread { --who: var(--person-joint); position: relative; z-index: 1; align-self: end; min-width: 0; height: 2px; margin-bottom: calc(1px + var(--lane) * 3px); background: var(--who); pointer-events: none; }
 .cal-thread.head { margin-left: calc(var(--cal-pad-x) + 2px); border-top-left-radius: 1px; border-bottom-left-radius: 1px; }
 .cal-thread.tail { margin-right: calc(var(--cal-pad-x) + 2px); border-top-right-radius: 1px; border-bottom-right-radius: 1px; }
 /* 그 일정이 끝나는 날: 옅은 바탕 + 왼쪽 막대(시간 일정과 같은 모양)에 굵은 "마감" */
-.cal-item.due { padding-left: 4px; background: var(--who-soft); box-shadow: inset 2px 0 0 var(--who); }
+.cal-item.due { padding-left: 4px; background: linear-gradient(var(--who), var(--who)) 0 0 / 2px 100% no-repeat border-box, var(--who-soft); }
 .cal-item.due b { font-weight: 800; }
-/* 체크 고리 띠(보기가 "전체"): 칸 아래 고정 한 줄 — 고리 최대 3개 + "+N", 끝낸 것은 primary 로 채운다(완료 체크 원과 같다). 이름 줄(.cal-events)과 자리를 다투지 않는다.
-   "체크만"에서는 같은 자리에 일정 점(owner 색)과 개수 */
-.cal-chk { display: flex; flex: none; align-items: center; justify-content: center; gap: 3px; height: 10px; margin-top: 2px; color: var(--label-2); font: 600 9.5px/10px var(--font-display); font-variant-numeric: tabular-nums; }
-.cal-chk i { display: block; flex: none; width: 8px; height: 8px; border-radius: 50%; }
-.cal-chk i.r { box-shadow: inset 0 0 0 1.5px var(--control-outline); }
-.cal-chk i.r.on { background: var(--brand); box-shadow: inset 0 0 0 1.5px var(--brand-line); }
-.cal-chk i.dot { width: 6px; height: 6px; background: var(--who, var(--person-joint)); }
+/* "체크만"에서 칸 아래 고정 한 줄: 일정 점(owner 색, 최대 3개)과 개수. 이름 줄(.cal-events)과 자리를 다투지 않는다 */
+.cal-chk { display: flex; flex: none; align-items: center; justify-content: center; gap: 3px; height: 1em; color: var(--label-2); font: 600 0.88em/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.cal-chk i { width: 6px; height: 6px; border-radius: 50%; background: var(--who, var(--person-joint)); }
 .cal-chk b { font-weight: 600; }
-.cal-day.out .cal-chk { opacity: 0.7; }
-.cal-day .amt { flex: none; margin-top: 2px; }
-.cal-day .amt.in + .amt { margin-top: 0; }
+.cal-day .amt.in + .amt { margin-top: calc(var(--cal-num-gap) * -1); }
 .cal-day .amt.in { color: var(--positive-ink); }
 /* 큰 글자에서 칸보다 넓어지면 말줄임 대신 다음 줄로 */
-.cal-day .amt { max-width: 100%; color: var(--label-2); font: 600 10.5px/1.24 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.cal-day .amt { flex: none; max-width: 100%; color: var(--label-2); font: 550 1em/1.24 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.04em; overflow-wrap: anywhere; }
+.cal-day.picked .amt:not(.in) { color: var(--brand-ink); font-weight: 650; }
 .mark-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--brand); }
 /* 날짜 패널의 점: 월급날은 그 사람 색, 카드 결제일·이체일은 고정비 색, 일정은 입력한 사람 색. k- 를 붙인다: .card 같은 공용 이름과 겹치지 않게 */
 .mark-dot.k-payday.a, .mark-dot.k-event.a { background: var(--person-a); }
@@ -346,10 +352,10 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 .mark-dot.k-card, .mark-dot.k-item { background: var(--bucket-fixed); }
 /* 월간 달력 위 한 줄: 일정 수·쓴 돈(누르면 그 글자에서 커지는 창 ZoomPop) · 표시 항목 · 모아 보기. 글자가 커지면 왼쪽 두 개가 두 줄로 */
 .cal-summary { display: flex; flex: none; align-items: center; gap: 4px; min-height: var(--size-control-md); margin-right: -10px; padding-left: calc(var(--text-inset) - 6px); }
-.cal-sums { display: flex; flex: 1; flex-wrap: wrap; align-items: center; min-width: 0; }
-.cal-sum { min-height: 32px; padding: 4px 6px; border: 0; border-radius: var(--radius-control); background: none; color: var(--label-2); font: 500 14px/20px var(--font-text); font-variant-numeric: tabular-nums; text-align: left; transition: transform var(--dur-fast) var(--ease-spring); }
+/* 칸막이 선은 줄 맨 앞에 오면(두 줄로 나뉜 때) 잘려 보이지 않는다 */
+.cal-sums { display: flex; flex: 1; margin-left: -13px; clip-path: inset(-4px -4px -4px 7px); flex-wrap: wrap; align-items: center; min-width: 0; }
+.cal-sum { position: relative; min-height: 32px; margin-left: 13px; padding: 4px 6px; border: 0; border-radius: var(--radius-control); background: none; color: var(--label-2); font: 500 14px/20px var(--font-text); font-variant-numeric: tabular-nums; text-align: left; transition: transform var(--dur-fast) var(--ease-spring); }
 .cal-sum :is(b, .money) { color: var(--label-1); font-weight: 600; }
-.cal-sum + .cal-sum { position: relative; margin-left: 13px; }
 .cal-sum + .cal-sum::before { content: ""; position: absolute; top: 50%; left: -7px; width: 1px; height: 12px; background: var(--line); translate: 0 -50%; }
 .cal-sum:active { transform: scale(0.96); }
 .cal-summary .iconbtn { flex: none; color: var(--label-1); }
@@ -456,10 +462,8 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 .cal-empty .btn svg { width: 18px; height: 18px; }
 .cal-overview { margin-top: 16px; }
 @media (min-width: 720px) {
-  .cal-grid { --cal-pad-t: 8px; --cal-pad-x: 6px; --cal-num: 26px; --cal-num-gap: 4px; --ln-h: 18px; --ln-gap: 3px; gap: 6px; }
+  .cal-grid { --cal-pad-t: 8px; --cal-pad-x: 6px; --cal-num-gap: 4px; --ln-gap: 3px; font-size: 12.5px; }
   .cal-day { padding: 8px 6px; }
-  .cal-item, .cal-line { font-size: 12px; line-height: 16px; }
-  .cal-line { line-height: 18px; }
 }
 @media (min-width: 1024px) {
   .cal { margin-inline: 0; }
@@ -513,8 +517,7 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
     scroll-snap-align: start;
   }
   .cal-stage .page-head { margin-bottom: 0; } /* 머리는 읽는 제목뿐 */
-  /* 막대 위아래를 줄인 만큼(16px) 요일 줄을 키우고 굵게 */
-  .cal-stage .cal-week span { padding: 6px 0 14px; color: var(--label-2); font: 700 15px/22px var(--font-text); }
+  .cal-stage .cal-week span { padding: 4px 0 6px; font: 600 13px/18px var(--font-text); }
   .cal-stage .calendar-month, .cal-stage .cal { display: flex; flex: 1; flex-direction: column; min-height: 0; }
   /* 스크롤 상자 안에서는 바깥의 touch-action(.page-enter 의 pan-y)이 통하지 않는다. 여기서 다시 막지 않으면 브라우저가 가로 밀기를 가져가 pointercancel 로 달 넘기기가 끊긴다 */
   .cal-stage .cal-grid { flex: 1; min-height: 0; grid-auto-rows: minmax(min-content, 1fr); overflow-y: auto; touch-action: pan-y pinch-zoom; }

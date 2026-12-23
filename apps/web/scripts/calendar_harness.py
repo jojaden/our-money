@@ -19,16 +19,18 @@ SEED_JS = """async ({ events, spendings }) => {
   if (spendings.length) await store.upsert("spendings", spendings.map((s) => ({ ...spending, ...s })));
 }"""
 
-# 앱 글자는 px 라 브라우저 기본 글자 크기로는 커지지 않는다. 안드로이드 웹뷰의 글자 확대처럼 글자와 줄 높이를 함께 키운다
-ZOOM_JS = """(k) => {
-  const grow = (v) => v.replace(/(\\d*\\.?\\d+)(px|vw)/g, (_, n, u) => `${n * k}${u}`);
-  const walk = (rules) => { for (const r of rules) {
-    if (r.cssRules) walk(r.cssRules);
-    if (!r.style) continue;
-    for (const p of ["font", "font-size", "line-height"]) { const v = r.style.getPropertyValue(p); if (/\\d(px|vw)/.test(v)) r.style.setProperty(p, grow(v), r.style.getPropertyPriority(p)); }
-    for (const p of r.style) if (/^--t-.*-(size|lh)$/.test(p)) r.style.setProperty(p, grow(r.style.getPropertyValue(p)));
-  } };
-  for (const s of document.styleSheets) { try { walk(s.cssRules); } catch {} }
+# 앱 글자는 px 라 브라우저 기본 글자 크기로는 커지지 않는다. 안드로이드 웹뷰의 글자 확대처럼 글자와 줄 높이를 함께 키운다.
+# CSSOM 은 var() 가 든 font 와 다른 글꼴 속성을 함께 쓴 규칙의 값을 돌려주지 않아서 스타일 원문을 바꾼다
+ZOOM_JS = r"""async (k) => {
+  const grow = (v) => v.replace(/(\d*\.?\d+)(px|vw)/g, (_, n, u) => `${n * k}${u}`);
+  for (const link of document.querySelectorAll('link[rel="stylesheet"]')) {
+    const css = await (await fetch(link.href)).text();
+    const style = document.createElement("style");
+    style.textContent = css
+      .replace(/([{;])((?:font|font-size|line-height|--t-[\w-]+-(?:size|lh))\s*:)([^;}]+)/g, (_, a, name, v) => a + name + grow(v))
+      .replace(/url\((["']?)(?!data:|\/|https?:|#)/g, (_, q) => `url(${q}${link.href.slice(0, link.href.lastIndexOf("/") + 1)}`);
+    link.replaceWith(style);
+  }
 }"""
 
 EVENTS_JS = """() => {

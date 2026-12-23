@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { Mark } from "@/lib/calendar";
+import { nameOf } from "@/lib/calc";
 import { isCheckOn, markDone } from "@/lib/calendar";
 import { useData } from "@/lib/store";
 import { dateWithDay, num, numKo } from "@/lib/format";
@@ -12,8 +13,11 @@ import { calendarGridIndex } from "./ds/logic";
 
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 
-/** 큰 글자에서 칸보다 넓어지면 숫자 가운데("10.|9만")가 아니라 "만" 앞에서 나뉘게 */
-const breakAtUnit = (s: string) => (s.endsWith("만") ? <>{s.slice(0, -1)}<wbr />만</> : s);
+/** 큰 글자에서 칸보다 넓어지면 숫자 가운데("23,2|00")가 아니라 쉼표 뒤나 "만" 앞에서 나뉘게 */
+const breakAtUnit = (s: string) => (s.match(/[^,만]+,?|만[^,만]*,?/g) ?? []).flatMap((part, i) => (i ? [<wbr key={i} />, part] : [part]));
+
+/** 칸의 쓴 돈 — "13만 2천"처럼 줄여지지 않는 여섯 자리까지는 숫자 그대로가 더 짧다("10만 8,800" → "108,800") */
+const cellAmount = (n: number) => (n < 100_000 || (n < 1_000_000 && n % 1_000) ? num(n) : numKo(n));
 
 /** 한 칸에 긋는 기간 막대 수 (넘치면 "+N") */
 const LINES = 3;
@@ -58,31 +62,43 @@ function weekSpans(week: string[], marks: Map<string, Mark[]>, long: boolean): S
     });
 }
 
+/** 이름을 이만큼까지만 보인다(기간 막대 포함). 짧은 폰은 둘, 보통 폰은 셋, 넓은 화면은 들어가는 만큼 */
+const nameCap = () => (matchMedia("(min-width: 1024px)").matches ? Infinity : matchMedia("(max-width: 599px) and (max-height: 685px)").matches ? 2 : 3);
+
 /**
- * 칸마다 들어가는 만큼만 보이고 나머지는 "+N개"로 접는다. 칸 높이는 화면마다 달라서 그린 뒤 실제로 재서 정한다.
- * 숨길 때는 "+N개" 줄 자리까지 비운다. 칸 밖으로 넘친 기간 막대 수는 data-extra 로 받는다.
+ * 칸마다 들어가는 만큼만 보이고 나머지는 "+N"으로 접는다. 칸 높이는 화면마다 달라서 그린 뒤 실제로 재서 정한다.
+ * 숨길 때는 "+N" 줄 자리까지 비운다. 칸 밖으로 넘친 기간 막대 수는 data-extra 로 받는다.
+ * 모두 보인 채 한꺼번에 재고 한꺼번에 접는다 — 칸마다 고치고 재면 칸 수만큼 배치를 다시 한다.
  */
 function fitCells(grid: HTMLElement | null) {
   if (!grid) return;
-  for (const box of grid.querySelectorAll<HTMLElement>(".cal-events")) {
-    const items = [...box.querySelectorAll<HTMLElement>(":scope > .cal-item")];
-    const more = box.querySelector<HTMLElement>(":scope > .cal-over");
-    if (!more) continue;
-    const extra = Number(box.dataset.extra ?? 0);
+  const cells = [...grid.querySelectorAll<HTMLElement>(".cal-events")].map((box) => ({
+    box,
+    items: [...box.querySelectorAll<HTMLElement>(":scope > .cal-item")],
+    more: box.querySelector<HTMLElement>(":scope > .cal-over")!,
+    extra: Number(box.dataset.extra ?? 0),
+    lanes: Number(box.style.getPropertyValue("--n")),
+  })).filter(({ items, extra }) => items.length > 0 || extra > 0);
+  for (const { items, more } of cells) {
     for (const i of items) i.hidden = false;
-    more.hidden = true;
-    const room = box.clientHeight;
-    const fits = (limit: number) => items.filter((i) => i.offsetTop + i.offsetHeight <= limit).length;
-    let shown = fits(room);
-    if (shown < items.length || extra > 0) {
-      // 빈 줄은 높이가 0이라 글자를 먼저 넣고 잰다
-      more.textContent = "+";
-      more.hidden = false;
-      shown = fits(room - more.offsetHeight - 2);
-      items.slice(shown).forEach((i) => (i.hidden = true));
-      more.textContent = `+${items.length - shown + extra}`;
-    }
+    // 빈 줄은 높이가 0이라 글자를 먼저 넣고 잰다
+    more.textContent = "+";
+    more.hidden = false;
   }
+  const cap = nameCap();
+  const shown = cells.map(({ box, items, more, extra, lanes }) => {
+    const room = box.clientHeight;
+    const allowed = Math.max(0, cap - lanes);
+    const fits = (limit: number) => Math.min(allowed, items.filter((i) => i.offsetTop + i.offsetHeight <= limit).length);
+    const all = fits(room);
+    return all < items.length || extra > 0 ? fits(room - more.offsetHeight - 2) : all;
+  });
+  cells.forEach(({ items, more, extra }, k) => {
+    items.slice(shown[k]).forEach((i) => (i.hidden = true));
+    const rest = items.length - shown[k] + extra;
+    more.hidden = rest === 0;
+    more.textContent = `+${rest}`;
+  });
 }
 
 /**
@@ -91,9 +107,9 @@ function fitCells(grid: HTMLElement | null) {
  * - 기간 일정(이틀~6일)은 걸친 칸을 잇는 칠한 막대에 이름 (날짜 바로 아래 맨 위, 칸 위에 겹친 그리드 아이템)
  * - 하루 종일 일정은 칠한 칸, 시간이 있는 일정은 왼쪽 막대 + 옅은 바탕 — 색은 공동·현빈·예진(일정의 owner)
  * - 체크(카드값·이체·납부, 할 일 일정)는 앞에 동그라미, 끝내면 채운 동그라미와 옅은 글자.
- *   보기가 "전체"면 체크는 이름 대신 칸 아래 **고리 띠**(고리 최대 3개 + "+N", 끝낸 것은 채움)로 일정과 따로 둔다 — 일정 줄과 자리를 다투지 않아서 먼저 접히지 않는다.
+ *   보기가 "전체"면 카드값·이체·납부는 날짜 옆 **표시 하나**로 줄인다(남았으면 고리와 남은 수, 다 냈으면 점) — 일정 이름과 자리를 다투지 않는다.
  *   "체크만"이면 칸에 체크 이름을 쓰고 일정은 점으로 줄이며, "일정만"이면 체크를 뺀다 (lib/calendarLayer)
- * - 공휴일은 날짜를 빨갛게(일요일처럼), 칸 첫 줄에 빨간 칸 이름("크리스마스")
+ * - 공휴일은 날짜를 빨갛게(일요일처럼), 칸 첫 줄에 빨간 글자 이름("크리스마스")
  * - 쉬는 날은 아닌 기념일(크리스마스 이브·빼빼로데이·화이트데이…)은 같은 자리에 초록 (일요일이면 날짜는 빨강 그대로)
  * - 들어올 돈(월급날)은 +금액(금액이 없으면 "월급"), 쓴 돈은 금액으로 칸 아래에
  * 폰에서는 줄이 남는 높이를 나눠 가져 화면을 꽉 채운다(달력 화면의 첫 칸). 좌우로 밀면 날짜 칸만 넘어가고 요일 줄은 제자리다.
@@ -130,12 +146,15 @@ export function CalendarCard({
     if (!el) return;
     const ro = new ResizeObserver(() => fitCells(el));
     for (const box of el.querySelectorAll(".cal-events")) ro.observe(box);
+    // 글자 크기만 바뀌면 칸 높이는 그대로일 수 있어, 글자를 따라 커지는 날짜도 하나 본다
+    ro.observe(el.querySelector(".n")!);
     return () => ro.disconnect();
   }, [month]);
   const inMonth = (d: string) => d.slice(0, 7) === month;
   const weekCells = Array.from({ length: Math.ceil(cells.length / 7) }, (_, w) => cells.slice(w * 7, w * 7 + 7));
   const showChecks = layer === "check";
   const showEvents = !showChecks;
+  const who = (m: Mark) => (m.event && m.event.owner !== "joint" ? `${m.title} (${nameOf(data.settings, m.event.owner)} 일정)` : m.title);
   const weeks = weekCells.map((week) => weekSpans(week, marks, false));
   const threads = weekCells.map((week) => weekSpans(week, marks, true));
   /** 끝낸 체크인가 — 이체·납부는 낸 표시, 카드값은 체크 기록, 할 일 일정은 그 회차의 체크 */
@@ -170,6 +189,7 @@ export function CalendarCard({
               const checks = ms.filter((m) => m.kind === "card" || m.kind === "item");
               const checkMarks = ms.filter((m) => isCheckOn(m, d));
               const doneCount = checkMarks.filter(done).length;
+              const unpaid = checks.filter((m) => !done(m)).length;
               // 긴 기간 일정이 끝나는 날: 칸에 "마감 이름" (선만으로는 무엇인지 모르니 끝날에만 이름을 적는다)
               const dues = ms.filter((m) => isLong(m) && m.occ!.end === d && (showEvents || m.event!.todo));
               const amount = spent.get(d) ?? 0;
@@ -180,7 +200,7 @@ export function CalendarCard({
               const hol = holidayName(d);
               // 쉬는 날은 아니지만 챙기는 날(크리스마스 이브·빼빼로데이…): 초록으로
               const sp = hol ? null : specialDayName(d);
-              const label = [dateWithDay(d), hol ?? sp ?? "", income ? `들어올 돈 ${num(income)}원` : "", amount ? `쓴 돈 ${num(amount)}원` : "", ...ms.map((m) => m.title), checkMarks.length ? `체크 ${checkMarks.length}개 중 ${doneCount}개 끝냄` : ""].filter(Boolean).join(", ");
+              const label = [dateWithDay(d), hol ?? sp ?? "", income ? `들어올 돈 ${num(income)}원` : "", amount ? `쓴 돈 ${num(amount)}원` : "", ...ms.map(who), checkMarks.length ? `체크 ${checkMarks.length}개 중 ${doneCount}개 끝냄` : ""].filter(Boolean).join(", ");
               return (
                 <div key={d} className="cal-grid-cell" role="gridcell" aria-selected={d === day}>
                   <button
@@ -204,7 +224,15 @@ export function CalendarCard({
                       onPick(d, true);
                     }}
                   >
-                    <span className="n">{Number(d.slice(8))}</span>
+                    <span className="n">
+                      {Number(d.slice(8))}
+                      {layer === "all" && checks.length > 0 && (
+                        <span className="cal-pay" aria-hidden="true">
+                          <i className={unpaid ? "" : "on"} />
+                          {unpaid > 1 && <b>{unpaid}</b>}
+                        </span>
+                      )}
+                    </span>
                     <span className="cal-events" style={{ "--n": used } as CSSProperties} aria-hidden="true" data-extra={spans.filter((s) => s.lane >= LINES).length}>
                       {used > 0 && <span className="cal-lanes" />}
                       {hol && <span className="cal-item hol">{hol}</span>}
@@ -233,25 +261,17 @@ export function CalendarCard({
                         ))}
                       <span className="cal-over" hidden />
                     </span>
-                    {/* 체크 고리 띠 (전체) / 일정 점 (체크만) — 이름 줄과 자리를 다투지 않는 고정 한 줄 */}
-                    {layer === "all" && checkMarks.length > 0 && (
-                      <span className="cal-chk" aria-hidden="true">
-                        {checkMarks.slice(0, 3).map((m, k) => (
-                          <i key={k} className={`r ${done(m) ? "on" : ""}`} />
-                        ))}
-                        {checkMarks.length > 3 && <b>+{checkMarks.length - 3}</b>}
-                      </span>
-                    )}
+                    {/* 일정 점 (체크만) — 이름 줄과 자리를 다투지 않는 고정 한 줄 */}
                     {showChecks && plainCount > 0 && (
                       <span className="cal-chk" aria-hidden="true">
                         {plainOwners.map((o) => (
-                          <i key={o} className={`dot o-${o}`} />
+                          <i key={o} className={`o-${o}`} />
                         ))}
                         {plainCount > 1 && <b>{plainCount}</b>}
                       </span>
                     )}
                     {layer !== "event" && payday && <span className="amt in">{income > 0 ? breakAtUnit(`+${numKo(income)}`) : "월급"}</span>}
-                    {layer !== "event" && amount > 0 && <span className="amt">{breakAtUnit(numKo(amount))}</span>}
+                    {layer !== "event" && amount > 0 && <span className="amt">{breakAtUnit(cellAmount(amount))}</span>}
                   </button>
                 </div>
               );
