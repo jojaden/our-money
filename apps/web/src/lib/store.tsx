@@ -93,6 +93,8 @@ interface Store {
   batchResult: (ops: Op[], opts?: { quiet?: boolean }) => Promise<SaveResult>;
   /** 보내지 못하고 폰에 보관 중인 저장 수 (연결되면 자동으로 보낸다). 보내는 중인 것은 세지 않는다 */
   pending: number;
+  /** 부르는 순간의 데이터 — 알림의 되돌리기처럼 그린 뒤 한참 지나 부르는 곳이 지금 줄을 읽는다 */
+  latest: () => Data | null;
   /** 아직 서버가 받았다고 하지 않은 저장 수 (보내는 중 + 보관 중) — 로그아웃 전에 묻는 데 쓴다 */
   unsent: () => number;
   startMonth: (month: string, opts?: { from?: string | null; oneOffs?: boolean }) => Promise<boolean>;
@@ -396,6 +398,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     drawn.current = data !== null;
   }, [data]);
+  const dataNow = useRef(data);
+  useLayoutEffect(() => {
+    dataNow.current = data;
+  }, [data]);
+  const latest = useCallback(() => dataNow.current, []);
   useLayoutEffect(() => {
     if (!repo || !hasSupabase) return;
     const snap = readSnapshot();
@@ -1007,6 +1014,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     batch,
     batchResult,
     pending,
+    latest,
     unsent: () => outbox.current.length,
     startMonth,
     startMonthResult,

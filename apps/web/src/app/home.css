@@ -111,8 +111,15 @@ body:has(.canvas.home), .home .route-page { background: var(--bg-base); }
 .due-group .home-icon.review { color: var(--brand-ink); background: var(--brand-soft); }
 .home-icon.bill { color: var(--calendar-saturday); background: color-mix(in srgb, var(--calendar-saturday) 13%, var(--bg-elevated)); }
 .due-ok { padding: 0 15px; border-radius: var(--radius-control); background: var(--bg-elevated); background: light-dark(var(--bg-elevated), var(--fill-1)); color: var(--label-1); font: 600 13.5px/32px var(--font-text); }
+/* 확인 버튼은 줄 버튼 옆의 따로 누르는 자리 (보이는 알약은 32px, 누르는 곳은 44px) */
+.due-review { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 2px; }
+.due-review > button.row { grid-template-columns: auto minmax(0, 1fr); width: calc(100% + 10px); margin-right: 0; letter-spacing: inherit; }
+.due-confirm { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; letter-spacing: inherit; }
+.due-confirm:active { opacity: 0.7; }
 @container rows (max-width: 15em) {
   .row > .due-ok { grid-column: 2; justify-self: start; margin-top: 4px; }
+  .due-review { grid-template-columns: minmax(0, 1fr); }
+  .due-confirm { justify-self: start; margin-left: 46px; }
 }
 .home-bills { margin-top: 4px; padding-left: 16px; }
 .payer-head { min-height: 50px; padding: 10px 12px; background: var(--fill-3); border-radius: var(--radius-cta); font: 700 16px/22px var(--font-text); overflow-wrap: anywhere; }

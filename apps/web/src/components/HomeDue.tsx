@@ -4,14 +4,16 @@ import Link from "next/link";
 import { useLayoutEffect, useRef } from "react";
 import { Banknote, ReceiptText } from "lucide-react";
 import { addMonths, currentMonth, spendingsToReview, sum, type CardBill } from "@/lib/calc";
-import { monthLabel } from "@/lib/format";
-import { dueRows, reviewAsk, type DueRow } from "@/lib/home";
+import { monthLabel, num } from "@/lib/format";
+import { dueRows, reviewAsk, reviewValues, type DueRow } from "@/lib/home";
+import { upsertOp } from "@/lib/repo";
 import { useData } from "@/lib/store";
 import type { Spending } from "@/lib/types";
 import { CardBillsRow, openBills } from "./BudgetCard";
 import { Icon } from "./ds/Icon";
 import { ListRow } from "./ds/ListRow";
 import { Morph } from "./Morph";
+import { useSheets } from "./Shell";
 import { TaskRow } from "./TaskRow";
 import { asking, byUrgency, dueState, useTasks, waiting, type Task } from "./tasks";
 import { Money } from "./ui";
@@ -51,6 +53,8 @@ export function HomeDue({ due }: { due: Due }) {
   const { month, setLinkedMonth, upsert, remove, toast } = useData();
   const { count, rows, early, reviews, bills } = due;
   const nextMonth = addMonths(month, 1);
+  // 확인하면 그 자리에 다음 확인할 지출이 바로 올라온다 — 두 번 눌러 그것까지 확인하지 않게
+  const confirmedRef = useRef(0);
   const complete = async (task: Task) => {
     if (!(await task.toggle())) return false;
     // task.toggle 은 끝내기 전 상태를 쥐고 있어 다시 부르면 또 끝낸다 — 되돌리기는 끝낸 기록을 직접 물린다
@@ -68,7 +72,9 @@ export function HomeDue({ due }: { due: Due }) {
         <Morph className="due-group">
           {rows.map((row) =>
             row.kind === "task" ? (
-              <DueTask key={row.task.key} task={{ ...row.task, toggle: () => complete(row.task) }} />
+              <DueItem key={row.task.key}>
+                <TaskRow task={{ ...row.task, toggle: () => complete(row.task) }} home />
+              </DueItem>
             ) : row.kind === "early" ? (
               <div className="rows" key="early">
                 <ListRow href="/check/" onClick={(e) => setLinkedMonth(nextMonth, e.currentTarget.href)}
@@ -80,9 +86,9 @@ export function HomeDue({ due }: { due: Due }) {
                 </ListRow>
               </div>
             ) : (
-              <div className="rows" key="review">
-                <ReviewRow reviews={reviews} />
-              </div>
+              <DueItem key={`review:${reviews[0].id}`}>
+                <ReviewRow reviews={reviews} confirmedRef={confirmedRef} />
+              </DueItem>
             ),
           )}
         </Morph>
@@ -92,34 +98,76 @@ export function HomeDue({ due }: { due: Due }) {
   );
 }
 
-function ReviewRow({ reviews }: { reviews: Spending[] }) {
-  const { data } = useData();
+/** 확인 버튼 뒤에 이만큼은 다음 줄의 확인을 받지 않는다 (ms) */
+const CONFIRM_GAP = 600;
+
+function ReviewRow({ reviews, confirmedRef }: { reviews: Spending[]; confirmedRef: React.RefObject<number> }) {
+  const { data, batchResult, upsert, latest, toast } = useData();
+  const { openSpending } = useSheets();
   const first = reviews[0];
+  const review = first.review ?? [];
   const name = first.memo || data.categories.find((c) => c.id === first.category_id)?.name || "지출";
+  const values = reviewValues(data, first);
+  const lead = <span className="home-icon review"><Icon icon={ReceiptText} /></span>;
+  const body = (
+    <div>
+      <div className="t">{name} <Money value={first.amount} /></div>
+      <div className="s wrap">{values ? `${values.join(" · ")} 맞나요?` : reviewAsk(review)}{reviews.length > 1 && ` · 외 ${reviews.length - 1}건`}</div>
+    </div>
+  );
+  // 취소·중복은 여러 건을 견줘 지울 수도 있어 목록으로 보낸다
+  if (review.includes("canceled") || review.includes("duplicate")) {
+    return <ListRow href="/ledger/all/?review=1&scope=all&from=home" lead={lead} trail={<span className="due-ok">확인</span>}>{body}</ListRow>;
+  }
+
+  const open = (el: HTMLElement) => {
+    el.focus({ preventScroll: true });
+    openSpending(first);
+  };
+  const confirm = async (el: HTMLElement) => {
+    if (!values) return open(el);
+    if (Date.now() - confirmedRef.current < CONFIRM_GAP) return;
+    confirmedRef.current = Date.now();
+    el.focus({ preventScroll: true });
+    // 읽은 rev 를 그대로 보낸다 — 그사이 다른 폰이 고쳤으면 저장소가 다시 읽고 알린다
+    const result = await batchResult([upsertOp("spendings", [{ ...first, review: [] }])]);
+    if (result === "rejected" || result === "conflict") return;
+    // 되돌리기는 지금 줄에서 확인 표시만 되살린다 — 그사이 고친 다른 값은 덮지 않는다
+    const undo = () => {
+      const now = latest()?.spendings.find((x) => x.id === first.id);
+      if (now) void upsert("spendings", [{ ...now, review: first.review }]);
+    };
+    if (result === "queued") toast("확인을 이 기기에 보관했어요 · 연결되면 자동으로 보내요", undo, { queued: "확인을 보냈어요" });
+    else toast(`${name} ${num(first.amount)}원 확인했어요`, undo);
+  };
   return (
-    <ListRow href="/ledger/all/?review=1&scope=all&from=home" lead={<span className="home-icon review"><Icon icon={ReceiptText} /></span>} trail={<span className="due-ok">확인</span>}>
-      <div>
-        <div className="t">{name} <Money value={first.amount} /></div>
-        <div className="s wrap">{reviewAsk(first.review ?? [])}{reviews.length > 1 && ` · 외 ${reviews.length - 1}건`}</div>
-      </div>
-    </ListRow>
+    <div className="due-review">
+      <ListRow onClick={(e) => open(e.currentTarget)} lead={lead}>{body}</ListRow>
+      <button type="button" className="due-confirm" aria-label={`${name} ${num(first.amount)}원 확인`} onClick={(e) => void confirm(e.currentTarget)}>
+        <span className="due-ok">확인</span>
+      </button>
+    </div>
   );
 }
 
-/** 끝낸 줄이 빠지면 초점을 다음 줄로 넘긴다 */
-function DueTask({ task }: { task: Task }) {
+/** 처리한 줄이 빠지면 초점을 그 자리의 다음 줄로 넘긴다 */
+function DueItem({ children }: { children: React.ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const row = root.current;
     const section = row?.closest("section");
     return () => {
       if (!section || !row?.contains(document.activeElement)) return;
+      // 빠지는 중인 줄(Morph 가 잠깐 남기는 inert 사본)은 세지 않는다
+      const items = () => [...section.querySelectorAll<HTMLElement>(".due-group > .rows:not([inert])")];
+      const at = items().indexOf(row);
       requestAnimationFrame(() => {
         if (document.activeElement !== document.body) return;
-        const next = section.querySelector<HTMLElement>(".check") ?? section.querySelector<HTMLElement>(".aside");
+        const left = items();
+        const next = (left[at] ?? left.at(-1))?.querySelector<HTMLElement>(".check, button.row, a.row") ?? section.querySelector<HTMLElement>(".aside");
         (section.isConnected ? next : document.querySelector<HTMLElement>(".home-balance"))?.focus({ preventScroll: true });
       });
     };
-  }, [task.key]);
-  return <div ref={root} className="rows"><TaskRow task={task} home /></div>;
+  }, []);
+  return <div ref={root} className="rows">{children}</div>;
 }

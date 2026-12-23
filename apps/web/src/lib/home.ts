@@ -1,6 +1,6 @@
-import { currentMonth, spendingsIn, sum, type CardBill, type LivingStatus } from "./calc";
+import { currentMonth, installmentsOf, nameOf, spendingsIn, sum, type CardBill, type LivingStatus } from "./calc";
 import { eul, monthDay, num, parseYmd } from "./format";
-import { REVIEW_LABEL, type Data, type Spending } from "./types";
+import { REVIEW_LABEL, type Data, type ReviewField, type Spending } from "./types";
 
 export const HOME_CARDS = ["living", "allowance", "todo", "today", "recent"];
 
@@ -63,6 +63,25 @@ export function reviewAsk(review: NonNullable<Spending["review"]>): string {
   if (review.includes("canceled")) return "승인이 취소됐는지 확인해 주세요";
   if (review.includes("duplicate")) return "두 번 기록됐는지 확인해 주세요";
   return `${eul(review.map((f) => REVIEW_LABEL[f]).join("·"))} 확인해 주세요`;
+}
+
+/**
+ * 홈에서 '확인' 한 번으로 끝낼 수 있으면 지금 값들("분류 식비"), 아니면 null — 값이 비었거나(모르는 칸),
+ * 고치거나 지워야 하는 취소·중복이 섞인 것은 지출을 열어야 한다.
+ */
+export function reviewValues(data: Data, x: Spending): string[] | null {
+  const value: Partial<Record<ReviewField, () => string | undefined>> = {
+    card: () => (x.pay_kind === "card" ? data.accounts.find((a) => a.id === x.account_id)?.name : undefined),
+    category: () => data.categories.find((c) => c.id === x.category_id)?.name,
+    owner: () => (x.owner === "joint" ? "공동 생활비" : `${nameOf(data.settings, x.owner)} 용돈`),
+    installment: () => (x.pay_kind !== "card" ? undefined : installmentsOf(x) > 1 ? `${installmentsOf(x)}개월` : "일시불"),
+    merchant: () => x.memo.trim(),
+  };
+  const out = (x.review ?? []).map((f) => {
+    const v = value[f]?.();
+    return v ? `${REVIEW_LABEL[f]} ${v}` : null;
+  });
+  return out.length && out.every((v) => v !== null) ? out : null;
 }
 
 /** 홈 카드값 한 줄. 이번 달 결제가 없으면 다음 결제분, 둘 다 없으면 null */

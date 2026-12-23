@@ -2,7 +2,7 @@ import "./testImports.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 const { buildDemoData } = await import("./demo-data.ts");
-const { HOME_CARDS, balanceNote, billNote, dayRecords, dueRows, homeRecords, reviewAsk } = await import("./home.ts");
+const { HOME_CARDS, balanceNote, billNote, dayRecords, dueRows, homeRecords, reviewAsk, reviewValues } = await import("./home.ts");
 const { spentByDay } = await import("./calendar.ts");
 const { normalize } = await import("./arrange.ts");
 const { currentMonth, periodProgress, addMonths, livingStatus } = await import("./calc.ts");
@@ -179,4 +179,35 @@ test("고른 날에 배분된 이전 구매의 할부 회차는 이전 기록에
   const { recent, above } = homeRecords(data, "2026-12", "2026-12-17", "2026-12-10");
   assert.deepEqual(recent.map((r) => [r.date, r.inst.no]), [["2026-12-10", 2]]);
   assert.equal(above, false);
+});
+
+test("홈에서 바로 확인할 수 있는 것은 사유가 모두 '값이 있는 칸'일 때뿐이다", () => {
+  const data = buildDemoData("2026-12-17");
+  const card = data.accounts.find((a) => a.kind === "card");
+  const category = data.categories[0];
+  const base = { ...data.spendings[0], pay_kind: "card", account_id: card.id, category_id: category.id, owner: "joint", memo: "편의점", installment_months: 1 };
+  const values = (review, over = {}) => reviewValues(data, { ...base, ...over, review });
+
+  assert.deepEqual(values(["category"]), [`분류 ${category.name}`]);
+  assert.deepEqual(values(["card", "owner", "installment", "merchant"]), [`카드 ${card.name}`, "누구 돈 공동 생활비", "할부 일시불", "가게 이름 편의점"]);
+  assert.deepEqual(values(["owner"], { owner: "b" }), [`누구 돈 ${data.settings.name_b} 용돈`]);
+  assert.deepEqual(values(["installment"], { installment_months: 3 }), ["할부 3개월"]);
+});
+
+test("값이 비었거나 취소·중복이 섞이면 홈에서 확인하지 않는다", () => {
+  const data = buildDemoData("2026-12-17");
+  const card = data.accounts.find((a) => a.kind === "card");
+  const base = { ...data.spendings[0], pay_kind: "card", account_id: card.id, category_id: data.categories[0].id, memo: "편의점" };
+  const values = (review, over = {}) => reviewValues(data, { ...base, ...over, review });
+
+  assert.equal(values(["category"], { category_id: null }), null);
+  assert.equal(values(["category"], { category_id: "gone" }), null);
+  assert.equal(values(["card"], { account_id: null }), null);
+  assert.equal(values(["card"], { pay_kind: "cash" }), null);
+  assert.equal(values(["installment"], { pay_kind: "cash" }), null);
+  assert.equal(values(["merchant"], { memo: "  " }), null);
+  assert.equal(values(["category", "canceled"]), null);
+  assert.equal(values(["duplicate"]), null);
+  assert.equal(values(["something-new"]), null);
+  assert.equal(values([]), null);
 });
