@@ -108,7 +108,7 @@ export function DayRecords({ date }: { date: string }) {
   );
 }
 
-export function RecentRecords({ rows, current }: { rows: MonthSpending[]; current: boolean }) {
+export function RecentRecords({ rows, current, above }: { rows: MonthSpending[]; current: boolean; above: boolean }) {
   const { month } = useData();
   const { openSpending } = useSheets();
   const label = monthLabel(month);
@@ -121,7 +121,7 @@ export function RecentRecords({ rows, current }: { rows: MonthSpending[]; curren
       {rows.length ? (
         <div className="rows">{rows.map((row) => <RecordRow key={row.id} row={row} recent />)}</div>
       ) : (
-        <EmptyState title={current ? "이전 기록이 없어요" : `${label} 기록이 없어요`} body="쓴 돈을 적으면 최근 것부터 보여요." action="지출 기록하기" onAction={() => openSpending()} />
+        <EmptyState title={current ? "이전 기록이 없어요" : above ? `${label}의 다른 기록이 없어요` : `${label} 기록이 없어요`} body="쓴 돈을 적으면 최근 것부터 보여요." action="지출 기록하기" onAction={() => openSpending()} />
       )}
     </section>
   );

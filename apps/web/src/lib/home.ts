@@ -30,11 +30,13 @@ export function dayRecords(data: Data, date: string): Spending[] {
   return data.spendings.filter((x) => x.date === date).sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
-export function homeRecords(data: Data, month: string, today: string) {
+/** day: 위에 내역이 펼쳐진 날. above 는 그 날로 올라가 여기서 빠진 거래가 있다는 뜻 */
+export function homeRecords(data: Data, month: string, today: string, day: string) {
   const current = month === currentMonth(data.settings.cycle_start, today);
-  // 오늘과 같은 날짜에 배분된 이전 구매의 할부 회차는 월 기록에 남긴다.
-  const recent = spendingsIn(data, month).filter((x) => !current || (x.inst?.orig ?? x).date !== today).slice(0, 4);
-  return { recent, current };
+  const all = spendingsIn(data, month);
+  // 산 날로 거른다 — 그 날짜에 배분된 이전 구매의 할부 회차는 위에 없으므로 남긴다.
+  const rest = all.filter((x) => (x.inst?.orig ?? x).date !== day);
+  return { recent: rest.slice(0, 4), current, above: rest.length < all.length };
 }
 
 export type DueRow<T> = { kind: "task"; task: T } | { kind: "early" } | { kind: "review" };

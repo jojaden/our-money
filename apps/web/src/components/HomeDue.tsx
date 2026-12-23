@@ -61,7 +61,7 @@ export function HomeDue({ due }: { due: Due }) {
   return (
     <section aria-labelledby="todo-h">
       <div className="group-head">
-        <h2 id="todo-h">{count ? <>챙길 것 <span className="count">{count}<span className="sr-only">건</span></span></> : "결제 예정"}</h2>
+        <h2 id="todo-h">{count ? <>챙길 것 <span className="count">{count}<span className="sr-only">건</span></span></> : "카드값"}</h2>
         <Link className="aside" href="/check/">체크</Link>
       </div>
       {rows.length > 0 && (

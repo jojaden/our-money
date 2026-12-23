@@ -23,7 +23,7 @@ test("오늘 산 할부는 결제자와 원금을 그대로 두고 지난달 구
   const data = buildDemoData(today);
   const purchase = { ...data.spendings[0], date: today, owner: "joint", paid_by: "b", pay_kind: "card", amount: 30000, installment_months: 3 };
   data.spendings = [purchase, { ...purchase, id: "past", date: "2026-11-17" }];
-  const { recent } = homeRecords(data, "2026-12", today);
+  const { recent } = homeRecords(data, "2026-12", today, today);
   assert.deepEqual(dayRecords(data, today), [purchase]);
   assert.deepEqual(recent.map((r) => [r.id, r.date, r.amount, r.inst.no]), [["past", today, 10000, 2]]);
   assert.equal(recent[0].inst.orig, data.spendings[1]);
@@ -32,9 +32,9 @@ test("오늘 산 할부는 결제자와 원금을 그대로 두고 지난달 구
 test("가계부 월이 바뀌는 날에만 오늘 기록의 위치가 바뀌고 월 최근 기록은 네 건까지 보인다", () => {
   const today = "2026-12-25";
   const data = buildDemoData(today);
-  const jan = homeRecords(data, "2027-01", today);
+  const jan = homeRecords(data, "2027-01", today, today);
   assert.ok(jan.current);
-  const dec = homeRecords(data, "2026-12", today);
+  const dec = homeRecords(data, "2026-12", today, "2026-12-24");
   assert.equal(dec.current, false);
   assert.equal(dec.recent.length, 4);
   assert.ok(dec.recent.every((r) => r.date < today));
@@ -143,4 +143,40 @@ test("주간 띠: 고르지 않은 월은 기간 마지막 날, 제목은 오늘
   assert.deepEqual(dayAmountParts(27800), [["27,", "800"]]);
   assert.deepEqual(dayAmountParts(132000), [["13", "만"], ["2", "천"]]);
   assert.deepEqual(dayAmountParts(123456789), [["1", "억"], ["2,", "345", "만"], ["6,", "789"]]);
+});
+
+const purchases = (dates, today = "2026-12-17") => {
+  const data = buildDemoData(today);
+  const base = { ...data.spendings[0], owner: "joint", paid_by: "a", pay_kind: "card", amount: 30000, installment_months: 1 };
+  data.spendings = dates.map((date, i) => ({ ...base, id: `p${i}`, date, created_at: `2026-12-01T00:00:${String(i).padStart(2, "0")}.000Z` }));
+  return data;
+};
+const ids = (rows) => rows.map((r) => r.id);
+
+test("고른 날의 거래만 이전 기록에서 빠지고 오늘 거래는 다른 날을 고르면 이전 기록에 남는다", () => {
+  const today = "2026-12-17";
+  const data = purchases([today, "2026-12-10", "2026-12-09"]);
+  assert.deepEqual(ids(homeRecords(data, "2026-12", today, today).recent), ["p1", "p2"]);
+  assert.deepEqual(ids(homeRecords(data, "2026-12", today, "2026-12-10").recent), ["p0", "p2"]);
+});
+
+test("다른 달은 띠가 보이는 날(그 기간의 마지막 날)의 거래를 이전 기록에서 뺀다", () => {
+  const data = purchases(["2026-11-24", "2026-11-20"]);
+  const nov = homeRecords(data, "2026-11", "2026-12-17", "2026-11-24");
+  assert.deepEqual(ids(nov.recent), ["p1"]);
+  assert.equal(nov.above, true);
+});
+
+test("이전 기록은 고른 날을 뺀 뒤에도 네 줄을 채우고, 뺀 것이 없으면 above 가 아니다", () => {
+  const data = purchases(["2026-12-10", "2026-12-09", "2026-12-08", "2026-12-07", "2026-12-06", "2026-12-05"]);
+  assert.deepEqual(ids(homeRecords(data, "2026-12", "2026-12-17", "2026-12-10").recent), ["p1", "p2", "p3", "p4"]);
+  assert.equal(homeRecords(data, "2026-12", "2026-12-17", "2026-12-01").above, false);
+});
+
+test("고른 날에 배분된 이전 구매의 할부 회차는 이전 기록에 남는다", () => {
+  const data = purchases(["2026-11-10"]);
+  data.spendings[0].installment_months = 3;
+  const { recent, above } = homeRecords(data, "2026-12", "2026-12-17", "2026-12-10");
+  assert.deepEqual(recent.map((r) => [r.date, r.inst.no]), [["2026-12-10", 2]]);
+  assert.equal(above, false);
 });
