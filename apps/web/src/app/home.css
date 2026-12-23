@@ -157,3 +157,7 @@ body:has(.canvas.home), .home .route-page { background: var(--bg-base); }
   /* 판의 높이가 줄(row)을 늘려 아래 카드를 밀지 않게 크기 계산에서 뺀다 */
   .home .grid > .pane-host { grid-area: 1 / 8 / 2 / -1; align-self: stretch; contain: size; }
 }
+/* 모션 줄임의 전역 0.01ms 전환은 visibility 에도 걸려, 판을 닫은 직후의 열이 아직 숨어 있어 누른 줄에 초점이 가지 않는다 */
+@media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
+  .home .grid > .span-5, .home .grid > .span-5 * { transition: none !important; }
+}
