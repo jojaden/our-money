@@ -59,6 +59,122 @@ class CalendarTouch(CalendarCase):
         Touch(page).drag((330, y), (-180, 0), end="touchCancel")
         self.assertEqual(self.month(page), "12월")
 
+    def views(self, page):
+        return page.locator(".cal-weekly").count(), page.locator(".cal-stage:not(.cal-ghost)").count()
+
+    def to_week(self, page):
+        page.get_by_role("radio", name="주간").click()
+        page.locator(".cal-weekly").wait_for()
+        page.wait_for_timeout(500)
+
+    def strip(self, page):
+        box = page.locator(".strip .cal-day.picked").bounding_box()
+        return box["y"] + box["height"] / 2
+
+    def picked(self, page):
+        return page.locator(".cal-day.picked").last.get_attribute("aria-label").split(" (")[0]
+
+    def test_pull_changes_view_once(self):
+        """월간은 위로, 주간 띠는 아래로. 짧거나 끊긴 끌기는 제자리"""
+        for motion in ("reduce", "no-preference"):
+            with self.subTest(motion=motion):
+                page = self.open(motion=motion)
+                touch = Touch(page)
+                at = cell(page, 24)
+                self.assertNotIn("pointercancel", touch.drag(at, (0, -40), gap=30))
+                self.assertEqual(self.views(page), (0, 1))
+                touch.drag(at, (0, -200), end="touchCancel")
+                self.assertEqual(self.views(page), (0, 1))
+                self.assertEqual(page.locator(".cal-day").evaluate_all("els => els.filter((e) => e.style.transform || e.style.opacity).length"), 0)
+                length = page.evaluate("history.length")
+                touch.drag(at, (0, -200))
+                self.assertEqual(self.views(page), (1, 0))
+                self.assertEqual(page.evaluate("history.length"), length + 1)
+                self.assertEqual(page.locator(".cal-ghost").count(), 0)
+                self.assertEqual(self.picked(page), "12월 17일")
+                touch.drag((195, self.strip(page)), (0, 30), gap=30)
+                self.assertEqual(self.views(page), (1, 0))
+                touch.drag((195, self.strip(page)), (0, 200))
+                self.assertEqual(self.views(page), (0, 1))
+                self.assertEqual(self.picked(page), "12월 17일")
+                self.assertEqual(self.month(page), "12월")
+
+    def test_diagonal_does_one_thing(self):
+        for by, view, month in (((-160, -110), (0, 1), "2026년 1월"), ((-110, -160), (1, 0), "12월")):
+            with self.subTest(by=by):
+                page = self.open()
+                Touch(page).drag((cell(page, 26)[0], cell(page, 26)[1]), by)
+                self.assertEqual((self.views(page), self.month(page)), (view, month))
+
+    def test_week_strip_moves_seven_days(self):
+        page = self.open()
+        self.to_week(page)
+        touch = Touch(page)
+        touch.drag((330, self.strip(page)), (-180, 0))
+        self.assertEqual(self.picked(page), "12월 24일")
+        touch.drag((60, self.strip(page)), (180, 0))
+        self.assertEqual(self.picked(page), "12월 17일")
+        touch.drag((330, self.strip(page)), (-180, 0), end="touchCancel")
+        self.assertEqual(self.picked(page), "12월 17일")
+        below = page.locator(".cal-detail").bounding_box()
+        touch.drag((330, below["y"] + 40), (-180, 0))
+        self.assertEqual((self.picked(page), self.month(page)), ("12월 17일", "12월"))
+
+    def test_strip_still_scrolls_page(self):
+        """띠에서 위로 밀면 화면이 굴러가고, 굴러간 뒤에는 아래로 당겨도 월간이 되지 않는다"""
+        rows = [{"id": f"r{i}", "date": "2025-12-17", "amount": 1000 + i, "memo": f"지출 {i}"} for i in range(16)]
+        page = self.open(spendings=rows)
+        self.to_week(page)
+        touch = Touch(page)
+        touch.drag((195, self.strip(page)), (0, -90))
+        self.assertGreater(page.evaluate("scrollY"), 30)
+        touch.drag((195, self.strip(page)), (0, 200))
+        self.assertEqual(self.views(page), (1, 0))
+
+    def test_second_finger_and_tall_grid_win(self):
+        page = self.open()
+        touch = Touch(page)
+        x, y = cell(page, 24)
+        for dx, dy in ((0, -200), (-200, 0)):
+            touch.send("touchStart", (x, y))
+            touch.send("touchMove", (x + dx / 4, y + dy / 4))
+            touch.send("touchStart", (x + dx / 4, y + dy / 4), (60, 300))
+            touch.send("touchMove", (x + dx, y + dy), (60, 300))
+            touch.send("touchEnd")
+            page.wait_for_timeout(600)
+            self.assertEqual((self.views(page), self.month(page)), ((0, 1), "12월"))
+        page = self.open(**TALL)
+        Touch(page).drag((180, cell(page, 17)[1]), (0, -110))
+        self.assertEqual(self.views(page), (0, 1))
+
+    def test_fast_repeats_settle(self):
+        """움직이는 중에 거듭 바꾸어도 화면은 하나, 기록은 한 단계"""
+        page = self.open(motion="no-preference")
+        length = page.evaluate("history.length")
+        for name in ("주간", "월간", "주간", "월간", "주간"):
+            page.get_by_role("radio", name=name).click()
+            page.wait_for_timeout(60)
+        page.wait_for_timeout(700)
+        self.assertEqual(self.views(page), (1, 0))
+        self.assertEqual(page.locator(".cal-ghost").count(), 0)
+        self.assertLessEqual(page.evaluate("history.length"), length + 1)
+        page.go_back()
+        page.wait_for_timeout(100)
+        page.go_forward()
+        page.wait_for_timeout(700)
+        self.assertEqual(self.views(page), (1, 0))
+        self.assertEqual(self.picked(page), "12월 17일")
+
+    def test_focus_follows_the_day(self):
+        for motion in ("reduce", "no-preference"):
+            with self.subTest(motion=motion):
+                page = self.open(motion=motion)
+                self.to_week(page)
+                page.locator(".cal-day.picked").focus()
+                page.go_back()
+                page.wait_for_timeout(600)
+                self.assertEqual(page.evaluate("document.activeElement.getAttribute('aria-label')?.split(' (')[0]"), "12월 17일")
+
 
 if __name__ == "__main__":
     unittest.main()

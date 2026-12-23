@@ -507,6 +507,9 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 /* ---------- 달력 화면 (app/calendar/page.tsx) ----------
    월간·주간은 종이처럼 바탕 하나(bg-base)에 선으로만 나눈다. 기간 모아 보기(?from=)는 카드라 회색 바탕 그대로 */
 body:has(.cal-view), .route-page:has(.cal-view) { background: var(--bg-base); }
+.cal-view { position: relative; }
+/* 주간으로 바뀌며 사라지는 월간의 복사본 (components/calendarMotion.ts) */
+.cal-ghost { position: absolute; inset: 0 0 auto; pointer-events: none; }
 .page-head:has(+ .cal-view) { margin-bottom: 0; }
 @media (max-width: 1023px) {
   /* 월간은 위 막대 아래를 꽉 채우고, 날짜 줄이 남는 높이를 나눠 가진다. 아래는 가운데 일정 추가 버튼 자리 */
@@ -523,7 +526,7 @@ body:has(.cal-view), .route-page:has(.cal-view) { background: var(--bg-base); }
   .cal-stage .cal-day { min-height: var(--size-control-md); }
   /* 접었다 펼치는 일정 이름은 행 높이 계산에서 빼고 기간 막대와 +N 한 줄만 보장한다. */
   .cal-stage .cal-events:has(.cal-item, .cal-lanes) { contain: size; min-height: calc(var(--n) * (var(--ln-h) + var(--ln-gap)) + var(--ln-h)); }
-  .canvas:has(.cal-stage) { padding-bottom: 0; }
+  .canvas:has(.cal-stage:not(.cal-ghost)) { padding-bottom: 0; }
 }
 
 /* ---------- 주간 보기 (components/CalendarWeek.tsx) ---------- */

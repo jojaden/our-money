@@ -33,8 +33,8 @@ export function CalendarWeek({ onOpenEvent, onOpenSpending, hold }: { onOpenEven
       }
   const relative = weekTitle(day, today);
   return (
-    <div className="cal-weekly" data-no-swipe="">
-      <div className="cal-weekly-head">
+    <div className="cal-weekly">
+      <div className="cal-weekly-head" data-no-swipe="">
         <div>
           <h2>{relative} 쓴 돈</h2>
           {spending.state === "loading" && <p className="cal-weekly-note" role="status">불러오는 중</p>}
@@ -49,7 +49,7 @@ export function CalendarWeek({ onOpenEvent, onOpenSpending, hold }: { onOpenEven
       </section>
       <DayDetail day={day} marks={marks.get(day) ?? []} spending={spending} onOpenEvent={onOpenEvent} onOpenSpending={onOpenSpending} hold={hold} />
       {later.length > 0 && (
-        <section className="cal-later" aria-labelledby="cal-later-h">
+        <section className="cal-later" data-no-swipe="" aria-labelledby="cal-later-h">
           <h2 id="cal-later-h">이 주의 다음 일정</h2>
           <MonthEvents marks={later} onOpenEvent={onOpenEvent} />
         </section>
@@ -63,7 +63,7 @@ export function DayDetail({ day, ...rest }: Omit<Parameters<typeof DayAgenda>[0]
   const { data, today } = useData();
   const total = data.spendings.reduce((a, x) => (x.date === day ? a + x.amount : a), 0);
   return (
-    <section className="cal-detail" aria-labelledby="cal-detail-h">
+    <section className="cal-detail" data-no-swipe="" aria-labelledby="cal-detail-h">
       <div className="cal-detail-head">
         <h2 id="cal-detail-h">{day === today && "오늘 "}<span className={day === today ? "sub" : undefined}>{dateWithDay(day)}</span></h2>
         {total > 0 && <p>쓴 돈 <Money value={total} /></p>}

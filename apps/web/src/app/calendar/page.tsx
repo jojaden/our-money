@@ -21,6 +21,7 @@ import { EventSheet, quickEvent } from "@/components/EventSheet";
 import type { QuickDraft } from "@/components/QuickAdd";
 import { MonthTodo } from "@/components/MonthTodo";
 import { DayAgenda, MonthEvents, dayTitle } from "@/components/DayAgenda";
+import { CalendarViews, useViewDrag } from "@/components/calendarMotion";
 import { CalendarWeek } from "@/components/CalendarWeek";
 import { useWeekView } from "@/lib/calendarView";
 import { CalendarCard } from "@/components/CalendarCard";
@@ -119,6 +120,8 @@ function CalendarMonth({ initialDay }: { initialDay: string | null }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const week = useWeekView();
   useCalendarStage(!week);
+  const view = useRef<HTMLDivElement>(null);
+  useViewDrag(view);
   const [sheet, setSheet] = useState<{ open: boolean; key: number; event?: CalEvent; date: string; draft?: QuickDraft; from?: CalEvent }>({ open: false, key: 0, date: day });
   useEffect(resetSummary, []);
   // 볼 것이 없는 날은 고르기만 한다. 일정은 아래 "일정 추가"(고른 날짜)로 더한다
@@ -192,7 +195,7 @@ function CalendarMonth({ initialDay }: { initialDay: string | null }) {
   return (
     <>
       <MonthHeader name="달력" sub="" />
-      <div className="cal-view">
+      <CalendarViews week={week} box={view}>
         {week ? (
           <CalendarWeek onOpenEvent={editEvent} onOpenSpending={openSpending} hold={hold} />
         ) : (
@@ -203,7 +206,7 @@ function CalendarMonth({ initialDay }: { initialDay: string | null }) {
             </section>
           </div>
         )}
-      </div>
+      </CalendarViews>
       <Sheet
         open={panelOpen}
         onOpenChange={(open) => { if (!open) setPanelDay(null); }}

@@ -14,7 +14,7 @@ import { signInWithGoogle, signOut } from "@/lib/repo";
 import { addMonths, type MonthSpending } from "@/lib/calc";
 import { monthLabel } from "@/lib/format";
 import type { Spending } from "@/lib/types";
-import type { Range } from "@/lib/calendar";
+import { addDays, type Range } from "@/lib/calendar";
 import { Mark } from "./ui";
 import { afterSheet } from "./ds/Layer";
 import { Toasts } from "./ds/Toast";
@@ -34,7 +34,7 @@ import { monthTargets } from "@/lib/monthMotion";
 import { useShownMonth } from "@/lib/shownMonth";
 import { showWeek, useWeekView } from "@/lib/calendarView";
 import { Segmented } from "./ds/Segmented";
-import { cssTimeMs } from "@/lib/motion";
+import { cssTimeMs, dragAxis } from "@/lib/motion";
 import { LoadingScreen, StageScreen } from "./Stage";
 
 // 설정은 탭이 아니다 — 폰은 위쪽 막대의 내 동전 버튼, 데스크톱은 레일 맨 아래
@@ -276,6 +276,8 @@ function Gate({ path, children }: { path: string; children: React.ReactNode }) {
  */
 function PageMotion({ path, children }: { path: string; children: React.ReactNode }) {
   const { month, setMonth } = useShownMonth();
+  const { calDay, setCalDay } = useStore();
+  const week = useWeekView();
   const box = useRef<HTMLDivElement>(null);
 
   const g = useRef<{ x: number; y: number; t: number; id: number; lock: "x" | "y" | null; dx: number } | null>(null);
@@ -285,10 +287,19 @@ function PageMotion({ path, children }: { path: string; children: React.ReactNod
     for (const c of monthTargets(box.current)) Object.assign(c.style, { transform, opacity, transition });
   };
 
-  const shift = (n: number) => setMonth(addMonths(month, n));
+  // 주간 보기의 띠는 같은 요일로 한 주씩 — 띠 밖(하루 내역)은 data-no-swipe 로 뺀다
+  const shift = (n: 1 | -1) => (week ? setCalDay(addDays(calDay, 7 * n), n) : setMonth(addMonths(month, n)));
+
+  const back = () => slide("translateX(0)", "1", "transform var(--dur-slow) var(--ease-sheet), opacity 300ms ease");
+  const drop = () => {
+    const s0 = g.current;
+    g.current = null;
+    if (s0?.lock === "x") back();
+  };
 
   const onDown = (e: React.PointerEvent) => {
     // 달 머리가 있는 화면에서만 (모아 보기·설정은 아님)
+    if (!e.isPrimary) return drop(); // 두 번째 손가락이 닿으면 끌기가 아니다
     if (e.pointerType === "mouse" || !box.current?.querySelector(".page-head[data-month-head]")) return;
     // 카드를 옮기는 동안은 달을 넘기지 않는다
     if (document.documentElement.hasAttribute("data-arranging")) return;
@@ -310,8 +321,8 @@ function PageMotion({ path, children }: { path: string; children: React.ReactNod
     const dx = e.clientX - s0.x;
     const dy = e.clientY - s0.y;
     if (!s0.lock) {
-      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-      s0.lock = Math.abs(dx) > Math.abs(dy) * 1.3 ? "x" : "y";
+      s0.lock = dragAxis(dx, dy);
+      if (!s0.lock) return;
       if (s0.lock === "x") (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     }
     if (s0.lock !== "x") return;
@@ -321,13 +332,9 @@ function PageMotion({ path, children }: { path: string; children: React.ReactNod
     const r = (dx * w * 0.55) / (w + 0.55 * Math.abs(dx));
     slide(`translateX(${r}px)`, String(1 - Math.min(0.35, Math.abs(r) / w)), "none");
   };
-  const back = () => slide("translateX(0)", "1", "transform var(--dur-slow) var(--ease-sheet), opacity 300ms ease");
   // 브라우저가 가져갔거나 전화·두 번째 손가락으로 끊긴 끌기는 놓은 것이 아니다 — 거리와 속도에 상관없이 제자리로
   const onCancel = (e: React.PointerEvent) => {
-    const s0 = g.current;
-    if (!s0 || s0.id !== e.pointerId) return;
-    g.current = null;
-    if (s0.lock === "x") back();
+    if (g.current?.id === e.pointerId) drop();
   };
   const onUp = (e: React.PointerEvent) => {
     const s0 = g.current;
