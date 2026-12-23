@@ -8,9 +8,10 @@ import { Icon } from "@/components/ds/Icon";
 import type { CalEvent, Spending } from "@/lib/types";
 import { HoldMenu } from "@/components/HoldMenu";
 import { useHoldActions, type HoldActions } from "@/components/holdActions";
+import { useSpendingsFrom, type SpentState } from "@/lib/useSpendingsFrom";
 import { useData } from "@/lib/store";
-import { actualAmount, findCheck, nameOf } from "@/lib/calc";
-import { ddayText, eventTodo, marksIn, monthGrid, nextOccurrence, rangeDays, rangeOf, rangeText, spentByDay, type Mark, type Range } from "@/lib/calendar";
+import { actualAmount, findCheck, monthOf, nameOf } from "@/lib/calc";
+import { ddayText, eventTodo, isDay, marksIn, monthGrid, nextOccurrence, rangeDays, rangeOf, rangeText, spentByDay, type Mark, type Range } from "@/lib/calendar";
 import { leaveSummary, resetSummary } from "@/lib/summaryNav";
 import { dateWithDay, dayLabel, monthLabel, parseYmd, shortDate } from "@/lib/format";
 import { MonthHeader } from "@/components/MonthHeader";
@@ -209,61 +210,41 @@ function PeriodView({ range }: { range: Range }) {
   );
 }
 
-/** 다른 달의 날짜를 눌렀을 때 새 달에서도 선택과 날짜 패널 열기를 이어 간다. */
-let carried: { date: string; openDay: boolean } | null = null;
-/** 날짜를 누를 때(이벤트 처리)만 부른다 */
-function carry(next: typeof carried) {
-  carried = next;
-}
-
 /** 월 달력은 화면을 꽉 채우고, 날짜 내역은 누를 때 아래 패널로, 이번 달 할 일·일정·D-day 는 달력 아래(내려서 본다)에 둔다. */
 function CalendarMonth({ initialDay }: { initialDay: string | null }) {
-  const { data, month, today, setMonth, upsert, toast } = useData();
+  const { data, today, calDay: day, setCalDay, upsert, toast } = useData();
+  const month = day.slice(0, 7);
   const router = useRouter();
   const { openSpending } = useSheets();
   const cells = monthGrid(month);
   const marks = marksIn(data, cells[0], cells[cells.length - 1]);
   const spent = spentByDay(data, cells[0], cells[cells.length - 1]);
+  const spending = useSpendingsFrom(cells[0]);
   const inMonth = (d: string) => d.slice(0, 7) === month;
-  const linked = initialDay && inMonth(initialDay) && cells.includes(initialDay) ? initialDay : null;
-  const [picked, setPicked] = useState<string | null>(() => carried && inMonth(carried.date) ? carried.date : linked);
-  const day = picked && inMonth(picked) ? picked : inMonth(today) ? today : `${month}-01`;
-  // 날짜 패널(그날 내역)만 시트로 연다. 모아 보기는 달력 아래에 있다
-  const [panelOpen, setPanelOpen] = useState(Boolean(carried?.openDay || linked));
+  const linked = isDay(initialDay) ? initialDay : null;
+  // 날짜 패널을 열어 둔 날. 다른 달의 날을 누르면 달이 넘어가 그날이 고른 날이 된 뒤에 열린다
+  const [panelDay, setPanelDay] = useState(linked);
+  const panelOpen = panelDay === day;
+  useLayoutEffect(() => {
+    if (linked) setCalDay(linked, 0);
+  }, [linked, setCalDay]);
   useFirstHint("hold", "일정·할 일 줄을 꾹 누르면 수정·복사·공유 메뉴가 나와요", panelOpen);
   const returnPanel = useRef(false);
   const [moreTab, setMoreTab] = useState<"month" | "dday">("month");
   const { more, page, openMore } = useCalendarStage();
   const [sheet, setSheet] = useState<{ open: boolean; key: number; event?: CalEvent; date: string; draft?: QuickDraft; from?: CalEvent }>({ open: false, key: 0, date: day });
-  // 달을 넘겨도 화면은 그대로라(Shell PageMotion) 고른 날·날짜 패널은 달이 바뀔 때 여기서 맞춘다 — 다른 달 날짜를 눌러 넘어왔으면(carried) 그 날
-  const [shownMonth, setShownMonth] = useState(month);
-  if (shownMonth !== month) {
-    setShownMonth(month);
-    const c = carried && carried.date.slice(0, 7) === month ? carried : null;
-    setPicked(c ? c.date : null);
-    setPanelOpen(Boolean(c?.openDay));
-  }
-  useEffect(() => {
-    carried = null;
-    resetSummary();
-  }, [month]);
+  useEffect(resetSummary, []);
   // 볼 것이 없는 날은 고르기만 한다. 일정은 아래 "일정 추가"(고른 날짜)로 더한다
-  const hasDay = (date: string) => Boolean((inMonth(date) ? marks : marksIn(data, date, date)).get(date)?.length) || data.spendings.some((x) => x.date === date);
+  const hasDay = (date: string) => spending.state !== "ready" || Boolean((inMonth(date) ? marks : marksIn(data, date, date)).get(date)?.length) || data.spendings.some((x) => x.date === date);
   const pick = (date: string, openDay: boolean) => {
-    const open = openDay && hasDay(date);
-    if (inMonth(date)) {
-      setPicked(date);
-      if (open) setPanelOpen(true);
-    } else {
-      carry({ date, openDay: open });
-      setMonth(date.slice(0, 7));
-    }
+    setPanelDay(openDay && hasDay(date) ? date : null);
+    setCalDay(date);
   };
   const openEvent = (event?: CalEvent, date = day, draft?: QuickDraft) => setSheet((x) => ({ open: true, key: x.key + 1, event, date, draft }));
   // 패널이 쌓은 기록을 되돌린 뒤 편집·지출 시트를 연다. 뒤로가기가 페이지를 건너뛰지 않게 한다.
   const closeThen = (run: () => void) => {
     afterSheet(run);
-    setPanelOpen(false);
+    setPanelDay(null);
   };
   const editEvent = (event?: CalEvent) => {
     returnPanel.current = true;
@@ -280,7 +261,7 @@ function CalendarMonth({ initialDay }: { initialDay: string | null }) {
   const closeEvent = (open: boolean) => {
     if (!open && returnPanel.current) {
       returnPanel.current = false;
-      afterSheet(() => setPanelOpen(true));
+      afterSheet(() => setPanelDay(day));
     }
     setSheet((x) => ({ ...x, open }));
   };
@@ -321,7 +302,7 @@ function CalendarMonth({ initialDay }: { initialDay: string | null }) {
         <div className="cal-stage">
           {/* 1일~말일은 달력이 보여 주니 기간 줄은 뺀다 */}
           <MonthHeader name="달력" sub="" />
-          <CalendarSummary events={monthEvents} spent={monthSpent} onOpen={openPop} onMore={openMore} />
+          <CalendarSummary events={monthEvents} spent={monthSpent} spending={spending} onOpen={openPop} onMore={openMore} />
           <section className="calendar-month" aria-label="월 달력">
             <CalendarCard month={month} cells={cells} marks={marks} spent={spent} day={day} today={today} layer={layer} onPick={pick} />
           </section>
@@ -339,10 +320,10 @@ function CalendarMonth({ initialDay }: { initialDay: string | null }) {
       </div>
       <Sheet
         open={panelOpen}
-        onOpenChange={(open) => { if (!open) setPanelOpen(false); }}
+        onOpenChange={(open) => { if (!open) setPanelDay(null); }}
         title={dayTitle(day)}
         className="cal-panel"
-        headerAction={<IconButton variant="close" icon={X} label="달력 패널 닫기" onClick={() => setPanelOpen(false)} />}
+        headerAction={<IconButton variant="close" icon={X} label="달력 패널 닫기" onClick={() => setPanelDay(null)} />}
         footer={
           <Button size="lg" block className="cal-add" onClick={() => editEvent()}>
             {`${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일에 일정 추가`}
@@ -355,7 +336,7 @@ function CalendarMonth({ initialDay }: { initialDay: string | null }) {
           e.preventDefault();
           closeThen(() => router.push("/check"));
         }}>
-          <DayAgenda day={day} marks={marks.get(day) ?? []} onOpenEvent={editEvent} onOpenSpending={(x) => closeThen(() => openSpending(x))} hold={panelHold} />
+          <DayAgenda day={day} spending={spending} marks={marks.get(day) ?? []} onOpenEvent={editEvent} onOpenSpending={(x) => closeThen(() => openSpending(x))} hold={panelHold} />
         </div>
       </Sheet>
       <ZoomPop
@@ -412,7 +393,7 @@ function MonthEvents({ marks, onOpenEvent }: { marks: Mark[]; onOpenEvent: (even
 }
 
 /** 날짜 패널: 얼마나 떨어진 날인지, 그 아래 일정 → 들어올 돈 → 나갈 돈 → 쓴 돈을 묶어서 보여 준다. */
-function DayAgenda({ day, marks, onOpenEvent, onOpenSpending, hold }: { day: string; marks: Mark[]; onOpenEvent: (event?: CalEvent) => void; onOpenSpending: (spending: Spending) => void; hold: HoldActions }) {
+function DayAgenda({ day, spending, marks, onOpenEvent, onOpenSpending, hold }: { day: string; spending: SpentState; marks: Mark[]; onOpenEvent: (event?: CalEvent) => void; onOpenSpending: (spending: Spending) => void; hold: HoldActions }) {
   const { data, today } = useData();
   const s = data.settings;
   // 하루 종일(시각 없음)이 먼저, 그다음 시작 시각 순
@@ -421,10 +402,11 @@ function DayAgenda({ day, marks, onOpenEvent, onOpenSpending, hold }: { day: str
   const outgoing = marks.filter((m) => m.kind === "card" || m.kind === "item").sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
   const daySpendings = data.spendings.filter((x) => x.date === day).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const spentTotal = daySpendings.reduce((a, x) => a + x.amount, 0);
-  const counts = [events.length ? `일정 ${events.length}개` : "", daySpendings.length ? `지출 ${daySpendings.length}건` : ""].filter(Boolean);
+  const book = monthOf(day, s.cycle_start);
+  const counts = [events.length ? `일정 ${events.length}개` : "", daySpendings.length ? `지출 ${daySpendings.length}건` : "", book !== day.slice(0, 7) ? `${monthLabel(book)} 가계부` : ""].filter(Boolean);
   return (
     <Morph className="cal-agenda" track=":scope > *, .rows > *, .ev-list > *">
-      {events.length === 0 && incoming.length === 0 && outgoing.length === 0 && daySpendings.length === 0 ? (
+      {events.length === 0 && incoming.length === 0 && outgoing.length === 0 && daySpendings.length === 0 && spending.state === "ready" ? (
         <div className="cal-empty" key={day}>
           <span className="cal-empty-icon" aria-hidden="true"><Icon icon={CalendarPlus} /></span>
           <p className="t">비어 있는 날이에요</p>
@@ -485,6 +467,8 @@ function DayAgenda({ day, marks, onOpenEvent, onOpenSpending, hold }: { day: str
               </div>
             </section>
           )}
+          {spending.state === "loading" && <p className="cal-rel" role="status">쓴 돈을 불러오고 있어요</p>}
+          {spending.state === "failed" && <Button variant="tinted" size="sm" onClick={spending.retry}>쓴 돈 다시 불러오기</Button>}
           {daySpendings.length > 0 && (
             <section className="cal-sec" aria-labelledby="cal-spent-h">
               <div className="group-head">

@@ -344,6 +344,7 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 .cal-day .amt.in { color: var(--positive-ink); }
 /* 큰 글자에서 칸보다 넓어지면 말줄임 대신 다음 줄로 */
 .cal-day .amt { flex: none; max-width: 100%; color: var(--label-2); font: 550 1em/1.24 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.04em; overflow-wrap: anywhere; }
+.cal-day .amt span { display: inline-block; }
 .cal-day.picked .amt:not(.in) { color: var(--brand-ink); font-weight: 650; }
 .mark-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--brand); }
 /* 날짜 패널의 점: 월급날은 그 사람 색, 카드 결제일·이체일은 고정비 색, 일정은 입력한 사람 색. k- 를 붙인다: .card 같은 공용 이름과 겹치지 않게 */

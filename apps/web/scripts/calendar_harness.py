@@ -8,13 +8,14 @@ from shots import open_route, serve
 NOW = "2025-12-17T10:00:00+09:00"
 
 # 데모 자료를 바꾸지 않고, 띄운 화면의 저장 함수로 가상 자료를 더한다
-SEED_JS = """async ({ events, spendings }) => {
+SEED_JS = """async ({ events, spendings, settings }) => {
   const el = document.querySelector("main.canvas");
   let fiber = el[Object.keys(el).find((k) => k.startsWith("__reactFiber$"))];
   while (fiber && !(fiber.memoizedProps?.value?.upsert && fiber.memoizedProps.value.data)) fiber = fiber.return;
   const store = fiber.memoizedProps.value;
   const event = { note: "", end_date: null, repeat: "none", owner: "joint", dday: false, pin: false, remind_days: null, amount: null, todo: false, start_time: null, end_time: null };
   const spending = { ...store.data.spendings[0], owner: "joint", paid_by: "a", pay_kind: "account", installment_months: 1, created_at: "2025-12-01T00:00:00Z" };
+  if (settings) await store.upsert("settings", [{ ...store.data.settings, ...settings }]);
   if (events.length) await store.upsert("events", events.map((e) => ({ ...event, ...e })));
   if (spendings.length) await store.upsert("spendings", spendings.map((s) => ({ ...spending, ...s })));
 }"""
@@ -73,15 +74,15 @@ class CalendarCase(unittest.TestCase):
         cls.browser = pw.chromium.launch()
         cls.addClassCleanup(cls.browser.close)
 
-    def open(self, width=390, height=844, now=NOW, path="/calendar/", zoom=1, events=(), spendings=(), theme="dark", motion="reduce", touch=True, scale=1):
+    def open(self, width=390, height=844, now=NOW, path="/calendar/", zoom=1, events=(), spendings=(), settings=None, theme="dark", motion="reduce", touch=True, scale=1):
         context = self.browser.new_context(viewport={"width": width, "height": height}, is_mobile=touch, has_touch=touch, locale="ko-KR", timezone_id="Asia/Seoul", reduced_motion=motion, device_scale_factor=scale)
         self.addCleanup(context.close)
         context.add_init_script(f"try{{localStorage.setItem('our-money-theme',{theme!r})}}catch(e){{}}")
         page = context.new_page()
         page.clock.set_fixed_time(now)
         open_route(page, self.base + path)
-        if events or spendings:
-            page.evaluate(SEED_JS, {"events": list(events), "spendings": list(spendings)})
+        if events or spendings or settings:
+            page.evaluate(SEED_JS, {"events": list(events), "spendings": list(spendings), "settings": settings})
         if zoom != 1:
             page.evaluate(ZOOM_JS, zoom)
         page.wait_for_timeout(500)

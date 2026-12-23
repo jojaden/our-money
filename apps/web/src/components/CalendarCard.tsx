@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { Mark } from "@/lib/calendar";
 import { nameOf } from "@/lib/calc";
 import { isCheckOn, markDone } from "@/lib/calendar";
 import { useData } from "@/lib/store";
-import { dateWithDay, num, numKo } from "@/lib/format";
+import { dateWithDay, num } from "@/lib/format";
+import { dayAmountParts } from "@/lib/homeDay";
 import { holidayName, specialDayName } from "@/lib/holidays";
 import type { CalLayer } from "@/lib/calendarLayer";
 
@@ -13,11 +14,14 @@ import { calendarGridIndex } from "./ds/logic";
 
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 
-/** 큰 글자에서 칸보다 넓어지면 숫자 가운데("23,2|00")가 아니라 쉼표 뒤나 "만" 앞에서 나뉘게 */
-const breakAtUnit = (s: string) => (s.match(/[^,만]+,?|만[^,만]*,?/g) ?? []).flatMap((part, i) => (i ? [<wbr key={i} />, part] : [part]));
-
-/** 칸의 쓴 돈 — "13만 2천"처럼 줄여지지 않는 여섯 자리까지는 숫자 그대로가 더 짧다("10만 8,800" → "108,800") */
-const cellAmount = (n: number) => (n < 100_000 || (n < 1_000_000 && n % 1_000) ? num(n) : numKo(n));
+/** 칸의 금액 — 홈의 한 주 띠와 같은 표기. 칸보다 넓으면 단위 묶음 사이, 그다음 쉼표 뒤나 단위 앞에서 줄이 바뀐다 */
+const cellAmount = (n: number, sign = "") =>
+  dayAmountParts(n).map((unit, k) => (
+    <Fragment key={k}>
+      {k > 0 && " "}
+      <span>{k === 0 && sign}{unit.map((part, j) => <Fragment key={j}>{j > 0 && <wbr />}{part}</Fragment>)}</span>
+    </Fragment>
+  ));
 
 /** 한 칸에 긋는 기간 막대 수 (넘치면 "+N") */
 const LINES = 3;
@@ -270,8 +274,8 @@ export function CalendarCard({
                         {plainCount > 1 && <b>{plainCount}</b>}
                       </span>
                     )}
-                    {layer !== "event" && payday && <span className="amt in">{income > 0 ? breakAtUnit(`+${numKo(income)}`) : "월급"}</span>}
-                    {layer !== "event" && amount > 0 && <span className="amt">{breakAtUnit(cellAmount(amount))}</span>}
+                    {layer !== "event" && payday && <span className="amt in">{income > 0 ? cellAmount(income, "+") : "월급"}</span>}
+                    {layer !== "event" && amount > 0 && <span className="amt">{cellAmount(amount)}</span>}
                   </button>
                 </div>
               );

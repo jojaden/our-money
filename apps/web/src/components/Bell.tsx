@@ -191,7 +191,7 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
     });
     setOpen(false);
   };
-  const calendar = (date: string) => go(`/calendar/?day=${date}`, date.slice(0, 7));
+  const calendar = (date: string) => go(`/calendar/?day=${date}`);
   const empty = keys.length === 0;
 
   const group = (title: string, tasks: Task[]) =>

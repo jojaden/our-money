@@ -287,10 +287,19 @@ export function calendarMonth(key: string): Range {
   return { from: `${key}-01`, to: ymd(new Date(y, m, 0)) };
 }
 
+/** 있는 날짜(YYYY-MM-DD)인가 — 주소와 기기에 남은 값을 그대로 믿지 않는다 */
+export const isDay = (s: string | null): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && ymd(parseYmd(s)) === s;
+
+/** 달을 넘길 때 고를 날: 같은 일자, 그 달에 없으면 말일 (1월 31일 → 2월 28일) */
+export function dayInMonth(day: string, month: string): string {
+  const { to } = calendarMonth(month);
+  const same = `${month}${day.slice(7)}`;
+  return same < to ? same : to;
+}
+
 /** 주소의 기간 (?from=…&to=…) — 있는 날짜가 아니거나 거꾸로면 없음 */
 export function rangeOf(from: string | null, to: string | null): Range | null {
-  const ok = (s: string | null): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && ymd(parseYmd(s)) === s;
-  return ok(from) && ok(to) && from <= to ? { from, to } : null;
+  return isDay(from) && isDay(to) && from <= to ? { from, to } : null;
 }
 
 /** 모아 보기 화면 주소 */

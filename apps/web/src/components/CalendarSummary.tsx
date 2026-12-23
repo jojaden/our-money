@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CalendarDays, Layers, ListChecks, ListTodo } from "lucide-react";
 import { CAL_LAYERS, CAL_LAYER_NAME, setCalLayer, useCalLayer, type CalLayer } from "@/lib/calendarLayer";
+import type { SpentState } from "@/lib/useSpendingsFrom";
 import { IconButton } from "./ds/Button";
 import { Segmented } from "./ds/Segmented";
 import { Sheet } from "./ds/Sheet";
@@ -16,7 +17,7 @@ const LAYER_NOTE: Record<CalLayer, string> = {
 };
 
 /** 월간 달력 위 한 줄 — 왼쪽은 이번 달 일정 수와 쓴 돈(누르면 목록), 오른쪽은 표시 항목과 모아 보기 */
-export function CalendarSummary({ events, spent, onOpen, onMore }: { events: number; spent: number; onOpen: (kind: "events" | "spent", from: HTMLElement) => void; onMore: () => void }) {
+export function CalendarSummary({ events, spent, spending, onOpen, onMore }: { events: number; spent: number; /** 이 달 지출을 다 받았는지 */ spending: SpentState; onOpen: (kind: "events" | "spent", from: HTMLElement) => void; onMore: () => void }) {
   const layer = useCalLayer();
   const [picking, setPicking] = useState(false);
   return (
@@ -27,7 +28,9 @@ export function CalendarSummary({ events, spent, onOpen, onMore }: { events: num
             일정 <b>{events}개</b>
           </button>
         )}
-        {spent > 0 && (
+        {spending.state === "loading" && <span className="cal-sum" role="status">쓴 돈 불러오는 중</span>}
+        {spending.state === "failed" && <button type="button" className="cal-sum" onClick={spending.retry}>쓴 돈 <b>다시 불러오기</b></button>}
+        {spending.state === "ready" && spent > 0 && (
           <button type="button" className="cal-sum" aria-haspopup="dialog" onClick={(e) => onOpen("spent", e.currentTarget)}>
             쓴 돈 <Money value={spent} />
           </button>

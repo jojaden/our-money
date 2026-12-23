@@ -11,7 +11,7 @@ import { useRouter } from "next/navigation";
 import { StoreProvider, useStore } from "@/lib/store";
 import { useMatch } from "@/lib/media";
 import { signInWithGoogle, signOut } from "@/lib/repo";
-import { addMonths, currentMonth, type MonthSpending } from "@/lib/calc";
+import { addMonths, type MonthSpending } from "@/lib/calc";
 import { monthLabel } from "@/lib/format";
 import type { Spending } from "@/lib/types";
 import type { Range } from "@/lib/calendar";
@@ -31,6 +31,7 @@ import { CalendarSync } from "./CalendarSync";
 import { ReminderSync } from "./ReminderSync";
 import { PageTransition } from "./PageTransition";
 import { monthTargets } from "@/lib/monthMotion";
+import { useShownMonth } from "@/lib/shownMonth";
 import { cssTimeMs } from "@/lib/motion";
 import { LoadingScreen, StageScreen } from "./Stage";
 
@@ -272,7 +273,7 @@ function Gate({ path, children }: { path: string; children: React.ReactNode }) {
  * 좌우로 쓸면 손가락을 따라 움직이다가 충분히 끌거나 빠르게 튕기면 그 자리에서 이어 달이 넘어간다.
  */
 function PageMotion({ path, children }: { path: string; children: React.ReactNode }) {
-  const { month, setMonth } = useStore();
+  const { month, setMonth } = useShownMonth();
   const box = useRef<HTMLDivElement>(null);
 
   const g = useRef<{ x: number; y: number; t: number; id: number; lock: "x" | "y" | null; dx: number } | null>(null);
@@ -282,11 +283,7 @@ function PageMotion({ path, children }: { path: string; children: React.ReactNod
     for (const c of monthTargets(box.current)) Object.assign(c.style, { transform, opacity, transition });
   };
 
-  const shift = (n: number) => {
-    const [y, m] = month.split("-").map(Number);
-    const d = new Date(y, m - 1 + n, 1);
-    setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
-  };
+  const shift = (n: number) => setMonth(addMonths(month, n));
 
   const onDown = (e: React.PointerEvent) => {
     // 달 머리가 있는 화면에서만 (모아 보기·설정은 아님)
@@ -407,7 +404,8 @@ function BarMonth({ month }: { month: string }) {
  * 내용이 막대 밑으로 지나가면 막대가 유리 바탕이 된다. 데스크톱은 종·톱니가 레일 아래에 있어 막대에서는 뺀다.
  */
 function TopBar({ path }: { path: string }) {
-  const { auth, data, month, today, setMonth } = useStore();
+  const { auth } = useStore();
+  const { month, now, setMonth, toNow } = useShownMonth();
   const { openMonths } = useSheets();
   const q = useSearchParams();
   const search = q.toString();
@@ -436,7 +434,6 @@ function TopBar({ path }: { path: string }) {
     io.observe(row);
     return () => io.disconnect();
   }, [path, month, search]);
-  const now = data ? currentMonth(data.settings.cycle_start, today) : month;
   const demo = auth.state === "demo" && (
     <Link href="/settings" className="pill warning">
       예시<span className="demo-label"> 데이터</span>
@@ -456,7 +453,7 @@ function TopBar({ path }: { path: string }) {
             <Icon icon={ChevronRight} />
           </button>
           {month !== now && (
-            <button type="button" className="to-now" onClick={() => setMonth(now)}>
+            <button type="button" className="to-now" onClick={toNow}>
               이번 달로
             </button>
           )}
