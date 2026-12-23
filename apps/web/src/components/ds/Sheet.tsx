@@ -63,6 +63,7 @@ export function Sheet({
   keep,
   page,
   host,
+  onBlocked,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -84,9 +85,11 @@ export function Sheet({
   page?: boolean;
   /**
    * 주면 시트 대신 이 자리에 판으로 연다(넓은 화면의 목록-상세). 열린 채 주었다 뺐다 해도 내용의 상태와 뒤로 가기 기록은 그대로.
-   * 판은 화면을 막지 않아, 바깥을 누르면 판을 닫은 뒤 그 일을 한다(적던 내용이 있으면 살짝 튀기만 한다).
+   * 판은 화면을 막지 않아, 바깥을 누르면 판을 닫은 뒤 그 일을 한다. 적던 내용이 있으면 하지 않고 판으로 초점을 옮긴다.
    */
   host?: HTMLElement | null;
+  /** 판에 적던 내용이 있어 바깥에서 누른 일을 하지 않았을 때 — 왜 안 되는지 말로 알린다(튀기는 이유를 말하지 않고 모션을 줄이면 없다) */
+  onBlocked?: () => void;
 }) {
   const pane = open ? (host ?? null) : null;
   const titleId = useId();
@@ -150,7 +153,11 @@ export function Sheet({
       if (!hit) return;
       event.preventDefault();
       event.stopPropagation();
-      if (keep) return nudge();
+      if (keep) {
+        if (!content.current?.contains(document.activeElement)) content.current?.focus({ preventScroll: true });
+        onBlocked?.();
+        return nudge();
+      }
       // 판 기록이 빠진 뒤에 누른다 — 먼저 하면 옮긴 화면이 판 기록 위에 쌓인다
       hit.focus({ preventScroll: true });
       afterSheet(() => hit.click());

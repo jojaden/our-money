@@ -425,6 +425,7 @@ export function SpendingSheet({ open, session, onOpenChange, editing, preset, ho
       host={host}
       onOpenChange={onOpenChange}
       keep={dirty}
+      onBlocked={() => toast("적던 내용이 있어요 · 저장하거나 닫은 뒤에 눌러 주세요", undefined, { key: "pane-blocked" })}
       title={editing ? "기록 수정" : "얼마 썼나요?"}
       headerAction={
         editing && (
