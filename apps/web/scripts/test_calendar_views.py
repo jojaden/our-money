@@ -1,4 +1,5 @@
 """월간·주간 전환과 복귀 순서. 데모 정적 빌드에서 python3 scripts/test_calendar_views.py"""
+import re
 import unittest
 from itertools import combinations
 
@@ -40,6 +41,9 @@ class CalendarViews(CalendarCase):
 
     def dialogs(self, page):
         return page.locator("[role=dialog][data-state=open]").count()
+
+    def picked_label(self, page):
+        return page.locator(".cal-day.picked").get_attribute("aria-label")
 
     def test_day_is_carried_between_views(self):
         page = self.start()
@@ -104,6 +108,33 @@ class CalendarViews(CalendarCase):
         self.assertEqual(self.picked(page), "12월 17일")
         page.go_forward()
         page.locator(".cal-weekly").wait_for()
+
+    def test_edit_updates_every_total(self):
+        """지출을 고치고 지우면 주 합계·날짜 칸·그날 합계가 함께 바뀌고, 화면은 주간 그대로"""
+        page = self.open(spendings=[{"id": "m", "date": "2025-12-17", "amount": 12000, "memo": "문구점"}])
+        self.view(page, "주간")
+        spent = lambda sel: int(re.sub(r"\D", "", re.search(r"([\d,]+)원", page.locator(sel).inner_text().replace("\n", "")).group(1)))
+        cell = lambda: int(re.search(r"쓴 돈 ([\d,]+)원", self.picked_label(page)).group(1).replace(",", ""))
+        week, day = spent(".cal-weekly-head"), spent(".cal-detail-head p")
+        self.assertEqual(cell(), day)
+        for change in (3000, -15000):
+            page.locator(".cal-detail").get_by_text("문구점").click()
+            sheet = page.get_by_role("dialog")
+            sheet.wait_for()
+            self.settle(page)
+            if change > 0:
+                sheet.locator("input[inputmode=numeric]").first.fill("15000")
+                sheet.get_by_role("button", name="저장", exact=True).click()
+            else:
+                sheet.get_by_role("button", name="삭제").first.click()
+                self.settle(page)
+                if page.get_by_role("dialog").count():
+                    page.get_by_role("dialog").last.get_by_role("button", name="삭제").last.click()
+            page.get_by_role("dialog").first.wait_for(state="detached")
+            self.settle(page)
+            week, day = week + change, day + change
+            self.assertEqual((spent(".cal-weekly-head"), spent(".cal-detail-head p"), cell()), (week, day, day))
+            self.assertEqual(page.locator(".cal-weekly").count(), 1)
 
     def test_month_button_leaves_no_week_behind(self):
         page = self.open(events=EVENTS, path="/ledger/")

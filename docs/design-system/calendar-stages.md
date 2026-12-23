@@ -192,3 +192,13 @@
 - 편집 창을 연 채 1024 → 1023 → 1024 → 1023px로 바꿔도 쓰던 제목이 남는다. 열린 날짜 창은 오른쪽 칸으로 바뀐다.
 - 검사: `scripts/test_calendar_wide.py`.
 - 적용한 스킬: `adaptive`(1024px에서 목록·상세 두 칸, 그 아래는 한 열), `navigation-3`(고른 날 하나를 두 칸이 함께 씀).
+
+**2026-12-23 · 7단계** — 최종 비교와 문서.
+
+- 0단계와 같은 조건(`--now 2025-12-17T10:00:00+09:00`)으로 136장을 다시 찍었다. 누락 0, 상태 목록이 0단계와 같다. 캡처는 커밋하지 않는 `.shots/calendar-stage7/`에 있다: `all/`, `states/`, 전후와 승인안을 나란히 둔 `compare-phone.png`·`compare-states.png`·`compare-wide.png`, 손가락으로 월간 → 주간 → 다음 주 → 이전 주 → 월간을 오가는 녹화 `month-week.webm`.
+- 승인안과 다른 점: 달 이름 옆 펼침 표시 없음(TopBar 규칙), 넓은 화면의 추가 버튼은 오른쪽 하나(TabBar 규칙), 내역 줄은 기존 `SpendingRow`·일정 줄을 그대로 씀.
+- 문서: Calendar·TopBar 미리보기를 새로 썼고 TabBar 규칙은 6단계에서 고쳤다. 사용 안내, README, 달력 사진 7장과 새 사진 `calendar-week.jpg`를 맞췄다. 쓰는 곳이 없어진 `calendar-peek.jpg`는 뺐다.
+- 변경 기록의 DB 이전 줄은 같은 버전에 이미 있는 028·029를 남기고, 달력에는 추가 이전이 없다고 적었다.
+- 지출을 고치고 지울 때 주 합계·날짜 칸·그날 합계가 함께 바뀌는 검사를 더했다(`test_edit_updates_every_total`).
+- 스킬 최종 확인: `adaptive`·`edge-to-edge` = `test_calendar_weeks.py`·`test_calendar_wide.py`의 폭·글자 크기·하단 막대 좌표, `navigation-3`·`navigation-event` = `test_calendar_views.py`·`test_calendar_touch.py`의 복귀·취소, `jetpack-compose-performance` = 움직임 줄이기와 합성 속성.
+- 확인하지 못한 것: 실제 Android 웹뷰, iOS Safari, 화면 읽기 프로그램. 위 결과는 모두 Chromium의 휴대폰 흉내에서 나왔다. 오프라인 대기와 저장 충돌은 저장 경로를 바꾸지 않아 기존 단위 검사로만 확인했다.

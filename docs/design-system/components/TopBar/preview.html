@@ -1,4 +1,4 @@
-<!-- @dsCard group="Navigation" height=430 subtitle="왼쪽 위 끝에 달 이름(누르면 달 고르기), 오른쪽 종·톱니. 아래는 기간 줄만. 굴리면 유리, 다른 달이면 이번 달로" -->
+<!-- @dsCard group="Navigation" height=510 subtitle="왼쪽 위 끝에 달 이름(누르면 달 고르기), 오른쪽 종·톱니. 아래는 기간 줄만. 굴리면 유리, 다른 달이면 이번 달로, 달력은 월간·주간 전환" -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alan+Sans:wght@300..900&family=Noto+Sans+KR:wght@400..800&display=swap">
 <style>
   body { margin: 0; background: var(--bg-grouped); color: var(--label-1); font-family: var(--font-text); word-break: keep-all; -webkit-font-smoothing: antialiased; }
@@ -16,6 +16,9 @@
   .sub { padding-left: 0; color: var(--label-2); font: 400 14.5px/20px var(--font-text); }
   .cap { margin: 20px 0 8px; color: var(--label-2); font: 500 14.5px/20px var(--font-text); }
   .glass { background: color-mix(in srgb, var(--bg-elevated) 72%, transparent); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent); }
+  .seg { display: flex; margin-left: auto; padding: 3px; border-radius: var(--radius-control); background: var(--fill-1); }
+  .seg button { min-width: 48px; min-height: 38px; padding: 0 12px; border: 0; border-radius: var(--radius-small); background: none; color: var(--label-1); font: 500 13px/18px var(--font-text); }
+  .seg [aria-checked=true] { background: var(--bg-elevated); font-weight: 700; }
 </style>
 <div class="stage">
   <header class="band">
@@ -32,6 +35,12 @@
   <div class="cap">굴려서 머리가 막대 밑으로 지나가면 (유리)</div>
   <div class="bar glass">
     <button type="button" class="month" aria-haspopup="dialog" aria-label="11월, 다른 달 고르기">11월</button>
+  </div>
+
+  <div class="cap">달력 — 월간·주간 전환 (다른 날을 고르면 "오늘"이 함께)</div>
+  <div class="bar cal">
+    <button type="button" class="month" aria-haspopup="dialog" aria-label="11월, 다른 달 고르기">11월</button>
+    <div class="seg" role="radiogroup" aria-label="달력 보기"><button type="button" role="radio" aria-checked="true">월간</button><button type="button" role="radio" aria-checked="false">주간</button></div>
   </div>
 
   <div class="cap">다른 달을 볼 때 (홈 밖이라 따뜻한 띠 없음)</div>
