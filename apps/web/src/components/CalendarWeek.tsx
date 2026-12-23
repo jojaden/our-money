@@ -41,8 +41,8 @@ export function CalendarWeek({ detail, onOpenEvent, onOpenSpending, hold }: { /*
           {spending.state === "failed" && <button type="button" className="cal-weekly-note" onClick={spending.retry}>쓴 돈 다시 불러오기</button>}
           {spending.state === "ready" && <Money value={weekSpent} className="cal-weekly-sum" />}
         </div>
-        <IconButton icon={ChevronLeft} label="이전 주" onClick={() => setCalDay(addDays(day, -7), -1)} />
-        <IconButton icon={ChevronRight} label="다음 주" onClick={() => setCalDay(addDays(day, 7), 1)} />
+        <IconButton icon={ChevronLeft} label="이전 주" onClick={() => setCalDay((now) => addDays(now, -7), -1)} />
+        <IconButton icon={ChevronRight} label="다음 주" onClick={() => setCalDay((now) => addDays(now, 7), 1)} />
       </div>
       <section aria-label={`${relative} 달력`}>
         <CalendarCard strip={spending.state === "ready" ? "ready" : "waiting"} month={day.slice(0, 7)} cells={cells} marks={marks} spent={spent} day={day} today={today} layer="all" onPick={(d) => setCalDay(d, 0)} />

@@ -24,7 +24,8 @@ import { DayAgenda, MonthEvents, dayTitle } from "@/components/DayAgenda";
 import { CalendarViews, useViewDrag } from "@/components/calendarMotion";
 import { CalendarWeek, DayDetail } from "@/components/CalendarWeek";
 import { useMatch } from "@/lib/media";
-import { useWeekView } from "@/lib/calendarView";
+import { monthOf } from "@/lib/calc";
+import { syncView, useWeekView } from "@/lib/calendarView";
 import { CalendarCard } from "@/components/CalendarCard";
 import { CalendarSummary } from "@/components/CalendarSummary";
 import { useCalLayer } from "@/lib/calendarLayer";
@@ -64,7 +65,7 @@ function Calendar() {
     window.scrollTo(0, 0);
     slideIn(document.querySelectorAll(".page-enter > *"), mode === "sum" ? 1 : -1);
   }, [mode]);
-  return range ? <PeriodView range={range} /> : <CalendarMonth key={q.get("day")} initialDay={q.get("day")} />;
+  return range ? <PeriodView range={range} /> : <CalendarMonth key={q.toString()} linkedDay={q.get("day")} />;
 }
 
 /** 모아 보기 — "‹ 달력"으로 돌아가고, 기간 제목을 누르면 달 고르기 시트의 "기간"이 열린다 */
@@ -97,8 +98,8 @@ function PeriodView({ range }: { range: Range }) {
 }
 
 /** 월 달력은 화면을 꽉 채우고, 날짜 내역은 누를 때 아래 패널로, 이번 달 할 일·일정·D-day 는 달력 아래(내려서 본다)에 둔다. */
-function CalendarMonth({ initialDay }: { initialDay: string | null }) {
-  const { data, today, calDay: day, setCalDay, upsert, toast } = useData();
+function CalendarMonth({ linkedDay }: { linkedDay: string | null }) {
+  const { data, today, calDay: day, setCalDay, setLinkedMonth, upsert, toast } = useData();
   const month = day.slice(0, 7);
   const router = useRouter();
   const { openSpending } = useSheets();
@@ -106,16 +107,23 @@ function CalendarMonth({ initialDay }: { initialDay: string | null }) {
   const marks = marksIn(data, cells[0], cells[cells.length - 1]);
   const spent = spentByDay(data, cells[0], cells[cells.length - 1]);
   const spending = useSpendingsFrom(cells[0]);
+  // 모아 보기의 할 일은 가계부 기간으로 센다. 시작일이 25일이면 12월 26일의 할 일은 1월 가계부에 있다
+  const bookMonth = monthOf(day, data.settings.cycle_start);
   const inMonth = (d: string) => d.slice(0, 7) === month;
-  const linked = isDay(initialDay) ? initialDay : null;
   // 날짜 패널을 열어 둔 날. 다른 달의 날을 누르면 달이 넘어가 그날이 고른 날이 된 뒤에 열린다
-  const [panelDay, setPanelDay] = useState(linked);
+  const [panelDay, setPanelDay] = useState<string | null>(null);
   // 넓은 화면은 오른쪽에 고른 날이 늘 펼쳐져 있어 날짜 창을 열지 않는다
   const wide = useMatch("(min-width: 1024px)");
   const panelOpen = !wide && panelDay === day;
   useLayoutEffect(() => {
-    if (linked) setCalDay(linked, 0);
-  }, [linked, setCalDay]);
+    // 주소의 날짜는 그 기록에서 한 번만 쓴다 — 다른 화면에서 돌아올 때마다 되돌아가지 않게.
+    // 주소에서 지우면 Next 가 화면을 새로 만들어 막 연 창이 닫히므로 기록에 표시만 남긴다
+    if (!isDay(linkedDay) || window.history.state?.calLinked) return;
+    window.history.replaceState({ ...window.history.state, calLinked: true }, "");
+    setCalDay(linkedDay, 0);
+    queueMicrotask(() => setPanelDay(linkedDay));
+    syncView();
+  }, [linkedDay, setCalDay]);
   useFirstHint("hold", "일정·할 일 줄을 꾹 누르면 수정·복사·공유 메뉴가 나와요", panelOpen);
   /** 편집 시트를 닫으면 돌아갈 창 */
   const back = useRef<"day" | "more" | null>(null);
@@ -150,7 +158,12 @@ function CalendarMonth({ initialDay }: { initialDay: string | null }) {
     back.current = opened();
     closeThen(() => setSheet((x) => ({ open: true, key: x.key + 1, date: moreOpen ? from.start_date : day, from })));
   };
-  const hold = useHoldActions({ go: (path) => closeThen(() => router.push(path)), edit: editEvent, copy: copyEvent, editSpending: (x) => closeThen(() => openSpending(x)) });
+  const leave = (path: string, to?: string) =>
+    closeThen(() => {
+      if (to) setLinkedMonth(to, path);
+      router.push(path);
+    });
+  const hold = useHoldActions({ go: leave, edit: editEvent, copy: copyEvent, editSpending: (x) => closeThen(() => openSpending(x)) });
   const closeEvent = (open: boolean) => {
     if (!open && back.current) {
       const to = back.current;
@@ -167,11 +180,12 @@ function CalendarMonth({ initialDay }: { initialDay: string | null }) {
       if (await upsert("events", [quickEvent(draft, day)])) toast("일정을 만들었어요");
     },
   });
-  // 창 안의 체크 링크도 먼저 창의 기록을 닫고 이동한다
+  // 체크 링크는 열린 창의 기록을 먼저 닫고, 그 항목이 든 가계부 달로 연다
   const leaveByLink = (e: React.MouseEvent) => {
-    if (!(e.target as Element).closest('a[href="/check"], a[href="/check/"]') || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const link = (e.target as Element).closest<HTMLElement>("a[data-check-month]");
+    if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    closeThen(() => router.push("/check"));
+    leave("/check/", link.dataset.checkMonth);
   };
   const monthSpent = [...spent.entries()].filter(([d]) => inMonth(d)).reduce((a, [, v]) => a + v, 0);
   // 이번 달 일정: 기간·반복 일정은 이번 달 첫날 한 번만
@@ -198,7 +212,7 @@ function CalendarMonth({ initialDay }: { initialDay: string | null }) {
   return (
     <>
       <MonthHeader name="달력" sub="" />
-      <div className="cal-cols">
+      <div className="cal-cols" onClickCapture={leaveByLink}>
         <CalendarViews week={week} box={view}>
           {week ? (
             <CalendarWeek detail={!wide} onOpenEvent={editEvent} onOpenSpending={openSpending} hold={hold} />
@@ -236,12 +250,12 @@ function CalendarMonth({ initialDay }: { initialDay: string | null }) {
           <DayAgenda day={day} spending={spending} marks={marks.get(day) ?? []} onOpenEvent={editEvent} onOpenSpending={(x) => closeThen(() => openSpending(x))} hold={hold} />
         </div>
       </Sheet>
-      <Sheet open={moreOpen} onOpenChange={setMoreOpen} title={`${monthLabel(month)} 모아 보기`} className="cal-more">
+      <Sheet open={moreOpen} onOpenChange={setMoreOpen} title={`${monthLabel(bookMonth)} 모아 보기`} className="cal-more">
         <Segmented label="달력 모아 보기" value={moreTab} onChange={setMoreTab} options={[{ value: "month", label: "할 일·일정" }, { value: "dday", label: "D-day" }]} />
         <div onClickCapture={leaveByLink}>
           {/* 탭을 바꾸면 옛 목록은 흐려지며 빠지고 새 목록이 떠오르며 높이가 따라간다 (Morph) */}
           <Morph className="cal-overview" track=":scope > *">
-            {moreTab === "dday" ? <DdayList onOpenEvent={editEvent} hold={hold} /> : <MonthTodo month={month} onOpenEvent={editEvent} hold={hold} />}
+            {moreTab === "dday" ? <DdayList onOpenEvent={editEvent} hold={hold} /> : <MonthTodo month={bookMonth} onOpenEvent={editEvent} hold={hold} />}
           </Morph>
         </div>
       </Sheet>

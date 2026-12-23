@@ -74,8 +74,8 @@ interface Store {
   setLinkedMonth: (m: string, href: string) => void;
   /** 달력에서 고른 날 — 월간·주간이 함께 쓴다. 가계부 월(month)과 따로라 달력에서 달을 넘겨도 다른 화면의 월은 그대로다 */
   calDay: string;
-  /** dir: 내용이 넘어가는 쪽. 비우면 달이 바뀔 때만 앞뒤로 넘긴다 */
-  setCalDay: (day: string, dir?: -1 | 0 | 1) => void;
+  /** 함수를 주면 마지막으로 고른 날에서 센다 — 넘어가는 중에 또 눌러도 한 주씩 쌓이게. dir: 내용이 넘어가는 쪽. 비우면 달이 바뀔 때만 앞뒤로 넘긴다 */
+  setCalDay: (day: string | ((now: string) => string), dir?: -1 | 0 | 1) => void;
   /** 이 날짜부터의 지출은 모두 받았다. 아직 하나도 안 받았으면 null — 그 앞은 0원이 아니라 모르는 것 */
   spendingsSince: string | null;
   today: string;
@@ -601,27 +601,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     monthNow.current = month;
     if (data) openMonth.current = currentMonth(data.settings.cycle_start, today);
   }, [month, data, today]);
+  const calDay = calPick ?? today;
+  // 마지막으로 고른 날. 넘기는 움직임이 끝나야 화면(calDay)이 따라온다
+  const calNow = useRef(calDay);
+  useEffect(() => {
+    calNow.current = calDay;
+  }, [calDay]);
   const setMonth = useCallback((m: string) => {
     const now = monthNow.current;
     void monthMotion.run(() => setMonthState(m), m > now ? 1 : m < now ? -1 : 0);
     // 다른 화면에서 고른 달로 달력도 열린다. 반대로 달력에서 넘긴 달은 가계부 월을 바꾸지 않는다
     const day = m === openMonth.current ? null : `${m}-01`;
+    calNow.current = day ?? today;
     setCalPick(day);
     try {
       sessionStorage.setItem(MONTH_KEY, m);
       if (day) sessionStorage.setItem(CAL_DAY_KEY, day);
       else sessionStorage.removeItem(CAL_DAY_KEY);
     } catch {}
-  }, [monthMotion]);
+  }, [monthMotion, today]);
 
-  const calDay = calPick ?? today;
-  const calNow = useRef(calDay);
-  useEffect(() => {
-    calNow.current = calDay;
-  }, [calDay]);
-  const setCalDay = useCallback((day: string, dir?: -1 | 0 | 1) => {
+  const setCalDay = useCallback((next: string | ((now: string) => string), dir?: -1 | 0 | 1) => {
+    const day = typeof next === "function" ? next(calNow.current) : next;
     const [to, from] = [day.slice(0, 7), calNow.current.slice(0, 7)];
     const way = dir ?? (to > from ? 1 : to < from ? -1 : 0);
+    calNow.current = day;
     // 오늘은 날짜로 남기지 않는다 — 날이 바뀐 뒤 다시 열면 그날이 오늘이다
     const pick = day === today ? null : day;
     if (way) void monthMotion.run(() => setCalPick(pick), way);
@@ -638,11 +642,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // 알림·선이체로 다른 기간을 열 때만 출발한 달을 기록한다. 같은 페이지의 시트 닫기는 제외한다.
   const applyLinkedMonth = useCallback((target: string) => {
     monthMotion.cancel();
+    // 넘어가던 달력의 날은 버리지 않는다
+    setCalPick(calNow.current === today ? null : calNow.current);
     setMonthState(target);
     try {
       sessionStorage.setItem(MONTH_KEY, target);
     } catch {}
-  }, [monthMotion]);
+  }, [monthMotion, today]);
   const setLinkedMonth = (target: string, href: string) => {
     if (target === month) return;
     const destination = new URL(href, location.href);

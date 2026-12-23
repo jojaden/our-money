@@ -32,7 +32,7 @@ import { ReminderSync } from "./ReminderSync";
 import { PageTransition } from "./PageTransition";
 import { monthTargets } from "@/lib/monthMotion";
 import { useShownMonth } from "@/lib/shownMonth";
-import { showWeek, useWeekView } from "@/lib/calendarView";
+import { leaveWeek, showWeek, useWeekView } from "@/lib/calendarView";
 import { Segmented } from "./ds/Segmented";
 import { cssTimeMs, dragAxis } from "@/lib/motion";
 import { LoadingScreen, StageScreen } from "./Stage";
@@ -139,7 +139,15 @@ function Nav() {
       <nav className="rail" aria-label="주요 메뉴">
         <Mark size={32} />
         {TABS.map(({ href, label, icon: Glyph }) => (
-          <Link key={href} href={href} aria-current={onTab(path, href) ? "page" : undefined} aria-label={label}>
+          <Link
+            key={href}
+            href={href}
+            aria-current={onTab(path, href) ? "page" : undefined}
+            aria-label={label}
+            onClick={(e) => {
+              if (path === href && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) && leaveWeek()) e.preventDefault();
+            }}
+          >
             <Icon icon={Glyph} />
             <span className="tip">{label}</span>
           </Link>
@@ -276,7 +284,7 @@ function Gate({ path, children }: { path: string; children: React.ReactNode }) {
  */
 function PageMotion({ path, children }: { path: string; children: React.ReactNode }) {
   const { month, setMonth } = useShownMonth();
-  const { calDay, setCalDay } = useStore();
+  const { setCalDay } = useStore();
   const week = useWeekView();
   const box = useRef<HTMLDivElement>(null);
 
@@ -288,7 +296,7 @@ function PageMotion({ path, children }: { path: string; children: React.ReactNod
   };
 
   // 주간 보기의 띠는 같은 요일로 한 주씩 — 띠 밖(하루 내역)은 data-no-swipe 로 뺀다
-  const shift = (n: 1 | -1) => (week ? setCalDay(addDays(calDay, 7 * n), n) : setMonth(addMonths(month, n)));
+  const shift = (n: 1 | -1) => (week ? setCalDay((now) => addDays(now, 7 * n), n) : setMonth(addMonths(month, n)));
 
   const back = () => slide("translateX(0)", "1", "transform var(--dur-slow) var(--ease-sheet), opacity 300ms ease");
   const drop = () => {
@@ -533,6 +541,7 @@ function Frame({ children }: { children: React.ReactNode }) {
     if (!app) return;
     const open = (e: Event) => {
       const key = String((e as CustomEvent).detail);
+      if (key === "calendar" && leaveWeek()) return;
       if (Object.hasOwn(OPEN_PATHS, key)) router.push(OPEN_PATHS[key]);
     };
     window.addEventListener("ourmoney-open", open);

@@ -87,6 +87,8 @@ export interface Mark {
   owner?: Owner;
   /** 이체일이면 그 항목 (그날 목록에서 바로 완료) */
   item?: MonthItem;
+  /** 월급날이면 그 월급으로 나누는 가계부 달 */
+  month?: string;
   /** 카드 결제일이면 그 체크 (checks id·가계부 달) */
   bill?: { id: string; month: string };
   /** 일정이면 그 일정 (눌러서 고치기) */
@@ -128,7 +130,7 @@ export function marksIn(data: Data, from: string, to: string): Map<string, Mark[
       const income = row ? (p === "a" ? row.income_a : row.income_b) : p === "a" ? s.salary_a : s.salary_b;
       const date = paydayDate(key, s, p);
       const nominal = paydayNominal(key, s, p);
-      add({ kind: "payday", date, title: `${nameOf(s, p)} 월급날`, amount: income > 0 ? income : null, owner: p, nominal: nominal !== date ? nominal : undefined });
+      add({ kind: "payday", month: key, date, title: `${nameOf(s, p)} 월급날`, amount: income > 0 ? income : null, owner: p, nominal: nominal !== date ? nominal : undefined });
     }
     for (const b of cardBills(data, key)) {
       if (!b.dueDate || b.dueAmount <= 0) continue;

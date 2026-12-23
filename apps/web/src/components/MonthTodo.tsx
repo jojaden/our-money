@@ -81,7 +81,7 @@ export function MonthTodo({ month, onOpenEvent, hold, className = "" }: { month:
                 ) : (
                   <div className="rows" style={{ ["--inset" as string]: "40px" }}>
                     {shown.map((t) => (
-                      <HoldMenu key={t.key} label={`${t.title} 메뉴`} actions={hold.forTask(t)}>
+                      <HoldMenu key={t.key} label={`${t.title} 메뉴`} actions={hold.forTask(t, month)}>
                         <TaskRow task={t} />
                       </HoldMenu>
                     ))}
@@ -146,7 +146,7 @@ export function MonthTodo({ month, onOpenEvent, hold, className = "" }: { month:
           ) : (
             <span />
           )}
-          <Link href="/check" className="aside s">
+          <Link href="/check" className="aside s" data-check-month={month}>
             체크에서 보기
           </Link>
         </div>

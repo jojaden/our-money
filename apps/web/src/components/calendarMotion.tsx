@@ -147,8 +147,10 @@ export function useViewDrag(view: RefObject<HTMLElement | null>) {
       g.t = e.timeStamp;
       paint(dy * g.dir > 0 ? dy : 0, "none");
     };
-    const end = () => {
+    const end = (e: TouchEvent) => {
       if (!g?.on) return void (g = null);
+      // 멈췄다가 놓은 것은 튕긴 것이 아니다
+      if (e.timeStamp - g.t > 100) g.v = 0;
       const pulled = (g.at - g.y) * g.dir;
       if (pulled < PULL && !(pulled > 0 && g.v * g.dir > FLING)) return stop();
       const week = g.dir === -1;

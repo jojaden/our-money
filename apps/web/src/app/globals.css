@@ -526,7 +526,9 @@ body:has(.cal-view), .route-page:has(.cal-view) { background: var(--bg-base); }
   .cal-stage .cal-day { min-height: var(--size-control-md); }
   /* 접었다 펼치는 일정 이름은 행 높이 계산에서 빼고 기간 막대와 +N 한 줄만 보장한다. */
   .cal-stage .cal-events:has(.cal-item, .cal-lanes) { contain: size; min-height: calc(var(--n) * (var(--ln-h) + var(--ln-gap)) + var(--ln-h)); }
-  .canvas:has(.cal-stage:not(.cal-ghost)) { padding-bottom: 0; }
+  /* html body: 남는 토스트의 여백(shell.css)보다 앞선다. 월간은 화면을 늘이지 않고 격자를 줄여 토스트 자리를 낸다 */
+  html body .canvas:has(.cal-stage:not(.cal-ghost)) { padding-bottom: 0; }
+  html:has(.toast.sticky) .cal-stage { padding-bottom: calc(var(--fab-wide-h) + var(--fab-clear) * 2 + env(safe-area-inset-bottom, 0px) + 60px); }
 }
 
 /* ---------- 주간 보기 (components/CalendarWeek.tsx) ---------- */

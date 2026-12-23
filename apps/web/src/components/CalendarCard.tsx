@@ -76,6 +76,8 @@ const nameCap = () => (matchMedia("(min-width: 1024px)").matches ? Infinity : ma
  */
 function fitCells(grid: HTMLElement | null) {
   if (!grid) return;
+  // 직접 바꾼 hidden 은 React 가 되돌리지 않는다. 맞출 것이 없어진 칸의 옛 숫자도 여기서 숨긴다
+  grid.querySelectorAll<HTMLElement>(".cal-over").forEach((el) => (el.hidden = true));
   const cells = [...grid.querySelectorAll<HTMLElement>(".cal-events")].map((box) => ({
     box,
     items: [...box.querySelectorAll<HTMLElement>(":scope > .cal-item")],
