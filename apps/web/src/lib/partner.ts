@@ -15,6 +15,12 @@ export function isPartnerJointSpend(x: Spending, me: Person, now: number, within
   return Number.isFinite(at) && now - at >= -SKEW && now - at <= within + SKEW;
 }
 
+/** 실시간으로 들어온 상대의 줄을 눈에 띄게 그려도 되는가 — 토스트(PartnerWatch)와 같은 선: 용돈은 '알려 주기'를 켠 기기에서만 */
+export function announcesSpend(x: Spending, me: Person, ping: boolean): boolean {
+  if (!x.created_by || x.created_by === me || x.source === "import") return false;
+  return x.owner === "joint" || (ping && x.source !== "notification");
+}
+
 /** 상대가 적은 개인(용돈) 지출인가 — 공동 지출은 isPartnerJointSpend 가 맡는다. 자동 기록(결제 알림)은 사람이 적은 게 아니라 뺀다 */
 export function isPartnerPersonalSpend(x: Spending, me: Person, now: number, within: number): boolean {
   if (x.owner === "joint" || !x.created_by || x.created_by === me || x.source === "import" || x.source === "notification") return false;

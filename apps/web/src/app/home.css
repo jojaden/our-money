@@ -44,8 +44,11 @@ body:has(.canvas.home), .home .route-page { background: var(--bg-base); }
 @media (prefers-reduced-motion: no-preference) {
   .week-strip::before { transition: transform var(--dur-base) var(--ease-decelerate); }
   .day-body { animation: day-in var(--dur-fast) ease; }
+  /* 상대가 방금 적은 줄만 아래에서 올라온다 */
+  .row.arrive { animation: arrive-in var(--dur-slow) var(--ease-decelerate) both; }
 }
 @keyframes day-in { from { opacity: 0.35; } }
+@keyframes arrive-in { from { opacity: 0; transform: translateY(8px); } }
 @media (hover: hover) and (pointer: fine) {
   .week-day:hover:not([aria-pressed="true"]) { background: var(--fill-3); }
 }

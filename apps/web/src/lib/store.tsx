@@ -6,6 +6,7 @@ import { getRepo, hasSupabase, currentMember, supabase, LIST_TABLES, SNAPSHOT_KE
 import { addMonths, currentMonth, itemsFromMonth, latestMonthBefore, monthRow, nameOf, paydayDate, paydayNextOf, periodOf, snapshotItems, withUserNames } from "./calc";
 import { createMonthMotion } from "./monthMotion";
 import { haptic } from "./native";
+import { markArrival } from "./fresh";
 import { num } from "./format";
 
 type Auth =
@@ -499,7 +500,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const unsub = repo.subscribe((c) => {
       // 바뀐 줄을 바로 붙인다. 무엇이 바뀌었는지 모를 때만 다시 읽는다
       if (c.type !== "RELOAD") {
-        setData((d) => (d ? applyChange(d, c) : d));
+        setData((d) => {
+          if (!d) return d;
+          // 다시 읽기(앱 복귀·재연결)로 온 줄과 가려진 동안 온 줄은 표시하지 않는다
+          if (c.type === "INSERT" && c.table === "spendings" && document.visibilityState === "visible" && !d.spendings.some((x) => x.id === c.row.id)) markArrival(String(c.row.id));
+          return applyChange(d, c);
+        });
         return;
       }
       window.clearTimeout(timer);

@@ -4,8 +4,9 @@ import { ChevronRight } from "lucide-react";
 import { installmentsOf, nameOf, sum, type MonthSpending } from "@/lib/calc";
 import { spendingVisual } from "@/lib/categories";
 import { monthDay, monthLabel, shortDate, weekday } from "@/lib/format";
-import { isFresh } from "@/lib/fresh";
+import { isFresh, justArrived } from "@/lib/fresh";
 import { dayRecords } from "@/lib/home";
+import { announcesSpend, usePartnerPing } from "@/lib/partner";
 import { useData } from "@/lib/store";
 import { PAY_KIND_LABEL, type Person, type Spending } from "@/lib/types";
 import { useSheets } from "./Shell";
@@ -20,8 +21,12 @@ import { Tag } from "./ds/Tag";
 const total = (rows: Spending[]) => sum(rows, (x) => x.amount);
 
 function RecordRow({ row, recent, detail, payer }: { row: MonthSpending; recent?: boolean; detail?: boolean; payer?: boolean }) {
-  const { data } = useData();
+  const { data, me } = useData();
   const { openSpending } = useSheets();
+  const ping = usePartnerPing();
+  // 처음 그릴 때 한 번만 정한다 — 이미 보이던 줄은 나중에 도착 표시가 생겨도 움직이지 않는다
+  const [arriving, setArriving] = useState(() => justArrived(row.id) && announcesSpend(row, me, ping));
+  const theirs = Boolean(row.created_by) && row.created_by !== me;
   const bucket = row.owner === "joint" ? "공동 생활비" : `${nameOf(data.settings, row.owner)} 용돈`;
   const category = data.categories.find((x) => x.id === row.category_id)?.name;
   const method = PAY_KIND_LABEL[row.pay_kind];
@@ -31,7 +36,8 @@ function RecordRow({ row, recent, detail, payer }: { row: MonthSpending; recent?
   const sub = [recent && shortDate(row.date), bucket, method, (detail || recent) && account, detail && category, installment].filter(Boolean).join(" · ");
   return (
     <ListRow
-      className={isFresh(row) ? "fresh" : ""}
+      className={arriving ? "arrive" : !theirs && isFresh(row) ? "fresh" : ""}
+      onAnimationEnd={() => setArriving(false)}
       onClick={(e) => {
         e.currentTarget.focus({ preventScroll: true });
         openSpending(row);
