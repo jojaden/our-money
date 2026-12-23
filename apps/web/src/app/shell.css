@@ -68,6 +68,28 @@
 .bar-month .to-now { flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: var(--radius-full); background: var(--tab-active-bg); color: var(--label-1); font: 600 13.5px/1 var(--font-text); }
 /* 좁을 때(다른 해 + 이번 달로) 예시 데이터 알약이 먼저 줄어든다 */
 .bar-month .pill { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; line-height: 22px; text-overflow: ellipsis; }
+/* 달력: 달 이름 옆에 월간·주간 전환. 글자가 커서 한 줄에 못 서면 전환만 아래 줄로 내린다 — 글자 크기를 따라가게 em 으로 잰다 */
+.cal-bar { container: cal-bar / inline-size; flex-wrap: wrap; gap: 6px; font-size: 16px; }
+.cal-bar .bar-month { gap: 2px; }
+.cal-bar .bar-month-btn { height: auto; min-height: var(--size-control-md); }
+.cal-bar .demo-label { display: none; }
+.cal-bar .pill { flex: 1 1 0; max-width: max-content; line-height: 1.7; }
+.cal-bar .to-now { position: relative; padding: 0 10px; }
+.cal-bar .to-now::after { content: ""; position: absolute; inset: -6px 0; }
+.cal-bar .seg { flex: none; }
+.cal-bar .seg button { min-width: 48px; height: 34px; padding: 0 10px; font-size: 14px; }
+.cal-bar .seg button::after { content: ""; position: absolute; inset: -5px 0; }
+.bar-month-n.stacked { line-height: 1.1; }
+.bar-month-n.stacked small { display: block; color: var(--label-2); font: 600 12px/1.2 var(--font-text); letter-spacing: 0; }
+.bar-month-n.stacked :has(small) { font-size: 22px; }
+@media (max-width: 359px) {
+  .cal-bar .seg button { min-width: 40px; padding: 0 4px; font-size: 13px; }
+  .cal-bar .to-now { padding: 0 6px; }
+  .cal-bar .pill { padding-inline: 6px; }
+}
+@container cal-bar (max-width: 14em) {
+  .cal-bar .seg { flex: 1 0 100%; order: 1; }
+}
 .bar-month-btn, .bar-step, .bar-month .to-now { transition: transform var(--dur-fast) var(--ease-spring), background-color var(--dur-fast) ease, color var(--dur-fast) ease; }
 .bar-month-btn:active, .bar-step:active, .bar-month .to-now:active { transform: scale(0.94); }
 /* 달 이름 굴리기: 옛 이름과 새 이름을 같은 칸에 겹친다. 다음 달(--dir 1)은 아래에서 올라오고 옛 이름은 위로 빠진다 */
@@ -230,10 +252,10 @@
 .navbar.solo .fab { width: 0; margin-left: calc(var(--tabbar-gap) * -1); opacity: 0; transform: scale(0.6); pointer-events: none; }
 /* 달력 첫 화면(달력만 보일 때, <html data-cal="focus">): 캡슐은 아래로 내려가 숨고, 일정 추가 버튼이 가운데로 옮겨 가며
    얇고 긴 막대(fab-wide-w × fab-wide-h, 하단 메뉴처럼 반투명 바탕)로 늘어난다. 왼쪽은 "11월 17일에 일정 추가" 쓰는 칸 — 쓰고 엔터면 바로 더하고,
-   오른쪽 + 는 쓰던 글로 일정 시트를 연다. 모아 보기로 내리면(data-cal="open") 같은 박자로 제자리 동그라미.
+   오른쪽 + 는 쓰던 글로 일정 시트를 연다. 주간으로 바꾸면(data-cal 없음) 같은 박자로 제자리 동그라미.
    누를 때 줄어드는 transform 과 겹치지 않게 자리는 translate 로 옮긴다.
    막대 왼쪽에는 접힌 메뉴 동그라미(.nav-peek)가 붙어, 둘을 한 묶음(동그라미 + nav-gap + 막대)으로 가운데에 둔다.
-   동그라미를 누르면 data-cal="peek" — 달력은 그대로, 메뉴만 open 과 같은 모습으로 돌아온다(아래 focus 규칙이 모두 빠짐) */
+   동그라미를 누르면 data-cal="peek" — 달력은 그대로, 메뉴만 다른 화면과 같은 모습으로 돌아온다(아래 focus 규칙이 모두 빠짐) */
 .nav-peek { display: none; }
 @media (max-width: 1023px) {
   /* 접힌 메뉴: 막대와 같은 높이·재질. 사라질 때는 dur-swap 절반으로 짧게, 나타날 때는 dur-swap 으로 0.9 에서 (transform·opacity 만) */

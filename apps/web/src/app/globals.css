@@ -326,7 +326,7 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 /* 기간 일정: 날짜 바로 아래 맨 위에 걸친 칸을 잇는 칠한 막대에 이름(owner 색). 시작·끝나는 날은 칸 안쪽에서 둥글게 끝나고,
    주를 넘어가는 쪽은 칸 끝까지 이어진다(주마다 이름을 다시 쓴다). 칸에는 막대 수만큼 빈자리(.cal-lanes)를 둬 하루 일정이 그 아래로 비킨다 */
 .cal-lanes { flex: none; height: calc(var(--n) * (var(--ln-h) + var(--ln-gap)) - var(--ln-gap)); }
-.cal-line { --who: var(--person-joint); position: relative; z-index: 1; align-self: start; min-width: 0; height: var(--ln-h); margin-top: calc(var(--cal-pad-t) + var(--cal-num) + var(--cal-num-gap) + var(--lane) * (var(--ln-h) + var(--ln-gap))); padding: 0 4px; overflow: hidden; background: var(--who); color: var(--on-brand); letter-spacing: -0.045em; line-height: var(--ln-h); text-align: center; text-overflow: clip; white-space: nowrap; pointer-events: none; }
+.cal-line { --who: var(--person-joint); position: relative; z-index: 1; align-self: start; min-width: 0; height: var(--ln-h); margin-top: calc(var(--cal-pad-t) + var(--cal-wd-h, 0px) + var(--cal-num) + var(--cal-num-gap) + var(--lane) * (var(--ln-h) + var(--ln-gap))); padding: 0 4px; overflow: hidden; background: var(--who); color: var(--on-brand); letter-spacing: -0.045em; line-height: var(--ln-h); text-align: center; text-overflow: clip; white-space: nowrap; pointer-events: none; }
 .cal-line.head { margin-left: var(--cal-pad-x); border-top-left-radius: 4px; border-bottom-left-radius: 4px; }
 .cal-line.tail { margin-right: var(--cal-pad-x); border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
 /* 7일 이상 이어지는 일정: 이름 막대 대신 칸 아래 여백(6px) 안에 2px 선 — 두 줄이면 1px 띄워 위로. 칸 안의 자리는 쓰지 않는다 */
@@ -504,20 +504,18 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 .date-lead small { color: var(--label-2); font: 600 10.5px/1 var(--font-text); }
 .row.past { opacity: 0.55; }
 
-/* ---------- 달력 화면의 두 칸: 달력(첫 화면) ↔ 아래 모아 보기 (components/calendarStage.ts) ---------- */
-.cal-more { margin-top: 28px; }
+/* ---------- 달력 화면 (app/calendar/page.tsx) ----------
+   월간·주간은 종이처럼 바탕 하나(bg-base)에 선으로만 나눈다. 기간 모아 보기(?from=)는 카드라 회색 바탕 그대로 */
+body:has(.cal-view), .route-page:has(.cal-view) { background: var(--bg-base); }
+.page-head:has(+ .cal-view) { margin-bottom: 0; }
 @media (max-width: 1023px) {
-  /* 두 칸 사이는 스냅: 모아 보기에서 올라오다 놓으면 가까운 칸으로. 달력에서 내려가는 저항은 calendarStage 가 맡는다. 모아 보기가 길면 그 안은 자유롭게 굴린다 */
-  :root[data-cal] { scroll-snap-type: y mandatory; scroll-padding-top: calc(var(--size-control-md) + 12px + env(safe-area-inset-top, 0px)); }
-  /* 첫 화면은 달력만: 위 막대 아래를 꽉 채우고, 날짜 줄이 남는 높이를 나눠 가진다. 아래는 가운데 일정 추가 버튼 자리 */
+  /* 월간은 위 막대 아래를 꽉 채우고, 날짜 줄이 남는 높이를 나눠 가진다. 아래는 가운데 일정 추가 버튼 자리 */
   .cal-stage {
     display: flex;
     flex-direction: column;
-    height: calc(100svh - var(--size-control-md) - 12px - env(safe-area-inset-top, 0px)); /* 높이를 딱 정해야 짧은 화면에서도 날짜 줄이 줄어 막대 위에서 끝난다 */
+    height: calc(100svh - var(--cal-bar-h, calc(var(--size-control-md) + 12px + env(safe-area-inset-top, 0px)))); /* 높이를 딱 정해야 짧은 화면에서도 날짜 줄이 줄어 막대 위에서 끝난다 */
     padding-bottom: calc(var(--fab-wide-h) + var(--fab-clear) * 2 + env(safe-area-inset-bottom, 0px));
-    scroll-snap-align: start;
   }
-  .cal-stage .page-head { margin-bottom: 0; } /* 머리는 읽는 제목뿐 */
   .cal-stage .cal-week span { padding: 4px 0 6px; font: 600 13px/18px var(--font-text); }
   .cal-stage .calendar-month, .cal-stage .cal { display: flex; flex: 1; flex-direction: column; min-height: 0; }
   /* 스크롤 상자 안에서는 바깥의 touch-action(.page-enter 의 pan-y)이 통하지 않는다. 여기서 다시 막지 않으면 브라우저가 가로 밀기를 가져가 pointercancel 로 달 넘기기가 끊긴다 */
@@ -525,13 +523,27 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
   .cal-stage .cal-day { min-height: var(--size-control-md); }
   /* 접었다 펼치는 일정 이름은 행 높이 계산에서 빼고 기간 막대와 +N 한 줄만 보장한다. */
   .cal-stage .cal-events:has(.cal-item, .cal-lanes) { contain: size; min-height: calc(var(--n) * (var(--ln-h) + var(--ln-gap)) + var(--ln-h)); }
-  /* 모아 보기가 짧아도(다 끝낸 달·D-day 몇 개) 위쪽이 위 막대 밑까지 올라올 수 있게 한 화면 높이는 둔다 — 그래야 메뉴가 돌아온다 */
-  /* 맨 아래(모두 보기·접기 줄)가 하단 메뉴에 가리지 않게: ① 아래 메뉴만큼의 여백을 이 칸 안에 두고(.canvas 의 아래 여백은 칸 밖이라 스냅이 그 아래까지 못 내려간다)
-     ② 문서 맨 끝에 맞춤 자리(.cal-page::after)를 둔다 — 없으면 mandatory 스냅이 "칸 위쪽 맞춤"으로 되돌려, 마지막 줄이 메뉴 밑에 숨은 채 더 내려가지 않는다 */
-  .cal-more { min-height: calc(100svh - var(--size-control-md) - 12px - env(safe-area-inset-top, 0px)); margin-top: 0; padding-top: 8px; padding-bottom: calc(var(--size-tabbar) + var(--tabbar-inset) * 2 + env(safe-area-inset-bottom, 0px)); scroll-snap-align: start; }
-  .cal-page::after { content: ""; display: block; height: 0; scroll-snap-align: end; }
-  .canvas:has(.cal-page) { padding-bottom: 0; }
-  /* 달력만 보일 때 세로 끌기는 브라우저 대신 calendarStage 가 받는다(고무줄 저항). 옆으로 넘기기는 그대로 */
-  /* 메뉴만 펼친 peek 도 같다 — 누르는 순간 focus 로 접히지만 touch-action 은 누르기 전 모습으로 정해진다 */
-  :root:is([data-cal="focus"], [data-cal="peek"]) .cal-page { touch-action: pan-x pinch-zoom; }
+  .canvas:has(.cal-stage) { padding-bottom: 0; }
 }
+
+/* ---------- 주간 보기 (components/CalendarWeek.tsx) ---------- */
+.cal-weekly-head { display: flex; align-items: center; margin: 4px 0 12px; }
+.cal-weekly-head > div { flex: 1; min-width: 0; }
+.cal-weekly-head h2 { color: var(--label-2); font: 600 15px/20px var(--font-text); }
+.cal-weekly-sum { font: 700 var(--t-figure-l-size)/1.25 var(--font-display); letter-spacing: -0.02em; }
+.cal-weekly-note { min-height: 40px; padding: 0; border: 0; background: none; color: var(--label-1); font: 600 17px/40px var(--font-text); text-align: left; }
+.cal.strip { padding-bottom: 4px; box-shadow: inset 0 calc(-1 * var(--border-1)) 0 var(--line); }
+.strip .cal-grid { --cal-wd: 1.6em; --cal-wd-h: calc(var(--cal-wd) + var(--cal-num-gap)); }
+.strip .cal-day { min-height: 0; padding-bottom: 10px; box-shadow: none; }
+.strip .wd { height: var(--cal-wd); color: var(--label-2); font-weight: 500; line-height: var(--cal-wd); }
+.strip .cal-events { flex: 1 0 auto; min-height: calc(var(--ln-h) * 2); }
+.cal-detail { margin-top: 20px; }
+.cal-detail-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 14px; }
+.cal-detail-head h2 { font: 700 var(--t-title-3-size)/26px var(--font-text); letter-spacing: -0.02em; }
+.cal-detail-head .sub { color: var(--label-2); font: 500 14px/20px var(--font-text); letter-spacing: 0; }
+.cal-detail-head p { margin-left: auto; color: var(--label-2); font: 500 14px/20px var(--font-text); }
+.cal-detail-head p .money { color: var(--label-1); font: 700 18px/24px var(--font-display); }
+.cal-detail .cal-sec .group-head { margin-inline: 0; }
+.cal-detail .cal-rel { margin: 0 0 12px; }
+.cal-later { margin-top: 28px; }
+.cal-later h2 { margin-bottom: 4px; color: var(--label-2); font: 600 14.5px/20px var(--font-text); }

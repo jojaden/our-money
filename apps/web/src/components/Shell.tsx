@@ -32,6 +32,8 @@ import { ReminderSync } from "./ReminderSync";
 import { PageTransition } from "./PageTransition";
 import { monthTargets } from "@/lib/monthMotion";
 import { useShownMonth } from "@/lib/shownMonth";
+import { showWeek, useWeekView } from "@/lib/calendarView";
+import { Segmented } from "./ds/Segmented";
 import { cssTimeMs } from "@/lib/motion";
 import { LoadingScreen, StageScreen } from "./Stage";
 
@@ -363,10 +365,14 @@ function PageMotion({ path, children }: { path: string; children: React.ReactNod
  * 위쪽 막대의 달 이름. 바뀌면 옛 이름은 넘긴 쪽으로 빠지고 새 이름이 반대쪽에서 굴러 들어온다
  * (다음 달은 아래에서 위로, 지난달은 위에서 아래로 — 숫자 카운터처럼). 두 이름은 같은 칸에 겹쳐 둔다.
  */
-function BarMonth({ month }: { month: string }) {
+function BarMonth({ month, stacked }: { month: string; /** 다른 해의 연도를 달 위에 작게 — 옆에 보기 전환이 있는 달력 */ stacked?: boolean }) {
   const [view, setView] = useState({ month, prev: "", dir: 0 });
   if (view.month !== month) setView({ month, prev: view.month, dir: month > view.month ? 1 : -1 });
   // 이름 길이가 바뀌면("12월" ↔ "2027년 1월") 뒤따르는 "이번 달로"·알약이 한 번에 튀지 않게 칸 폭이 옛 폭에서 새 폭으로 이어서 변한다
+  const name = (m: string) => {
+    const [year, only] = monthLabel(m).split(" ");
+    return stacked && only ? <><small>{year}</small>{only}</> : monthLabel(m);
+  };
   const box = useRef<HTMLSpanElement>(null);
   const shown = useRef<number | null>(null);
   useLayoutEffect(() => {
@@ -383,14 +389,14 @@ function BarMonth({ month }: { month: string }) {
     el.animate([{ width: `${from}px` }, { width: `${to}px` }], { duration: cssTimeMs(css.getPropertyValue("--dur-base"), 260), easing: css.getPropertyValue("--ease-decelerate").trim() || "ease-out" });
   }, [view.month]);
   return (
-    <span ref={box} className="bar-month-n num" style={{ ["--dir" as string]: view.dir }}>
+    <span ref={box} className={`bar-month-n num ${stacked ? "stacked" : ""}`} style={{ ["--dir" as string]: view.dir }}>
       {view.prev && (
         <span key={`out-${view.prev}`} className="out" aria-hidden="true" onAnimationEnd={() => setView((v) => ({ ...v, prev: "" }))}>
-          {monthLabel(view.prev)}
+          {name(view.prev)}
         </span>
       )}
       <span key={view.month} className={view.prev ? "in" : undefined}>
-        {monthLabel(view.month)}
+        {name(view.month)}
       </span>
     </span>
   );
@@ -404,7 +410,7 @@ function BarMonth({ month }: { month: string }) {
  * 내용이 막대 밑으로 지나가면 막대가 유리 바탕이 된다. 데스크톱은 종·톱니가 레일 아래에 있어 막대에서는 뺀다.
  */
 function TopBar({ path }: { path: string }) {
-  const { auth } = useStore();
+  const { auth, calDay, today } = useStore();
   const { month, now, setMonth, toNow } = useShownMonth();
   const { openMonths } = useSheets();
   const q = useSearchParams();
@@ -413,6 +419,9 @@ function TopBar({ path }: { path: string }) {
   const summary = path === "/calendar" && q.has("from");
   const settings = path === "/settings";
   const monthPage = !settings && !summary && Boolean(month);
+  const calendar = monthPage && path === "/calendar";
+  const week = useWeekView();
+  const away = calendar ? calDay !== today : month !== now;
   const bar = useRef<HTMLDivElement>(null);
   const [glass, setGlass] = useState(false);
   const [title, setTitle] = useState("");
@@ -440,24 +449,24 @@ function TopBar({ path }: { path: string }) {
     </Link>
   );
   return (
-    <div ref={bar} className={`topbar ${glass ? "glass" : ""}`}>
+    <div ref={bar} className={`topbar ${glass ? "glass" : ""} ${calendar ? "cal-bar" : ""}`}>
       {monthPage ? (
         <div className="bar-month">
           <button type="button" className="bar-step" aria-label={`지난달 (${monthLabel(addMonths(month, -1))})`} onClick={() => setMonth(addMonths(month, -1))}>
             <Icon icon={ChevronLeft} />
           </button>
           <button type="button" className="bar-month-btn" aria-haspopup="dialog" aria-label={`${monthLabel(month)}, 다른 달 고르기`} onClick={() => openMonths()}>
-            <BarMonth month={month} />
+            <BarMonth month={month} stacked={calendar} />
           </button>
           <button type="button" className="bar-step" aria-label={`다음 달 (${monthLabel(addMonths(month, 1))})`} onClick={() => setMonth(addMonths(month, 1))}>
             <Icon icon={ChevronRight} />
           </button>
-          {month !== now && (
+          {away && (
             <button type="button" className="to-now" onClick={toNow}>
-              이번 달로
+              {calendar ? "오늘" : "이번 달로"}
             </button>
           )}
-          {demo}
+          {!(calendar && away) && demo}
         </div>
       ) : (
         <>
@@ -468,6 +477,7 @@ function TopBar({ path }: { path: string }) {
           </span>
         </>
       )}
+      {calendar && <Segmented label="달력 보기" value={week ? "week" : "month"} onChange={(v) => showWeek(v === "week")} options={[{ value: "month", label: "월간" }, { value: "week", label: "주간" }]} />}
       <div className="bar-actions">
         <BellButton />
         <Link href="/settings" className="sq gear" aria-label="설정" aria-current={settings ? "page" : undefined}>

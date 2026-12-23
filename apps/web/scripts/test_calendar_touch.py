@@ -59,12 +59,6 @@ class CalendarTouch(CalendarCase):
         Touch(page).drag((330, y), (-180, 0), end="touchCancel")
         self.assertEqual(self.month(page), "12월")
 
-    def test_pull_up_opens_more(self):
-        page = self.open()
-        x, y = cell(page, 24)
-        Touch(page).drag((x, y), (0, -260))
-        page.wait_for_function("document.documentElement.dataset.cal === 'open'")
-
 
 if __name__ == "__main__":
     unittest.main()

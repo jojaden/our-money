@@ -126,6 +126,7 @@ export function CalendarCard({
   day,
   today,
   layer,
+  strip,
   onPick,
 }: {
   month: string;
@@ -136,11 +137,14 @@ export function CalendarCard({
   today: string;
   /** 일정과 체크를 어떻게 보이나 */
   layer: CalLayer;
+  /** 주간 보기의 한 주 띠 — 요일을 칸 안에 두고 다른 달 칸도 흐리지 않는다. 쓴 돈을 다 받았으면(ready) 안 쓴 날에 "–" */
+  strip?: "ready" | "waiting";
   /** 그 달 밖이면 그 달로 넘어간다 */
   onPick: (d: string, openDay: boolean) => void;
 }) {
   const { data } = useData();
   const grid = useRef<HTMLDivElement>(null);
+  const first = cells[0];
   const [lastFocus, setLastFocus] = useState<{ month: string; date: string } | null>(null);
   const focusDate = lastFocus?.month === month && cells.includes(lastFocus.date) ? lastFocus.date : day;
   // 그릴 때마다 다시 재고, 칸 크기가 바뀌면(화면 회전·창 크기) 또 잰다
@@ -153,8 +157,8 @@ export function CalendarCard({
     // 글자 크기만 바뀌면 칸 높이는 그대로일 수 있어, 글자를 따라 커지는 날짜도 하나 본다
     ro.observe(el.querySelector(".n")!);
     return () => ro.disconnect();
-  }, [month]);
-  const inMonth = (d: string) => d.slice(0, 7) === month;
+  }, [first]);
+  const inMonth = (d: string) => Boolean(strip) || d.slice(0, 7) === month;
   const weekCells = Array.from({ length: Math.ceil(cells.length / 7) }, (_, w) => cells.slice(w * 7, w * 7 + 7));
   const showChecks = layer === "check";
   const showEvents = !showChecks;
@@ -164,15 +168,15 @@ export function CalendarCard({
   /** 끝낸 체크인가 — 이체·납부는 낸 표시, 카드값은 체크 기록, 할 일 일정은 그 회차의 체크 */
   const done = (m: Mark) => markDone(data, m);
   return (
-    <div className="cal">
-      <div className="cal-week" aria-hidden="true">
+    <div className={`cal ${strip ? "strip" : ""}`}>
+      {!strip && <div className="cal-week" aria-hidden="true">
         {WEEK.map((w, i) => (
           <span key={w} className={i === 0 ? "sun" : i === 6 ? "sat" : ""}>
             {w}
           </span>
         ))}
-      </div>
-      <div className="cal-grid" role="grid" aria-label={`${Number(month.slice(5))}월`} ref={grid} data-month-slide="">
+      </div>}
+      <div className="cal-grid" role="grid" aria-label={strip ? "한 주" : `${Number(month.slice(5))}월`} ref={grid} data-month-slide="">
         {weekCells.map((week, row) => (
           <div key={week[0]} className="cal-grid-row" role="row">
             {week.map((d, column) => {
@@ -228,6 +232,7 @@ export function CalendarCard({
                       onPick(d, true);
                     }}
                   >
+                    {strip && <span className="wd" aria-hidden="true">{WEEK[column]}</span>}
                     <span className="n">
                       {Number(d.slice(8))}
                       {layer === "all" && checks.length > 0 && (
@@ -276,6 +281,7 @@ export function CalendarCard({
                     )}
                     {layer !== "event" && payday && <span className="amt in">{income > 0 ? cellAmount(income, "+") : "월급"}</span>}
                     {layer !== "event" && amount > 0 && <span className="amt">{cellAmount(amount)}</span>}
+                    {strip === "ready" && amount === 0 && <span className="amt" aria-hidden="true">–</span>}
                   </button>
                 </div>
               );
