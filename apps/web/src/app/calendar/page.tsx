@@ -22,7 +22,8 @@ import type { QuickDraft } from "@/components/QuickAdd";
 import { MonthTodo } from "@/components/MonthTodo";
 import { DayAgenda, MonthEvents, dayTitle } from "@/components/DayAgenda";
 import { CalendarViews, useViewDrag } from "@/components/calendarMotion";
-import { CalendarWeek } from "@/components/CalendarWeek";
+import { CalendarWeek, DayDetail } from "@/components/CalendarWeek";
+import { useMatch } from "@/lib/media";
 import { useWeekView } from "@/lib/calendarView";
 import { CalendarCard } from "@/components/CalendarCard";
 import { CalendarSummary } from "@/components/CalendarSummary";
@@ -109,7 +110,9 @@ function CalendarMonth({ initialDay }: { initialDay: string | null }) {
   const linked = isDay(initialDay) ? initialDay : null;
   // 날짜 패널을 열어 둔 날. 다른 달의 날을 누르면 달이 넘어가 그날이 고른 날이 된 뒤에 열린다
   const [panelDay, setPanelDay] = useState(linked);
-  const panelOpen = panelDay === day;
+  // 넓은 화면은 오른쪽에 고른 날이 늘 펼쳐져 있어 날짜 창을 열지 않는다
+  const wide = useMatch("(min-width: 1024px)");
+  const panelOpen = !wide && panelDay === day;
   useLayoutEffect(() => {
     if (linked) setCalDay(linked, 0);
   }, [linked, setCalDay]);
@@ -127,7 +130,7 @@ function CalendarMonth({ initialDay }: { initialDay: string | null }) {
   // 볼 것이 없는 날은 고르기만 한다. 일정은 아래 "일정 추가"(고른 날짜)로 더한다
   const hasDay = (date: string) => spending.state !== "ready" || Boolean((inMonth(date) ? marks : marksIn(data, date, date)).get(date)?.length) || data.spendings.some((x) => x.date === date);
   const pick = (date: string, openDay: boolean) => {
-    setPanelDay(openDay && hasDay(date) ? date : null);
+    setPanelDay(openDay && !wide && hasDay(date) ? date : null);
     setCalDay(date);
   };
   const openEvent = (event?: CalEvent, date = day, draft?: QuickDraft) => setSheet((x) => ({ open: true, key: x.key + 1, event, date, draft }));
@@ -195,18 +198,28 @@ function CalendarMonth({ initialDay }: { initialDay: string | null }) {
   return (
     <>
       <MonthHeader name="달력" sub="" />
-      <CalendarViews week={week} box={view}>
-        {week ? (
-          <CalendarWeek onOpenEvent={editEvent} onOpenSpending={openSpending} hold={hold} />
-        ) : (
-          <div className="cal-stage">
-            <CalendarSummary events={monthEvents} spent={monthSpent} spending={spending} onOpen={openPop} onMore={() => setMoreOpen(true)} />
-            <section className="calendar-month" aria-label="월 달력">
-              <CalendarCard month={month} cells={cells} marks={marks} spent={spent} day={day} today={today} layer={layer} onPick={pick} />
-            </section>
-          </div>
+      <div className="cal-cols">
+        <CalendarViews week={week} box={view}>
+          {week ? (
+            <CalendarWeek detail={!wide} onOpenEvent={editEvent} onOpenSpending={openSpending} hold={hold} />
+          ) : (
+            <div className="cal-stage">
+              <CalendarSummary events={monthEvents} spent={monthSpent} spending={spending} onOpen={openPop} onMore={() => setMoreOpen(true)} />
+              <section className="calendar-month" aria-label="월 달력">
+                <CalendarCard month={month} cells={cells} marks={marks} spent={spent} day={day} today={today} layer={layer} onPick={pick} />
+              </section>
+            </div>
+          )}
+        </CalendarViews>
+        {wide && (
+          <aside className="cal-side" aria-label="고른 날">
+            <DayDetail pane day={day} marks={marks.get(day) ?? []} spending={spending} onOpenEvent={editEvent} onOpenSpending={openSpending} hold={hold} />
+            <Button size="lg" block className="cal-add" onClick={() => editEvent()}>
+              {`${dayText}에 일정 추가`}
+            </Button>
+          </aside>
         )}
-      </CalendarViews>
+      </div>
       <Sheet
         open={panelOpen}
         onOpenChange={(open) => { if (!open) setPanelDay(null); }}

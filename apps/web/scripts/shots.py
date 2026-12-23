@@ -79,7 +79,7 @@ def open_route(page, url: str) -> None:
     page.locator("main.canvas").wait_for(state="visible")
     page.locator(".stage-screen.loading").wait_for(state="hidden")
     # 홈 머리는 읽는 제목만 남아 크기가 0이라 보이는 것으로 치지 않는다 — 홈은 카드 칸(Arrange 슬롯)을 기다린다
-    content = ".cal-grid" if url.endswith("/calendar/") else ".page-head, .settings-wrap, .slot[data-card]"
+    content = ".cal-grid" if url.split("?")[0].endswith("/calendar/") else ".page-head, .settings-wrap, .slot[data-card]"
     page.locator("main.canvas").locator(content).filter(visible=True).first.wait_for()
     page.evaluate("document.fonts.ready")
 

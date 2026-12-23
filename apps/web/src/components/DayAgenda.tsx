@@ -154,7 +154,7 @@ export function MonthEvents({ marks, onOpenEvent }: { marks: Mark[]; onOpenEvent
 }
 
 /** 날짜 패널: 얼마나 떨어진 날인지, 그 아래 일정 → 들어올 돈 → 나갈 돈 → 쓴 돈을 묶어서 보여 준다. */
-export function DayAgenda({ inline, day, spending, marks, onOpenEvent, onOpenSpending, hold }: { /** 본문에 펼칠 때 — 날짜와 그날 합계는 바깥 제목이 보인다 */ inline?: boolean; day: string; spending: SpentState; marks: Mark[]; onOpenEvent: (event?: CalEvent) => void; onOpenSpending: (spending: Spending) => void; hold: HoldActions }) {
+export function DayAgenda({ inline, day, spending, marks, onOpenEvent, onOpenSpending, hold }: { /** 본문에 펼칠 때 — 날짜와 그날 합계는 바깥 제목이 보인다. pane 은 바로 아래에 추가 버튼이 있는 오른쪽 칸 */ inline?: "body" | "pane"; day: string; spending: SpentState; marks: Mark[]; onOpenEvent: (event?: CalEvent) => void; onOpenSpending: (spending: Spending) => void; hold: HoldActions }) {
   const { data, today } = useData();
   const s = data.settings;
   // 하루 종일(시각 없음)이 먼저, 그다음 시작 시각 순
@@ -173,9 +173,11 @@ export function DayAgenda({ inline, day, spending, marks, onOpenEvent, onOpenSpe
           <span className="cal-empty-icon" aria-hidden="true"><Icon icon={CalendarPlus} /></span>
           <p className="t">비어 있는 날이에요</p>
           <p className="s">약속이나 할 일을 남겨 두면 달력에 바로 보여요.</p>
-          <Button variant="tinted" size="sm" onClick={() => onOpenEvent()}>
-            일정 추가
-          </Button>
+          {inline !== "pane" && (
+            <Button variant="tinted" size="sm" onClick={() => onOpenEvent()}>
+              일정 추가
+            </Button>
+          )}
         </div>
       ) : (
         <div className="cal-day-body" key={day}>

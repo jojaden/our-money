@@ -81,12 +81,10 @@ class CalendarDate(CalendarCase):
         events = [{"id": "ny", "title": "해맞이", "start_date": "2026-01-02"}, {"id": "xm", "title": "저녁", "start_date": "2025-12-25"}]
         page = self.wide(settings={"cycle_start": 25}, events=events)
         page.locator(".cal-day.out", has_text="해맞이").click()
-        panel = page.locator(".cal-panel")
+        panel = page.locator(".cal-side")
         panel.wait_for()
         self.assertIn("1월 2일", panel.inner_text())
-        self.assertNotIn("가계부", panel.locator(".cal-rel").inner_text())
-        page.keyboard.press("Escape")
-        panel.wait_for(state="detached")
+        self.assertNotIn("가계부", panel.inner_text())
         self.assertEqual(self.month(page), "2026년 1월")
         self.step(page, -1)
         page.locator(".cal-day:not(.out)").nth(24).click()
@@ -97,9 +95,10 @@ class CalendarDate(CalendarCase):
     def test_day_link(self):
         for path, day, opened in (("/calendar/?day=2025-11-21", "11월 21일", 1), ("/calendar/?day=2025-13-41", "12월 17일", 0)):
             with self.subTest(path=path):
-                page = self.wide(path=path)
+                page = self.open(path=path)
                 self.assertIn(day, self.picked(page) if not opened else page.locator(".cal-panel").inner_text())
                 self.assertEqual(page.locator(".cal-panel").count(), opened)
+                self.assertIn(day, self.wide(path=path).locator(".cal-side").inner_text())
 
     def test_same_day_total_on_every_screen(self):
         rows = [{"id": f"s{i}", "date": "2025-12-17", "amount": a, "memo": "검산", "owner": o} for i, (a, o) in enumerate(((32600, "joint"), (4800, "b")))]
@@ -109,7 +108,7 @@ class CalendarDate(CalendarCase):
         amount = home.split()[-1]
         self.assertIn(f"쓴 돈 {amount}", cell)
         page.locator(".cal-day.picked").click()
-        self.assertIn(amount, page.locator(".cal-panel").inner_text().replace("\n", ""))
+        self.assertIn(amount, page.locator(".cal-side").inner_text().replace("\n", ""))
 
     def test_reload_keeps_day(self):
         page = self.wide()
@@ -133,8 +132,8 @@ class CalendarDate(CalendarCase):
         summary.get_by_text("다시 불러오기").wait_for()
         page.locator(".cal-day:not(.out)").nth(4).click()
         page.evaluate("window.__answer = 'ok'")
-        page.locator(".cal-panel").get_by_text("쓴 돈 다시 불러오기").click()
-        page.locator(".cal-panel").get_by_text("옛 장보기").wait_for()
+        page.locator(".cal-side").get_by_text("쓴 돈 다시 불러오기").click()
+        page.locator(".cal-side").get_by_text("옛 장보기").wait_for()
         self.assertIn("43,000", summary.inner_text())
 
 
