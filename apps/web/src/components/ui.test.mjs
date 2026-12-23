@@ -374,13 +374,13 @@ function dueHarness() {
       check: { props: { onClick: () => nodes(section).find((n) => n.type === "TaskRow").props.task.toggle() } },
     };
   };
-  const tap = (target, { canvas = true } = {}) => {
+  const tap = (target, { area = "canvas" } = {}) => {
     for (const timer of timers.splice(0)) {
       if (timer.at <= clock.now) timer.fn();
       else timers.push(timer);
     }
     const event = {
-      target: Object.assign(target, { closest: (selector) => (selector === ".canvas" && canvas ? {} : null) }),
+      target: Object.assign(target, { closest: (selector) => (selector.split(", ").includes(`.${area}`) ? {} : null) }),
       currentTarget: { focus: () => {} },
       defaultPrevented: false,
       stopped: false,
@@ -440,11 +440,14 @@ test("확인 직후의 두 번째 누름은 그 자리에 밀려온 챙길 것 �
   h.tap(view.confirm);
   const close = { props: { onClick: () => h.calls.push("지난달 마감") } };
   const undo = { props: { onClick: () => h.calls.push("되돌리기") } };
+  const menu = { props: { onClick: () => h.calls.push("메뉴") } };
   h.clock.now += 120;
   h.tap(close);
-  h.tap(undo, { canvas: false }); // 토스트는 본문 밖이라 바로 눌린다
-  assert.deepEqual(h.calls, ["확인 저장", "되돌리기"]);
+  h.tap(undo, { area: "toasts" }); // 낮은 창에서는 방금 뜬 토스트가 누른 자리에 온다
+  h.tap(menu, { area: "rail" });
+  assert.deepEqual(h.calls, ["확인 저장", "메뉴"]);
   h.clock.now += 700;
   h.tap(close);
-  assert.deepEqual(h.calls, ["확인 저장", "되돌리기", "지난달 마감"]);
+  h.tap(undo, { area: "toasts" });
+  assert.deepEqual(h.calls, ["확인 저장", "메뉴", "지난달 마감", "되돌리기"]);
 });
