@@ -221,3 +221,109 @@ test("열린 상세가 직접 사라져도 그 기록만 지운다", async () =>
   assert.deepEqual(closed, []);
   h.dispose();
 });
+
+const elementJsx = (type, props) => ({ type, props: props ?? {} });
+const elementRuntime = { jsx: elementJsx, jsxs: elementJsx, Fragment: "fragment" };
+
+function loadTsx(file, requires, globals) {
+  const source = readFileSync(new URL(file, import.meta.url), "utf8");
+  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } });
+  const exports = {};
+  runInNewContext(outputText, {
+    exports,
+    ...globals,
+    require: (name) => {
+      if (name === "react/jsx-runtime") return elementRuntime;
+      if (name in requires) return requires[name];
+      throw new Error(`require ${name}`);
+    },
+  });
+  return exports;
+}
+const nodes = (node) => [node].flat(Infinity).flatMap((n) => (n && typeof n === "object" ? [n, ...nodes(n.props?.children ?? [])] : []));
+
+/** 시트를 열 때 잡은 초점이 닫힐 때 어디로 가는지만 본다 */
+function focusHarness() {
+  const focused = [];
+  class HTMLElement {
+    constructor(name, { dataset = {}, closest = {}, find = {} } = {}) {
+      Object.assign(this, { name, dataset, around: closest, find, isConnected: true });
+    }
+    closest(selector) { return this.around[selector] ?? null; }
+    querySelector(selector) { return this.find[selector] ?? null; }
+    focus() { focused.push(this.name); }
+  }
+  const document = { body: {}, activeElement: null, find: {}, querySelector(selector) { return this.find[selector] ?? null; } };
+  const refs = [];
+  const effects = [];
+  let cursor = 0;
+  const react = {
+    useId: () => "id",
+    useRef: (value) => refs[cursor++] ?? (refs[cursor - 1] = { current: value }),
+    useLayoutEffect: (fn) => effects.push(fn),
+    useEffect: () => {},
+  };
+  const { Sheet } = loadTsx("./ds/Sheet.tsx", {
+    react,
+    "react-dom": { createPortal: (node) => node },
+    "lucide-react": {},
+    "./Icon": {},
+    "./Button": {},
+    vaul: { Drawer: { Root: "Root", Portal: "Portal", Overlay: "Overlay", Content: "Content", Title: "Title" } },
+    "../Morph": { Morph: "Morph" },
+    "./Layer": { useBackToClose: () => {} },
+  }, { document, HTMLElement, window: {}, CSS: { escape: (value) => value } });
+  return {
+    HTMLElement,
+    document,
+    focused,
+    /** 열어서 초점 자리를 잡고, 닫힘의 onCloseAutoFocus 를 돌려준다 */
+    open() {
+      cursor = 0;
+      effects.length = 0;
+      const tree = Sheet({ open: true, onOpenChange: () => {}, title: "기록 수정", children: null });
+      effects.forEach((fn) => fn());
+      return nodes(tree).find((n) => n.type === "Content").props.onCloseAutoFocus;
+    },
+  };
+}
+
+test("다른 시트 안에서 연 시트는 뒤에 가려진 화면의 같은 줄로 초점을 보내지 않고 묶음 제목으로 돌아간다", () => {
+  const h = focusHarness();
+  const title = new h.HTMLElement("시트의 묶음 제목");
+  const group = new h.HTMLElement("묶음", { find: { "[data-focus-title]": title } });
+  const dialog = new h.HTMLElement("열린 시트");
+  const opener = new h.HTMLElement("연 줄", { dataset: { row: "sp-1" }, closest: { "[data-focus-group]": group, '[role="dialog"]': dialog } });
+  const behind = new h.HTMLElement("가려진 화면의 줄", { closest: { '[aria-hidden="true"]': {} } });
+  h.document.activeElement = opener;
+  const close = h.open();
+  opener.isConnected = false; // 날짜를 고쳐 저장하면 그 줄이 시트의 목록에서 빠진다
+  h.document.find['[data-row="sp-1"]'] = behind;
+  close({ preventDefault: () => {} });
+  assert.deepEqual(h.focused, ["시트의 묶음 제목"]);
+});
+
+test("시트 안의 줄과 묶음이 함께 사라지면 초점은 열려 있는 그 시트에 남는다", () => {
+  const h = focusHarness();
+  const title = new h.HTMLElement("사라진 묶음 제목");
+  const group = new h.HTMLElement("묶음", { find: { "[data-focus-title]": title } });
+  const dialog = new h.HTMLElement("열린 시트");
+  const opener = new h.HTMLElement("연 줄", { dataset: { row: "sp-1" }, closest: { "[data-focus-group]": group, '[role="dialog"]': dialog } });
+  h.document.activeElement = opener;
+  const close = h.open();
+  opener.isConnected = false;
+  title.isConnected = false; // 그 사람의 마지막 줄이라 묶음째 빠진다
+  close({ preventDefault: () => {} });
+  assert.deepEqual(h.focused, ["열린 시트"]);
+});
+
+test("화면에서 연 시트는 다시 만들어진 줄을 줄 이름으로 찾아 돌아간다", () => {
+  const h = focusHarness();
+  const opener = new h.HTMLElement("연 줄", { dataset: { row: "sp-1" } });
+  h.document.activeElement = opener;
+  const close = h.open();
+  opener.isConnected = false; // 창 폭이 바뀌어 목록이 다시 마운트된다
+  h.document.find['[data-row="sp-1"]'] = new h.HTMLElement("새 줄");
+  close({ preventDefault: () => {} });
+  assert.deepEqual(h.focused, ["새 줄"]);
+});

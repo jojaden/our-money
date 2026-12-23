@@ -96,20 +96,27 @@ export function Sheet({
   // 연 곳 기억: Drawer.Trigger 없이 open 으로 열어 Radix 가 돌려줄 곳을 모른다 — 열리는 순간의 초점을 잡아 두고, 닫히면(Esc·뒤로 가기·닫기·바깥) 그리로 돌려준다
   const opener = useRef<HTMLElement | null>(null);
   const group = useRef<HTMLElement | null>(null);
+  const scope = useRef<ParentNode | null>(null);
   useLayoutEffect(() => {
     if (!open) return;
     opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     group.current = opener.current?.closest("[data-focus-group]") ?? null;
+    // 다른 시트 안에서 열었으면 그 시트 안에서만 다시 찾는다 — 뒤에 가려진 화면에도 같은 줄이 있다
+    scope.current = opener.current?.closest('[role="dialog"]') ?? document;
   }, [open]);
   const restoreFocus = () => {
     // 창 폭이 바뀌면 목록이 다시 마운트돼 연 줄이 새 요소가 된다 — 줄 이름(data-row)으로 다시 찾는다.
     // 수정하거나 지운 행이 사라지면 같은 목록의 제목으로 돌아간다.
     const key = opener.current?.dataset.row;
-    const el = opener.current?.isConnected
+    const within = scope.current;
+    let el = opener.current?.isConnected
       ? opener.current
-      : ((key ? document.querySelector<HTMLElement>(`[data-row="${CSS.escape(key)}"]`) : null) ?? group.current?.querySelector<HTMLElement>("[data-focus-title]"));
+      : ((key ? within?.querySelector<HTMLElement>(`[data-row="${CSS.escape(key)}"]`) : null) ?? group.current?.querySelector<HTMLElement>("[data-focus-title]"));
+    // 줄과 묶음이 함께 사라졌으면(그 사람의 마지막 줄) 열려 있는 그 시트에 남긴다
+    if (!el?.isConnected && key && within instanceof HTMLElement) el = within;
     opener.current = null;
     group.current = null;
+    scope.current = null;
     if (!el?.isConnected || el.closest("[inert]")) return false;
     el.focus({ preventScroll: true });
     return true;
