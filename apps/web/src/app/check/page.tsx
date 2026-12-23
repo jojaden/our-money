@@ -383,12 +383,14 @@ function PaydaySection({
 }
 
 export default function CheckPage() {
-  const { data, month, today, toggleCheck, me } = useData();
+  const { data, month, today, toggleCheck, me, calDay, setCalDay } = useData();
   const otherName = nameOf(data.settings, other(me));
   const s = data.settings;
   const { tasks, transfers, pays, bills, settle, paydays, started } = useTasks(month);
   // 달력에서 만든 할 일(재산세 내기 등) — 같은 가계부 달(예: 10/25~11/24). 이체·납부 진행률과 축하에는 넣지 않는다
   const p = periodOf(month, s.cycle_start);
+  // 달력의 달은 가계부 달과 따로라, 보던 가계부 달에 든 날로 연다
+  const calendarDay = [calDay, today].find((d) => d >= p.start && d <= p.last) ?? `${month}-01`;
   const todos = useMemo(() => eventTasks(data, p.start, p.last, toggleCheck), [data, p.start, p.last, toggleCheck]);
   // '어디서 나가는지 정하기'·'월급통장 정하기' 시트 — 줄·카드가 저장으로 바뀌거나 사라져도 닫히는 동안 남게 여기서 연다.
   // 열 때의 항목을 붙잡아 두고, 열 때마다 새 key 로 그려 그때 값에서 시작한다
@@ -487,7 +489,7 @@ export default function CheckPage() {
               foot={
                 <div className="card-foot">
                   <span />
-                  <Link href="/calendar" className="aside">
+                  <Link href="/calendar" className="aside" onClick={() => setCalDay(calendarDay, 0)}>
                     달력에서 보기
                   </Link>
                 </div>

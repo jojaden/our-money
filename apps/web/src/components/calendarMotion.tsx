@@ -115,13 +115,17 @@ export function useViewDrag(view: RefObject<HTMLElement | null>) {
         for (const el of g.pieces.rest) Object.assign(el.style, { opacity: dy ? String(Math.max(0.2, 1 - Math.abs(dy) / 240)) : "", transition });
       }
     };
+    const drop = () => {
+      g = null;
+      box.removeEventListener("touchmove", move);
+    };
     const stop = () => {
       if (g?.on) paint(0, "transform var(--dur-slow) var(--ease-sheet), opacity var(--dur-base) ease");
-      g = null;
+      drop();
     };
     const start = (e: TouchEvent) => {
       if (e.touches.length !== 1) return stop();
-      g = null;
+      drop();
       const grid = e.target instanceof Element ? e.target.closest<HTMLElement>(".cal-grid") : null;
       if (!grid || !matchMedia(PHONE).matches || document.documentElement.hasAttribute("data-arranging") || document.querySelector(".fab.composing")) return;
       const strip = Boolean(grid.closest(".strip"));
@@ -129,6 +133,8 @@ export function useViewDrag(view: RefObject<HTMLElement | null>) {
       if (!strip && (grid.scrollHeight > grid.clientHeight + 1 || document.documentElement.scrollHeight > innerHeight + 1)) return;
       const t = e.touches[0];
       if (fromEdge(t.clientX)) return;
+      // 끌기를 받은 동안에만 붙인다. 기본 동작을 막을 수 있는 처리기가 늘 있으면 하루 내역을 굴릴 때도 브라우저가 메인 스레드를 기다린다
+      box.addEventListener("touchmove", move, { passive: false });
       g = { x: t.clientX, y: t.clientY, at: t.clientY, t: e.timeStamp, v: 0, dir: strip ? 1 : -1, on: false, grid, pieces: parts(grid) };
     };
     const move = (e: TouchEvent) => {
@@ -138,7 +144,7 @@ export function useViewDrag(view: RefObject<HTMLElement | null>) {
       if (!g.on) {
         const axis = dragAxis(t.clientX - g.x, dy);
         if (!axis) return;
-        if (axis === "x" || dy * g.dir < 0) return void (g = null);
+        if (axis === "x" || dy * g.dir < 0) return drop();
         g.on = true;
       }
       if (e.cancelable) e.preventDefault();
@@ -149,17 +155,16 @@ export function useViewDrag(view: RefObject<HTMLElement | null>) {
       paint(dy * g.dir > 0 ? dy : 0, "none");
     };
     const end = (e: TouchEvent) => {
-      if (!g?.on) return void (g = null);
+      if (!g?.on) return drop();
       // 멈췄다가 놓은 것은 튕긴 것이 아니다
       if (e.timeStamp - g.t > 100) g.v = 0;
       const pulled = (g.at - g.y) * g.dir;
       if (pulled < PULL && !(pulled > 0 && g.v * g.dir > FLING)) return stop();
       const week = g.dir === -1;
-      g = null;
+      drop();
       showWeek(week);
     };
     box.addEventListener("touchstart", start, { passive: true });
-    box.addEventListener("touchmove", move, { passive: false });
     box.addEventListener("touchend", end);
     // 끊긴 끌기는 놓은 것이 아니다 — 거리와 속도에 상관없이 제자리로
     box.addEventListener("touchcancel", stop);

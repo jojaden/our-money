@@ -41,6 +41,13 @@ export function showWeek(week: boolean) {
     return;
   }
   leaving = true;
-  window.addEventListener("popstate", () => (leaving = false), { once: true });
+  const done = () => {
+    leaving = false;
+    clearTimeout(timer);
+    window.removeEventListener("popstate", done);
+  };
+  // 뒤로 갈 기록이 없으면 popstate 가 오지 않는다. 그대로 두면 월간·주간이 다시는 바뀌지 않는다
+  const timer = setTimeout(done, 1000);
+  window.addEventListener("popstate", done);
   window.history.back();
 }

@@ -250,7 +250,7 @@ function CalendarMonth({ linkedDay }: { linkedDay: string | null }) {
           <DayAgenda day={day} spending={spending} marks={marks.get(day) ?? []} onOpenEvent={editEvent} onOpenSpending={(x) => closeThen(() => openSpending(x))} hold={hold} />
         </div>
       </Sheet>
-      <Sheet open={moreOpen} onOpenChange={setMoreOpen} title={`${monthLabel(bookMonth)} 모아 보기`} className="cal-more">
+      <Sheet open={moreOpen} onOpenChange={setMoreOpen} title={`${monthLabel(bookMonth)} 모아 보기`}>
         <Segmented label="달력 모아 보기" value={moreTab} onChange={setMoreTab} options={[{ value: "month", label: "할 일·일정" }, { value: "dday", label: "D-day" }]} />
         <div onClickCapture={leaveByLink}>
           {/* 탭을 바꾸면 옛 목록은 흐려지며 빠지고 새 목록이 떠오르며 높이가 따라간다 (Morph) */}

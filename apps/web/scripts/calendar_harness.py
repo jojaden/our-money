@@ -74,8 +74,10 @@ class CalendarCase(unittest.TestCase):
         cls.browser = pw.chromium.launch()
         cls.addClassCleanup(cls.browser.close)
 
-    def open(self, width=390, height=844, now=NOW, path="/calendar/", zoom=1, events=(), spendings=(), settings=None, theme="dark", motion="reduce", touch=True, scale=1):
-        context = self.browser.new_context(viewport={"width": width, "height": height}, is_mobile=touch, has_touch=touch, locale="ko-KR", timezone_id="Asia/Seoul", reduced_motion=motion, device_scale_factor=scale)
+    def open(self, width=390, height=844, now=NOW, path="/calendar/", zoom=1, events=(), spendings=(), settings=None, theme="dark", motion="reduce", touch=True, scale=1, app=False):
+        # 안드로이드 앱인지는 user agent 로 안다 (lib/native.ts)
+        ua = {"user_agent": "Mozilla/5.0 (Linux; Android 15) Chrome/130.0 Mobile OurMoneyApp/1.0"} if app else {}
+        context = self.browser.new_context(**ua, viewport={"width": width, "height": height}, is_mobile=touch, has_touch=touch, locale="ko-KR", timezone_id="Asia/Seoul", reduced_motion=motion, device_scale_factor=scale)
         self.addCleanup(context.close)
         context.add_init_script(f"try{{localStorage.setItem('our-money-theme',{theme!r})}}catch(e){{}}")
         page = context.new_page()

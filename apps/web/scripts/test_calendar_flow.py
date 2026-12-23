@@ -46,10 +46,10 @@ class CalendarFlow(CalendarCase):
     def test_more_and_range_return(self):
         page = self.open()
         page.get_by_role("button", name="모아 보기", exact=True).click()
-        page.locator(".cal-more").get_by_role("radio", name="D-day").click()
+        page.get_by_role("dialog", name="모아 보기").get_by_role("radio", name="D-day").click()
         page.locator(".cal-ddays").wait_for()
         page.go_back()
-        page.locator(".cal-more").wait_for(state="detached")
+        page.get_by_role("dialog", name="모아 보기").wait_for(state="detached")
         self.assertIn("모아 보기", self.focused(page))
         page.locator(".bar-month-btn").click()
         page.get_by_role("radio", name="기간").click()
