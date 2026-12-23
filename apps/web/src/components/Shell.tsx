@@ -34,7 +34,7 @@ import { monthTargets } from "@/lib/monthMotion";
 import { useShownMonth } from "@/lib/shownMonth";
 import { leaveWeek, showWeek, useWeekView } from "@/lib/calendarView";
 import { Segmented } from "./ds/Segmented";
-import { cssTimeMs, dragAxis } from "@/lib/motion";
+import { cssTimeMs, dragAxis, fromEdge } from "@/lib/motion";
 import { LoadingScreen, StageScreen } from "./Stage";
 
 // 설정은 탭이 아니다 — 폰은 위쪽 막대의 내 동전 버튼, 데스크톱은 레일 맨 아래
@@ -309,6 +309,7 @@ function PageMotion({ path, children }: { path: string; children: React.ReactNod
     // 달 머리가 있는 화면에서만 (모아 보기·설정은 아님)
     if (!e.isPrimary) return drop(); // 두 번째 손가락이 닿으면 끌기가 아니다
     if (e.pointerType === "mouse" || !box.current?.querySelector(".page-head[data-month-head]")) return;
+    if (path.startsWith("/calendar") && fromEdge(e.clientX)) return;
     // 카드를 옮기는 동안은 달을 넘기지 않는다
     if (document.documentElement.hasAttribute("data-arranging")) return;
     // 상세 판이 열려 있으면 그 달을 보는 중이다

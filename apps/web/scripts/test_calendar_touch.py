@@ -52,6 +52,28 @@ class CalendarTouch(CalendarCase):
         self.assertGreater(grid.evaluate("el => el.scrollTop"), 10)
         self.assertEqual(self.month(page), "11월")
 
+    def test_new_month_opens_at_the_top(self):
+        """굴려 본 달에서 넘기면 새 달은 첫 주부터 보인다"""
+        page = self.open(**TALL)
+        grid = page.locator(".cal-grid")
+        grid.evaluate("el => { el.scrollTop = el.scrollHeight }")
+        Touch(page).drag((330, cell(page, 24)[1]), (-180, 0))
+        page.wait_for_timeout(600)
+        self.assertEqual(self.month(page), "12월")
+        self.assertGreater(grid.evaluate("el => el.scrollHeight - el.clientHeight"), 0)
+        self.assertEqual(grid.evaluate("el => el.scrollTop"), 0)
+
+    def test_tall_grid_diagonals_do_one_thing(self):
+        """긴 격자에서 비스듬히 밀어도 달 넘기기와 굴리기가 함께 일어나지 않는다"""
+        for by in ((-180, -40), (-150, -100), (-120, -120), (-90, -140), (-30, -150)):
+            with self.subTest(by=by):
+                page = self.open(**TALL)
+                grid = page.locator(".cal-grid")
+                grid.evaluate("el => { window.__top = 0; el.addEventListener('scroll', () => { window.__top = Math.max(window.__top, el.scrollTop) }) }")
+                Touch(page).drag((330, cell(page, 24)[1]), by)
+                page.wait_for_timeout(600)
+                self.assertFalse(self.month(page) != "11월" and page.evaluate("window.__top") > 1)
+
     def test_cancelled_drag_stays(self):
         """전화가 오거나 두 번째 손가락이 닿아 끊긴 끌기는 넘기지 않는다"""
         page = self.open()
@@ -146,6 +168,14 @@ class CalendarTouch(CalendarCase):
         page = self.open(**TALL)
         Touch(page).drag((180, cell(page, 17)[1]), (0, -110))
         self.assertEqual(self.views(page), (0, 1))
+
+    def test_screen_edges_belong_to_system_back(self):
+        page = self.open()
+        touch = Touch(page)
+        y = cell(page, 24)[1]
+        for start, by in (((8, y), (180, 0)), ((382, y), (-180, 0)), ((8, y), (0, -200))):
+            touch.drag(start, by)
+            self.assertEqual((self.views(page), self.month(page)), ((0, 1), "12월"))
 
     def test_fast_repeats_settle(self):
         """움직이는 중에 거듭 바꾸어도 화면은 하나, 기록은 한 단계"""

@@ -7,6 +7,9 @@ export function cssTimeMs(value: string, fallback: number): number {
   return parseFloat(time) * (time.endsWith("ms") ? 1 : 1000) || fallback;
 }
 
+/** 화면 옆 가장자리에서 시작한 끌기인가 — 시스템 뒤로 가기의 자리라 앱이 받지 않는다 */
+export const fromEdge = (x: number) => x < 20 || x > innerWidth - 20;
+
 /** 끌기의 방향. 10px 움직이기 전에는 null. 한 손짓이 달 넘기기(가로)와 보기 바꾸기(세로)에 함께 걸리지 않게 모두 이 판정을 쓴다 */
 export function dragAxis(dx: number, dy: number): "x" | "y" | null {
   if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return null;

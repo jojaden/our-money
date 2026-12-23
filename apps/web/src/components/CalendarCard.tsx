@@ -151,6 +151,9 @@ export function CalendarCard({
   const focusDate = lastFocus?.month === month && cells.includes(lastFocus.date) ? lastFocus.date : day;
   // 그릴 때마다 다시 재고, 칸 크기가 바뀌면(화면 회전·창 크기) 또 잰다
   useLayoutEffect(() => fitCells(grid.current));
+  useLayoutEffect(() => {
+    if (grid.current) grid.current.scrollTop = 0;
+  }, [month]);
   useEffect(() => {
     const el = grid.current;
     if (!el) return;

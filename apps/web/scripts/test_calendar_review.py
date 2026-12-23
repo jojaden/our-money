@@ -37,13 +37,16 @@ class CalendarReview(CalendarCase):
 
     def test_check_opens_the_items_month(self):
         """다음 달의 나갈 돈을 누르면 그 달의 체크가 열리고, 돌아오면 가계부 월은 그대로"""
-        for where in ("side", "hold"):
+        for where in ("side", "hold", "panel"):
             with self.subTest(where=where):
                 page = self.open(1280, 800, touch=False)
                 self.step(page, 1)
+                if where == "panel":
+                    page.set_viewport_size({"width": 390, "height": 844})
+                    page.wait_for_timeout(300)
                 page.locator(".cal-day:not(.out)", has=page.locator(".cal-pay, .cal-due")).first.click()
-                row = page.locator(".cal-side .cal-mark").first
-                if where == "side":
+                row = page.locator(".cal-panel .cal-mark" if where == "panel" else ".cal-side .cal-mark").first
+                if where != "hold":
                     row.locator("a").first.click()
                 else:
                     row.click(button="right")
@@ -69,6 +72,33 @@ class CalendarReview(CalendarCase):
         page.locator(".cal-grid").wait_for()
         page.wait_for_timeout(300)
         self.assertEqual(self.month(page).split(" ")[-1], "1월")
+
+    def test_day_link_applies_once_on_phone(self):
+        """창을 닫고 다른 날을 고른 뒤 다른 탭에 다녀와도 창이 다시 열리거나 날짜가 되돌아가지 않는다"""
+        for week in (False, True):
+            with self.subTest(week=week):
+                page = self.open(path="/calendar/?day=2025-12-20")
+                page.locator(".cal-panel").wait_for()
+                page.wait_for_timeout(400)
+                page.keyboard.press("Escape")
+                page.locator(".cal-panel").wait_for(state="detached")
+                page.wait_for_timeout(300)
+                if week:
+                    self.week(page)
+                page.locator(".cal-day[aria-label^='12월 18일']").click()
+                page.wait_for_timeout(400)
+                if not week:
+                    page.locator(".nav-peek").click()
+                    page.wait_for_timeout(400)
+                page.locator(".tabbar a", has_text="체크").click()
+                page.wait_for_url("**/check/")
+                page.wait_for_timeout(400)
+                page.go_back()
+                page.locator(".cal-grid").wait_for()
+                page.wait_for_timeout(600)
+                self.assertEqual(page.locator(".cal-panel").count(), 0)
+                self.assertEqual(self.picked(page), "12월 18일")
+                self.assertEqual(page.locator(".cal-weekly").count(), int(week))
 
     def test_same_bell_day_opens_again(self):
         page = self.open(events=[{"id": "soon", "title": "치과 예약", "start_date": "2025-12-19", "remind_days": 7}])

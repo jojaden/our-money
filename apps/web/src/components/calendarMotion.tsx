@@ -2,7 +2,7 @@
 
 import { Component, useEffect, type ReactNode, type RefObject } from "react";
 import { showWeek } from "@/lib/calendarView";
-import { cssTimeMs, dragAxis } from "@/lib/motion";
+import { cssTimeMs, dragAxis, fromEdge } from "@/lib/motion";
 import { still } from "./Morph";
 
 const PHONE = "(max-width: 1023px)";
@@ -128,6 +128,7 @@ export function useViewDrag(view: RefObject<HTMLElement | null>) {
       if (scrollY > 1) return;
       if (!strip && (grid.scrollHeight > grid.clientHeight + 1 || document.documentElement.scrollHeight > innerHeight + 1)) return;
       const t = e.touches[0];
+      if (fromEdge(t.clientX)) return;
       g = { x: t.clientX, y: t.clientY, at: t.clientY, t: e.timeStamp, v: 0, dir: strip ? 1 : -1, on: false, grid, pieces: parts(grid) };
     };
     const move = (e: TouchEvent) => {
