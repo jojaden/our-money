@@ -20,7 +20,7 @@ import { Tag } from "./ds/Tag";
 
 const total = (rows: Spending[]) => sum(rows, (x) => x.amount);
 
-function RecordRow({ row, recent, detail, payer }: { row: MonthSpending; recent?: boolean; detail?: boolean; payer?: boolean }) {
+function RecordRow({ row, recent, detail, payer, pane }: { row: MonthSpending; recent?: boolean; detail?: boolean; payer?: boolean; /** 오른쪽 열의 줄 — 넓은 화면에서는 그 열 안에 연다 */ pane?: boolean }) {
   const { data, me } = useData();
   const { openSpending } = useSheets();
   const ping = usePartnerPing();
@@ -36,11 +36,12 @@ function RecordRow({ row, recent, detail, payer }: { row: MonthSpending; recent?
   const sub = [recent && shortDate(row.date), bucket, method, (detail || recent) && account, detail && category, installment].filter(Boolean).join(" · ");
   return (
     <ListRow
+      data-row={row.id}
       className={arriving ? "arrive" : !theirs && isFresh(row) ? "fresh" : ""}
       onAnimationEnd={() => setArriving(false)}
       onClick={(e) => {
         e.currentTarget.focus({ preventScroll: true });
-        openSpending(row);
+        openSpending(row, undefined, { pane });
       }}
       lead={<CategoryIcon visual={spendingVisual(data, row)} />}
       trail={<div className="r"><Money value={-row.amount} />{Boolean(row.review?.length) && <div><Tag tone="warning">확인 필요</Tag></div>}</div>}>
@@ -84,7 +85,7 @@ export function DayRecords({ date }: { date: string }) {
             ))}
           </div>
           <div className="rows">
-            {rows.slice(0, DAY_ROWS).map((row) => <RecordRow key={row.id} row={row} payer />)}
+            {rows.slice(0, DAY_ROWS).map((row) => <RecordRow key={row.id} row={row} payer pane />)}
           </div>
           {rows.length > DAY_ROWS && (
             <button type="button" className="day-more" aria-haspopup="dialog" onClick={() => setFilter("all")}>
@@ -125,7 +126,7 @@ export function RecentRecords({ rows, current, above }: { rows: MonthSpending[];
         <Link className="aside" data-focus-title="" href="/ledger/all/?from=home">{label} 전체</Link>
       </div>
       {rows.length ? (
-        <div className="rows">{rows.map((row) => <RecordRow key={row.id} row={row} recent />)}</div>
+        <div className="rows">{rows.map((row) => <RecordRow key={row.id} row={row} recent pane />)}</div>
       ) : (
         <EmptyState title={current ? "이전 기록이 없어요" : above ? `${label}의 다른 기록이 없어요` : `${label} 기록이 없어요`} body="쓴 돈을 적으면 최근 것부터 보여요." action="지출 기록하기" onAction={() => openSpending()} />
       )}

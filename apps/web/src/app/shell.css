@@ -527,6 +527,8 @@ html:has(.sheet) .toasts { bottom: calc(88px + env(safe-area-inset-bottom, 0px))
   html:has(.toast.sticky) .canvas { padding-bottom: 156px; }
   /* 넓은 화면의 시트는 바닥에서 24px 떠 있고 버튼 줄 아래 여백이 20px */
   html:has(.sheet) .toasts { bottom: 116px; }
+  /* 상세 판의 저장 버튼·× 를 덮지 않게 왼쪽 열 아래에 */
+  html:has(.detail-pane) .toasts { left: 96px; transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

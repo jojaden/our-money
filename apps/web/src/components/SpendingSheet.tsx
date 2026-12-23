@@ -48,7 +48,7 @@ export function newId() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `sp-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export function SpendingSheet({ open, session, onOpenChange, editing, preset }: { open: boolean; session: number; onOpenChange: (v: boolean) => void; editing?: Spending; /** 자주 쓰는 지출로 채워서 열고 금액칸에 초점 */ preset?: Preset }) {
+export function SpendingSheet({ open, session, onOpenChange, editing, preset, host }: { open: boolean; session: number; onOpenChange: (v: boolean) => void; editing?: Spending; /** 자주 쓰는 지출로 채워서 열고 금액칸에 초점 */ preset?: Preset; /** 시트 대신 판으로 열 자리 (ds/Sheet) */ host?: HTMLElement | null }) {
   const { data, me, today, upsert, batchResult, remove, toast } = useData();
   const receipt = useReceipt();
   const s = data.settings;
@@ -422,6 +422,7 @@ export function SpendingSheet({ open, session, onOpenChange, editing, preset }: 
     <Sheet
       open={open}
       page
+      host={host}
       onOpenChange={onOpenChange}
       keep={dirty}
       title={editing ? "기록 수정" : "얼마 썼나요?"}

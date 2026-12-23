@@ -538,6 +538,15 @@ button.row:active, a.row:active { background: var(--fill-2); transform: scale(0.
   .sheet.page[data-vaul-drawer][data-vaul-drawer-direction="right"][data-state="closed"] { animation-name: fadeOut; }
 }
 
+/* 상세 판: 시트 대신 열 안에 담는 목록-상세. 창 안에 들어오게 두고 넘치는 것은 본문만 굴린다 */
+.detail-pane { position: sticky; top: 88px; display: flex; flex-direction: column; min-height: min(520px, calc(100dvh - 160px)); max-height: min(100%, calc(100dvh - 160px)); overflow: hidden; border: var(--border-1) solid var(--fill-1); border-radius: var(--radius-sheet); background: var(--bg-elevated); outline: none; }
+/* 옆에 목록이 있는 두 판에는 뒤로(‹) 없이 닫기(×)만 */
+.detail-pane .page-back { display: none; }
+.detail-pane .page-bar { justify-content: flex-end; height: 48px; padding-top: 4px; }
+.detail-pane .sheet-head { padding: 0 20px 4px; }
+.detail-pane .sheet-body { flex: 1; min-height: 0; }
+.detail-pane .sheet-foot { padding-bottom: 20px; box-shadow: none; }
+
 @media (prefers-reduced-motion: reduce) {
   .row.fresh, .check:is([aria-pressed="true"], [aria-checked="true"]) .ring { animation: none !important; }
 }

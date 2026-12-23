@@ -148,3 +148,12 @@ body:has(.canvas.home), .home .route-page { background: var(--bg-base); }
   .home .bar-month:has(.to-now) .bar-month-btn { font-size: 18px; }
   .home .topbar { padding-inline: var(--layout-margin); }
 }
+
+/* 상세 판은 오른쪽 열 자리에 겹친다 — 열은 자리를 지킨 채 숨겨, 왼쪽 열과 스크롤이 움직이지 않는다 */
+.pane-host:empty { display: none; }
+@media (min-width: 1024px) {
+  .home .grid:has(.detail-pane) > .span-7 { grid-area: 1 / 1 / 2 / 8; }
+  .home .grid:has(.detail-pane) > .span-5 { grid-area: 1 / 8 / 2 / -1; visibility: hidden; }
+  /* 판의 높이가 줄(row)을 늘려 아래 카드를 밀지 않게 크기 계산에서 뺀다 */
+  .home .grid > .pane-host { grid-area: 1 / 8 / 2 / -1; align-self: stretch; contain: size; }
+}

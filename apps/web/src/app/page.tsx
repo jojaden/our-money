@@ -20,7 +20,7 @@ import { Tag } from "@/components/ds/Tag";
 
 export default function Home() {
   const { data, month, today, cardOrder } = useData();
-  const { openSpending } = useSheets();
+  const { openSpending, setPaneHost } = useSheets();
   const plan = monthRow(data, month);
   usePrimaryAction("지출 기록", "spending", () => openSpending());
   useFirstHint("arrange", "카드를 꾹 누르면 순서를 옮길 수 있어요", Boolean(plan), true);
@@ -65,6 +65,8 @@ export default function Home() {
           <Slot k="today"><WeekStrip day={day} onPick={go} /></Slot>
           <Slot k="recent"><RecentRecords rows={recent} current={current} above={above} /></Slot>
         </div>
+        {/* 넓은 화면: 오른쪽 열의 기록을 누르면 이 자리에 상세 판이 열린다 */}
+        {!phone && <div className="pane-host" ref={setPaneHost} />}
       </Arrange>
       {closeEnd}
       <TogetherCard key={month} month={month} />
