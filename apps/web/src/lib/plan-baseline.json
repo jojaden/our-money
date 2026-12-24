@@ -1,0 +1,1232 @@
+{
+ "정한 비율": {
+  "2026-11": {
+   "income": 7000000,
+   "lanes": [
+    {
+     "person": "a",
+     "byGroup": {
+      "fixed": 1117740,
+      "living": 840000,
+      "allowance": 400000,
+      "saving": 1220000
+     },
+     "jointShare": 2635740,
+     "left": 222260
+    },
+    {
+     "person": "b",
+     "byGroup": {
+      "fixed": 756160,
+      "living": 560000,
+      "allowance": 400000,
+      "saving": 780000
+     },
+     "jointShare": 1757160,
+     "left": 703840
+    }
+   ],
+   "transfers": [
+    "acc-a-salary>acc-fixed 978000 5",
+    "acc-a-salary>acc-joint 937740 3",
+    "acc-a-salary>acc-saving 600000 26",
+    "acc-a-salary>acc-a-isa 500000 26",
+    "acc-a-salary>acc-emergency 120000 26",
+    "acc-b-salary>acc-fixed 652000 5",
+    "acc-b-salary>acc-joint 625160 3",
+    "acc-b-salary>acc-saving 400000 26",
+    "acc-b-salary>acc-emergency 80000 26"
+   ],
+   "issues": [],
+   "progress": {
+    "done": 10,
+    "total": 10
+   },
+   "settlement": null,
+   "bills": [
+    "card-joint 0 1400700",
+    "card-a 0 0",
+    "card-b 0 0"
+   ],
+   "goals": [
+    "pi-saving 9400000",
+    "pi-emergency 6400000"
+   ]
+  },
+  "2026-12": {
+   "income": 7000000,
+   "lanes": [
+    {
+     "person": "a",
+     "byGroup": {
+      "fixed": 1117740,
+      "living": 840000,
+      "allowance": 400000,
+      "saving": 1220000
+     },
+     "jointShare": 2635740,
+     "left": 222260
+    },
+    {
+     "person": "b",
+     "byGroup": {
+      "fixed": 756160,
+      "living": 560000,
+      "allowance": 400000,
+      "saving": 780000
+     },
+     "jointShare": 1757160,
+     "left": 703840
+    }
+   ],
+   "transfers": [
+    "acc-a-salary>acc-fixed 978000 5",
+    "acc-a-salary>acc-joint 937740 3",
+    "acc-a-salary>acc-saving 600000 26",
+    "acc-a-salary>acc-a-isa 500000 26",
+    "acc-a-salary>acc-emergency 120000 26",
+    "acc-b-salary>acc-fixed 652000 5",
+    "acc-b-salary>acc-joint 625160 3",
+    "acc-b-salary>acc-saving 400000 26",
+    "acc-b-salary>acc-emergency 80000 26"
+   ],
+   "issues": [],
+   "progress": {
+    "done": 8,
+    "total": 11
+   },
+   "settlement": "a>b 29200",
+   "bills": [
+    "card-joint 1400700 964300",
+    "card-a 0 109300",
+    "card-b 0 137000"
+   ],
+   "goals": [
+    "pi-saving 10400000",
+    "pi-emergency 6400000"
+   ]
+  }
+ },
+ "월급 비율": {
+  "2026-11": {
+   "income": 7000000,
+   "lanes": [
+    {
+     "person": "a",
+     "byGroup": {
+      "fixed": 1015288,
+      "living": 760000,
+      "allowance": 400000,
+      "saving": 1151428
+     },
+     "jointShare": 2384716,
+     "left": 473284
+    },
+    {
+     "person": "b",
+     "byGroup": {
+      "fixed": 858612,
+      "living": 640000,
+      "allowance": 400000,
+      "saving": 848572
+     },
+     "jointShare": 2008184,
+     "left": 452816
+    }
+   ],
+   "transfers": [
+    "acc-a-salary>acc-fixed 884857 5",
+    "acc-a-salary>acc-joint 848431 3",
+    "acc-a-salary>acc-saving 542857 26",
+    "acc-a-salary>acc-a-isa 500000 26",
+    "acc-a-salary>acc-emergency 108571 26",
+    "acc-b-salary>acc-fixed 745143 5",
+    "acc-b-salary>acc-joint 714469 3",
+    "acc-b-salary>acc-saving 457143 26",
+    "acc-b-salary>acc-emergency 91429 26"
+   ],
+   "issues": [],
+   "progress": {
+    "done": 10,
+    "total": 10
+   },
+   "settlement": null,
+   "bills": [
+    "card-joint 0 1400700",
+    "card-a 0 0",
+    "card-b 0 0"
+   ],
+   "goals": [
+    "pi-saving 9400000",
+    "pi-emergency 6400000"
+   ]
+  },
+  "2026-12": {
+   "income": 7000000,
+   "lanes": [
+    {
+     "person": "a",
+     "byGroup": {
+      "fixed": 1015288,
+      "living": 760000,
+      "allowance": 400000,
+      "saving": 1151428
+     },
+     "jointShare": 2384716,
+     "left": 473284
+    },
+    {
+     "person": "b",
+     "byGroup": {
+      "fixed": 858612,
+      "living": 640000,
+      "allowance": 400000,
+      "saving": 848572
+     },
+     "jointShare": 2008184,
+     "left": 452816
+    }
+   ],
+   "transfers": [
+    "acc-a-salary>acc-fixed 884857 5",
+    "acc-a-salary>acc-joint 848431 3",
+    "acc-a-salary>acc-saving 542857 26",
+    "acc-a-salary>acc-a-isa 500000 26",
+    "acc-a-salary>acc-emergency 108571 26",
+    "acc-b-salary>acc-fixed 745143 5",
+    "acc-b-salary>acc-joint 714469 3",
+    "acc-b-salary>acc-saving 457143 26",
+    "acc-b-salary>acc-emergency 91429 26"
+   ],
+   "issues": [],
+   "progress": {
+    "done": 8,
+    "total": 11
+   },
+   "settlement": "a>b 24229",
+   "bills": [
+    "card-joint 1400700 964300",
+    "card-a 0 109300",
+    "card-b 0 137000"
+   ],
+   "goals": [
+    "pi-saving 10400000",
+    "pi-emergency 6400000"
+   ]
+  }
+ },
+ "남는 돈 비율": {
+  "2026-11": {
+   "income": 7000000,
+   "lanes": [
+    {
+     "person": "a",
+     "byGroup": {
+      "fixed": 996612,
+      "living": 745416,
+      "allowance": 400000,
+      "saving": 1138928
+     },
+     "jointShare": 2338956,
+     "left": 519044
+    },
+    {
+     "person": "b",
+     "byGroup": {
+      "fixed": 877288,
+      "living": 654584,
+      "allowance": 400000,
+      "saving": 861072
+     },
+     "jointShare": 2053944,
+     "left": 407056
+    }
+   ],
+   "transfers": [
+    "acc-a-salary>acc-fixed 867877 5",
+    "acc-a-salary>acc-joint 832151 3",
+    "acc-a-salary>acc-saving 532440 26",
+    "acc-a-salary>acc-a-isa 500000 26",
+    "acc-a-salary>acc-emergency 106488 26",
+    "acc-b-salary>acc-fixed 762123 5",
+    "acc-b-salary>acc-joint 730749 3",
+    "acc-b-salary>acc-saving 467560 26",
+    "acc-b-salary>acc-emergency 93512 26"
+   ],
+   "issues": [],
+   "progress": {
+    "done": 10,
+    "total": 10
+   },
+   "settlement": null,
+   "bills": [
+    "card-joint 0 1400700",
+    "card-a 0 0",
+    "card-b 0 0"
+   ],
+   "goals": [
+    "pi-saving 9400000",
+    "pi-emergency 6400000"
+   ]
+  },
+  "2026-12": {
+   "income": 7000000,
+   "lanes": [
+    {
+     "person": "a",
+     "byGroup": {
+      "fixed": 996612,
+      "living": 745416,
+      "allowance": 400000,
+      "saving": 1138928
+     },
+     "jointShare": 2338956,
+     "left": 519044
+    },
+    {
+     "person": "b",
+     "byGroup": {
+      "fixed": 877288,
+      "living": 654584,
+      "allowance": 400000,
+      "saving": 861072
+     },
+     "jointShare": 2053944,
+     "left": 407056
+    }
+   ],
+   "transfers": [
+    "acc-a-salary>acc-fixed 867877 5",
+    "acc-a-salary>acc-joint 832151 3",
+    "acc-a-salary>acc-saving 532440 26",
+    "acc-a-salary>acc-a-isa 500000 26",
+    "acc-a-salary>acc-emergency 106488 26",
+    "acc-b-salary>acc-fixed 762123 5",
+    "acc-b-salary>acc-joint 730749 3",
+    "acc-b-salary>acc-saving 467560 26",
+    "acc-b-salary>acc-emergency 93512 26"
+   ],
+   "issues": [],
+   "progress": {
+    "done": 8,
+    "total": 11
+   },
+   "settlement": "a>b 23322",
+   "bills": [
+    "card-joint 1400700 964300",
+    "card-a 0 109300",
+    "card-b 0 137000"
+   ],
+   "goals": [
+    "pi-saving 10400000",
+    "pi-emergency 6400000"
+   ]
+  }
+ },
+ "남는 돈 비율 + 대신 내기": {
+  "2026-11": {
+   "income": 7000000,
+   "lanes": [
+    {
+     "person": "a",
+     "byGroup": {
+      "fixed": 936284,
+      "living": 667854,
+      "allowance": 400000,
+      "saving": 1372447
+     },
+     "jointShare": 2095585,
+     "left": 423415
+    },
+    {
+     "person": "b",
+     "byGroup": {
+      "fixed": 937616,
+      "living": 732146,
+      "allowance": 400000,
+      "saving": 627553
+     },
+     "jointShare": 2297315,
+     "left": 502685
+    }
+   ],
+   "transfers": [
+    "acc-a-salary>acc-fixed 777574 5",
+    "acc-a-salary>acc-joint 745564 3",
+    "acc-a-salary>acc-a-isa 500000 26",
+    "acc-a-salary>acc-saving 477039 26",
+    "acc-a-salary>acc-b-salary 339000 10",
+    "acc-a-salary>acc-emergency 95408 26",
+    "acc-b-salary>acc-fixed 852426 5",
+    "acc-b-salary>acc-joint 817336 3",
+    "acc-b-salary>acc-saving 522961 26",
+    "acc-b-salary>acc-emergency 104592 26"
+   ],
+   "issues": [],
+   "progress": {
+    "done": 10,
+    "total": 11
+   },
+   "settlement": null,
+   "bills": [
+    "card-joint 0 1400700",
+    "card-a 0 0",
+    "card-b 0 0"
+   ],
+   "goals": [
+    "pi-saving 9400000",
+    "pi-emergency 6400000"
+   ]
+  },
+  "2026-12": {
+   "income": 7000000,
+   "lanes": [
+    {
+     "person": "a",
+     "byGroup": {
+      "fixed": 936284,
+      "living": 667854,
+      "allowance": 400000,
+      "saving": 1372447
+     },
+     "jointShare": 2095585,
+     "left": 423415
+    },
+    {
+     "person": "b",
+     "byGroup": {
+      "fixed": 937616,
+      "living": 732146,
+      "allowance": 400000,
+      "saving": 627553
+     },
+     "jointShare": 2297315,
+     "left": 502685
+    }
+   ],
+   "transfers": [
+    "acc-a-salary>acc-fixed 777574 5",
+    "acc-a-salary>acc-joint 745564 3",
+    "acc-a-salary>acc-a-isa 500000 26",
+    "acc-a-salary>acc-saving 477039 26",
+    "acc-a-salary>acc-b-salary 339000 10",
+    "acc-a-salary>acc-emergency 95408 26",
+    "acc-b-salary>acc-fixed 852426 5",
+    "acc-b-salary>acc-joint 817336 3",
+    "acc-b-salary>acc-saving 522961 26",
+    "acc-b-salary>acc-emergency 104592 26"
+   ],
+   "issues": [],
+   "progress": {
+    "done": 8,
+    "total": 12
+   },
+   "settlement": "a>b 18502",
+   "bills": [
+    "card-joint 1400700 964300",
+    "card-a 0 109300",
+    "card-b 0 137000"
+   ],
+   "goals": [
+    "pi-saving 10400000",
+    "pi-emergency 6400000"
+   ]
+  }
+ },
+ "서로 대신 내기": {
+  "2026-11": {
+   "income": 7000000,
+   "lanes": [
+    {
+     "person": "a",
+     "byGroup": {
+      "fixed": 935450,
+      "living": 700000,
+      "allowance": 400000,
+      "saving": 1100000
+     },
+     "jointShare": 2196450,
+     "left": 664550
+    },
+    {
+     "person": "b",
+     "byGroup": {
+      "fixed": 938450,
+      "living": 700000,
+      "allowance": 400000,
+      "saving": 900000
+     },
+     "jointShare": 2196450,
+     "left": 261550
+    }
+   ],
+   "transfers": [
+    "acc-a-salary>acc-fixed 857000 5",
+    "acc-a-salary>acc-joint 781450 3",
+    "acc-a-salary>acc-saving 500000 26",
+    "acc-a-salary>acc-a-isa 500000 26",
+    "acc-a-salary>acc-emergency 100000 26",
+    "acc-a-salary>acc-b-salary 39000 10",
+    "acc-b-salary>acc-fixed 854000 5",
+    "acc-b-salary>acc-joint 781450 3",
+    "acc-b-salary>acc-saving 500000 26",
+    "acc-b-salary>acc-emergency 100000 26",
+    "acc-b-salary>acc-a-salary 42000 10"
+   ],
+   "issues": [],
+   "progress": {
+    "done": 10,
+    "total": 12
+   },
+   "settlement": null,
+   "bills": [
+    "card-joint 0 1400700",
+    "card-a 0 0",
+    "card-b 0 0"
+   ],
+   "goals": [
+    "pi-saving 9400000",
+    "pi-emergency 6400000"
+   ]
+  },
+  "2026-12": {
+   "income": 7000000,
+   "lanes": [
+    {
+     "person": "a",
+     "byGroup": {
+      "fixed": 935450,
+      "living": 700000,
+      "allowance": 400000,
+      "saving": 1100000
+     },
+     "jointShare": 2196450,
+     "left": 664550
+    },
+    {
+     "person": "b",
+     "byGroup": {
+      "fixed": 938450,
+      "living": 700000,
+      "allowance": 400000,
+      "saving": 900000
+     },
+     "jointShare": 2196450,
+     "left": 261550
+    }
+   ],
+   "transfers": [
+    "acc-a-salary>acc-fixed 857000 5",
+    "acc-a-salary>acc-joint 781450 3",
+    "acc-a-salary>acc-saving 500000 26",
+    "acc-a-salary>acc-a-isa 500000 26",
+    "acc-a-salary>acc-emergency 100000 26",
+    "acc-a-salary>acc-b-salary 39000 10",
+    "acc-b-salary>acc-fixed 854000 5",
+    "acc-b-salary>acc-joint 781450 3",
+    "acc-b-salary>acc-saving 500000 26",
+    "acc-b-salary>acc-emergency 100000 26",
+    "acc-b-salary>acc-a-salary 42000 10"
+   ],
+   "issues": [],
+   "progress": {
+    "done": 8,
+    "total": 13
+   },
+   "settlement": "a>b 20500",
+   "bills": [
+    "card-joint 1400700 964300",
+    "card-a 0 109300",
+    "card-b 0 137000"
+   ],
+   "goals": [
+    "pi-saving 10400000",
+    "pi-emergency 6400000"
+   ]
+  }
+ },
+ "공동 항목을 한 사람이": {
+  "2026-11": {
+   "income": 7000000,
+   "lanes": [
+    {
+     "person": "a",
+     "byGroup": {
+      "fixed": 1488450,
+      "living": 1400000,
+      "allowance": 400000,
+      "saving": 1100000
+     },
+     "jointShare": 3446450,
+     "left": -588450
+    },
+    {
+     "person": "b",
+     "byGroup": {
+      "fixed": 385450,
+      "living": 0,
+      "allowance": 400000,
+      "saving": 900000
+     },
+     "jointShare": 946450,
+     "left": 1514550
+    }
+   ],
+   "transfers": [
+    "acc-a-salary>acc-joint 1481450 3",
+    "acc-a-salary>acc-fixed 1365000 5",
+    "acc-a-salary>acc-saving 500000 26",
+    "acc-a-salary>acc-a-isa 500000 26",
+    "acc-a-salary>acc-emergency 100000 26",
+    "acc-b-salary>acc-saving 500000 26",
+    "acc-b-salary>acc-fixed 265000 5",
+    "acc-b-salary>acc-emergency 100000 26",
+    "acc-b-salary>acc-joint 81450 3"
+   ],
+   "issues": [],
+   "progress": {
+    "done": 10,
+    "total": 10
+   },
+   "settlement": null,
+   "bills": [
+    "card-joint 0 1400700",
+    "card-a 0 0",
+    "card-b 0 0"
+   ],
+   "goals": [
+    "pi-saving 9400000",
+    "pi-emergency 6400000"
+   ]
+  },
+  "2026-12": {
+   "income": 7000000,
+   "lanes": [
+    {
+     "person": "a",
+     "byGroup": {
+      "fixed": 1488450,
+      "living": 1400000,
+      "allowance": 400000,
+      "saving": 1100000
+     },
+     "jointShare": 3446450,
+     "left": -588450
+    },
+    {
+     "person": "b",
+     "byGroup": {
+      "fixed": 385450,
+      "living": 0,
+      "allowance": 400000,
+      "saving": 900000
+     },
+     "jointShare": 946450,
+     "left": 1514550
+    }
+   ],
+   "transfers": [
+    "acc-a-salary>acc-joint 1481450 3",
+    "acc-a-salary>acc-fixed 1365000 5",
+    "acc-a-salary>acc-saving 500000 26",
+    "acc-a-salary>acc-a-isa 500000 26",
+    "acc-a-salary>acc-emergency 100000 26",
+    "acc-b-salary>acc-saving 500000 26",
+    "acc-b-salary>acc-fixed 265000 5",
+    "acc-b-salary>acc-emergency 100000 26",
+    "acc-b-salary>acc-joint 81450 3"
+   ],
+   "issues": [],
+   "progress": {
+    "done": 8,
+    "total": 11
+   },
+   "settlement": "a>b 64000",
+   "bills": [
+    "card-joint 1400700 964300",
+    "card-a 0 109300",
+    "card-b 0 137000"
+   ],
+   "goals": [
+    "pi-saving 10400000",
+    "pi-emergency 6400000"
+   ]
+  }
+ },
+ "직접 나누기": {
+  "2026-11": {
+   "income": 7000000,
+   "lanes": [
+    {
+     "person": "a",
+     "byGroup": {
+      "fixed": 1088450,
+      "living": 700000,
+      "allowance": 400000,
+      "saving": 1100000
+     },
+     "jointShare": 2346450,
+     "left": 511550
+    },
+    {
+     "person": "b",
+     "byGroup": {
+      "fixed": 785450,
+      "living": 700000,
+      "allowance": 400000,
+      "saving": 900000
+     },
+     "jointShare": 2046450,
+     "left": 414550
+    }
+   ],
+   "transfers": [
+    "acc-a-salary>acc-fixed 965000 5",
+    "acc-a-salary>acc-joint 781450 3",
+    "acc-a-salary>acc-saving 500000 26",
+    "acc-a-salary>acc-a-isa 500000 26",
+    "acc-a-salary>acc-emergency 100000 26",
+    "acc-b-salary>acc-joint 1181450 3",
+    "acc-b-salary>acc-saving 500000 26",
+    "acc-b-salary>acc-fixed 265000 5",
+    "acc-b-salary>acc-emergency 100000 26"
+   ],
+   "issues": [],
+   "progress": {
+    "done": 10,
+    "total": 10
+   },
+   "settlement": null,
+   "bills": [
+    "card-joint 0 1400700",
+    "card-a 0 0",
+    "card-b 0 0"
+   ],
+   "goals": [
+    "pi-saving 9400000",
+    "pi-emergency 6400000"
+   ]
+  },
+  "2026-12": {
+   "income": 7000000,
+   "lanes": [
+    {
+     "person": "a",
+     "byGroup": {
+      "fixed": 1088450,
+      "living": 700000,
+      "allowance": 400000,
+      "saving": 1100000
+     },
+     "jointShare": 2346450,
+     "left": 511550
+    },
+    {
+     "person": "b",
+     "byGroup": {
+      "fixed": 785450,
+      "living": 700000,
+      "allowance": 400000,
+      "saving": 900000
+     },
+     "jointShare": 2046450,
+     "left": 414550
+    }
+   ],
+   "transfers": [
+    "acc-a-salary>acc-fixed 965000 5",
+    "acc-a-salary>acc-joint 781450 3",
+    "acc-a-salary>acc-saving 500000 26",
+    "acc-a-salary>acc-a-isa 500000 26",
+    "acc-a-salary>acc-emergency 100000 26",
+    "acc-b-salary>acc-joint 1181450 3",
+    "acc-b-salary>acc-saving 500000 26",
+    "acc-b-salary>acc-fixed 265000 5",
+    "acc-b-salary>acc-emergency 100000 26"
+   ],
+   "issues": [],
+   "progress": {
+    "done": 8,
+    "total": 11
+   },
+   "settlement": "a>b 20500",
+   "bills": [
+    "card-joint 1400700 964300",
+    "card-a 0 109300",
+    "card-b 0 137000"
+   ],
+   "goals": [
+    "pi-saving 10400000",
+    "pi-emergency 6400000"
+   ]
+  }
+ },
+ "B 몫만 다른 카드": {
+  "2026-11": {
+   "income": 7000000,
+   "lanes": [
+    {
+     "person": "a",
+     "byGroup": {
+      "fixed": 938450,
+      "living": 700000,
+      "allowance": 400000,
+      "saving": 1100000
+     },
+     "jointShare": 2196450,
+     "left": 661550
+    },
+    {
+     "person": "b",
+     "byGroup": {
+      "fixed": 935450,
+      "living": 700000,
+      "allowance": 400000,
+      "saving": 900000
+     },
+     "jointShare": 2196450,
+     "left": 264550
+    }
+   ],
+   "transfers": [
+    "acc-a-salary>acc-fixed 815000 5",
+    "acc-a-salary>acc-joint 781450 3",
+    "acc-a-salary>acc-saving 500000 26",
+    "acc-a-salary>acc-a-isa 500000 26",
+    "acc-a-salary>acc-emergency 100000 26",
+    "acc-b-salary>acc-fixed 815000 5",
+    "acc-b-salary>acc-joint 764950 3",
+    "acc-b-salary>acc-saving 500000 26",
+    "acc-b-salary>acc-emergency 100000 26"
+   ],
+   "issues": [],
+   "progress": {
+    "done": 10,
+    "total": 10
+   },
+   "settlement": null,
+   "bills": [
+    "card-joint 0 1384200",
+    "card-a 0 0",
+    "card-b 0 16500"
+   ],
+   "goals": [
+    "pi-saving 9400000",
+    "pi-emergency 6400000"
+   ]
+  },
+  "2026-12": {
+   "income": 7000000,
+   "lanes": [
+    {
+     "person": "a",
+     "byGroup": {
+      "fixed": 938450,
+      "living": 700000,
+      "allowance": 400000,
+      "saving": 1100000
+     },
+     "jointShare": 2196450,
+     "left": 661550
+    },
+    {
+     "person": "b",
+     "byGroup": {
+      "fixed": 935450,
+      "living": 700000,
+      "allowance": 400000,
+      "saving": 900000
+     },
+     "jointShare": 2196450,
+     "left": 264550
+    }
+   ],
+   "transfers": [
+    "acc-a-salary>acc-fixed 815000 5",
+    "acc-a-salary>acc-joint 781450 3",
+    "acc-a-salary>acc-saving 500000 26",
+    "acc-a-salary>acc-a-isa 500000 26",
+    "acc-a-salary>acc-emergency 100000 26",
+    "acc-b-salary>acc-fixed 815000 5",
+    "acc-b-salary>acc-joint 764950 3",
+    "acc-b-salary>acc-saving 500000 26",
+    "acc-b-salary>acc-emergency 100000 26"
+   ],
+   "issues": [],
+   "progress": {
+    "done": 8,
+    "total": 12
+   },
+   "settlement": "a>b 20500",
+   "bills": [
+    "card-joint 1384200 947800",
+    "card-a 0 109300",
+    "card-b 16500 153500"
+   ],
+   "goals": [
+    "pi-saving 10400000",
+    "pi-emergency 6400000"
+   ]
+  }
+ },
+ "같은 월급통장": {
+  "2026-11": {
+   "income": 7000000,
+   "lanes": [
+    {
+     "person": "a",
+     "byGroup": {
+      "fixed": 938450,
+      "living": 700000,
+      "allowance": 400000,
+      "saving": 1100000
+     },
+     "jointShare": 2196450,
+     "left": 661550
+    },
+    {
+     "person": "b",
+     "byGroup": {
+      "fixed": 935450,
+      "living": 700000,
+      "allowance": 400000,
+      "saving": 900000
+     },
+     "jointShare": 2196450,
+     "left": 264550
+    }
+   ],
+   "transfers": [
+    "acc-a-salary>acc-fixed:a 815000 5",
+    "acc-a-salary>acc-joint:a 781450 3",
+    "acc-a-salary>acc-saving:a 500000 26",
+    "acc-a-salary>acc-a-isa:a 500000 26",
+    "acc-a-salary>acc-emergency:a 100000 26",
+    "acc-a-salary>acc-fixed:b 815000 5",
+    "acc-a-salary>acc-joint:b 781450 3",
+    "acc-a-salary>acc-b-salary:b 739000 10",
+    "acc-a-salary>acc-saving:b 500000 26",
+    "acc-a-salary>acc-emergency:b 100000 26"
+   ],
+   "issues": [],
+   "progress": {
+    "done": 1,
+    "total": 11
+   },
+   "settlement": null,
+   "bills": [
+    "card-joint 0 1400700",
+    "card-a 0 0",
+    "card-b 0 0"
+   ],
+   "goals": [
+    "pi-saving 8400000",
+    "pi-emergency 6200000"
+   ]
+  },
+  "2026-12": {
+   "income": 7000000,
+   "lanes": [
+    {
+     "person": "a",
+     "byGroup": {
+      "fixed": 938450,
+      "living": 700000,
+      "allowance": 400000,
+      "saving": 1100000
+     },
+     "jointShare": 2196450,
+     "left": 661550
+    },
+    {
+     "person": "b",
+     "byGroup": {
+      "fixed": 935450,
+      "living": 700000,
+      "allowance": 400000,
+      "saving": 900000
+     },
+     "jointShare": 2196450,
+     "left": 264550
+    }
+   ],
+   "transfers": [
+    "acc-a-salary>acc-fixed:a 815000 5",
+    "acc-a-salary>acc-joint:a 781450 3",
+    "acc-a-salary>acc-saving:a 500000 26",
+    "acc-a-salary>acc-a-isa:a 500000 26",
+    "acc-a-salary>acc-emergency:a 100000 26",
+    "acc-a-salary>acc-fixed:b 815000 5",
+    "acc-a-salary>acc-joint:b 781450 3",
+    "acc-a-salary>acc-b-salary:b 739000 10",
+    "acc-a-salary>acc-saving:b 500000 26",
+    "acc-a-salary>acc-emergency:b 100000 26"
+   ],
+   "issues": [],
+   "progress": {
+    "done": 1,
+    "total": 12
+   },
+   "settlement": "a>b 20500",
+   "bills": [
+    "card-joint 1400700 964300",
+    "card-a 0 109300",
+    "card-b 0 137000"
+   ],
+   "goals": [
+    "pi-saving 8400000",
+    "pi-emergency 6200000"
+   ]
+  }
+ },
+ "통장 미지정": {
+  "2026-11": {
+   "income": 7000000,
+   "lanes": [
+    {
+     "person": "a",
+     "byGroup": {
+      "fixed": 938450,
+      "living": 700000,
+      "allowance": 400000,
+      "saving": 1100000
+     },
+     "jointShare": 2196450,
+     "left": 661550
+    },
+    {
+     "person": "b",
+     "byGroup": {
+      "fixed": 935450,
+      "living": 700000,
+      "allowance": 400000,
+      "saving": 900000
+     },
+     "jointShare": 2196450,
+     "left": 264550
+    }
+   ],
+   "transfers": [
+    "acc-a-salary>acc-joint 781450 3",
+    "acc-a-salary>acc-fixed 700000 5",
+    "acc-a-salary>acc-saving 500000 26",
+    "acc-a-salary>acc-a-isa 500000 26",
+    "acc-a-salary>none 115000 30",
+    "acc-a-salary>acc-emergency 100000 26",
+    "none>acc-joint:b 781450 3",
+    "none>acc-b-salary:b 739000 10",
+    "none>acc-fixed:b 700000 5",
+    "none>acc-saving:b 500000 26",
+    "none>none:b 115000 30",
+    "none>acc-emergency:b 100000 26"
+   ],
+   "issues": [
+    "월세 no-salary-account",
+    "관리비 no-destination",
+    "관리비 no-salary-account",
+    "양가 부모님 용돈 no-salary-account",
+    "통신비 2회선 no-salary-account",
+    "인터넷·TV no-salary-account",
+    "넷플릭스·유튜브 no-salary-account",
+    "실손보험 no-salary-account",
+    "공동 생활비 no-salary-account",
+    "예진 용돈 no-salary-account",
+    "전세 보증금 적금 no-salary-account",
+    "비상금 no-salary-account",
+    "연금저축 no-salary-account"
+   ],
+   "progress": {
+    "done": 6,
+    "total": 13
+   },
+   "settlement": null,
+   "bills": [
+    "card-joint 0 1400700",
+    "card-a 0 0",
+    "card-b 0 0"
+   ],
+   "goals": [
+    "pi-saving 8400000",
+    "pi-emergency 6200000"
+   ]
+  },
+  "2026-12": {
+   "income": 7000000,
+   "lanes": [
+    {
+     "person": "a",
+     "byGroup": {
+      "fixed": 938450,
+      "living": 700000,
+      "allowance": 400000,
+      "saving": 1100000
+     },
+     "jointShare": 2196450,
+     "left": 661550
+    },
+    {
+     "person": "b",
+     "byGroup": {
+      "fixed": 935450,
+      "living": 700000,
+      "allowance": 400000,
+      "saving": 900000
+     },
+     "jointShare": 2196450,
+     "left": 264550
+    }
+   ],
+   "transfers": [
+    "acc-a-salary>acc-joint 781450 3",
+    "acc-a-salary>acc-fixed 700000 5",
+    "acc-a-salary>acc-saving 500000 26",
+    "acc-a-salary>acc-a-isa 500000 26",
+    "acc-a-salary>none 115000 30",
+    "acc-a-salary>acc-emergency 100000 26",
+    "none>acc-joint:b 781450 3",
+    "none>acc-b-salary:b 739000 10",
+    "none>acc-fixed:b 700000 5",
+    "none>acc-saving:b 500000 26",
+    "none>none:b 115000 30",
+    "none>acc-emergency:b 100000 26"
+   ],
+   "issues": [
+    "월세 no-salary-account",
+    "관리비 no-destination",
+    "관리비 no-salary-account",
+    "양가 부모님 용돈 no-salary-account",
+    "통신비 2회선 no-salary-account",
+    "인터넷·TV no-salary-account",
+    "넷플릭스·유튜브 no-salary-account",
+    "실손보험 no-salary-account",
+    "공동 생활비 no-salary-account",
+    "예진 용돈 no-salary-account",
+    "전세 보증금 적금 no-salary-account",
+    "비상금 no-salary-account",
+    "연금저축 no-salary-account"
+   ],
+   "progress": {
+    "done": 5,
+    "total": 14
+   },
+   "settlement": "a>b 20500",
+   "bills": [
+    "card-joint 1400700 964300",
+    "card-a 0 109300",
+    "card-b 0 137000"
+   ],
+   "goals": [
+    "pi-saving 8400000",
+    "pi-emergency 6200000"
+   ]
+  }
+ },
+ "기타 수입과 부족한 달": {
+  "2026-11": {
+   "income": 5800000,
+   "lanes": [
+    {
+     "person": "a",
+     "byGroup": {
+      "fixed": 938450,
+      "living": 700000,
+      "allowance": 400000,
+      "saving": 1100000
+     },
+     "jointShare": 2196450,
+     "left": 661550
+    },
+    {
+     "person": "b",
+     "byGroup": {
+      "fixed": 935450,
+      "living": 700000,
+      "allowance": 400000,
+      "saving": 900000
+     },
+     "jointShare": 2196450,
+     "left": -1735450
+    }
+   ],
+   "transfers": [
+    "acc-a-salary>acc-fixed 815000 5",
+    "acc-a-salary>acc-joint 781450 3",
+    "acc-a-salary>acc-saving 500000 26",
+    "acc-a-salary>acc-a-isa 500000 26",
+    "acc-a-salary>acc-emergency 100000 26",
+    "acc-b-salary>acc-fixed 815000 5",
+    "acc-b-salary>acc-joint 781450 3",
+    "acc-b-salary>acc-saving 500000 26",
+    "acc-b-salary>acc-emergency 100000 26"
+   ],
+   "issues": [],
+   "progress": {
+    "done": 10,
+    "total": 10
+   },
+   "settlement": null,
+   "bills": [
+    "card-joint 0 1400700",
+    "card-a 0 0",
+    "card-b 0 0"
+   ],
+   "goals": [
+    "pi-saving 9400000",
+    "pi-emergency 6400000"
+   ]
+  },
+  "2026-12": {
+   "income": 5800000,
+   "lanes": [
+    {
+     "person": "a",
+     "byGroup": {
+      "fixed": 938450,
+      "living": 700000,
+      "allowance": 400000,
+      "saving": 1100000
+     },
+     "jointShare": 2196450,
+     "left": 661550
+    },
+    {
+     "person": "b",
+     "byGroup": {
+      "fixed": 935450,
+      "living": 700000,
+      "allowance": 400000,
+      "saving": 900000
+     },
+     "jointShare": 2196450,
+     "left": -1735450
+    }
+   ],
+   "transfers": [
+    "acc-a-salary>acc-fixed 815000 5",
+    "acc-a-salary>acc-joint 781450 3",
+    "acc-a-salary>acc-saving 500000 26",
+    "acc-a-salary>acc-a-isa 500000 26",
+    "acc-a-salary>acc-emergency 100000 26",
+    "acc-b-salary>acc-fixed 815000 5",
+    "acc-b-salary>acc-joint 781450 3",
+    "acc-b-salary>acc-saving 500000 26",
+    "acc-b-salary>acc-emergency 100000 26"
+   ],
+   "issues": [],
+   "progress": {
+    "done": 8,
+    "total": 11
+   },
+   "settlement": "a>b 20500",
+   "bills": [
+    "card-joint 1400700 964300",
+    "card-a 0 109300",
+    "card-b 0 137000"
+   ],
+   "goals": [
+    "pi-saving 10400000",
+    "pi-emergency 6400000"
+   ]
+  }
+ }
+}
