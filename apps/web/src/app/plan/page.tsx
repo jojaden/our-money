@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import type { HistoryRow, MonthInflow, MonthItem, Owner, Person, PlanItem } from "@/lib/types";
 import { METHOD_LABEL } from "@/lib/types";
 import { blankMonth, useData } from "@/lib/store";
@@ -175,21 +175,21 @@ export default function PlanPage() {
     // 지난달에 상대가 내준 돈 갚기 — 지난달 항목에서 계산한 줄이라 고치는 곳도 그 달이다
     const came = owner === "joint" ? [] : inflowsOf(data, month).filter((f) => f.person === owner);
     const debts = repaysOf(data, month).filter((r) => r.from === owner && r.item.month !== month);
+    const total = mine.reduce((t, r) => t + r.item.amount + (r.partner?.amount ?? 0), 0) + debts.reduce((t, r) => t + r.amount, 0);
     const title = owner === "joint" ? "같이 내는 돈" : `${nameOf(s, owner)} 돈`;
     return (
       <section className="pl-sec" aria-labelledby={`pl-${owner}`}>
         <div className="pl-sec-head">
+          <PersonMark owner={owner} size={24} />
           <h2 id={`pl-${owner}`}>{title}</h2>
           {owner === "joint" && (
             <button type="button" className="pl-ratio num" aria-label={`나누는 비율 ${nameOf(s, "a")} ${pct}, ${nameOf(s, "b")} ${100 - pct}, 바꾸기`} onClick={() => setSalaryOpen(true)}>
               {pct} : {100 - pct}
             </button>
           )}
-          <button type="button" className="pl-add" aria-label={`${title}에 항목 추가`} onClick={() => setSheet({ open: true, payer: owner })}>
-            <Icon icon={Plus} size={16} />
-            추가
-          </button>
+          {total > 0 && <Money value={total} />}
         </div>
+        <div className="pl-card">
         {mine.length + rests.length + debts.length + came.length === 0 ? (
           <p className="pl-empty">{owner === "joint" ? "월세, 관리비, 생활비처럼 둘이 나눠 낼 돈을 넣어 주세요" : `${nameOf(s, owner)} 보험료, 적금, 용돈을 넣어 주세요`}</p>
         ) : (
@@ -226,6 +226,7 @@ export default function PlanPage() {
             ))}
           </ul>
         )}
+        </div>
       </section>
     );
   };

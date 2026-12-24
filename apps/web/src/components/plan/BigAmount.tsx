@@ -11,7 +11,7 @@ export function BigAmount({ id, value, onChange, error, children }: { id: string
     <div className="pl-big">
       <label className="amt" style={{ "--digits": Math.max(String(n).length, 1), "--commas": num(n).split(",").length - 1 } as CSSProperties}>
         <span className="sr-only">금액</span>
-        <AmountInput bare id={id} className="pl-amt" value={value} onChange={onChange} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-err` : undefined} />
+        <AmountInput bare id={id} className="pl-amt" placeholder="0" value={value} onChange={onChange} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-err` : undefined} />
         <span aria-hidden>원</span>
       </label>
       {children && <p className="s">{children}</p>}
