@@ -2,7 +2,7 @@ import { goalProgress, monthRow, periodOf } from "./calc";
 import type { Data } from "./types";
 
 export function sharedSavingGoals(data: Data, month: string) {
-  const recorded = new Set(data.month_items.filter((item) => item.month === month).map((item) => item.plan_item_id));
+  const recorded = new Set(data.month_items.filter((item) => item.month === month && !item.skipped).map((item) => item.plan_item_id));
   const goals = [];
   const seen = new Set<string>();
   for (const item of data.plan_items) {

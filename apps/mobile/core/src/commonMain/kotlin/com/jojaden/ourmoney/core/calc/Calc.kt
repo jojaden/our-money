@@ -8,8 +8,10 @@ import com.jojaden.ourmoney.core.model.Check
 import com.jojaden.ourmoney.core.model.CheckKind
 import com.jojaden.ourmoney.core.model.GROUP_ORDER
 import com.jojaden.ourmoney.core.model.Group
+import com.jojaden.ourmoney.core.model.InflowKind
 import com.jojaden.ourmoney.core.model.Method
 import com.jojaden.ourmoney.core.model.Month
+import com.jojaden.ourmoney.core.model.MonthInflow
 import com.jojaden.ourmoney.core.model.MonthItem
 import com.jojaden.ourmoney.core.model.Owner
 import com.jojaden.ourmoney.core.model.PayKind
@@ -50,12 +52,19 @@ fun Settings.nameOf(p: Person): String = nameOf(p.owner)
 /** 실제로 낼 사람: 정했으면 그 사람(fundedBy), 아니면 payer — 공동이면 비율로. 나눠 낸 줄은 줄마다 정해진 사람 (웹 fundOf 와 같음) */
 fun MonthItem.fundOf(): Owner = if (pairId != null) payer else fundedBy?.owner ?: payer
 
+/** 갚기로 하고 대신 내는 항목 — fundedBy 를 지우면 repayIn 은 뜻이 없다 (웹 repayIn 과 같음) */
+private fun MonthItem.repayWhen(): Int? =
+    if (fundedBy != null && pairId == null && payer != Owner.JOINT && fundedBy.owner != payer) repayIn else null
+
+/** 갚기로 한 항목은 비율을 정할 때 주인이 낸 것으로 본다 — 내준 사람 몫으로 보면 공동비 몫이 움직여 갚아도 원래대로 맞지 않는다 */
+private fun MonthItem.ownerForRatio(): Owner = if (repayWhen() == null) fundOf() else payer
+
 /**
  * 이 사람이 내는 개인 고정비·저축 — '남는 돈 비율'에서 월급에서 먼저 빼는 몫 (웹 personalOf 와 같음).
  * 누구 것이 개인이고(공동·나눠 낸 항목은 빼고) 이 사람이 내는 것: 상대의 개인 항목을 대신 내면 내 몫이다.
  */
 fun personalOf(items: List<MonthItem>, p: Person): Long =
-    items.filter { it.payer != Owner.JOINT && it.pairId == null && it.fundOf() == p.owner && (it.group == Group.FIXED || it.group == Group.SAVING) }.sumOf { it.amount }
+    items.filter { it.payer != Owner.JOINT && it.pairId == null && it.ownerForRatio() == p.owner && (it.group == Group.FIXED || it.group == Group.SAVING) }.sumOf { it.amount }
 
 /** 이 사람이 맡아 다 내는 공동 항목 (어느 종류든) — 남는 돈 비율에서 이것도 먼저 뺀다 (웹 assignedJointOf 와 같음) */
 fun assignedJointOf(items: List<MonthItem>, p: Person): Long =
@@ -85,7 +94,14 @@ fun split(amount: Long, rA: Double): Pair<Long, Long> {
     return a to (amount - a)
 }
 
-fun shareOf(item: MonthItem, person: Person, rA: Double): Long = when (item.fundOf()) {
+/** 이 사람이 월급날 내는 금액 (이체 기준) */
+fun shareOf(item: MonthItem, person: Person, rA: Double): Long = partOf(item, item.fundOf(), person, rA)
+
+/** 이 사람이 그달에 실제로 부담하는 금액 (남는 돈 기준): 같은 달에 갚기로 했으면 처음부터 주인 몫이다 */
+fun burdenOf(item: MonthItem, person: Person, rA: Double): Long =
+    partOf(item, if (item.repayWhen() == 0) item.payer else item.fundOf(), person, rA)
+
+private fun partOf(item: MonthItem, funder: Owner, person: Person, rA: Double): Long = when (funder) {
     person.owner -> item.amount
     Owner.JOINT -> split(item.amount, rA).let { if (person == Person.A) it.first else it.second }
     else -> 0
@@ -187,7 +203,7 @@ fun destinationOf(src: PaySource, accounts: Map<String, Account>): String? {
 /* ---------- 월 데이터 ---------- */
 
 fun AppData.itemsOf(month: String): List<MonthItem> =
-    monthItems.filter { it.month == month }.sortedWith(compareBy({ GROUP_ORDER.indexOf(it.group) }, { it.sort }))
+    monthItems.filter { !it.skipped && it.month == month }.sortedWith(compareBy({ GROUP_ORDER.indexOf(it.group) }, { it.sort }))
 
 fun AppData.monthRow(month: String): Month? = months.find { it.id == month }
 
@@ -203,19 +219,52 @@ data class Lane(
     /** 공동 부담 몫 (그룹 무관) */
     val jointShare: Long,
     val allocated: Long,
+    /** 월급 말고 들어온 돈 (더 들어온 돈·저축에서 꺼낸 돈) */
+    val inflow: Long,
+    /** 지난달에 대신 내준 돈을 돌려받는 금액 */
+    val receive: Long,
+    /** 지난달에 상대가 내준 돈을 갚는 금액 */
+    val repay: Long,
     val left: Long,
 )
 
+/** 월급·플랜 항목 밖에서 오가는 돈 — flowsOf() */
+data class Flow(val inflow: Long = 0, val receive: Long = 0, val repay: Long = 0)
+
 /** 사람별로 월급이 어디에 쓰이는지 */
-fun lanes(s: Settings, m: Month?, items: List<MonthItem>): List<Lane> {
+fun lanes(s: Settings, m: Month?, items: List<MonthItem>, flows: Map<Person, Flow> = emptyMap()): List<Lane> {
     val rA = ratioA(s, m, items)
     return Person.entries.map { p ->
-        val byGroup = GROUP_ORDER.associateWith { g -> items.filter { it.group == g }.sumOf { shareOf(it, p, rA) } }
+        val byGroup = GROUP_ORDER.associateWith { g -> items.filter { it.group == g }.sumOf { burdenOf(it, p, rA) } }
         // 나눠 낸 공동 항목의 내 몫도 공동 부담이다
-        val jointShare = items.filter { it.payer == Owner.JOINT || it.pairId != null }.sumOf { shareOf(it, p, rA) }
+        val jointShare = items.filter { it.payer == Owner.JOINT || it.pairId != null }.sumOf { burdenOf(it, p, rA) }
         val allocated = byGroup.values.sum()
         val income = if (m == null) 0 else if (p == Person.A) m.incomeA else m.incomeB
-        Lane(p, income, byGroup, jointShare, allocated, income - allocated)
+        val f = flows[p] ?: Flow()
+        Lane(p, income, byGroup, jointShare, allocated, f.inflow, f.receive, f.repay, income + f.inflow + f.receive - f.repay - allocated)
+    }
+}
+
+/** 상대가 대신 내준 돈을 이 달에 갚는 것 — 같은 달에 갚기로 한 이달 항목 + 다음 달에 갚기로 한 지난달 항목 */
+data class Repay(val item: MonthItem, val from: Person, val to: Person, val amount: Long)
+
+fun AppData.repaysOf(month: String): List<Repay> {
+    fun of(m: String, whenIn: Int) = itemsOf(m).filter { it.repayWhen() == whenIn }.map { Repay(it, it.payer.person!!, it.fundedBy!!, it.amount) }
+    return (of(addMonths(month, -1), 1) + of(month, 0)).filter { it.amount > 0 }
+}
+
+fun AppData.inflowsOf(month: String): List<MonthInflow> = monthInflows.filter { it.month == month }
+
+fun AppData.flowsOf(month: String): Map<Person, Flow> {
+    // 같은 달에 갚는 돈은 burdenOf 가 이미 주인 몫으로 셌다
+    val repays = repaysOf(month).filter { it.item.month != month }
+    val inflows = inflowsOf(month)
+    return Person.entries.associateWith { p ->
+        Flow(
+            inflow = inflows.filter { it.person == p }.sumOf { it.amount },
+            receive = repays.filter { it.to == p }.sumOf { it.amount },
+            repay = repays.filter { it.from == p }.sumOf { it.amount },
+        )
     }
 }
 
@@ -296,11 +345,52 @@ fun transfersOf(s: Settings, m: Month?, items: List<MonthItem>, accounts: List<A
     return TransferPlan(transfers, issues)
 }
 
+/** 체크 하나로 끝내는 이체 — 급한 몫을 떼어 냈으면 같은 이체가 두 줄이 된다. early: 월급날보다 먼저 나가서 미리 옮겨야 한다 */
+data class TransferStep(val id: String, val kind: CheckKind, val transfer: Transfer, val early: Boolean)
+
+/**
+ * 그달 이체를 체크할 단위로 (웹 transferSteps 와 같음). 월급날보다 먼저 나가는 항목이 섞여 있으면 그 몫만 '미리 옮기기'로 떼어 낸다.
+ * 지난 달과 이미 한 번에 체크한 이체는 나누지 않는다 — 끝낸 기록이 바뀌지 않게.
+ */
+fun AppData.transferSteps(month: String, today: String = todayString()): List<TransferStep> {
+    val open = month >= currentMonth(settings.cycleStart, today)
+    return transfersOf(settings, monthRow(month), itemsOf(month), accounts).transfers.flatMap { t ->
+        val payday = settings.paydayDate(month, t.person)
+        fun isEarly(day: Int?) = day != null && dateInMonth(month, day, settings.cycleStart) < payday
+        fun pick(early: Boolean): Transfer {
+            val parts = t.parts.filter { isEarly(it.item.dueDay) == early }
+            return t.copy(parts = parts, amount = parts.sumOf { it.amount }, dueDay = parts.mapNotNull { it.item.dueDay }.minOrNull())
+        }
+        val id = checkId(CheckKind.TRANSFER, month, t.id)
+        val whole = listOf(TransferStep(id, CheckKind.TRANSFER, t, isEarly(t.dueDay)))
+        val first = pick(true)
+        val rest = pick(false)
+        if (first.parts.isEmpty() || rest.parts.isEmpty()) return@flatMap whole
+        val earlyId = checkId(CheckKind.MOVE, month, "e:${t.id}")
+        val done = checks.find(id)
+        val parted = checks.find(earlyId) != null || (open && (done == null || done.amount == rest.amount))
+        if (parted) listOf(TransferStep(earlyId, CheckKind.MOVE, first, true), TransferStep(id, CheckKind.TRANSFER, rest, false)) else whole
+    }
+}
+
+enum class MoveKind { REPAY, WITHDRAW }
+
+/** 이체 말고 두 사람·통장 사이에 오가는 돈: 대신 내준 돈 갚기, 저축에서 꺼내기. person 이 자기 월급날에 옮긴다 */
+data class Move(val id: String, val kind: MoveKind, val person: Person, val from: String?, val to: String?, val amount: Long, val name: String)
+
+fun AppData.movesOf(month: String): List<Move> =
+    repaysOf(month).map {
+        Move(checkId(CheckKind.MOVE, month, "r:${it.item.id}"), MoveKind.REPAY, it.from, settings.salaryAccount(it.from), settings.salaryAccount(it.to), it.amount, it.item.name)
+    } + inflowsOf(month).filter { it.kind == InflowKind.WITHDRAW }.map {
+        Move(checkId(CheckKind.MOVE, month, "w:${it.id}"), MoveKind.WITHDRAW, it.person, it.accountId, settings.salaryAccount(it.person), it.amount, it.name)
+    }
+
 fun checkId(kind: CheckKind, month: String, key: String = ""): String = when (kind) {
     CheckKind.TRANSFER -> "t:$month:$key"
     CheckKind.CARD -> "c:$month:$key"
     CheckKind.SETTLE -> "s:$month"
     CheckKind.EVENT -> "e:$month:$key"
+    CheckKind.MOVE -> "m:$month:$key"
 }
 
 fun List<Check>.find(id: String): Check? = firstOrNull { it.id == id }
@@ -453,7 +543,7 @@ private fun AppData.cardUsage(cardId: String, key: String, cycle: Cycle?): Long 
     val spent = spendingsIn(key, cycle ?: dayCycle(cs)).filter { it.payKind == PayKind.CARD && it.accountId == cardId }.sumOf { it.amount }
     val ratios = mutableMapOf<String, Double>()
     val ratioOf = { month: String -> ratios.getOrPut(month) { ratioA(settings, monthRow(month), itemsOf(month)) } }
-    val fixed = monthItems.filter { if (p != null) chargeDate(it, cs) in p else it.month == key }.sumOf { cardShare(it, cardId, ratioOf) }
+    val fixed = monthItems.filter { !it.skipped && (if (p != null) chargeDate(it, cs) in p else it.month == key) }.sumOf { cardShare(it, cardId, ratioOf) }
     return spent + fixed
 }
 
@@ -545,10 +635,9 @@ fun paysOnCheck(i: MonthItem): Boolean = needsPayCheck(i) && i.group != Group.FI
 fun AppData.itemDone(item: MonthItem): Boolean {
     if (needsPayCheck(item)) return item.paid
     if (item.group == Group.SAVING) {
-        val plan = transfersOf(settings, monthRow(item.month), itemsOf(item.month), accounts)
-        val related = plan.transfers.filter { t -> t.parts.any { it.item.id == item.id } }
+        val related = transferSteps(item.month).filter { t -> t.transfer.parts.any { it.item.id == item.id } }
         if (related.isEmpty()) return item.paid
-        return related.all { checks.find(checkId(CheckKind.TRANSFER, item.month, it.id)) != null }
+        return related.all { checks.find(it.id) != null }
     }
     return false
 }
@@ -560,8 +649,11 @@ fun AppData.goalProgress(item: PlanItem): GoalProgress? {
     if (goal <= 0) return null
     // 나눠 내는 공동 저축은 두 사람 몫을 합쳐 하나의 목표로 (목표·모은 돈은 두 줄에 같은 값)
     val ids = if (item.pairId != null) planItems.filter { it.pairId == item.pairId }.map { it.id }.toSet() else setOf(item.id)
-    val paid = monthItems.filter { it.planItemId in ids && itemDone(it) }.sumOf { it.actualAmount }
-    return GoalProgress((item.goalStart ?: 0) + paid, goal)
+    val paid = monthItems.filter { !it.skipped && it.planItemId in ids && itemDone(it) }.sumOf { it.actualAmount }
+    val taken = monthInflows
+        .filter { it.kind == InflowKind.WITHDRAW && it.planItemId in ids && checks.find(checkId(CheckKind.MOVE, it.month, "w:${it.id}")) != null }
+        .sumOf { it.amount }
+    return GoalProgress((item.goalStart ?: 0) + paid - taken, goal)
 }
 
 /* ---------- 새 달·불러오기 ---------- */
@@ -575,7 +667,7 @@ fun snapshotItems(month: String, plan: List<PlanItem>): List<MonthItem> = plan.f
     MonthItem(
         id = "$month:${p.id}", month = month, planItemId = p.id, group = p.group, name = p.name, amount = p.amount,
         payer = p.payer, accountId = p.accountId, method = p.method, cardId = p.cardId, dueDay = p.dueDay,
-        sort = p.sort, note = p.note, pairId = p.pairId, fundedBy = p.fundedBy, methodB = p.methodB, cardIdB = p.cardIdB, accountIdB = p.accountIdB, toAccountId = p.toAccountId, toName = p.toName,
+        sort = p.sort, note = p.note, pairId = p.pairId, fundedBy = p.fundedBy, repayIn = p.repayIn, methodB = p.methodB, cardIdB = p.cardIdB, accountIdB = p.accountIdB, toAccountId = p.toAccountId, toName = p.toName,
     )
 }
 
@@ -583,7 +675,7 @@ fun snapshotItems(month: String, plan: List<PlanItem>): List<MonthItem> = plan.f
 fun AppData.latestMonthBefore(m: String): String? = months.map { it.id }.filter { it < m }.maxOrNull()
 
 /**
- * from 달의 플랜을 to 달 항목으로 옮긴다.
+ * from 달의 플랜을 to 달 항목으로 그대로 옮긴다 ('다른 달에서 가져오기' — 새 달을 시작할 때는 startItems).
  * 반복 항목은 그 달의 금액·계좌·방식 그대로, 반복을 끈 항목과 기간 밖 항목은 빼고, from 달을 만든 뒤에 새로 만든 반복 항목과
  * 기간이 시작된 항목은 더한다(from 달에 일부러 넣지 않은 반복 항목은 다시 끌어오지 않는다). 일회성은 oneOffs 일 때만. 웹과 같다.
  */
@@ -604,6 +696,23 @@ fun AppData.itemsFromMonth(from: String, to: String, oneOffs: Boolean = false): 
     val since = months.firstOrNull { it.id == from }?.createdAt.orEmpty()
     out += snapshotItems(to, planItems.filter { it.id !in have && (it.createdAt.orEmpty() > since || !it.inMonth(from)) })
     return out
+}
+
+/**
+ * from 달 다음으로 to 달을 시작할 때의 항목 (웹 startItems 와 같음). from 달에 있던 반복 항목(그 달만 쉰 것 포함)을 원래 플랜 값으로 넣는다 —
+ * 'from 달만' 바꾼 금액·낼 사람·쉬기는 따라오지 않는다. from 달에 일부러 넣지 않은 반복 항목은 다시 끌어오지 않는다.
+ */
+fun AppData.startItems(from: String, to: String, oneOffs: Boolean = false): List<MonthItem> {
+    val rows = monthItems.filter { it.month == from }
+    val had = rows.mapNotNull { it.planItemId }.toSet()
+    // 그 달만 한 줄로 합친 나눠 내기는 원래 두 줄로 돌아온다
+    val pairs = planItems.filter { it.id in had }.mapNotNull { it.pairId }.toSet()
+    val since = months.firstOrNull { it.id == from }?.createdAt.orEmpty()
+    val out = snapshotItems(to, planItems.filter { it.id in had || it.pairId in pairs || it.createdAt.orEmpty() > since || !it.inMonth(from) })
+    if (!oneOffs) return out
+    // 그 달만 나눈 반복 항목의 상대 몫은 일회성이 아니다 — 원래 한 줄로 돌아왔으니 넣지 않는다
+    val halves = rows.filter { it.planItemId != null }.mapNotNull { it.pairId }.toSet()
+    return out + itemsFromMonth(from, to, oneOffs = true).filter { it.planItemId == null && it.pairId !in halves }
 }
 
 /** 이미 있는 달에 from 달 항목 중 빠진 것만 */

@@ -26,6 +26,7 @@ const TABLE: Record<string, string> = {
   users: "이름",
   events: "일정",
   nudges: "콕 찌르기",
+  month_inflows: "들어온 돈",
 };
 
 const FIELD: Record<string, string> = {
@@ -57,6 +58,9 @@ const FIELD: Record<string, string> = {
   payday_next_a: "월급 달",
   payday_next_b: "월급 달",
   paid: "완료",
+  skipped: "이번 달만 쉬기",
+  repay_in: "갚는 때",
+  person: "누구",
   budget: "예산",
   installment_months: "할부",
   tags: "태그",

@@ -112,6 +112,11 @@ interface ItemFields extends Meta {
    */
   funded_by?: Person | null;
   /**
+   * 상대가 대신 낸 개인 항목을 주인이 언제 갚는가 (migrations/030): 0 같은 플랜 달, 1 다음 플랜 달의 주인 월급날.
+   * 비우면 그냥 내주기. funded_by 가 상대일 때만 쓴다 — repaysOf(). 030 전 DB 의 줄에는 칸이 없다(undefined)
+   */
+  repay_in?: 0 | 1 | null;
+  /**
    * 비율로 나누는 공동 항목(공동 · 누가 낼지 비움 · 나눠 내기 아님)에서 B 몫이 나가는 곳 (migrations/027).
    * method_b 가 비면 위 method·card_id·account_id 하나가 두 사람 몫 모두의 나가는 곳이다. 정하면 위 값은 A 몫 — sourceFor().
    * 027 전 DB 에서 받아 온 줄에는 칸이 없다(undefined)
@@ -160,6 +165,8 @@ export interface MonthItem extends ItemFields {
   id: string;
   month: string;
   plan_item_id: string | null;
+  /** 이번 달만 쉰다 (migrations/030): 줄은 남기고 계산에서 뺀다 — itemsOf() 가 거른다. 다음 달에는 원래 플랜대로 */
+  skipped?: boolean;
   paid: boolean;
   paid_at: string | null;
   paid_by: Person | null;
@@ -167,10 +174,25 @@ export interface MonthItem extends ItemFields {
   paid_amount?: number | null;
 }
 
-export type CheckKind = "transfer" | "card" | "settle" | "event";
+/** 월급 말고 그 사람에게 들어온 돈 (migrations/030). 분담 비율에는 넣지 않고 남는 돈에만 더한다 */
+export interface MonthInflow extends Meta {
+  id: string;
+  month: string;
+  person: Person;
+  /** extra: 더 들어온 돈(상여금 등) / withdraw: 저축·비상금에서 꺼낸 돈 */
+  kind: "extra" | "withdraw";
+  amount: number;
+  name: string;
+  /** withdraw: 꺼낼 통장 */
+  account_id: string | null;
+  /** withdraw: 모은 돈이 줄어드는 저축 목표 */
+  plan_item_id: string | null;
+}
+
+export type CheckKind = "transfer" | "card" | "settle" | "event" | "move";
 
 export interface Check {
-  /** transfer: `t:${month}:${from}>${to}`  card: `c:${month}:${cardId}`  settle: `s:${month}`  event: `e:${month}:${eventId}@${start}` */
+  /** transfer: `t:${month}:${from}>${to}`  card: `c:${month}:${cardId}`  settle: `s:${month}`  event: `e:${month}:${eventId}@${start}`  move: `m:${month}:${r|w|e}:${id}` (갚기·꺼내기·미리 옮기기) */
   id: string;
   month: string;
   kind: CheckKind;
@@ -314,6 +336,7 @@ export interface Data {
   users: User[];
   events: CalEvent[];
   nudges: Nudge[];
+  month_inflows: MonthInflow[];
 }
 
 export type TableName = Exclude<keyof Data, "settings"> | "settings";

@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 
 const { buildDemoData } = await import("./demo-data.ts");
-const { addMonths, cardBills, goalProgress, incomeOf, itemsOf, lanes, monthProgress, monthRow, settlementOf, transfersOf } = await import("./calc.ts");
+const { addMonths, cardBills, goalProgress, incomeOf, itemsOf, lanes, monthProgress, monthRow, settlementOf, transfersOf, transferSteps } = await import("./calc.ts");
 
 // 플랜 개편(docs/design-system/plan-stages.md) 전의 계산 결과. 새 기능을 쓰지 않은 달은 이 값과 같아야 한다.
 // 계산 규칙을 일부러 바꿨을 때만 UPDATE_BASELINE=1 로 다시 쓴다
@@ -47,6 +47,9 @@ function resultOf(data) {
       const items = itemsOf(data, month);
       const { transfers, issues } = transfersOf(data.settings, m, items, data.accounts);
       const st = settlementOf(data, month);
+      // 아직 체크하지 않은 이번 달 이체는 급한 몫을 '미리 옮기기'로 떼어 할 일이 그만큼 는다 — 그것만 빼고 비교한다
+      const progress = monthProgress(data, month, TODAY);
+      const early = transferSteps(data, month, TODAY).filter((x) => x.kind === "move").length;
       return [
         month,
         {
@@ -54,7 +57,7 @@ function resultOf(data) {
           lanes: lanes(data.settings, m, items).map((l) => ({ person: l.person, byGroup: l.byGroup, jointShare: l.jointShare, left: l.left })),
           transfers: transfers.map((t) => `${t.id} ${t.amount} ${t.dueDay ?? "-"}`),
           issues: issues.map((i) => `${i.item.name} ${i.reason}`),
-          progress: monthProgress(data, month, TODAY),
+          progress: { ...progress, total: progress.total - early },
           settlement: st && `${st.from}>${st.to} ${st.amount}`,
           bills: cardBills(data, month).map((b) => `${b.card.id} ${b.dueAmount} ${b.usingAmount}`),
           goals: data.plan_items.filter((p) => p.goal_amount).map((p) => `${p.id} ${goalProgress(data, p, month).saved}`),

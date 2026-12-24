@@ -10,6 +10,7 @@ import type {
   Group,
   Method,
   Month,
+  MonthInflow,
   MonthItem,
   Owner,
   Person,
@@ -132,11 +133,21 @@ export function other(p: Person): Person {
   return p === "a" ? "b" : "a";
 }
 
-type Funded = Pick<MonthItem, "payer" | "pair_id" | "funded_by">;
+type Funded = Pick<MonthItem, "payer" | "pair_id" | "funded_by" | "repay_in">;
 
 /** 실제로 낼 사람: 정했으면 그 사람(funded_by), 아니면 payer — 공동이면 비율로 나눈다. 나눠 낸 줄은 줄마다 정해진 사람 */
 export function fundOf(i: Funded): Owner {
   return i.pair_id ? i.payer : (i.funded_by ?? i.payer);
+}
+
+/** 갚기로 하고 대신 내는 항목 — 025 의 funded_by 를 지우면 repay_in 은 뜻이 없다 */
+function repayIn(i: Funded): 0 | 1 | null {
+  return i.funded_by && !i.pair_id && i.payer !== "joint" && i.funded_by !== i.payer ? i.repay_in ?? null : null;
+}
+
+/** 갚기로 한 항목은 비율을 정할 때 주인이 낸 것으로 본다 — 내준 사람 몫으로 보면 공동비 몫이 움직여 갚아도 원래대로 맞지 않는다 */
+function ownerForRatio(i: Funded): Owner {
+  return repayIn(i) === null ? fundOf(i) : i.payer;
 }
 
 /**
@@ -144,7 +155,7 @@ export function fundOf(i: Funded): Owner {
  * 누구 것이 개인이고(공동·나눠 낸 항목은 빼고) 이 사람이 내는 것: 상대의 개인 항목을 대신 내면 내 몫이다.
  */
 export function personalOf(items: (Funded & Pick<MonthItem, "group" | "amount">)[], p: Person): number {
-  return sum(items.filter((i) => i.payer !== "joint" && !i.pair_id && fundOf(i) === p && (i.group === "fixed" || i.group === "saving")), (i) => i.amount);
+  return sum(items.filter((i) => i.payer !== "joint" && !i.pair_id && ownerForRatio(i) === p && (i.group === "fixed" || i.group === "saving")), (i) => i.amount);
 }
 
 /** 이 사람이 맡아 다 내는 공동 항목 (어느 종류든) — 남는 돈 비율에서 이것도 먼저 뺀다 */
@@ -181,8 +192,17 @@ export function split(amount: number, rA: number): { a: number; b: number } {
   return { a, b: amount - a };
 }
 
+/** 이 사람이 월급날 내는 금액 (이체 기준) */
 export function shareOf(item: Funded & Pick<MonthItem, "amount" | "month">, person: Person, rA: number): number {
-  const f = fundOf(item);
+  return partOf(item, fundOf(item), person, rA);
+}
+
+/** 이 사람이 그달에 실제로 부담하는 금액 (남는 돈 기준): 같은 달에 갚기로 했으면 처음부터 주인 몫이다 */
+export function burdenOf(item: Funded & Pick<MonthItem, "amount" | "month">, person: Person, rA: number): number {
+  return partOf(item, repayIn(item) === 0 ? item.payer : fundOf(item), person, rA);
+}
+
+function partOf(item: Pick<MonthItem, "amount">, f: Owner, person: Person, rA: number): number {
   if (f === person) return item.amount;
   if (f === "joint") return split(item.amount, rA)[person];
   return 0;
@@ -338,7 +358,7 @@ export function clearSecond<T extends Sourced>(item: T): T {
 /* ---------- 월 데이터 ---------- */
 
 export function itemsOf(data: Data, month: string): MonthItem[] {
-  return data.month_items
+  return data.month_items.filter((i) => !i.skipped)
     .filter((i) => i.month === month)
     .sort((x, y) => GROUP_ORDER.indexOf(x.group) - GROUP_ORDER.indexOf(y.group) || x.sort - y.sort);
 }
@@ -365,25 +385,72 @@ export interface Lane {
   /** 공동 부담 몫 (그룹 무관) */
   jointShare: number;
   allocated: number;
+  /** 월급 말고 들어온 돈 (더 들어온 돈·저축에서 꺼낸 돈) */
+  inflow: number;
+  /** 지난달에 대신 내준 돈을 돌려받는 금액 / 지난달에 상대가 내준 돈을 갚는 금액 */
+  receive: number;
+  repay: number;
   left: number;
 }
 
+/** 월급·플랜 항목 밖에서 오가는 돈 — flowsOf() */
+export type Flows = Record<Person, Pick<Lane, "inflow" | "receive" | "repay">>;
+
 /** 사람별로 월급이 어디에 쓰이는지 */
-export function lanes(s: Settings, m: Month | null, items: MonthItem[]): Lane[] {
+export function lanes(s: Settings, m: Month | null, items: MonthItem[], flows?: Flows): Lane[] {
   const rA = ratioA(s, m, items);
   return (["a", "b"] as Person[]).map((p) => {
     const byGroup: Record<Group, number> = { fixed: 0, living: 0, allowance: 0, saving: 0 };
     let jointShare = 0;
     for (const i of items) {
-      const v = shareOf(i, p, rA);
+      const v = burdenOf(i, p, rA);
       byGroup[i.group] += v;
       // 나눠 낸 공동 항목의 내 몫도 공동 부담이다
       if (i.payer === "joint" || i.pair_id) jointShare += v;
     }
     const allocated = GROUP_ORDER.reduce((sum, g) => sum + byGroup[g], 0);
     const income = m ? (p === "a" ? m.income_a : m.income_b) : 0;
-    return { person: p, income, byGroup, jointShare, allocated, left: income - allocated };
+    const { inflow, receive, repay } = flows?.[p] ?? { inflow: 0, receive: 0, repay: 0 };
+    return { person: p, income, byGroup, jointShare, allocated, inflow, receive, repay, left: income + inflow + receive - repay - allocated };
   });
+}
+
+/** 상대가 대신 내준 돈을 이 달에 갚는 것 — 같은 달에 갚기로 한 이달 항목 + 다음 달에 갚기로 한 지난달 항목 */
+export interface Repay {
+  item: MonthItem;
+  /** 갚는 사람(항목 주인) */
+  from: Person;
+  to: Person;
+  amount: number;
+}
+
+export function repaysOf(data: Data, month: string): Repay[] {
+  const of = (m: string, when: 0 | 1) =>
+    itemsOf(data, m)
+      .filter((i) => repayIn(i) === when)
+      .map((item) => ({ item, from: item.payer as Person, to: item.funded_by as Person, amount: item.amount }));
+  return [...of(addMonths(month, -1), 1), ...of(month, 0)].filter((r) => r.amount > 0);
+}
+
+/** 030 전에 기기에 저장해 둔 내용(SNAPSHOT_KEY)에는 이 표가 없다 */
+function inflowRows(data: Data): MonthInflow[] {
+  return data.month_inflows ?? [];
+}
+
+export function inflowsOf(data: Data, month: string): MonthInflow[] {
+  return inflowRows(data).filter((f) => f.month === month);
+}
+
+export function flowsOf(data: Data, month: string): Flows {
+  // 같은 달에 갚는 돈은 burdenOf 가 이미 주인 몫으로 셌다
+  const repays = repaysOf(data, month).filter((r) => r.item.month !== month);
+  const inflows = inflowsOf(data, month);
+  const of = (p: Person) => ({
+    inflow: sum(inflows.filter((f) => f.person === p), (f) => f.amount),
+    receive: sum(repays.filter((r) => r.to === p), (r) => r.amount),
+    repay: sum(repays.filter((r) => r.from === p), (r) => r.amount),
+  });
+  return { a: of("a"), b: of("b") };
 }
 
 /* ---------- 이체 ---------- */
@@ -470,7 +537,71 @@ export function transfersOf(
   return { transfers, issues };
 }
 
+/** 체크 하나로 끝내는 이체 — 급한 몫을 떼어 냈으면 같은 이체가 두 줄이 된다 */
+export interface TransferStep {
+  /** 체크 id */
+  id: string;
+  kind: "transfer" | "move";
+  transfer: Transfer;
+  /** 월급날보다 먼저 나가서 지난 월급에서 미리 옮겨야 한다 */
+  early: boolean;
+}
+
+/**
+ * 그달 이체를 체크할 단위로. 월급날보다 먼저 나가는 항목이 섞여 있으면 그 몫만 '미리 옮기기'로 떼어 낸다
+ * (하나가 급하다고 같은 통장으로 갈 돈을 다 미리 옮기게 하지 않는다).
+ * 지난 달과 이미 한 번에 체크한 이체는 나누지 않는다 — 끝낸 기록이 바뀌지 않게.
+ */
+export function transferSteps(data: Data, month: string, today = ymd(new Date())): TransferStep[] {
+  const s = data.settings;
+  const open = month >= currentMonth(s.cycle_start, today);
+  return transfersOf(s, monthRow(data, month), itemsOf(data, month), data.accounts).transfers.flatMap((t): TransferStep[] => {
+    const payday = paydayDate(month, s, t.person);
+    const isEarly = (day: number | null) => day !== null && dateInMonth(month, day, s.cycle_start) < payday;
+    const id = checkId("transfer", month, t.id);
+    const whole: TransferStep = { id, kind: "transfer", transfer: t, early: isEarly(t.dueDay) };
+    const pick = (early: boolean): Transfer => {
+      const parts = t.parts.filter((p) => isEarly(p.item.due_day) === early);
+      const days = parts.flatMap((p) => (p.item.due_day ? [p.item.due_day] : []));
+      return { ...t, parts, amount: sum(parts, (p) => p.amount), dueDay: days.length ? Math.min(...days) : null };
+    };
+    const [first, rest] = [pick(true), pick(false)];
+    if (first.parts.length === 0 || rest.parts.length === 0) return [whole];
+    const earlyId = checkId("move", month, `e:${t.id}`);
+    const done = findCheck(data.checks, id);
+    const parted = findCheck(data.checks, earlyId) || (open && (!done || done.amount === rest.amount));
+    return parted ? [{ id: earlyId, kind: "move", transfer: first, early: true }, { id, kind: "transfer", transfer: rest, early: false }] : [whole];
+  });
+}
+
+/** 이체 말고 두 사람·통장 사이에 오가는 돈: 대신 내준 돈 갚기, 저축에서 꺼내기 */
+export interface Move {
+  /** 체크 id */
+  id: string;
+  kind: "repay" | "withdraw";
+  /** 옮기는 사람 (이 사람의 월급날에) */
+  person: Person;
+  from: string | null;
+  to: string | null;
+  amount: number;
+  /** 무엇 때문인지 (항목·꺼낸 돈 이름) */
+  name: string;
+  repay?: Repay;
+  inflow?: MonthInflow;
+}
+
+export function movesOf(data: Data, month: string): Move[] {
+  const s = data.settings;
+  return [
+    ...repaysOf(data, month).map((r): Move => ({ id: checkId("move", month, `r:${r.item.id}`), kind: "repay", person: r.from, from: salaryAccount(s, r.from), to: salaryAccount(s, r.to), amount: r.amount, name: r.item.name, repay: r })),
+    ...inflowsOf(data, month)
+      .filter((f) => f.kind === "withdraw")
+      .map((f): Move => ({ id: checkId("move", month, `w:${f.id}`), kind: "withdraw", person: f.person, from: f.account_id, to: salaryAccount(s, f.person), amount: f.amount, name: f.name, inflow: f })),
+  ];
+}
+
 export function checkId(kind: CheckKind, month: string, key = ""): string {
+  if (kind === "move") return `m:${month}:${key}`;
   if (kind === "transfer") return `t:${month}:${key}`;
   if (kind === "card") return `c:${month}:${key}`;
   if (kind === "event") return `e:${month}:${key}`;
@@ -684,7 +815,7 @@ function cardUsage(data: Data, cardId: string, key: string, cy: Cycle | null): n
     return r;
   };
   const fixed = sum(
-    data.month_items.filter((i) => (p ? inPeriod(chargeDate(i, cs), p) : i.month === key)),
+    data.month_items.filter((i) => !i.skipped && (p ? inPeriod(chargeDate(i, cs), p) : i.month === key)),
     (i) => cardShare(i, cardId, ratioOf),
   );
   return spent + fixed;
@@ -779,11 +910,9 @@ export function settlementOf(data: Data, month: string): Settlement | null {
 export function itemDone(data: Data, item: MonthItem): boolean {
   if (needsPayCheck(item)) return item.paid;
   if (item.group === "saving") {
-    const m = monthRow(data, item.month);
-    const { transfers } = transfersOf(data.settings, m, itemsOf(data, item.month), data.accounts);
-    const related = transfers.filter((t) => t.parts.some((p) => p.item.id === item.id));
+    const related = transferSteps(data, item.month).filter((t) => t.transfer.parts.some((p) => p.item.id === item.id));
     if (related.length === 0) return item.paid;
-    return related.every((t) => findCheck(data.checks, checkId("transfer", item.month, t.id)));
+    return related.every((t) => findCheck(data.checks, t.id));
   }
   return false;
 }
@@ -793,10 +922,14 @@ export function goalProgress(data: Data, item: PlanItem, throughMonth?: string):
   // 나눠 내는 공동 저축은 두 사람 몫을 합쳐 하나의 목표로 (목표·모은 돈은 두 줄에 같은 값)
   const ids = new Set(item.pair_id ? data.plan_items.filter((p) => p.pair_id === item.pair_id).map((p) => p.id) : [item.id]);
   const paid = sum(
-    data.month_items.filter((i) => i.plan_item_id !== null && ids.has(i.plan_item_id) && (!throughMonth || i.month <= throughMonth) && itemDone(data, i)),
+    data.month_items.filter((i) => !i.skipped && i.plan_item_id !== null && ids.has(i.plan_item_id) && (!throughMonth || i.month <= throughMonth) && itemDone(data, i)),
     actualAmount,
   );
-  return { saved: (item.goal_start ?? 0) + paid, target: item.goal_amount };
+  const taken = sum(
+    inflowRows(data).filter((f) => f.kind === "withdraw" && f.plan_item_id !== null && ids.has(f.plan_item_id) && (!throughMonth || f.month <= throughMonth) && findCheck(data.checks, checkId("move", f.month, `w:${f.id}`))),
+    (f) => f.amount,
+  );
+  return { saved: (item.goal_start ?? 0) + paid - taken, target: item.goal_amount };
 }
 
 /* ---------- 나눠 내는 공동 항목 ---------- */
@@ -852,6 +985,7 @@ export function snapshotItems(month: string, plan: PlanItem[]): MonthItem[] {
       pair_id: p.pair_id ?? null,
       // 025 전 DB 의 플랜 항목에는 칸이 없다 — 없는 칸은 보내지 않는다
       ...(p.funded_by !== undefined ? { funded_by: p.funded_by } : {}),
+      ...(p.repay_in !== undefined ? { repay_in: p.repay_in } : {}),
       // 027 전 DB 의 플랜 항목에도 칸이 없다 — B 몫을 따로 정한 항목만 넘긴다
       ...(p.method_b ? { method_b: p.method_b, card_id_b: p.card_id_b ?? null, account_id_b: p.account_id_b ?? null } : {}),
       to_account_id: p.to_account_id ?? null,
@@ -883,12 +1017,12 @@ export interface MonthProgress {
   total: number;
 }
 
-export function monthProgress(data: Data, month: string): MonthProgress {
+export function monthProgress(data: Data, month: string, today = ymd(new Date())): MonthProgress {
   const m = monthRow(data, month);
   if (!m) return { done: 0, total: 0 };
   const items = itemsOf(data, month);
-  const { transfers } = transfersOf(data.settings, m, items, data.accounts);
-  const tDone = transfers.filter((t) => findCheck(data.checks, checkId("transfer", month, t.id))).length;
+  const transfers = [...transferSteps(data, month, today), ...movesOf(data, month)];
+  const tDone = transfers.filter((t) => findCheck(data.checks, t.id)).length;
   const pay = items.filter(paysOnCheck);
   const pDone = pay.filter((i) => i.paid).length;
   const bills = cardBills(data, month).filter((b) => b.dueAmount > 0);
@@ -926,8 +1060,8 @@ export function latestMonthBefore(data: Data, m: string): string | null {
 }
 
 /**
- * from 달의 플랜을 to 달 항목으로 옮긴다.
- * - 반복 항목은 그 달의 금액·계좌·방식 그대로 (그 달에만 바꾼 값도 이어진다)
+ * from 달의 플랜을 to 달 항목으로 그대로 옮긴다 ('다른 달에서 가져오기' — 새 달을 시작할 때는 startItems).
+ * - 반복 항목은 그 달의 금액·계좌·방식 그대로 (그 달에만 바꾼 값도 가져온다)
  * - 반복을 끈(삭제한) 항목과 기간이 끝난 항목은 빼고, from 달을 만든 뒤에 새로 만든 반복 항목과 기간이 시작된 항목은 더한다
  *   (from 달에 일부러 넣지 않은 반복 항목은 다시 끌어오지 않는다 — 빈 플랜에서 하나씩 만든 달)
  * - 일회성 항목은 oneOffs 가 켜져 있을 때만
@@ -951,6 +1085,79 @@ export function itemsFromMonth(data: Data, from: string, to: string, opts: { one
   const added = data.plan_items.filter((p) => !have.has(p.id) && ((p.created_at ?? "") > since || !planInMonth(p, from)));
   out.push(...snapshotItems(to, added));
   return out;
+}
+
+/**
+ * from 달 다음으로 to 달을 시작할 때의 항목. from 달에 있던 반복 항목(그 달만 쉰 것 포함)을 원래 플랜 값으로 넣는다 —
+ * 'from 달만' 바꾼 금액·낼 사람·쉬기는 따라오지 않는다. 무엇이 달라졌는지는 monthOnlyChanges 로 묻는다.
+ * from 달에 일부러 넣지 않은 반복 항목은 다시 끌어오지 않는다(itemsFromMonth 와 같다).
+ */
+export function startItems(data: Data, from: string, to: string, opts: { oneOffs?: boolean } = {}): MonthItem[] {
+  const rows = data.month_items.filter((i) => i.month === from);
+  const had = new Set(rows.flatMap((i) => (i.plan_item_id ? [i.plan_item_id] : [])));
+  // 그 달만 한 줄로 합친 나눠 내기는 원래 두 줄로 돌아온다
+  const pairs = new Set(data.plan_items.filter((p) => p.pair_id && had.has(p.id)).map((p) => p.pair_id));
+  const since = monthRow(data, from)?.created_at ?? "";
+  const plans = data.plan_items.filter((p) => had.has(p.id) || (p.pair_id && pairs.has(p.pair_id)) || (p.created_at ?? "") > since || !planInMonth(p, from));
+  if (!opts.oneOffs) return snapshotItems(to, plans);
+  // 그 달만 나눈 반복 항목의 상대 몫은 일회성이 아니다 — 원래 한 줄로 돌아왔으니 넣지 않는다
+  const halves = new Set(rows.filter((i) => i.pair_id && i.plan_item_id).map((i) => i.pair_id));
+  return [...snapshotItems(to, plans), ...itemsFromMonth(data, from, to, opts).filter((i) => !i.plan_item_id && !(i.pair_id && halves.has(i.pair_id)))];
+}
+
+/** 값이 달라졌는지 비교할 칸 */
+const PLAN_FIELDS = ["name", "amount", "payer", "funded_by", "repay_in", "method", "account_id", "card_id", "method_b", "account_id_b", "card_id_b", "due_day", "to_account_id", "to_name"] as const;
+
+/** 그 달의 줄이 원래 플랜과 같은가 */
+export function sameAsPlan(i: MonthItem, p: PlanItem): boolean {
+  return !i.skipped && Boolean(i.pair_id) === Boolean(p.pair_id) && PLAN_FIELDS.every((k) => (i[k] ?? "") === (p[k] ?? ""));
+}
+
+/** from 달에만 바꾼 반복 항목 하나 — to 달에는 원래 플랜대로 들어가 있다 */
+export interface MonthOnlyChange {
+  planId: string;
+  name: string;
+  /** from 달의 줄들 (나눠 냈으면 두 줄) */
+  was: MonthItem[];
+  /** 원래 플랜 (나눠 내면 두 줄) */
+  plan: PlanItem[];
+  /** to 달에 지금 있는 줄들 */
+  now: MonthItem[];
+}
+
+/** to 달을 시작하면서 원래대로 돌아간 것들. to 달에서 그 항목을 이미 고쳤거나 뺐으면 묻지 않는다 */
+export function monthOnlyChanges(data: Data, from: string, to: string): MonthOnlyChange[] {
+  const rowsOf = (month: string, ids: Set<string>) => {
+    const own = data.month_items.filter((i) => i.month === month && i.plan_item_id && ids.has(i.plan_item_id));
+    const pair = new Set(own.flatMap((i) => (i.pair_id ? [i.pair_id] : [])));
+    return [...own, ...data.month_items.filter((i) => i.month === month && !i.plan_item_id && i.pair_id && pair.has(i.pair_id))];
+  };
+  const matches = (rows: MonthItem[], plan: PlanItem[]) => rows.length === plan.length && plan.every((p) => rows.some((i) => i.plan_item_id === p.id && sameAsPlan(i, p)));
+  const seen = new Set<string>();
+  return data.plan_items.flatMap((p) => {
+    if (!planInMonth(p, from) || !planInMonth(p, to) || seen.has(p.id)) return [];
+    const plan = p.pair_id ? data.plan_items.filter((x) => x.pair_id === p.pair_id && x.active) : [p];
+    plan.forEach((x) => seen.add(x.id));
+    const ids = new Set(plan.map((x) => x.id));
+    const was = rowsOf(from, ids);
+    const now = rowsOf(to, ids);
+    if (was.length === 0 || matches(was, plan) || !matches(now, plan)) return [];
+    return [{ planId: p.id, name: p.name, was, plan, now }];
+  });
+}
+
+/** 'from 달처럼'을 골랐을 때 to 달에 쓸 줄과 지울 줄 */
+export function likeBefore(change: MonthOnlyChange, to: string): { rows: MonthItem[]; drop: string[] } {
+  const rows = change.was.map((i) => {
+    const id = i.id.includes(":") ? `${to}:${i.id.slice(i.id.indexOf(":") + 1)}` : `${to}:${i.id}`;
+    const now = change.now.find((x) => x.id === id);
+    // 서버가 채우는 칸은 옮기지 않는다. rev 는 지금 줄의 것
+    const row = { ...i };
+    for (const k of ["rev", "created_at", "created_by", "updated_at", "updated_by"] as const) delete row[k];
+    return { ...row, id, month: to, paid: false, paid_at: null, paid_by: null, paid_amount: null, ...(now?.rev !== undefined ? { rev: now.rev } : {}) };
+  });
+  const keep = new Set(rows.map((i) => i.id));
+  return { rows, drop: change.now.filter((i) => !keep.has(i.id)).map((i) => i.id) };
 }
 
 /** 이미 있는 달에 from 달 항목 중 빠진 것만 (반복 항목은 같은 항목, 일회성은 같은 이름·종류면 있는 것으로 본다) */

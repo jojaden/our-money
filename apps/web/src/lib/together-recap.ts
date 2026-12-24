@@ -1,4 +1,4 @@
-import { actualAmount, addMonths, itemDone, monthRow, periodOf, sum } from "./calc";
+import { actualAmount, addMonths, itemDone, itemsOf, monthRow, periodOf, sum } from "./calc";
 import { houseGoalAchievements } from "./house";
 import { jointSpendingChoices } from "./together";
 import type { Data } from "./types";
@@ -10,7 +10,7 @@ export function recapMonths(year: string) {
 export function togetherMonthRecap(data: Data, month: string) {
   const row = monthRow(data, month);
   const period = periodOf(month, data.settings.cycle_start);
-  const items = data.month_items.filter((item) => item.month === month);
+  const items = itemsOf(data, month);
   const confirmedSavings = items.filter((item) =>
     item.group === "saving" && (item.payer === "joint" || item.pair_id) && itemDone(data, item),
   );

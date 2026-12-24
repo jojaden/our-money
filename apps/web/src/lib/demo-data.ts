@@ -222,6 +222,7 @@ export function buildDemoData(today = ymd(new Date())): Data {
     users,
     events: demoEvents(today),
     nudges: [],
+    month_inflows: [],
   };
 }
 

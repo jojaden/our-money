@@ -401,6 +401,15 @@ function checkTitle(data: Data, c: Check, acc: Map<string, string>): string {
     const [from, to] = key.split(">");
     return `${name(from)} → ${name(to)} 이체`;
   }
+  if (c.kind === "move") {
+    const id = key.slice(2);
+    if (key.startsWith("e:")) {
+      const [from, to] = id.split(">");
+      return `${name(from)} → ${name(to)} 미리 옮기기`;
+    }
+    if (key.startsWith("w:")) return `${(data.month_inflows ?? []).find((f) => f.id === id)?.name || "저축"}에서 꺼내기`;
+    return `${data.month_items.find((i) => i.id === id)?.name ?? "대신 낸 돈"} 갚기`;
+  }
   if (c.kind === "card") return `${name(key)} 결제 준비`;
   if (c.kind === "event") return data.events.find((e) => e.id === key.split("@")[0])?.title ?? "지운 일정";
   return "정산";

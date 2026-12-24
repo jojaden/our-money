@@ -654,4 +654,82 @@ class CalcTest {
         val personal = nov[3].copy(methodB = Method.ACCOUNT_AUTO, accountIdB = "acc-joint")
         assertTrue(transfersOf(settings, month, listOf(personal), accounts).transfers.isEmpty()) // 현빈 월급통장에서 바로 나가는 개인 항목
     }
+
+    // 웹 plan-flows.test.mjs · month-start.test.mjs 와 같은 자료: 현빈 25일 360만, 예진 10일 240만, 60 : 40
+    private val flowSettings = Settings(
+        nameA = "현빈", nameB = "예진", salaryA = 3_600_000, salaryB = 2_400_000, salaryAccountA = "a-pay", salaryAccountB = "b-pay",
+        ratioA = 60, cycleStart = 1, payday = 25, paydayA = 25, paydayB = 10, paydayNextA = true, paydayNextB = false,
+    )
+    private val flowAccounts = listOf("a-pay" to Owner.A, "b-pay" to Owner.B, "a-auto" to Owner.A, "b-auto" to Owner.B, "fixed" to Owner.JOINT, "emergency" to Owner.JOINT)
+        .map { (id, owner) -> Account(id, id, AccountKind.BANK, owner) }
+    private val flowPlan = listOf(
+        PlanItem("rent", Group.FIXED, "월세", 1_100_000, Owner.JOINT, "fixed", Method.MANUAL, dueDay = 25),
+        PlanItem("ins-b", Group.FIXED, "예진 보험", 170_000, Owner.B, "b-auto", Method.MANUAL, dueDay = 20),
+        PlanItem("loan-b", Group.FIXED, "예진 학자금", 330_000, Owner.B, "b-auto", Method.MANUAL, dueDay = 15),
+        PlanItem("save-b", Group.SAVING, "예진 적금", 500_000, Owner.B, "b-auto", Method.MANUAL, goalAmount = 10_000_000, goalStart = 5_000_000),
+    )
+    private fun flowData(mode: SplitMode = SplitMode.FIXED, patch: Map<String, (MonthItem) -> MonthItem> = emptyMap()): AppData {
+        val months = listOf("2027-01", "2027-02")
+        return AppData(
+            settings = flowSettings.copy(splitMode = mode), accounts = flowAccounts, planItems = flowPlan,
+            months = months.map { Month(it, incomeA = 3_600_000, incomeB = 2_400_000, createdAt = it) },
+            monthItems = months.flatMap { m -> snapshotItems(m, flowPlan).map { patch[it.id]?.invoke(it) ?: it } },
+        )
+    }
+    private fun AppData.leftOf(month: String) = lanes(settings, monthRow(month), itemsOf(month), flowsOf(month)).map { it.left }
+
+    @Test fun repaying_restores_what_the_owner_would_have_paid() {
+        for (mode in SplitMode.entries) {
+            val base = flowData(mode)
+            val sameMonth = flowData(mode, mapOf("2027-01:ins-b" to { it.copy(fundedBy = Person.A, repayIn = 0) }))
+            assertEquals(base.leftOf("2027-01"), sameMonth.leftOf("2027-01"))
+            val nextMonth = flowData(mode, mapOf("2027-01:ins-b" to { it.copy(fundedBy = Person.A, repayIn = 1) }))
+            for (p in 0..1) assertEquals(base.leftOf("2027-01")[p] + base.leftOf("2027-02")[p], nextMonth.leftOf("2027-01")[p] + nextMonth.leftOf("2027-02")[p])
+            assertEquals(170_000, nextMonth.leftOf("2027-01")[1] - base.leftOf("2027-01")[1])
+        }
+    }
+
+    @Test fun repay_moves_between_salary_accounts() {
+        val cover = mapOf<String, (MonthItem) -> MonthItem>("2027-01:ins-b" to { it.copy(fundedBy = Person.A, repayIn = 1) })
+        assertEquals(
+            listOf(Move("m:2027-02:r:2027-01:ins-b", MoveKind.REPAY, Person.B, "b-pay", "a-pay", 170_000, "예진 보험")),
+            flowData(patch = cover).movesOf("2027-02"),
+        )
+        // 그냥 내주거나, 낼 사람을 되돌리면 갚을 돈이 없다
+        assertTrue(flowData(patch = mapOf("2027-01:ins-b" to { it.copy(fundedBy = Person.A) })).movesOf("2027-02").isEmpty())
+        assertTrue(flowData(patch = mapOf("2027-01:ins-b" to { it.copy(repayIn = 1) })).movesOf("2027-02").isEmpty())
+    }
+
+    @Test fun inflows_raise_only_the_receiver_and_withdrawals_lower_the_goal_once_checked() {
+        val base = flowData()
+        val out = MonthInflow("in-1", "2027-01", Person.B, InflowKind.WITHDRAW, 300_000, "비상금", "emergency", "save-b")
+        val data = base.copy(monthInflows = listOf(out))
+        assertEquals(listOf(0L, 300_000L), data.leftOf("2027-01").zip(base.leftOf("2027-01")) { x, y -> x - y })
+        val goal = flowPlan.last()
+        assertEquals(5_000_000, data.goalProgress(goal)!!.saved)
+        val checked = data.copy(checks = listOf(Check("m:2027-01:w:in-1", "2027-01", CheckKind.MOVE, 300_000, doneBy = Person.B)))
+        assertEquals(4_700_000, checked.goalProgress(goal)!!.saved)
+    }
+
+    @Test fun early_dues_split_the_transfer_until_it_was_checked_whole() {
+        val today = "2026-12-24"
+        val data = flowData(patch = mapOf("2027-01:loan-b" to { it.copy(dueDay = 5) }))
+        fun AppData.steps(day: String = today) = transferSteps("2027-01", day).filter { it.transfer.to == "b-auto" }.map { it.id to it.transfer.amount }
+        val parted = listOf("m:2027-01:e:b-pay>b-auto" to 330_000L, "t:2027-01:b-pay>b-auto" to 670_000L)
+        val whole = listOf("t:2027-01:b-pay>b-auto" to 1_000_000L)
+        assertEquals(parted, data.steps())
+        assertEquals(whole, data.steps("2027-03-02"))
+        val check = Check("t:2027-01:b-pay>b-auto", "2027-01", CheckKind.TRANSFER, 1_000_000, doneBy = Person.B)
+        assertEquals(whole, data.copy(checks = listOf(check)).steps())
+        assertEquals(parted, data.copy(checks = listOf(check.copy(amount = 670_000))).steps())
+    }
+
+    @Test fun month_only_changes_do_not_carry_over() {
+        val data = flowData(patch = mapOf("2027-02:rent" to { it.copy(amount = 1, fundedBy = Person.A) }, "2027-02:save-b" to { it.copy(skipped = true) }))
+        assertEquals(listOf("rent", "ins-b", "loan-b"), data.itemsOf("2027-02").map { it.planItemId })
+        assertEquals(snapshotItems("2027-03", flowPlan), data.startItems("2027-02", "2027-03"))
+        // 예전 방식으로 지운 항목은 되살리지 않는다
+        val removed = data.copy(monthItems = data.monthItems.filter { it.id != "2027-02:save-b" }, planItems = flowPlan.map { it.copy(createdAt = "2026-01-01") })
+        assertTrue(removed.startItems("2027-02", "2027-03").none { it.planItemId == "save-b" })
+    }
 }

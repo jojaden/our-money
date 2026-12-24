@@ -1,0 +1,41 @@
+/* 플랜 (docs/design-system/plan-stages.md) — 첫 화면은 배경 위에 바로 얹은 목록, 등록 화면은 회색 바탕의 흰 묶음 */
+
+/* ---------- 등록 화면 ---------- */
+
+.sheet.planpage, .detail-pane.planpage { background: var(--bg-grouped); }
+.planpage .sheet-body { padding-inline: 16px; }
+.planpage .sheet-head h2 { word-break: keep-all; overflow-wrap: anywhere; }
+.pl-lead { margin: -14px 4px 18px; color: var(--label-2); font: 500 15px/22px var(--font-text); word-break: keep-all; }
+.pl-block { margin-top: 20px; }
+.pl-block > h3 { margin: 0 14px 8px; color: var(--label-2); font: 600 14px/20px var(--font-text); }
+.pl-group { margin: 0; padding: 4px 16px; border-radius: var(--radius-lg); background: var(--bg-elevated); list-style: none; }
+.pl-group + .pl-group { margin-top: 12px; }
+.pl-note { margin: 8px 14px 0; color: var(--label-2); font: 500 14px/20px var(--font-text); word-break: keep-all; }
+.pl-note.warn { color: var(--warning-ink); }
+.pl-group > * + *:not(.seg) { border-top: 0.6px solid var(--line); }
+
+.pl-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; width: 100%; min-height: 50px; padding: 12px 0; border: 0; background: none; color: var(--label-1); text-align: left; }
+button.pl-pair { cursor: pointer; }
+button.pl-pair:active { opacity: 0.6; }
+.pl-pair .k { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; font: 500 16px/24px var(--font-text); }
+.pl-pair .v { min-width: 0; color: var(--label-2); font: 500 15px/24px var(--font-text); text-align: right; overflow-wrap: anywhere; }
+.pl-pair .v .money { color: var(--label-1); font: 600 16px/24px var(--font-display); white-space: normal; }
+.pl-pair .v .money.neg { color: var(--negative-ink); }
+.pl-pair.strong .k { font-weight: 700; }
+.pl-pair.strong .v .money { font-weight: 700; font-size: 18px; }
+.pl-pair .chev { flex: none; color: var(--label-2); transition: transform var(--dur-fast) var(--ease-decelerate); }
+.pl-pair[aria-expanded="true"] .chev { transform: rotate(180deg); }
+
+.pl-flow li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; padding: 11px 0; }
+.pl-flow li > div { flex: 1 1 60%; min-width: 0; }
+.pl-flow .s, .pl-flow .t { display: block; overflow-wrap: anywhere; }
+.pl-flow .s, .pl-choice .s { color: var(--label-2); font: 500 14px/20px var(--font-text); }
+.pl-flow .t { font: 600 16px/23px var(--font-text); word-break: keep-all; }
+.pl-flow .money { margin-left: auto; font: 600 16px/23px var(--font-display); }
+
+.pl-group.pl-choice { padding-block: 14px 16px; }
+.pl-group.pl-choice > * + * { border-top: 0; }
+.pl-choice .t { font: 600 17px/24px var(--font-text); overflow-wrap: anywhere; }
+.pl-choice .seg { margin-top: 10px; }
+
+@media (prefers-reduced-motion: reduce) { .pl-pair .chev { transition: none; } }

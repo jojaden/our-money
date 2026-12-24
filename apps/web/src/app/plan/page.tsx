@@ -1,14 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import { Calculator, ChevronDown, ChevronRight, Pencil, Download, Users } from "lucide-react";
+import { useMemo, useState } from "react";
+import { CalendarClock, Calculator, ChevronDown, ChevronRight, Pencil, Download, Users } from "lucide-react";
 import { Icon } from "@/components/ds/Icon";
 import { ImportSheet } from "@/components/ImportSheet";
 import { SimulationSheet } from "@/components/SimulationSheet";
 import type { Group, MonthItem, Owner, PlanItem } from "@/lib/types";
 import { GROUP_LABEL, METHOD_LABEL } from "@/lib/types";
 import { blankMonth, useData } from "@/lib/store";
-import { goalProgress, groupTotals, incomeOf, itemRows, itemsOf, lanes, monthRow, nameOf, ratioA, split, sourceFor, type PaySource } from "@/lib/calc";
+import { currentMonth, goalProgress, groupTotals, incomeOf, itemRows, itemsOf, lanes, monthRow, nameOf, ratioA, split, sourceFor, type PaySource } from "@/lib/calc";
 import { iga, monthLabel, num } from "@/lib/format";
 import { payeeOf } from "@/lib/payee";
 import { FirstRun, MonthHeader } from "@/components/MonthHeader";
@@ -19,6 +19,8 @@ import { EmptyState } from "@/components/ds/EmptyState";
 import { SplitBar } from "@/components/SplitBar";
 import { ShareCalc } from "@/components/ShareCalc";
 import { GoalBar } from "@/components/GoalBar";
+import { NextMonthSheet, nextMonthAsk, nextMonthKey } from "@/components/plan/NextMonthSheet";
+import { useAnswered } from "@/lib/answered";
 import { Arrange, Slot } from "@/components/Arrange";
 
 /** 플랜에서 옮길 수 있는 카드와 처음 순서 (폰) */
@@ -46,6 +48,10 @@ export default function PlanPage() {
   const [importOpen, setImportOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [simulationOpen, setSimulationOpen] = useState(false);
+  const [nextOpen, setNextOpen] = useState(false);
+  const answered = useAnswered();
+  // 이 달을 만들면서 원래대로 돌아간 것 — 지난 달에는 묻지 않는다
+  const ask = useMemo(() => (month >= currentMonth(s.cycle_start, today) ? nextMonthAsk(data, month) : null), [data, month, s.cycle_start, today]);
   // 폰에서 펼친 묶음 (처음엔 모두 접어 이름 몇 개만 보인다. 데스크톱은 CSS 가 늘 펼친다)
   const [unfolded, setUnfolded] = useState<Group[]>([]);
   // 고정비 카드에서 펼친 칸 (공동 · 사람마다). 처음엔 모두 접혀 있고, 누른 칸만 바로 아래로 펼쳤다 접는다 (폭과 상관없이)
@@ -61,12 +67,28 @@ export default function PlanPage() {
   // 누가 낼지 안 정해 비율로 나뉘는 공동 항목 수 — 있으면 '월급이 나뉘는 곳' 위에 알림 카드 하나.
   // 일부러 비율대로 둘 수도 있으니 한 번 눌러 들어가면 이 기기에서 다시 띄우지 않는다 (Nudges 일회성)
   const undecided = items.filter((i) => i.payer === "joint" && !i.pair_id && !i.funded_by && i.group !== "allowance").length;
-  const nudges: Nudge[] =
-    undecided > 0
+  const nudges: Nudge[] = [
+    ...(ask && !answered(nextMonthKey(month))
+      ? [
+          {
+            key: nextMonthKey(month),
+            sticky: true,
+            tone: "neutral" as const,
+            icon: CalendarClock,
+            onClick: () => setNextOpen(true),
+            text: (
+              <>
+                <b>{monthLabel(ask.from)}에만 바꾼 것</b> {ask.items.length + ask.salary.length}건이 원래대로 돌아왔어요
+              </>
+            ),
+          },
+        ]
+      : []),
+    ...(undecided > 0
       ? [
           {
             key: "plan-who-pays",
-            tone: "neutral",
+            tone: "neutral" as const,
             icon: Users,
             onClick: () => setShareOpen(true),
             text: (
@@ -76,7 +98,8 @@ export default function PlanPage() {
             ),
           },
         ]
-      : [];
+      : []),
+  ];
   const accName = (id: string | null) => (id ? data.accounts.find((a) => a.id === id)?.name ?? "삭제된 계좌" : null);
 
   const pctOf = (v: number) => (income > 0 ? `${Math.round((v / income) * 100)}%` : "–");
@@ -355,6 +378,7 @@ export default function PlanPage() {
         />
       </Sheet>
       <ItemSheet open={sheet.open} item={sheet.item} group={sheet.group} onOpenChange={(open) => setSheet((x) => ({ ...x, open }))} />
+      <NextMonthSheet open={nextOpen} onOpenChange={setNextOpen} ask={ask} month={month} />
       <IncomeSheet open={incomeOpen} onOpenChange={setIncomeOpen} />
       <ImportSheet open={importOpen} onOpenChange={setImportOpen} />
       <SimulationSheet open={simulationOpen} onOpenChange={setSimulationOpen} data={data} month={m} today={today} />

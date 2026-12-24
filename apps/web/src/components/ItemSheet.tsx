@@ -176,7 +176,7 @@ export function ItemSheet({
   // 플랜 화면과 같은 달 값 (아직 시작하지 않은 달은 빈 플랜의 월급)
   const monthNow = monthRow(data, month) ?? blankMonth(data, month);
   // 이 항목(나눠 낸 상대 몫 포함)을 뺀 이번 달 항목 — 적는 중인 값을 더해 비율을 미리 본다
-  const others = data.month_items.filter((i) => i.month === month && i.id !== item?.id && i.id !== partner?.id);
+  const others = data.month_items.filter((i) => i.month === month && !i.skipped && i.id !== item?.id && i.id !== partner?.id);
 
   const [name, setName] = useState("");
   const [group, setGroup] = useState<Group>("fixed");
@@ -443,6 +443,8 @@ export function ItemSheet({
         // 025 전 DB 의 줄에는 칸이 없어 정하지 않았으면 보내지 않는다
         ...(fund !== null || (prev && prev.funded_by !== undefined) ? { funded_by: fund } : {}),
         ...secondFields(prev),
+        // 쉬던 항목을 저장하면 다시 넣는다
+        ...(prev?.skipped ? { skipped: false } : {}),
         ...fields,
         rev: prev?.rev,
       });
@@ -461,10 +463,11 @@ export function ItemSheet({
     }
     onOpenChange(false);
     if (!(await batch(ops))) return;
-    toast(later ? `저장했어요 · ${monthLabel(startM)}부터 들어가요` : forward ? "저장했어요 · 다음 달부터도 적용" : "이번 달만 바꿨어요");
+    toast(later ? `저장했어요 · ${monthLabel(startM)}부터 들어가요` : forward ? "저장했어요 · 다음 달부터도 적용" : item?.plan_item_id ? `${monthLabel(month)}만 바꿨어요 · 다음 달에는 원래대로 돌아가요` : `${monthLabel(month)}에만 넣었어요`);
   };
 
-  // 빼기: 나눠 낸 항목은 두 사람 몫을 함께 뺀다. "다음 달부터도 적용"이 켜져 있고 플랜 항목이 있으면 다음 달부터도 끈다
+  // 빼기: 나눠 낸 항목은 두 사람 몫을 함께 뺀다. "다음 달부터도 적용"이 켜져 있고 플랜 항목이 있으면 다음 달부터도 끈다.
+  // 반복 항목을 이번 달만 빼면 줄은 남기고 쉰다 — 지우면 다음 달에 돌아올 근거가 없다 (migrations/030)
   const delRows = item ? (paired ? [ia!, ib!] : [item]) : [];
   const delPlans = delRows.flatMap((r) => {
     const p = r.plan_item_id ? data.plan_items.find((x) => x.id === r.plan_item_id) : undefined;
@@ -478,6 +481,11 @@ export function ItemSheet({
     onOpenChange(false);
     // 이번 달에서 빼기와 다음 달부터 끄기를 한 트랜잭션으로
     const off = delForward;
+    if (!off && plans.length > 0) {
+      if (!(await batch([upsertOp("month_items", rows.map((r) => ({ ...r, skipped: true })))]))) return;
+      toast(`${monthLabel(month)}만 쉬어요 · 다음 달에는 다시 들어가요`, () => void batch([upsertOp("month_items", rows.map((r) => ({ ...r, skipped: false })))]));
+      return;
+    }
     if (!(await batch([deleteOp("month_items", rows.map((r) => r.id)), ...(off ? [upsertOp("plan_items", plans.map((p) => ({ ...p, active: false })))] : [])]))) return;
     toast(off ? "이번 달과 다음 달부터 뺐어요" : "이번 달에서 뺐어요", () => {
       void batch([...(plans.length ? [upsertOp("plan_items", plans)] : []), upsertOp("month_items", rows)]);
@@ -507,7 +515,7 @@ export function ItemSheet({
   const draft = { group, payer: splitOn ? ("joint" as Owner) : payer, amount, pair_id: null, funded_by: splitOn || fundedBy === payer ? null : fundedBy };
   // 나중 달부터 시작하는 새 항목은 이번 달에 들어가지 않으니 비율에도 넣지 않는다
   const rA = ratioA(s, monthNow, later ? others : [...others, draft]);
-  const rBefore = ratioA(s, monthNow, item ? data.month_items.filter((i) => i.month === month) : others);
+  const rBefore = ratioA(s, monthNow, item ? data.month_items.filter((i) => i.month === month && !i.skipped) : others);
   const pctA = Math.round(rA * 100);
   const pctBefore = Math.round(rBefore * 100);
 
@@ -1019,7 +1027,7 @@ export function ItemSheet({
 type Income = Pick<Month, "income_a" | "income_b" | "extra_income" | "extra_note">;
 
 export function IncomeSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
-  const { data, month, batch, upsert, toast } = useData();
+  const { data, month, batch, toast } = useData();
   const s = data.settings;
   const saved = data.months.find((x) => x.id === month);
   // 빈 플랜이면 지난달(없으면 설정) 월급으로 채운 새 달 — 저장하면 그 달이 시작된다
@@ -1029,6 +1037,8 @@ export function IncomeSheet({ open, onOpenChange }: { open: boolean; onOpenChang
   const [extra, setExtra] = useState<number | null>(null);
   const [tried, setTried] = useState(false);
   const [note, setNote] = useState("");
+  // 월급이 이번 달만 다른지, 앞으로도 이 금액인지 — 새 달은 설정의 월급으로 시작한다
+  const [always, setAlways] = useState(true);
   // 열 때만 채운다 — 다른 앱에 다녀와 다시 불러오거나 상대가 그 달을 고쳐도 적던 값이 되돌아가지 않게
   const [wasOpen, setWasOpen] = useState(false);
   const [base, setBase] = useState<Income>({ income_a: 0, income_b: 0, extra_income: 0, extra_note: "" });
@@ -1040,6 +1050,7 @@ export function IncomeSheet({ open, onOpenChange }: { open: boolean; onOpenChang
       setB(m.income_b);
       setExtra(m.extra_income);
       setNote(m.extra_note);
+      setAlways(true);
       setBase({ income_a: m.income_a, income_b: m.income_b, extra_income: m.extra_income, extra_note: m.extra_note });
     }
   }
@@ -1047,6 +1058,7 @@ export function IncomeSheet({ open, onOpenChange }: { open: boolean; onOpenChang
   const form: Income = { income_a: a ?? 0, income_b: b ?? 0, extra_income: extra ?? 0, extra_note: note.trim() };
   const changed = Object.fromEntries((Object.keys(form) as (keyof Income)[]).filter((k) => form[k] !== base[k]).map((k) => [k, form[k]])) as Partial<Income>;
   const dirty = Object.keys(changed).length > 0;
+  const salaryChanged = changed.income_a !== undefined || changed.income_b !== undefined;
   const errors = { a: rangeError(a, MAX_AMOUNT), b: rangeError(b, MAX_AMOUNT), x: rangeError(extra, MAX_AMOUNT) };
 
   const saveIncome = async () => {
@@ -1057,11 +1069,14 @@ export function IncomeSheet({ open, onOpenChange }: { open: boolean; onOpenChang
       return;
     }
     onOpenChange(false);
-    const ok = saved
-      ? await batch([{ table: "months", op: "upsert", rows: [{ id: saved.id, rev: saved.rev, ...changed }] }])
-      : await upsert("months", [{ ...m, ...changed }]);
+    const salary = { ...(changed.income_a !== undefined ? { salary_a: changed.income_a } : {}), ...(changed.income_b !== undefined ? { salary_b: changed.income_b } : {}) };
+    const forever = salaryChanged && always;
+    const ok = await batch([
+      ...(forever ? [upsertOp("settings", [{ ...s, ...salary }])] : []),
+      saved ? { table: "months", op: "upsert", rows: [{ id: saved.id, rev: saved.rev, ...changed }] } : upsertOp("months", [{ ...m, ...changed }]),
+    ]);
     if (!ok) return;
-    toast("수입을 저장했어요");
+    toast(!salaryChanged ? "수입을 저장했어요" : forever ? `${monthLabel(month)}부터 매달 이 월급으로 계산해요` : `${monthLabel(month)}만 바꿨어요 · 다음 달에는 원래 월급으로 돌아가요`);
   };
 
   return (
@@ -1091,6 +1106,20 @@ export function IncomeSheet({ open, onOpenChange }: { open: boolean; onOpenChang
         <AmountInput id="in-b" value={b} onChange={setB} error={tried && errors.b ? "in-b-error" : undefined} />
         {tried && errors.b && <p className="help error" id="in-b-error">{errors.b}</p>}
       </div>
+      {salaryChanged && (
+        <div className="field">
+          <span className="label">월급은 언제까지</span>
+          <Segmented
+            label="월급 적용"
+            value={always ? "always" : "month"}
+            onChange={(v) => setAlways(v === "always")}
+            options={[
+              { value: "month", label: `${monthLabel(month)}만` },
+              { value: "always", label: `${monthLabel(month)}부터 매달` },
+            ]}
+          />
+        </div>
+      )}
       <div className="field">
         <Label htmlFor="in-x">기타 수입</Label>
         <AmountInput id="in-x" value={extra} onChange={setExtra} error={tried && errors.x ? "in-x-error" : undefined} aria-describedby="in-x-help" />
