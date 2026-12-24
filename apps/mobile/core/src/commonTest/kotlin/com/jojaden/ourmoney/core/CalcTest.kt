@@ -734,6 +734,22 @@ class CalcTest {
         assertEquals(parted, data.copy(checks = listOf(check.copy(amount = 670_000))).steps())
     }
 
+    @Test fun early_check_survives_when_the_rest_is_skipped() {
+        val check = Check("m:2027-01:e:b-pay>b-auto", "2027-01", CheckKind.MOVE, 330_000, doneBy = Person.B)
+        val data = flowData(patch = mapOf("2027-01:loan-b" to { it.copy(dueDay = 5) }))
+        val others = data.transferSteps("2027-01", "2026-12-24").first { it.id == "t:2027-01:b-pay>b-auto" }.transfer.parts.map { it.item.id }
+        val left = data.copy(monthItems = data.monthItems.filter { it.id !in others }, checks = listOf(check))
+        assertEquals(listOf(check.id to 330_000L), left.transferSteps("2027-01", "2026-12-24").filter { it.transfer.to == "b-auto" }.map { it.id to it.transfer.amount })
+    }
+
+    @Test fun repay_skips_a_missing_month_and_a_shared_salary_account() {
+        val cover = mapOf<String, (MonthItem) -> MonthItem>("2027-01:ins-b" to { it.copy(fundedBy = Person.A, repayIn = 1) })
+        val data = flowData(patch = cover)
+        val gap = data.copy(months = data.months.map { if (it.id == "2027-02") it.copy(id = "2027-03") else it })
+        assertEquals(listOf(170_000L), gap.movesOf("2027-03").map { it.amount })
+        assertTrue(data.copy(settings = data.settings.copy(salaryAccountB = data.settings.salaryAccountA)).movesOf("2027-02").isEmpty())
+    }
+
     @Test fun month_only_changes_do_not_carry_over() {
         val data = flowData(patch = mapOf("2027-02:rent" to { it.copy(amount = 1, fundedBy = Person.A) }, "2027-02:save-b" to { it.copy(skipped = true) }))
         assertEquals(listOf("rent", "ins-b", "loan-b"), data.itemsOf("2027-02").map { it.planItemId })

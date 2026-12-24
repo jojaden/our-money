@@ -129,7 +129,7 @@ test("나눠서 체크한 기록은 어느 쪽을 먼저 해도, 달이 지나�
   for (const [checks, today] of [[[e], TODAY], [[t], TODAY], [[e, t], "2027-03-02"]]) assert.deepEqual(steps(make(EARLY, { checks }), today), [["move", 330_000, true], ["transfer", 740_000, false]]);
 });
 
-const { draftOf, driftsOf, earlyDues, fillChoices, fillRows, flowRows, fundFields, isFronted, leftOf, missingSource, onlyThisMonth, partnerChanges, stashRow, suggestedCover } = await import("./plan.ts");
+const { draftOf, driftsOf, earlyDues, fillChoices, fillRows, flowRows, fundFields, isFronted, laterRows, leftOf, missingSource, onlyThisMonth, partnerChanges, stashRow, suggestedCover } = await import("./plan.ts");
 const one = (d, name) => d.month_items.find((i) => i.id === `2027-01:${name}`);
 const paths = (rows) => rows.map((r) => [r.date, r.from, r.to ?? r.how, r.amount]);
 
@@ -258,4 +258,25 @@ test("상대가 먼저 보내 준 돈은 지난 월급에서 옮기지 않는다
   const steps = (patch) => transferSteps(make({ "2027-01:b학자금": { due_day: 5, ...patch } }), "2027-01", TODAY).filter((t) => t.early).map(isFronted);
   assert.deepEqual(steps({}), [false]);
   assert.deepEqual(steps({ funded_by: "a", repay_in: 0 }).includes(false), false);
+});
+
+test("미리 옮긴 뒤 나머지 항목이 빠져도 같은 돈을 다시 보내라고 하지 않는다", () => {
+  const id = "m:2027-01:e:b-pay>b-auto";
+  const checks = [{ id, month: "2027-01", kind: "move", amount: 70_000, done_at: "x", done_by: "b" }];
+  const d = make({ "2027-01:b통신": { due_day: 5 }, "2027-01:b보험": { skipped: true }, "2027-01:b학자금": { skipped: true }, "2027-01:b용돈": { skipped: true } }, { checks });
+  assert.deepEqual(transferSteps(d, "2027-01", TODAY).filter((t) => t.transfer.to === "b-auto").map((t) => [t.id, t.transfer.amount]), [[id, 70_000]]);
+});
+
+test("같은 월급통장이면 갚는 이체가 없고, 달을 건너뛰어도 갚을 돈이 사라지지 않는다", () => {
+  const cover = { "2027-01:b보험": { funded_by: "a", repay_in: 1 } };
+  assert.deepEqual(movesOf(make(cover, { settings: { salary_account_b: "a-pay" } }), "2027-02"), []);
+  const d = make(cover);
+  const gap = { ...d, months: d.months.map((m) => (m.id === "2027-02" ? { ...m, id: "2027-03" } : m)), month_items: d.month_items.map((i) => (i.month === "2027-02" ? { ...i, month: "2027-03", id: i.id.replace("-02", "-03") } : i)) };
+  assert.deepEqual(movesOf(gap, "2027-03").map((m) => m.amount), [170_000]);
+});
+
+test("매달로 고치면 이미 만든 다음 달에도 들어가고, 그 달만 바꾼 값은 지킨다", () => {
+  const plan = { ...PLAN.find((p) => p.id === "관리비"), amount: 300_000 };
+  assert.deepEqual(laterRows(make(), "2027-01", [plan]).map((i) => [i.id, i.amount]), [["2027-02:관리비", 300_000]]);
+  assert.deepEqual(laterRows(make({ "2027-02:관리비": { amount: 310_000 } }), "2027-01", [plan]), []);
 });

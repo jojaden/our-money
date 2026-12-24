@@ -150,7 +150,7 @@ function ownerForRatio(i: Funded): Owner {
   return repayIn(i) === null ? fundOf(i) : i.payer;
 }
 
-/** 이번 달만 옮겨 두는 돈(더 들어온 돈·남는 돈 둘 곳)의 항목 id. 다른 달로 가져와도 앞 달 부분만 바뀐다 */
+/** 이번 달만 옮겨 두는 돈(더 들어온 돈·남는 돈 둘 곳)의 항목 id. 다른 달로 가져오지 않는다 */
 export const stashId = (month: string, key: string) => `${month}:stash-${key}`;
 
 function isStash(i: Partial<Pick<MonthItem, "id" | "plan_item_id">>): boolean {
@@ -437,7 +437,9 @@ export function repaysOf(data: Data, month: string): Repay[] {
     itemsOf(data, m)
       .filter((i) => repayIn(i) === when)
       .map((item) => ({ item, from: item.payer as Person, to: item.funded_by as Person, amount: item.amount }));
-  return [...of(addMonths(month, -1), 1), ...of(month, 0)].filter((r) => r.amount > 0);
+  // 가운데 달을 만들지 않고 건너뛰었으면 그다음에 만든 달에서 갚는다
+  const before = (monthRow(data, month) && latestMonthBefore(data, month)) || addMonths(month, -1);
+  return [...of(before, 1), ...of(month, 0)].filter((r) => r.amount > 0);
 }
 
 /** 030 전에 기기에 저장해 둔 내용(SNAPSHOT_KEY)에는 이 표가 없다 */
@@ -574,8 +576,10 @@ export function transferSteps(data: Data, month: string, today = ymd(new Date())
       return { ...t, parts, amount: sum(parts, (p) => p.amount), dueDay: days.length ? Math.min(...days) : null };
     };
     const [first, rest] = [pick(true), pick(false)];
-    if (first.parts.length === 0 || rest.parts.length === 0) return [whole];
     const earlyId = checkId("move", month, `e:${t.id}`);
+    if (first.parts.length === 0) return [whole];
+    // 미리 옮긴 뒤 나머지 항목이 빠졌으면 그 체크를 이어 쓴다 — 같은 돈을 다시 보내라고 하지 않게
+    if (rest.parts.length === 0) return [findCheck(data.checks, earlyId) ? { ...whole, id: earlyId, kind: "move" } : whole];
     const done = findCheck(data.checks, id);
     const parted = findCheck(data.checks, earlyId) || (open && (!done || done.amount === rest.amount));
     return parted ? [{ id: earlyId, kind: "move", transfer: first, early: true }, { id, kind: "transfer", transfer: rest, early: false }] : [whole];
@@ -605,7 +609,8 @@ export function movesOf(data: Data, month: string): Move[] {
     ...inflowsOf(data, month)
       .filter((f) => f.kind === "withdraw")
       .map((f): Move => ({ id: checkId("move", month, `w:${f.id}`), kind: "withdraw", person: f.person, from: f.account_id, to: salaryAccount(s, f.person), amount: f.amount, name: f.name, inflow: f })),
-  ];
+    // 두 사람이 같은 월급통장을 쓰면 옮길 것이 없다
+  ].filter((v) => v.from === null || v.from !== v.to);
 }
 
 export function checkId(kind: CheckKind, month: string, key = ""): string {
@@ -1083,7 +1088,7 @@ export function itemsFromMonth(data: Data, from: string, to: string, opts: { one
     if (i.plan_item_id) {
       if (!active.has(i.plan_item_id)) continue;
       out.push({ ...i, ...reset, id: `${to}:${i.plan_item_id}`, month: to });
-    } else if (opts.oneOffs) {
+    } else if (opts.oneOffs && !isStash(i)) {
       const key = i.id.includes(":") ? i.id.slice(i.id.indexOf(":") + 1) : i.id;
       out.push({ ...i, ...reset, id: `${to}:${key}`, month: to });
     }
@@ -1114,7 +1119,7 @@ export function startItems(data: Data, from: string, to: string, opts: { oneOffs
 }
 
 /** 값이 달라졌는지 비교할 칸 */
-const PLAN_FIELDS = ["name", "amount", "payer", "funded_by", "repay_in", "method", "account_id", "card_id", "method_b", "account_id_b", "card_id_b", "due_day", "to_account_id", "to_name"] as const;
+export const PLAN_FIELDS = ["name", "amount", "payer", "funded_by", "repay_in", "method", "account_id", "card_id", "method_b", "account_id_b", "card_id_b", "due_day", "to_account_id", "to_name"] as const;
 
 /** 그 달의 줄이 원래 플랜과 같은가 */
 export function sameAsPlan(i: MonthItem, p: PlanItem): boolean {

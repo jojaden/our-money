@@ -254,7 +254,9 @@ data class Repay(val item: MonthItem, val from: Person, val to: Person, val amou
 
 fun AppData.repaysOf(month: String): List<Repay> {
     fun of(m: String, whenIn: Int) = itemsOf(m).filter { it.repayWhen() == whenIn }.map { Repay(it, it.payer.person!!, it.fundedBy!!, it.amount) }
-    return (of(addMonths(month, -1), 1) + of(month, 0)).filter { it.amount > 0 }
+    // 가운데 달을 만들지 않고 건너뛰었으면 그다음에 만든 달에서 갚는다
+    val before = monthRow(month)?.let { latestMonthBefore(month) } ?: addMonths(month, -1)
+    return (of(before, 1) + of(month, 0)).filter { it.amount > 0 }
 }
 
 fun AppData.inflowsOf(month: String): List<MonthInflow> = monthInflows.filter { it.month == month }
@@ -369,8 +371,10 @@ fun AppData.transferSteps(month: String, today: String = todayString()): List<Tr
         val whole = listOf(TransferStep(id, CheckKind.TRANSFER, t, isEarly(t.dueDay)))
         val first = pick(true)
         val rest = pick(false)
-        if (first.parts.isEmpty() || rest.parts.isEmpty()) return@flatMap whole
         val earlyId = checkId(CheckKind.MOVE, month, "e:${t.id}")
+        if (first.parts.isEmpty()) return@flatMap whole
+        // 미리 옮긴 뒤 나머지 항목이 빠졌으면 그 체크를 이어 쓴다 — 같은 돈을 다시 보내라고 하지 않게
+        if (rest.parts.isEmpty()) return@flatMap if (checks.find(earlyId) != null) listOf(TransferStep(earlyId, CheckKind.MOVE, first, true)) else whole
         val done = checks.find(id)
         val parted = checks.find(earlyId) != null || (open && (done == null || done.amount == rest.amount))
         if (parted) listOf(TransferStep(earlyId, CheckKind.MOVE, first, true), TransferStep(id, CheckKind.TRANSFER, rest, false)) else whole
@@ -383,11 +387,12 @@ enum class MoveKind { REPAY, WITHDRAW }
 data class Move(val id: String, val kind: MoveKind, val person: Person, val from: String?, val to: String?, val amount: Long, val name: String)
 
 fun AppData.movesOf(month: String): List<Move> =
-    repaysOf(month).map {
+    // 두 사람이 같은 월급통장을 쓰면 옮길 것이 없다
+    (repaysOf(month).map {
         Move(checkId(CheckKind.MOVE, month, "r:${it.item.id}"), MoveKind.REPAY, it.from, settings.salaryAccount(it.from), settings.salaryAccount(it.to), it.amount, it.item.name)
     } + inflowsOf(month).filter { it.kind == InflowKind.WITHDRAW }.map {
         Move(checkId(CheckKind.MOVE, month, "w:${it.id}"), MoveKind.WITHDRAW, it.person, it.accountId, settings.salaryAccount(it.person), it.amount, it.name)
-    }
+    }).filter { it.from == null || it.from != it.to }
 
 fun checkId(kind: CheckKind, month: String, key: String = ""): String = when (kind) {
     CheckKind.TRANSFER -> "t:$month:$key"
@@ -691,7 +696,7 @@ fun AppData.itemsFromMonth(from: String, to: String, oneOffs: Boolean = false): 
         if (i.planItemId != null) {
             if (i.planItemId !in active) continue
             out += reset.copy(id = "$to:${i.planItemId}")
-        } else if (oneOffs) {
+        } else if (oneOffs && !i.isStash()) {
             val key = if (':' in i.id) i.id.substringAfter(':') else i.id
             out += reset.copy(id = "$to:$key")
         }

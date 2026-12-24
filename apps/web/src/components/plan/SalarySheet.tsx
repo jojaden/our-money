@@ -78,9 +78,18 @@ export function SalarySheet({ open, onOpenChange }: { open: boolean; onOpenChang
     if (!dirty) return;
     const forever = always && changed.length > 0;
     const saved = monthRow(data, month);
+    // 월급날에 미리 만들어진 다음 달들 — 그 달만 다르게 정하지 않았으면(설정 월급 그대로면) 같이 바꾼다
+    const later = !forever
+      ? []
+      : data.months.flatMap((x) => {
+          if (x.id <= month) return [];
+          const next = { ...(changed.includes("a") && x.income_a === s.salary_a ? { income_a: income.income_a } : {}), ...(changed.includes("b") && x.income_b === s.salary_b ? { income_b: income.income_b } : {}) };
+          return Object.keys(next).length ? [{ table: "months" as const, op: "upsert" as const, rows: [{ id: x.id, rev: x.rev, ...next }] }] : [];
+        });
     const ok = await batch([
       ...(forever || mode !== base.mode ? [upsertOp("settings", [{ ...s, ...(forever ? salary : {}), split_mode: mode }])] : []),
       ...(changed.length ? [saved ? { table: "months" as const, op: "upsert" as const, rows: [{ id: saved.id, rev: saved.rev, ...income }] } : upsertOp("months", [{ ...m, ...income }])] : []),
+      ...later,
     ]);
     if (!ok) return;
     toast(!changed.length ? `같이 내는 돈을 ${modes.find((x) => x.value === mode)!.label}로 나눠요` : forever ? `${monthLabel(month)}부터 매달 이 월급으로 계산해요` : `${monthLabel(month)}만 바꿨어요 · 다음 달에는 원래 월급으로 돌아가요`);

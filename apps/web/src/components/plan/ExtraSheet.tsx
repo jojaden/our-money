@@ -73,7 +73,8 @@ export function ExtraSheet({ open, inflow, onOpenChange }: { open: boolean; infl
     }
     const row = inflowOf(newId("in"))!;
     // 옮겨 둘 저축은 들어온 돈의 id 로 만든다 — 들어온 돈을 빼면 함께 찾아 뺀다
-    const item = rowOf(row.id);
+    const moved = inflow && data.month_items.find((i) => i.id === stashId(month, inflow.id));
+    const item = moved ? (moved.payer === person ? null : { ...moved, payer: person }) : rowOf(row.id);
     onOpenChange(false);
     const ok = await batch([
       ...(!saved ? [upsertOp("months", [blankMonth(data, month)])] : legacy ? [{ table: "months" as const, op: "upsert" as const, rows: [{ id: saved.id, rev: saved.rev, extra_income: 0, extra_note: "" }] }] : []),

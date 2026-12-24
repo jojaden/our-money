@@ -16,6 +16,7 @@ import {
   other,
   paydayDate,
   ratioA,
+  PLAN_FIELDS,
   sameAsPlan,
   sourceFor,
   split,
@@ -152,6 +153,21 @@ export function onlyThisMonth(data: Data, rows: MonthItem[]): boolean {
   return rows.some((i) => {
     const p: PlanItem | undefined = i.plan_item_id ? data.plan_items.find((x) => x.id === i.plan_item_id) : undefined;
     return !p || !p.active || !sameAsPlan(i, p);
+  });
+}
+
+/**
+ * '매달'로 고친 플랜을 이미 만들어 둔 다음 달들에도 넣는다 — 월급날이 되면 다음 달이 미리 만들어진다.
+ * 그 달만 다르게 정해 둔 줄은 그대로 둔다. 나눠 내기를 켜고 끈 것은 줄 수가 달라져 다음에 만드는 달부터 바뀐다
+ */
+export function laterRows(data: Data, month: string, plans: PlanItem[]): MonthItem[] {
+  return plans.flatMap((next) => {
+    const was = data.plan_items.find((p) => p.id === next.id);
+    if (!was || (was.pair_id ?? null) !== (next.pair_id ?? null)) return [];
+    return data.month_items
+      .filter((i) => i.month > month && i.plan_item_id === next.id && !i.skipped && sameAsPlan(i, was))
+      .map((i) => ({ ...i, ...Object.fromEntries(PLAN_FIELDS.filter((k) => next[k] !== undefined).map((k) => [k, next[k]])) }))
+      .filter((i) => !sameAsPlan(i, was));
   });
 }
 

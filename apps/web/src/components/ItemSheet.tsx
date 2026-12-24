@@ -13,7 +13,7 @@ import { blankMonth, useData } from "@/lib/store";
 import { deleteOp, upsertOp, type Op } from "@/lib/repo";
 import { addMonths, monthRow, nameOf, other, partnerOf, paydayDate, ratioA, sourceFor, split as splitBy } from "@/lib/calc";
 import { iga, monthDay, monthLabel, num, ymd } from "@/lib/format";
-import { draftOf, driftsOf, flowRows, fundFields, leftOf, onlyThisMonth } from "@/lib/plan";
+import { draftOf, driftsOf, flowRows, laterRows, fundFields, leftOf, onlyThisMonth } from "@/lib/plan";
 import { logoOf } from "@/lib/institutions";
 import { itemNames, itemNotes, suggest } from "@/lib/suggest";
 import { Suggest } from "./Suggest";
@@ -405,7 +405,7 @@ export function ItemSheet({
     if (!later) {
       // 빈 플랜(아직 시작하지 않은 달)에 처음 넣는 항목이면 그 달도 같이 만든다
       if (months.length) ops.push(upsertOp("months", months, { ignoreDuplicates: true }));
-      ops.push(upsertOp("month_items", monthRows));
+      ops.push(upsertOp("month_items", [...monthRows, ...laterRows(data, month, planRows)]));
       if (dropped) ops.push(deleteOp("month_items", [dropped.id]));
     }
     onOpenChange(false);
