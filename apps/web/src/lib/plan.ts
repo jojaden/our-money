@@ -1,4 +1,4 @@
-import type { Data, Month, MonthInflow, MonthItem, Person, PlanItem, Settings } from "./types";
+import type { Check, Data, Month, MonthInflow, MonthItem, Person, PlanItem, Settings } from "./types";
 import { METHOD_LABEL } from "./types";
 import {
   addMonths,
@@ -62,9 +62,9 @@ export interface FlowRow {
   /** 그날까지 (그 전에만 옮기면 된다) */
   until?: boolean;
   from: string;
-  /** 도착 계좌·받는 곳. 없으면 how 만 보인다 */
+  /** 도착하는 내 계좌. 없으면 how 만 보인다 */
   to: string | null;
-  /** 받는 곳을 모를 때 무엇이 나가는지 */
+  /** 밖으로 나가는 돈의 받는 곳이나 이름 */
   how?: string;
   amount: number;
 }
@@ -99,7 +99,7 @@ export function flowRows(data: Data, month: string, ids: Set<string>, today: str
         if (o.method !== "cash" && !o.account_id) continue;
         const same = rows.find((r) => r.how && r.date === date && r.from === nameOfAcc(o.account_id) && r.how === outLabel(i, data));
         if (same) same.amount += o.amount;
-        else rows.push({ date, from: o.method === "cash" ? "현금" : nameOfAcc(o.account_id), to: payeeOf(i, data.accounts)?.text ?? null, how: outLabel(i, data), amount: o.amount });
+        else rows.push({ date, from: o.method === "cash" ? "현금" : nameOfAcc(o.account_id), to: i.to_account_id ? nameOfAcc(i.to_account_id) : null, how: outLabel(i, data), amount: o.amount });
         continue;
       }
       if (!o.card_id) continue;
@@ -143,6 +143,35 @@ export function onlyThisMonth(data: Data, rows: MonthItem[]): boolean {
   return rows.some((i) => {
     const p: PlanItem | undefined = i.plan_item_id ? data.plan_items.find((x) => x.id === i.plan_item_id) : undefined;
     return !p || !p.active || !sameAsPlan(i, p);
+  });
+}
+
+/* ---------- 이미 보낸 뒤 바꾸기 ---------- */
+
+/** 체크한 뒤 금액이 바뀐 만큼 — 양수면 더 보낼 돈, 음수면 덜 보내도 되는 돈. 체크 화면과 등록 화면이 같이 쓴다 */
+export function driftAmount(c: Pick<Check, "amount"> | undefined, amount: number): number {
+  return c ? amount - c.amount : 0;
+}
+
+export interface SentDrift {
+  person: Person;
+  doneAt: string;
+  to: string | null;
+  sent: number;
+  now: number;
+}
+
+/** 이 변경 때문에 금액이 달라지는, 이미 보낸 이체들. 전부터 어긋나 있던 것은 다시 말하지 않는다 */
+export function driftsOf(before: Data, after: Data, month: string, today: string): SentDrift[] {
+  const stepsOf = (d: Data) => [
+    ...transferSteps(d, month, today).map((x) => ({ id: x.id, person: x.transfer.person, to: x.transfer.to, amount: x.transfer.amount })),
+    ...movesOf(d, month).map((v) => ({ id: v.id, person: v.person, to: v.to, amount: v.amount })),
+  ];
+  const next = new Map(stepsOf(after).map((x) => [x.id, x]));
+  return stepsOf(before).flatMap((was) => {
+    const c = before.checks.find((x) => x.id === was.id);
+    const now = next.get(was.id)?.amount ?? 0;
+    return c && now !== was.amount && driftAmount(c, now) !== 0 ? [{ person: was.person, doneAt: c.done_at, to: was.to, sent: c.amount, now }] : [];
   });
 }
 

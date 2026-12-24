@@ -7,7 +7,7 @@ import { deleteOp, upsertOp } from "@/lib/repo";
 import { likeBefore, monthOnlyChanges, monthRow, nameOf, paydayDate, type MonthOnlyChange } from "@/lib/calc";
 import { answer } from "@/lib/answered";
 import { draftOf, leftOf } from "@/lib/plan";
-import { iga, monthLabel, num, shortDate } from "@/lib/format";
+import { iga, monthLabel, num, monthDay } from "@/lib/format";
 import { Sheet } from "@/components/ds/Sheet";
 import { Segmented } from "@/components/ds/Segmented";
 import { Button } from "@/components/ds/Button";
@@ -127,7 +127,7 @@ export function NextMonthSheet({ open, onOpenChange, ask, month }: { open: boole
       <Block title="월급날">
         {(["a", "b"] as const).map((p) => (
           <Pair key={p} label={nameOf(s, p)}>
-            {shortDate(paydayDate(month, s, p))}
+            {monthDay(paydayDate(month, s, p))}
           </Pair>
         ))}
       </Block>

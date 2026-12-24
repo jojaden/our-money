@@ -284,20 +284,6 @@ button.nudge { width: 100%; border: 0; font: inherit; text-align: left; cursor: 
 .close-prompt .s { color: var(--label-2); font: 500 14.5px/20px var(--font-text); }
 .close-prompt-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; margin-top: 16px; }
 
-/* 항목 고치기: 바탕은 ground, 이름 아래 한 줄 요약, 세 탭(고정), 탭마다 흰 카드 한 장 */
-.sheet.page:has(.it-edit), .sheet.page:has(.it-edit) .sheet-foot { background: var(--bg-grouped); }
-.it-sub { margin: -2px 0 8px; color: var(--label-2); font: 500 14px/20px var(--font-text); }
-.it-tabs { position: sticky; top: -20px; z-index: 2; margin: 0 -20px 12px; padding: 12px 20px 8px; background: var(--bg-grouped); }
-.it-pane > .field:first-child, .it-pane > .inline-fields:first-child { margin-top: 0; }
-.it-pane { padding: 18px 16px 20px; }
-/* 카드 안의 몫 상자는 테두리 대신 바탕 한 단계 (테두리 안의 테두리를 없앤다) */
-.it-pane .split-part { border: 0; background: var(--bg-grouped); }
-.it-pane .split-part > .field + .field { margin-top: 0; }
-@media (prefers-reduced-motion: no-preference) {
-  .it-pane { transition: opacity 120ms ease-out; }
-  @starting-style { .it-pane { opacity: 0; } }
-}
-
 /* ---------- 한 달 결산 (components/MonthReport) — 큰 금액 한 줄, 나간 돈 구성, 눈에 띈 것, 생활비 결과 ---------- */
 .report .hero-amt { margin: 2px 0 0; }
 .report-sub { margin: 4px 0 0; color: var(--label-2); font: 500 14.5px/20px var(--font-text); }

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { Data, Person } from "@/lib/types";
 import { nameOf } from "@/lib/calc";
-import { ro, shortDate } from "@/lib/format";
+import { ro, monthDay } from "@/lib/format";
 import type { FlowRow } from "@/lib/plan";
 import { Money } from "@/components/ui";
 import { Icon } from "@/components/ds/Icon";
@@ -51,7 +51,7 @@ export function Flow({ rows, title = "이렇게 옮겨요", note }: { rows: Flow
           <li key={i}>
             <div>
               <span className="s">
-                {r.date && `${shortDate(r.date)}${r.until ? "까지" : ""} · `}
+                {r.date && `${monthDay(r.date)}${r.until ? "까지" : ""} · `}
                 {r.from}에서
               </span>
               <span className="t">{r.to ? ro(r.to) : r.how}</span>

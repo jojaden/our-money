@@ -6,7 +6,7 @@ import type { Group, Person } from "@/lib/types";
 import { GROUP_LABEL } from "@/lib/types";
 import { blankMonth, useData } from "@/lib/store";
 import { accountMap, flowsOf, itemsOf, lanes, monthRow, nameOf, other, paydayDate, repaysOf, sum } from "@/lib/calc";
-import { num, ro, shortDate } from "@/lib/format";
+import { num, ro, monthDay } from "@/lib/format";
 import { Money } from "@/components/ui";
 import { useTasks } from "@/components/tasks";
 import { afterSheet } from "@/components/ds/Layer";
@@ -65,7 +65,7 @@ export function PaydaySheet({ person, onClose, onSalary }: { person: Person | nu
     >
       <Block>
         <Pair
-          label={`${shortDate(paydayDate(month, s, p))} 월급`}
+          label={`${monthDay(paydayDate(month, s, p))} 월급`}
           onClick={() => {
             afterSheet(onSalary);
             onClose();

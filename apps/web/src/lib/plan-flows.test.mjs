@@ -128,3 +128,74 @@ test("나눠서 체크한 기록은 어느 쪽을 먼저 해도, 달이 지나�
   const t = checkOf("transfer", "b-pay>b-auto", 740_000);
   for (const [checks, today] of [[[e], TODAY], [[t], TODAY], [[e, t], "2027-03-02"]]) assert.deepEqual(steps(make(EARLY, { checks }), today), [["move", 330_000, true], ["transfer", 740_000, false]]);
 });
+
+const { draftOf, driftsOf, earlyDues, fillChoices, fillRows, flowRows, fundFields, leftOf, missingSource, onlyThisMonth, suggestedCover } = await import("./plan.ts");
+const one = (d, name) => d.month_items.find((i) => i.id === `2027-01:${name}`);
+const paths = (rows) => rows.map((r) => [r.date, r.from, r.to ?? r.how, r.amount]);
+
+test("등록 화면의 '이렇게 옮겨요' — 같이 내기, 대신 내기, 늦게 받는 사람이 내주기", () => {
+  assert.deepEqual(paths(flowRows(make(), "2027-01", new Set(["2027-01:월세"]), TODAY)), [
+    ["2026-12-24", "a-pay", "fixed", 660_000],
+    ["2027-01-08", "b-pay", "fixed", 440_000],
+    ["2027-01-25", "fixed", "월세 직접 이체", 1_100_000],
+  ]);
+  assert.deepEqual(paths(flowRows(make({ "2027-01:b보험": { funded_by: "a" } }), "2027-01", new Set(["2027-01:b보험"]), TODAY)), [
+    ["2026-12-24", "a-pay", "b-pay", 170_000],
+    ["2027-01-08", "b-pay", "b-auto", 170_000],
+    ["2027-01-20", "b-auto", "b보험 직접 이체", 170_000],
+  ]);
+  assert.deepEqual(paths(flowRows(make({ "2027-01:a통신": { funded_by: "b" } }), "2027-01", new Set(["2027-01:a통신"]), TODAY)), [
+    ["2026-12-24", "a-pay", "a-auto", 90_000],
+    ["2027-01-08", "b-pay", "a-pay", 90_000],
+    ["2027-01-15", "a-auto", "a통신 직접 이체", 90_000],
+  ]);
+});
+
+test("다음 달에 돌려받으면 갚는 날까지 보인다", () => {
+  const d = make({ "2027-01:b보험": { funded_by: "a", repay_in: 1 } });
+  assert.deepEqual(paths(flowRows(d, "2027-01", new Set(["2027-01:b보험"]), TODAY)).at(-1), ["2027-02-10", "b-pay", "a-pay", 170_000]);
+});
+
+test("직접 나누면 적은 몫대로 남는다", () => {
+  const d = make({ "2027-01:b보험": { funded_by: "a" } });
+  const rent = one(d, "월세");
+  const rows = [{ ...rent, payer: "a", amount: 700_000, pair_id: "p" }, { ...rent, id: "2027-01:월세-b", payer: "b", amount: 400_000, pair_id: "p" }];
+  assert.deepEqual(leftOf(draftOf(d, { items: rows }), "2027-01"), { a: 635_172, b: 103_448 });
+});
+
+test("부족한 돈 채우기 — 하나로 채워지는 가장 작은 항목을 먼저 고른다", () => {
+  const d = make();
+  assert.deepEqual(suggestedCover(d, "2027-01", "b"), ["2027-01:b보험"]);
+  assert.deepEqual(suggestedCover(d, "2027-01", "a"), []);
+  assert.deepEqual(fillChoices(d, "2027-01", "b").rest.map((i) => i.name), ["b적금"]);
+  const fill = { cover: ["2027-01:b보험"], rest: [], allowance: {}, withdraw: null };
+  assert.deepEqual(leftOf(draftOf(d, { items: fillRows(d, "2027-01", "b", fill) }), "2027-01"), { a: 675_172, b: 63_448 });
+});
+
+test("이미 보낸 뒤 바꾸면 차액만 — 이 변경으로 달라진 이체만 알린다", () => {
+  const sent = { id: checkId("transfer", "2027-01", "a-pay>fixed"), month: "2027-01", kind: "transfer", amount: 804_828, done_at: "2026-12-24T01:00:00Z", done_by: "a" };
+  const d = make({}, { checks: [sent] });
+  const next = draftOf(d, { items: [{ ...one(d, "월세"), amount: 1_200_000 }] });
+  assert.deepEqual(driftsOf(d, next, "2027-01", TODAY).map((x) => [x.person, x.sent, x.now]), [["a", 804_828, 864_828]]);
+  assert.deepEqual(driftsOf(d, draftOf(d, { items: [{ ...one(d, "a보험"), amount: 1 }] }), "2027-01", TODAY), []);
+  assert.deepEqual(leftOf(next, "2027-01"), { a: 785_172, b: -146_552 });
+});
+
+test("정할 것 — 월급보다 먼저 나가는 돈, 통장 없는 항목", () => {
+  const d = make({ "2027-01:b학자금": { due_day: 5 }, "2027-01:생활비": { account_id: null } });
+  assert.deepEqual(earlyDues(d, "2027-01", TODAY).map((e) => [e.item.name, e.due, e.payday, e.before, e.partnerPayday]), [["b학자금", "2027-01-05", "2027-01-08", "2026-12-10", "2026-12-24"]]);
+  assert.deepEqual(missingSource(d, "2027-01").map((i) => i.name), ["생활비"]);
+});
+
+test("돌려받기는 상대의 개인 항목을 대신 낼 때만 남는다", () => {
+  assert.deepEqual(fundFields({ funded_by: null, repay_in: null }, "b", "a", 1), { funded_by: "a", repay_in: 1 });
+  assert.deepEqual(fundFields({ funded_by: "a", repay_in: 1 }, "b", null, 1), { funded_by: null, repay_in: null });
+  assert.deepEqual(fundFields({ funded_by: "a", repay_in: 1 }, "joint", "a", 1), { funded_by: "a", repay_in: null });
+  assert.deepEqual(fundFields(undefined, "b", null), {});
+});
+
+test("이번 달만 다른 항목인지", () => {
+  const d = make({ "2027-01:월세": { amount: 1 } });
+  assert.equal(onlyThisMonth(d, [one(d, "월세")]), true);
+  assert.equal(onlyThisMonth(d, [one(d, "관리비")]), false);
+});

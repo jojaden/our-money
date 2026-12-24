@@ -25,6 +25,7 @@ import {
   type Transfer,
 } from "@/lib/calc";
 import { iga, monthLabel, num, parseYmd, shortDate, ymd } from "@/lib/format";
+import { driftAmount } from "@/lib/plan";
 import { eventTodos, timeText, type EventTodo } from "@/lib/calendar";
 import { useData } from "@/lib/store";
 import { payeeOf } from "@/lib/payee";
@@ -54,6 +55,8 @@ export interface Task {
   warn?: string;
   /** 이체: 체크한 뒤 금액이 바뀌었을 때 차액 안내 (끝낸 줄에도 보인다) */
   drift?: string;
+  /** 바뀐 금액만큼 더 보냈거나(덜 보냈거나) 확인했을 때 체크 금액을 지금 금액으로 맞춘다 */
+  settleDrift?: () => Promise<boolean>;
   done: boolean;
   doneBy: Person | null;
   person: Person | "joint";
@@ -128,8 +131,9 @@ function names(parts: { item: MonthItem }[]) {
 }
 
 function driftOf(c: Check | undefined, amount: number): string | undefined {
-  if (!c || c.amount === amount) return undefined;
-  return `체크한 뒤 금액이 바뀌었어요: ${c.amount < amount ? `${num(amount - c.amount)}원 더 옮겨야 해요` : `${num(c.amount - amount)}원 덜 옮겨도 돼요`}`;
+  const d = driftAmount(c, amount);
+  if (d === 0) return undefined;
+  return `체크한 뒤 금액이 바뀌었어요: ${d > 0 ? `${num(d)}원 더 옮겨야 해요` : `${num(-d)}원 덜 옮겨도 돼요`}`;
 }
 
 export function useTasks(month: string): {
@@ -176,6 +180,7 @@ function build(
       warn: early ? `결제일 ${shortDate(pay!)}이 월급날보다 빨라요` : undefined,
       // 남는 돈 비율이면 상대 개인 항목만 바뀌어도 금액이 바뀐다 — 체크할 때 옮긴 금액과 다르면 차액을 말한다
       drift: driftOf(c, t.amount),
+      settleDrift: c && c.amount !== t.amount ? () => toggleCheck({ ...c, amount: t.amount }, true) : undefined,
       amount: t.amount,
       due: pay ?? payday,
       payday,
@@ -203,6 +208,7 @@ function build(
       route: { from: v.from, to: v.to },
       sub: v.repay ? `${v.repay.item.month === month ? "" : `${monthLabel(v.repay.item.month)} `}${v.name} — ${iga(nameOf(s, v.repay.to))} 대신 낸 돈` : `${v.name || "모아 둔 돈"}에서 꺼내기`,
       drift: driftOf(c, v.amount),
+      settleDrift: c && c.amount !== v.amount ? () => toggleCheck({ ...c, amount: v.amount }, true) : undefined,
       amount: v.amount,
       due: decided > payday ? decided : payday,
       payday,

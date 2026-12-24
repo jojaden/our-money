@@ -108,3 +108,24 @@ button.pl-row:active { opacity: 0.6; }
   .pl-people > button { padding: 14px 12px; }
   .pl-people .left .money { font-size: 19px; }
 }
+
+/* ---------- 항목 등록 ---------- */
+
+/* 새로 넣는 화면은 흰 바탕이라 묶음이 묻히지 않게 바탕 한 단계를 준다 */
+.sheet:not(.planpage) .pl-group { background: var(--bg-grouped); }
+.pl-big { padding: 4px 0 6px; text-align: center; }
+.pl-big .amt { display: inline-flex; align-items: baseline; justify-content: center; max-width: 100%; font: 700 38px/48px var(--font-display); letter-spacing: -0.02em; cursor: text; }
+.pl-big .amt > span:last-child { font-size: 28px; }
+.pl-amt { width: calc(var(--digits) * 1ch + var(--commas) * 0.42ch + 2px); min-width: 0; max-width: 100%; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--label-1); font: inherit; letter-spacing: inherit; font-variant-numeric: tabular-nums; text-align: right; caret-color: var(--brand-ink); }
+.pl-amt:focus-visible { outline: none; box-shadow: 0 2px 0 var(--focus-ring); }
+.pl-amt[aria-invalid="true"] { color: var(--negative-ink); }
+.pl-big .s { margin: 0; color: var(--label-2); font: 500 14px/20px var(--font-text); }
+.pl-pair select { max-width: 60%; padding: 0; border: 0; background: none; color: var(--label-2); font: 500 16px/24px var(--font-text); text-align: right; text-align-last: right; appearance: none; cursor: pointer; }
+.pl-pair:has(select:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-sm); }
+.pl-pair select:focus-visible { outline: none; }
+.pl-pair .v .warn { color: var(--warning-ink); }
+.pl-open { padding: 2px 0 16px; }
+.pl-open > .field:first-child { margin-top: 0; }
+.pl-open > .btn { margin-top: 14px; }
+.pl-share { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.5fr); align-items: center; gap: 9px; padding: 12px 0; }
+.pl-share label { margin: 0; color: var(--label-1); font: 600 16px/24px var(--font-text); overflow-wrap: anywhere; }

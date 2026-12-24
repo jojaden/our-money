@@ -8,7 +8,7 @@ import { blankMonth, useData } from "@/lib/store";
 import { upsertOp } from "@/lib/repo";
 import { fundOf, itemsOf, monthRow, nameOf, paydayDate, paydayOf, ratioA, salaryAccount, split } from "@/lib/calc";
 import { draftOf, leftOf } from "@/lib/plan";
-import { monthLabel, num, shortDate } from "@/lib/format";
+import { monthLabel, num, monthDay } from "@/lib/format";
 import { Money } from "@/components/ui";
 import { Sheet } from "@/components/ds/Sheet";
 import { Segmented } from "@/components/ds/Segmented";
@@ -115,7 +115,7 @@ export function SalarySheet({ open, onOpenChange }: { open: boolean; onOpenChang
             <Link className="pl-pair" href={`/settings/?s=people#a-${p}`}>
               <span className="k">월급날</span>
               <span className="v">
-                {paydayOf(s, p)}일 · 이번에는 {shortDate(paydayDate(month, s, p))}
+                {paydayOf(s, p)}일 · 이번에는 {monthDay(paydayDate(month, s, p))}
               </span>
               <Icon icon={ChevronRight} size={16} className="chev" />
             </Link>

@@ -7,7 +7,7 @@ import { METHOD_LABEL } from "@/lib/types";
 import { blankMonth, useData } from "@/lib/store";
 import { upsertOp } from "@/lib/repo";
 import { currentMonth, flowsOf, goalProgress, itemRows, itemsOf, lanes, monthRow, nameOf, paydayDate, ratioA, sourceFor, split, type PaySource } from "@/lib/calc";
-import { iga, monthLabel, num, shortDate } from "@/lib/format";
+import { iga, monthLabel, num, monthDay } from "@/lib/format";
 import { useAnswered } from "@/lib/answered";
 import { FirstRun, MonthHeader } from "@/components/MonthHeader";
 import { Money } from "@/components/ui";
@@ -165,7 +165,7 @@ export default function PlanPage() {
               <span className="s">{l.left < 0 ? "부족해요" : "남아요"}</span>
             </span>
             <span className="pay">
-              {shortDate(paydayDate(month, s, l.person))} 월급
+              {monthDay(paydayDate(month, s, l.person))} 월급
               <Money value={l.income} />
             </span>
           </button>

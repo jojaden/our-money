@@ -159,6 +159,11 @@ export function TaskRow({ task, expandable = false, fix, home }: { task: Task; h
             </Button>
           )}
           {task.drift && <div className="s warn">{task.drift}</div>}
+          {task.settleDrift && !home && (
+            <Button variant="tinted" size="sm" className="fix-btn" aria-label={`${label}, 바뀐 금액으로 맞추기`} onClick={() => void task.settleDrift!()}>
+              바뀐 금액으로 맞췄어요
+            </Button>
+          )}
         </div>
       </ListRow>
       {open && task.transfer && (
