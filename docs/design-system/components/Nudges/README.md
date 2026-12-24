@@ -46,7 +46,7 @@
 - 같은 알림을 탭을 열 때마다 다시 도착시키지 않습니다.
 
 ## 다른 화면에서
-- **플랜:** "월급이 나뉘는 곳" 위에 "누가 낼지 정해 볼까요?" 하나([ShareCalc](../ShareCalc/README.md)). 다른 화면으로 가지 않고 시트를 여는 알림이라 `href` 없이 버튼으로 그립니다(링크로 같은 화면을 열면 뒤로 가기 기록이 쌓임). 일회성 규칙은 같습니다(`plan-who-pays`).
+- **플랜:** 알림 대신 [정할 것](../PlanFlow/README.md) 묶음에 모읍니다. 정하면 사라지고, 없으면 묶음도 없습니다.
 
 ## 앱
 - `components/Nudges.tsx`(목록·도착 순서, `href` 가 없으면 버튼), `components/swipeDismiss.ts`(옆으로 밀어 닫기 훅 `useSwipeDismiss`), 고르는 규칙은 `app/page.tsx`(홈)·`app/plan/page.tsx`(플랜), 스타일은 `app/cards.css`의 `.nudges`·`.nudge-wrap`·`.nudge`·`.nudge-x`.

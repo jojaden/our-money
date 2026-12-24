@@ -371,8 +371,8 @@ function PassDetail({ p, from, onClose, onEdit, onRemove }: { p: PassInfo; from:
     // 통장: 잔액은 관리하지 않으므로 하는 일(월급·옮겨 올 돈)과 이체만 보여 준다
     const m = monthRow(data, month);
     const pays = (["a", "b"] as const).filter((x) => salaryAccount(s, x) === a.id);
-    const into = transfers.filter((t) => t.transfer?.to === a.id);
-    const out = transfers.filter((t) => t.transfer?.from === a.id);
+    const into = transfers.filter((t) => t.route?.to === a.id);
+    const out = transfers.filter((t) => t.route?.from === a.id);
     const intoDone = into.filter((t) => t.done).length;
     const income = m ? pays.reduce((x, q) => x + (q === "a" ? m.income_a : m.income_b), 0) : 0;
     const moves = [...into, ...out];
@@ -412,7 +412,7 @@ function PassDetail({ p, from, onClose, onEdit, onRemove }: { p: PassInfo; from:
                     {t.done ? <Icon icon={Check} /> : <Icon icon={ArrowLeftRight} />}
                   </span>
                   <span className="mid">
-                    <span className="t">{t.transfer?.to === a.id ? `${t.from} → 여기` : `여기 → ${t.to}`}</span>
+                    <span className="t">{t.route?.to === a.id ? `${t.from} → 여기` : `여기 → ${t.to}`}</span>
                     <span className="s">{t.done ? ["옮겼어요", t.drift].filter(Boolean).join(" · ") : [t.sub, t.warn].filter(Boolean).join(" · ")}</span>
                   </span>
                   <span className="r">

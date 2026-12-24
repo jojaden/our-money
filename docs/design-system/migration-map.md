@@ -165,7 +165,7 @@ iOS Dynamic Type을 참고해 한글 행간을 조정한 PR 3 값이다. 각 사
 |---|---|---|
 | Button(`.btn`)·Chip·ListRow·TopBar·TabBar·Segmented·TextTabs | 수정(tsx로) | 같은 이름의 ds 컴포넌트 |
 | Toggle·CheckButton·SkeletonRows·EmptyState | 수정 | Switch·Checkbox·Skeleton·EmptyState |
-| Meter·GoalBar·StepTrack | 통합 | Progress(linear·segmented) |
+| Meter·GoalBar·StepTrack | 통합 (GoalBar는 플랜 개편에서 삭제) | Progress(linear·segmented) |
 | CenterPop·ZoomPop | 통합 | Popover |
 | HoldMenu | 통합 | Menu(iOS Context Menu) |
 | Sheet·Celebrate·Wallet 상세 | 통합 | 공통 Layer 위에서 동작 |
@@ -173,7 +173,7 @@ iOS Dynamic Type을 참고해 한글 행간을 조정한 PR 3 값이다. 각 사
 | StatTiles·hero 금액 | 통합 | Stat |
 | HighlightCard | 통합 | Card `variant="highlight"` |
 | SpendCurve·DailyBars | 수정 | Chart 프레임 안으로 |
-| SplitBar | 유지 | Chart의 쌓은 막대 |
+| SplitBar | 삭제 | 플랜 개편에서 [PlanFlow](components/PlanFlow/README.md)로 바꿈 |
 | Calendar·TimeWheel | 수정 | 날짜·시간 고르기(iOS 피커) |
 | MonthHeader·Shell | 분해 | Page Header 패턴 + TopBar·TabBar·NavRail |
 | BudgetCard·MonthReport·Nudges·Bell | 재구성 | Summary Widget·Detail Panel·List 패턴 |
@@ -182,7 +182,7 @@ iOS Dynamic Type을 참고해 한글 행간을 조정한 PR 3 값이다. 각 사
 | PersonGlyph | 교체 — **PR 4 완료** | `components/ds/PersonMark.tsx` P1(개인 실루엣·공동 겹친 두 원). `PersonGlyph`·`Who` 삭제. 옛 `.who`·`.chip-owner` CSS는 PR 9 |
 | 기관 로고(`logoOf`, `public/inst/`, `components/pass.tsx` `InstMark`) | 수정 — **PR 4 완료** | `components/ds/InstitutionLogo.tsx`로 `InstMark`·`InstLogo`·`chip-logo`를 통합. 옛 `.who-dot`·`.chip-logo` CSS는 PR 9 |
 | CategoryIcon·Money·Arrange·Morph·PageTransition | 유지 | 크기·색·시간만 새 토큰 |
-| Wallet·ShareCalc·Suggest·Login·Loading·Celebrate | 유지 | 새 토큰으로 다시 칠함(특별 화면) |
+| Wallet·Suggest·Login·Loading·Celebrate | 유지 | 새 토큰으로 다시 칠함(특별 화면) |
 | Cover | 수정 | 미리보기 표지 — 새 시스템으로 다시 그림 |
 | `Chips`(ui.tsx) | 제거 | 쓰는 곳 0 |
 | 분류 색(`lib/categories.ts` 16개)·`StatTiles.tsx` hex 4개 | 토큰화 | `palette-cat-*` |

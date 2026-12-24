@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ArrangePage, CardOrder, Check, Data, HistoryRow, Month, MonthItem, Person, Row, Spending, TableName } from "./types";
 import { getRepo, hasSupabase, currentMember, supabase, LIST_TABLES, SNAPSHOT_KEY, ConflictError, RetryableError, upsertOp, deleteOp, type Change, type Op } from "./repo";
-import { addMonths, currentMonth, itemsFromMonth, latestMonthBefore, monthRow, nameOf, paydayDate, paydayNextOf, periodOf, snapshotItems, withUserNames } from "./calc";
+import { addMonths, currentMonth, latestMonthBefore, monthRow, nameOf, paydayDate, paydayNextOf, periodOf, startItems, snapshotItems, withUserNames } from "./calc";
 import { createMonthMotion } from "./monthMotion";
 import { haptic } from "./native";
 import { markArrival } from "./fresh";
@@ -123,15 +123,15 @@ interface Store {
 }
 
 /**
- * 아직 없는 달의 줄 — 월급은 가져올 달(없으면 지난달, 그것도 없으면 설정)에서.
+ * 아직 없는 달의 줄 — 월급은 설정의 월급('이번 달만' 바꾼 월급은 이어지지 않는다). 설정에 없으면 가져올 달(없으면 지난달)에서.
  * 이 줄이 생기면 그 달이 시작된 것으로 본다 (빈 플랜에 항목·월급을 처음 저장할 때 같이 만든다).
  */
 export function blankMonth(data: Data, m: string, from?: string | null): Month {
   const src = from ? monthRow(data, from) : monthRow(data, addMonths(m, -1));
   return {
     id: m,
-    income_a: src?.income_a ?? data.settings.salary_a,
-    income_b: src?.income_b ?? data.settings.salary_b,
+    income_a: data.settings.salary_a || (src?.income_a ?? 0),
+    income_b: data.settings.salary_b || (src?.income_b ?? 0),
     extra_income: 0,
     extra_note: "",
     created_at: new Date().toISOString(),
@@ -980,13 +980,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [repo, me, serverOrder, putOrder]);
 
   /**
-   * 달 플랜 만들기. from 을 주면 그 달 플랜을 그대로 이어받고(수입 포함), 없으면 반복 항목으로 새로 만든다.
+   * 달 플랜 만들기. from 을 주면 그 달에 있던 반복 항목을 원래 플랜 값으로 이어받고(startItems), 없으면 반복 항목으로 새로 만든다.
    */
   const startMonthResult = useCallback(
     async (m: string, opts: { from?: string | null; oneOffs?: boolean } = {}): Promise<SaveResult> => {
       if (!data) return "rejected";
       const row = blankMonth(data, m, opts.from);
-      const items = (opts.from ? itemsFromMonth(data, opts.from, m, { oneOffs: opts.oneOffs }) : snapshotItems(m, data.plan_items)).map(fresh);
+      const items = (opts.from ? startItems(data, opts.from, m, { oneOffs: opts.oneOffs }) : snapshotItems(m, data.plan_items)).map(fresh);
       // 달과 항목을 한 트랜잭션으로: 달만 생기고 항목이 빠진 반쪽 달이 남지 않게
       return batchResult([upsertOp("months", [row], { ignoreDuplicates: true }), upsertOp("month_items", items, { ignoreDuplicates: true })]);
     },
@@ -998,7 +998,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return result === "saved" || result === "queued";
   }, [startMonthResult]);
 
-  // 새 달이 시작되면 지난 플랜을 그대로 이어받아 자동으로 만든다 (앱을 열 때 한 번).
+  // 새 달이 시작되면 지난 플랜을 이어받아 자동으로 만든다 (앱을 열 때 한 번).
   // 다음 달 플랜에 드는 월급(migrations/023)이 들어온 날에는 다음 달도 미리 — 12/24 월급으로 1월 이체를 하니 1/1 까지 기다릴 수 없다
   const autoStarted = useRef<string | null>(null);
   useEffect(() => {
@@ -1019,7 +1019,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       toast(
         early
           ? `${nameOf(s, early)} 월급이 들어와서 ${label(target)} 플랜을 ${label(from)} 플랜으로 미리 만들었어요`
-          : `${label(cur)}이 시작돼서 ${label(from)} 플랜을 그대로 이어받았어요`,
+          : `${label(cur)}이 시작돼서 ${label(from)} 플랜을 이어받았어요`,
       );
     });
   }, [data, loaded, auth.state, today, startMonthResult, toast]);

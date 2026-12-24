@@ -7,7 +7,7 @@
 --
 -- 차례
 --   1. 멤버와 로그인 계정   members · users · is_member() · current_person() · ensure_user() · bootstrap()
---   2. 데이터 표           accounts · settings · plan_items · months · month_items · checks · categories · spendings · events · nudges
+--   2. 데이터 표           accounts · settings · plan_items · months · month_items · checks · categories · spendings · events · nudges · month_inflows
 --   3. 바뀐 기록           history
 --   4. 줄마다 붙는 트리거    stamp_row(rev·누가 언제) · log_change(기록) · guard_bulk(대량 사고 방지)
 --   5. 한 번에 저장         apply_batch()
@@ -262,6 +262,8 @@ create table public.plan_items (
   pair_id text,
   -- 누구 월급에서 내는가 (a·b). 비우면 payer — 공동이면 비율로 나눈다 (migrations/025)
   funded_by text,
+  -- 상대가 대신 낸 개인 항목을 언제 갚는가: 0 같은 플랜 달, 1 다음 플랜 달의 주인 월급날. 비우면 갚지 않는다 (migrations/030)
+  repay_in smallint,
   account_id text constraint plan_items_account_fk references public.accounts(id) on delete set null,
   method text not null check (method in ('card_auto', 'account_auto', 'manual', 'cash')),
   card_id text constraint plan_items_card_fk references public.accounts(id) on delete set null,
@@ -290,6 +292,7 @@ create table public.plan_items (
   constraint plan_items_text_len check (char_length(btrim(name)) between 1 and 40 and char_length(note) <= 500),
   constraint plan_items_pair_shape check (pair_id is null or (char_length(pair_id) between 1 and 40 and payer in ('a', 'b'))),
   constraint plan_items_funded_by_check check (funded_by is null or (funded_by in ('a', 'b') and pair_id is null)),
+  constraint plan_items_repay_check check (repay_in is null or (repay_in in (0, 1) and funded_by is not null and payer in ('a', 'b') and funded_by <> payer)),
   constraint plan_items_second_source_check check (
     (method_b is null and card_id_b is null and account_id_b is null)
     or (method_b is not null and method_b in ('card_auto', 'account_auto', 'manual', 'cash') and payer = 'joint' and pair_id is null and funded_by is null)
@@ -337,6 +340,8 @@ create table public.month_items (
   pair_id text,
   -- 누구 월급에서 내는가 (a·b). 비우면 payer — 공동이면 비율로 나눈다 (migrations/025)
   funded_by text,
+  -- 상대가 대신 낸 개인 항목을 언제 갚는가: 0 같은 플랜 달, 1 다음 플랜 달의 주인 월급날. 비우면 갚지 않는다 (migrations/030)
+  repay_in smallint,
   account_id text constraint month_items_account_fk references public.accounts(id) on delete set null,
   method text not null check (method in ('card_auto', 'account_auto', 'manual', 'cash')),
   card_id text constraint month_items_card_fk references public.accounts(id) on delete set null,
@@ -349,6 +354,8 @@ create table public.month_items (
   due_day int check (due_day between 1 and 31),
   sort int not null default 0,
   note text not null default '',
+  -- 이번 달만 쉰다: 줄과 금액은 남기고 계산에서만 뺀다 — 다음 달에는 원래 플랜대로 돌아온다 (migrations/030)
+  skipped boolean not null default false,
   paid boolean not null default false,
   paid_amount bigint check (paid_amount >= 0),
   paid_at timestamptz,
@@ -362,6 +369,7 @@ create table public.month_items (
   constraint month_items_text_len check (char_length(btrim(name)) between 1 and 40 and char_length(note) <= 500),
   constraint month_items_pair_shape check (pair_id is null or (char_length(pair_id) between 1 and 40 and payer in ('a', 'b'))),
   constraint month_items_funded_by_check check (funded_by is null or (funded_by in ('a', 'b') and pair_id is null)),
+  constraint month_items_repay_check check (repay_in is null or (repay_in in (0, 1) and funded_by is not null and payer in ('a', 'b') and funded_by <> payer)),
   constraint month_items_second_source_check check (
     (method_b is null and card_id_b is null and account_id_b is null)
     or (method_b is not null and method_b in ('card_auto', 'account_auto', 'manual', 'cash') and payer = 'joint' and pair_id is null and funded_by is null)
@@ -385,11 +393,12 @@ create index month_items_card_b on public.month_items (card_id_b) where card_id_
 create index month_items_to_account on public.month_items (to_account_id) where to_account_id is not null;
 
 -- ---------- 이체·카드값·정산·할 일 완료 체크 ----------
--- 할 일(events.todo)을 끝낸 기록은 kind 'event' 로 회차마다 따로 남는다
+-- 할 일(events.todo)을 끝낸 기록은 kind 'event' 로 회차마다 따로 남는다.
+-- 갚기·비상금 꺼내기·미리 옮기기는 'move' (migrations/030)
 create table public.checks (
   id text primary key,
   month text not null,
-  kind text not null check (kind in ('transfer', 'card', 'settle', 'event')),
+  kind text not null check (kind in ('transfer', 'card', 'settle', 'event', 'move')),
   amount bigint not null default 0,
   done_at timestamptz not null default now(),
   done_by text not null check (done_by in ('a', 'b')),
@@ -528,6 +537,35 @@ create table public.nudges (
 );
 comment on table public.nudges is '콕 찌르기 — 한 사람이 상대에게 남기는 짧은 알림(아직 안 옮긴 돈 등). 받는 사람 종 알림·토스트 (migrations/019)';
 
+-- ---------- 월급 말고 들어온 돈 ----------
+-- 분담 비율에는 넣지 않고 그 사람의 남는 돈에만 더한다. 예전 months.extra_income 은 주인이 없는 합계로 남는다.
+create table public.month_inflows (
+  id text primary key,
+  month text not null constraint month_inflows_month_fk references public.months(id) on delete cascade,
+  person text not null,
+  kind text not null,
+  amount bigint not null,
+  name text not null default '',
+  -- withdraw: 꺼낼 통장과, 모은 돈이 줄어드는 저축 목표 (없을 수 있다)
+  account_id text constraint month_inflows_account_fk references public.accounts(id) on delete set null,
+  plan_item_id text constraint month_inflows_plan_fk references public.plan_items(id) on delete set null,
+  rev integer not null default 1,
+  created_at timestamptz not null default now(),
+  created_by text check (created_by in ('a', 'b')),
+  updated_at timestamptz not null default now(),
+  updated_by text check (updated_by in ('a', 'b')),
+  constraint month_inflows_ok check (
+    char_length(id) between 1 and 40
+    and person in ('a', 'b')
+    and kind in ('extra', 'withdraw')
+    and amount between 1 and 1000000000
+    and char_length(name) <= 40
+    and (kind = 'withdraw' or (account_id is null and plan_item_id is null))
+    and rev between 1 and 1000000000
+  )
+);
+comment on table public.month_inflows is '그달에 월급 말고 한 사람에게 들어온 돈 — extra 더 들어온 돈(상여금 등), withdraw 저축·비상금에서 꺼낸 돈 (migrations/030)';
+
 -- ============================================================
 -- 3. 바뀐 기록 (history) — 트리거만 쓰고, 두 사람은 읽기만 한다
 -- ============================================================
@@ -633,13 +671,13 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['settings','accounts','plan_items','months','month_items','categories','spendings','events','nudges'] loop
+  foreach t in array array['settings','accounts','plan_items','months','month_items','categories','spendings','events','nudges','month_inflows'] loop
     execute format('create trigger stamp before insert or update on public.%I for each row execute function public.stamp_row()', t);
   end loop;
-  foreach t in array array['settings','accounts','plan_items','months','month_items','categories','spendings','checks','users','events','nudges'] loop
+  foreach t in array array['settings','accounts','plan_items','months','month_items','categories','spendings','checks','users','events','nudges','month_inflows'] loop
     execute format('create trigger log_change after insert or update or delete on public.%I for each row execute function public.log_change()', t);
   end loop;
-  foreach t in array array['settings','accounts','plan_items','months','month_items','checks','categories','spendings','events','nudges'] loop
+  foreach t in array array['settings','accounts','plan_items','months','month_items','checks','categories','spendings','events','nudges','month_inflows'] loop
     execute format('create trigger guard_bulk_delete after delete on public.%I referencing old table as old_rows for each statement execute function public.guard_bulk()', t);
     execute format('create trigger guard_bulk_update after update on public.%I referencing new table as new_rows for each statement execute function public.guard_bulk()', t);
   end loop;
@@ -662,8 +700,8 @@ end $$;
 create or replace function public.apply_batch(ops jsonb) returns jsonb
 language plpgsql security invoker set search_path = public as $$
 declare
-  -- 019 에서 nudges 를 더했다
-  writable constant text[] := array['settings','accounts','plan_items','months','month_items','checks','categories','spendings','events','nudges'];
+  -- 019 에서 nudges, 030 에서 month_inflows 를 더했다
+  writable constant text[] := array['settings','accounts','plan_items','months','month_items','checks','categories','spendings','events','nudges','month_inflows'];
   chunk constant int := 200;
   op jsonb;
   t text;
@@ -760,7 +798,7 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['settings','accounts','plan_items','months','month_items','checks','categories','spendings','events','nudges'] loop
+  foreach t in array array['settings','accounts','plan_items','months','month_items','checks','categories','spendings','events','nudges','month_inflows'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('create policy "members only" on public.%I for all to authenticated using ((select public.is_member())) with check ((select public.is_member()))', t);
     execute format('revoke all on public.%I from anon', t);
@@ -824,7 +862,7 @@ revoke execute on function public.members_unbind() from public, anon, authentica
 -- 다른 폰에서 바꾸면 바로 (members·history 는 넣지 않는다)
 alter publication supabase_realtime add table
   public.settings, public.accounts, public.plan_items, public.months, public.month_items,
-  public.checks, public.categories, public.spendings, public.users, public.events, public.nudges;
+  public.checks, public.categories, public.spendings, public.users, public.events, public.nudges, public.month_inflows;
 
 -- 기본 분류
 insert into public.categories (id, name, budget, sort) values

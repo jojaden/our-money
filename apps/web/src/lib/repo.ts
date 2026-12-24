@@ -17,6 +17,7 @@ export const LIST_TABLES = [
   "users",
   "events",
   "nudges",
+  "month_inflows",
 ] as const satisfies readonly TableName[];
 
 /** 다른 폰이 먼저 같은 줄을 고쳐서 서버가 저장을 거절했다 (SQLSTATE OM409, migrations/005. 005 전에는 40001 + "conflict:") */
@@ -178,8 +179,8 @@ class SupabaseRepo implements Repo {
         return (after ? q.gt("id", after.id) : q).order("id").limit(PAGE);
       });
     } catch (e) {
-      // 003 전이면 users, 011 전이면 events, 019 전이면 nudges 가 없다 → 빈 목록 (이름은 settings 로, 달력은 일정 없이, 콕 찌르기 없이)
-      if ((table === "users" || table === "events" || table === "nudges") && e instanceof Error && isMissingTable({ message: e.message })) return [];
+      // 003 전이면 users, 011 전이면 events, 019 전이면 nudges, 030 전이면 month_inflows 가 없다 → 빈 목록 (이름은 settings 로, 달력은 일정 없이, 콕 찌르기 없이)
+      if ((table === "users" || table === "events" || table === "nudges" || table === "month_inflows") && e instanceof Error && isMissingTable({ message: e.message })) return [];
       throw e;
     }
   }
@@ -298,9 +299,9 @@ class SupabaseRepo implements Repo {
 
 
   subscribe(onChange: (change: Change) => void) {
-    // 나중에 생긴 표(019 nudges)는 따로 구독한다 — Realtime 은 한 채널의 표 중 하나라도 발행에 없으면
+    // 나중에 생긴 표(019 nudges, 030 month_inflows)는 따로 구독한다 — Realtime 은 한 채널의 표 중 하나라도 발행에 없으면
     // 그 채널 구독을 통째로 되돌려서, 019 전 DB 에서 지출·체크까지 실시간이 멈춘다
-    const late = new Set<TableName>(["nudges"]);
+    const late = new Set<TableName>(["nudges", "month_inflows"]);
     const listen = (name: string, tables: TableName[], reload: () => void) => {
       const channel = this.db.channel(name);
       for (const t of tables) {
@@ -420,6 +421,8 @@ class LocalRepo implements Repo {
         if (!this.data.events) this.data.events = buildDemoData().events;
         // 콕 찌르기(019)가 생기기 전에 저장된 데모 데이터
         this.data.nudges ??= [];
+        // 월급 말고 들어온 돈(030)이 생기기 전에 저장된 데모 데이터
+        this.data.month_inflows ??= [];
         // 카드 순서 칸(015)이 생기기 전에 저장된 데모 데이터 — 서버처럼 빈 순서로 시작
         for (const u of this.data.users) u.card_order ??= {};
         return this.data;

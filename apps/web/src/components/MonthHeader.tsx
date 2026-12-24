@@ -2,7 +2,7 @@
 
 import { useShownMonth } from "@/lib/shownMonth";
 import { useData } from "@/lib/store";
-import { itemsFromMonth, itemsOf, latestMonthBefore, monthRow, periodOf, periodProgress, salaryAccount } from "@/lib/calc";
+import { itemsOf, latestMonthBefore, monthRow, periodOf, periodProgress, salaryAccount, startItems } from "@/lib/calc";
 import { useState } from "react";
 import { monthLabel, parseYmd } from "@/lib/format";
 import { Switch } from "./ds/Switch";
@@ -73,7 +73,7 @@ export function FirstRun({ inPlan = false }: { inPlan?: boolean }) {
   const from = latestMonthBefore(data, month);
   const [oneOffs, setOneOffs] = useState(false);
   const activeCount = data.plan_items.filter((p) => p.active).length;
-  const carried = from ? itemsFromMonth(data, from, month, { oneOffs }) : [];
+  const carried = from ? startItems(data, from, month, { oneOffs }) : [];
   const oneOffCount = from ? itemsOf(data, from).filter((i) => !i.plan_item_id).length : 0;
   const label = monthLabel(month);
 
@@ -87,7 +87,7 @@ export function FirstRun({ inPlan = false }: { inPlan?: boolean }) {
     ? { href: `/settings/?s=people#a-${me}`, label: "내 월급통장 정하기", lead: "월급이 들어오는 통장을 고르면 이체할 때 어느 통장에서 보낼지 알려 줘요." }
     : { href: "/settings/?s=wallet#add-pass", label: "지갑에서 통장 추가하기", lead: "월급이 들어오는 내 통장을 지갑에 추가하고 월급통장으로 정해 주세요." };
   const lead = from
-    ? `${monthLabel(from)} 플랜을 가져오면 항목 ${carried.length}개와 월급, 그달에 바꾼 금액까지 그대로 이어져요. 체크는 새로 시작해요.`
+    ? `${monthLabel(from)} 플랜을 가져오면 항목 ${carried.length}개와 월급이 이어져요. ${monthLabel(from)}에만 바꾼 것은 원래대로 돌아가고, 체크는 새로 시작해요.`
     : activeCount > 0
       ? `플랜에서 "다음 달부터도 적용"으로 저장한 반복 항목 ${activeCount}개를 가져올 수 있어요.`
       : missingSalary ? setup.lead : "플랜에 월세·보험·생활비·용돈·적금 항목을 추가하면 매달 이체 목록이 만들어져요.";

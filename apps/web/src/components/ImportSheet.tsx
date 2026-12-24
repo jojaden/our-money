@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { fresh, useData } from "@/lib/store";
 import { itemsOf, missingFromMonth, nameOf } from "@/lib/calc";
-import { upsertOp } from "@/lib/repo";
+import { deleteOp, upsertOp } from "@/lib/repo";
 import { GROUP_LABEL } from "@/lib/types";
 import { monthLabel } from "@/lib/format";
 import { Money } from "./ui";
@@ -17,7 +17,7 @@ import { ListRow } from "./ds/ListRow";
 
 /** 다른 달 플랜에서 이 달에 빠진 항목만 골라 가져온다. 이미 있는 항목은 건드리지 않는다. */
 export function ImportSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
-  const { data, month, batchResult, remove, toast } = useData();
+  const { data, month, batch, batchResult, toast } = useData();
   const others = useMemo(() => data.months.map((m) => m.id).filter((id) => id !== month).sort().reverse(), [data.months, month]);
   const [from, setFrom] = useState<string | null>(null);
   const [oneOffs, setOneOffs] = useState(true);
@@ -42,13 +42,16 @@ export function ImportSheet({ open, onOpenChange }: { open: boolean; onOpenChang
           disabled={missing.length === 0}
           onActionError={() => toast("항목을 가져오지 못했어요. 다른 달에서 가져오기를 다시 열어 주세요", undefined, { error: true, key: "import-failed" })}
           onClick={async () => {
-            const added = missing.map(fresh);
+            // 이번 달만 쉬던 항목은 같은 id 의 줄이 이미 있다 — 그 줄 위에 써서 다시 넣는다
+            const resting = data.month_items.filter((i) => i.skipped && missing.some((x) => x.id === i.id));
+            const added = missing.filter((x) => !resting.some((i) => i.id === x.id)).map(fresh);
+            const woken = resting.map((i) => ({ ...fresh(missing.find((x) => x.id === i.id)!), skipped: false, rev: i.rev }));
             onOpenChange(false);
-            const result = await batchResult([upsertOp("month_items", added, { ignoreDuplicates: true })]);
+            const result = await batchResult([...(added.length ? [upsertOp("month_items", added, { ignoreDuplicates: true })] : []), ...(woken.length ? [upsertOp("month_items", woken)] : [])]);
             if (result !== "saved" && result !== "queued") return;
-            const undo = () => void remove("month_items", added.map((i) => i.id));
-            const completed = `${added.length}개 항목을 가져왔어요`;
-            if (result === "queued") toast(`가져올 항목 ${added.length}개를 이 기기에 적어 뒀어요 · 연결되면 자동으로 보내요`, undo, { queued: `${completed} · 저장을 보냈어요` });
+            const undo = () => void batch([...(added.length ? [deleteOp("month_items", added.map((i) => i.id))] : []), ...(resting.length ? [upsertOp("month_items", resting.map(fresh))] : [])]);
+            const completed = `${missing.length}개 항목을 가져왔어요`;
+            if (result === "queued") toast(`가져올 항목 ${missing.length}개를 이 기기에 적어 뒀어요 · 연결되면 자동으로 보내요`, undo, { queued: `${completed} · 저장을 보냈어요` });
             else toast(completed, undo);
           }}
         >

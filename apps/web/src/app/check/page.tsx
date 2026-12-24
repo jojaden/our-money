@@ -11,7 +11,7 @@ import type { MonthItem, Person } from "@/lib/types";
 import { FirstRun, MonthHeader } from "@/components/MonthHeader";
 import { Money } from "@/components/ui";
 import { byUrgency, eventTasks, useTasks, type PaydayGroup, type RouteFix, type Task } from "@/components/tasks";
-import { dDay, dateWithDay, monthLabel, num, shortDate } from "@/lib/format";
+import { dDay, dateWithDay, iga, monthLabel, num, shortDate } from "@/lib/format";
 import { haptic, shareText } from "@/lib/native";
 import { nudgeId, sentRecently } from "@/lib/partner";
 import { TaskRow } from "@/components/TaskRow";
@@ -39,7 +39,8 @@ function Rows({ tasks, expandable, fix, all }: { tasks: Task[]; expandable?: boo
   const flip = useMorphFlip();
   const sorted = [...tasks].sort(byUrgency);
   const done = sorted.filter((t) => t.done).length;
-  const shown = open || all ? sorted : sorted.filter((t) => !t.done);
+  // 보낸 뒤 금액이 바뀐 줄은 끝냈어도 접지 않는다 — 더 보낼 돈이 가려진다
+  const shown = open || all ? sorted : sorted.filter((t) => !t.done || (t.kind === "transfer" && t.drift));
   // 키보드로 체크하면 그 줄이 목록에서 빠지며 초점이 BODY 로 떨어진다 — 같은 자리(다음 줄)의 체크, 없으면 "끝낸 N건" 줄로 옮긴다
   const list = useRef<HTMLDivElement>(null);
   const fold = useRef<HTMLButtonElement>(null);
@@ -282,7 +283,8 @@ function PaydaySection({
   const done = g.transfers.length - left.length;
   const leftAmount = left.reduce((a, t) => a + t.amount, 0);
   const arrived = g.date <= today;
-  const early = left.filter((t) => t.early);
+  const early = left.filter((t) => t.early && !t.fronted);
+  const fronted = left.filter((t) => t.fronted);
   const sum = (l: Task[]) => l.reduce((a, t) => a + t.amount, 0);
   // 월급통장을 안 정했으면 이 사람의 옮길 돈이 모두 '계좌 미지정'에서 나간다 — 머리에서 한 번 고른다.
   // 이미 손으로 체크한 줄이 있으면 두지 않는다(정하면 이체 id 가 바뀌어 체크가 '옮길 돈이 없어졌어요' 줄로 떨어진다)
@@ -310,7 +312,7 @@ function PaydaySection({
     status = (
       <>
         {when} · 남은 <strong className="num">{left.length}건</strong> · <Money value={leftAmount} />
-        {early.length > 0 && onPay.length > 0 && (
+        {early.length + fronted.length > 0 && onPay.length > 0 && (
           <>
             {" "}· 월급이 들어오면 <strong className="num">{onPay.length}건</strong> · <Money value={sum(onPay)} />을 옮겨요.
           </>
@@ -318,6 +320,12 @@ function PaydaySection({
         {early.length > 0 && (
           <>
             {" "}결제일이 이번 월급날보다 빠른 <strong className="num">{early.length}건</strong> · <Money value={sum(early)} />은 지난 월급({shortDate(g.prevDate)})에서 미리 옮겨요.
+          </>
+        )}
+        {fronted.length > 0 && (
+          <>
+            {" "}
+            {iga(nameOf(data.settings, other(g.person)))} 먼저 보내 준 <Money value={sum(fronted)} />은 {shortDate(fronted[0].due!)}까지 옮겨요.
           </>
         )}
       </>

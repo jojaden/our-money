@@ -7,12 +7,13 @@ import { DateField } from "./ds/DateField";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Plus, Trash2 } from "lucide-react";
 import { Icon } from "./ds/Icon";
-import type { Account, Group, Method, Month, MonthItem, Owner, Person, PlanItem } from "@/lib/types";
+import type { Account, Group, Method, MonthItem, Owner, Person, PlanItem } from "@/lib/types";
 import { GROUP_LABEL, METHOD_LABEL } from "@/lib/types";
 import { blankMonth, useData } from "@/lib/store";
 import { deleteOp, upsertOp, type Op } from "@/lib/repo";
-import { monthRow, nameOf, partnerOf, ratioA, sourceFor, split as splitBy } from "@/lib/calc";
-import { iga, monthLabel, num } from "@/lib/format";
+import { addMonths, monthRow, nameOf, other, partnerOf, paydayDate, ratioA, sourceFor, split as splitBy } from "@/lib/calc";
+import { iga, monthDay, monthLabel, num, ymd } from "@/lib/format";
+import { draftOf, driftsOf, flowRows, laterDrops, laterRows, fundFields, leftOf, onlyThisMonth } from "@/lib/plan";
 import { logoOf } from "@/lib/institutions";
 import { itemNames, itemNotes, suggest } from "@/lib/suggest";
 import { Suggest } from "./Suggest";
@@ -30,9 +31,12 @@ import { Button } from "./ds/Button";
 import { InstitutionLogo } from "./ds/InstitutionLogo";
 import { PersonMark } from "./ds/PersonMark";
 import { Disclosure } from "./ds/Disclosure";
-import { Card } from "./ds/Card";
+import { BigAmount } from "./plan/BigAmount";
+import { Flow, Left, Pair } from "./plan/parts";
+import { Money } from "./ui";
+import { usePlanPane } from "./plan/pane";
 
-function newId(prefix: string) {
+export function newId(prefix: string) {
   return `${prefix}-${typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().slice(0, 8) : Date.now().toString(36)}`;
 }
 
@@ -42,8 +46,8 @@ export interface Source {
   card_id: string | null;
   account_id: string | null;
 }
-/** 고칠 때 보는 탭: 어떤 항목 · 돈 · 더 정하기 */
-type EditTab = "what" | "money" | "more";
+/** 고칠 때 아래로 펼쳐 둔 줄 */
+type OpenRow = "source" | "src-a" | "src-b" | "apply" | "repay" | "more" | null;
 /** 나눠 낼 때 한 사람 몫 */
 type Part = Source & { amount: number };
 
@@ -159,13 +163,20 @@ export function ItemSheet({
   onOpenChange,
   item,
   group: initialGroup,
+  payer: initialPayer,
+  focus,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   item?: MonthItem;
   group?: Group;
+  /** 새로 넣을 때 누구 것으로 시작할지 */
+  payer?: Owner;
+  /** 고칠 때 처음부터 펼쳐 둘 줄 (통장이 없다는 알림에서 온 경우) */
+  focus?: "source";
 }) {
-  const { data, month, batch, toast } = useData();
+  const { data, month, today, batch, toast } = useData();
+  const pane = usePlanPane();
   const s = data.settings;
   const plan = item?.plan_item_id ? data.plan_items.find((p) => p.id === item.plan_item_id) : undefined;
   // 나눠 낸 공동 항목이면 두 사람 몫 (같은 달에서 같은 pair_id)
@@ -176,7 +187,7 @@ export function ItemSheet({
   // 플랜 화면과 같은 달 값 (아직 시작하지 않은 달은 빈 플랜의 월급)
   const monthNow = monthRow(data, month) ?? blankMonth(data, month);
   // 이 항목(나눠 낸 상대 몫 포함)을 뺀 이번 달 항목 — 적는 중인 값을 더해 비율을 미리 본다
-  const others = data.month_items.filter((i) => i.month === month && i.id !== item?.id && i.id !== partner?.id);
+  const others = data.month_items.filter((i) => i.month === month && !i.skipped && i.id !== item?.id && i.id !== partner?.id);
 
   const [name, setName] = useState("");
   const [group, setGroup] = useState<Group>("fixed");
@@ -185,6 +196,8 @@ export function ItemSheet({
   const [payer, setPayer] = useState<Owner>("joint");
   // 누구 월급에서 낼지 (funded_by, migrations/025): 비우면 공동은 비율대로, 개인은 그 사람. 나눠 낸 항목은 두 사람 몫이 따로라 쓰지 않는다
   const [fundedBy, setFundedBy] = useState<Person | null>(null);
+  // 대신 낸 돈을 돌려받는 달 (repay_in, migrations/030): 0 같은 달, 1 다음 달, null 그냥 내주기
+  const [repay, setRepay] = useState<0 | 1 | null>(null);
   const [source, setSource] = useState<Source>({ method: "account_auto", card_id: null, account_id: null });
   // 비율로 나누는 공동 항목에서 B 몫이 나가는 곳 (migrations/027). null 이면 A 몫과 같은 곳 — B 칸을 건드리기 전까지 A 몫을 따라간다
   const [sourceB, setSourceB] = useState<Source | null>(null);
@@ -216,8 +229,8 @@ export function ItemSheet({
   const stepped = !item;
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [more, setMore] = useState(false);
-  // 고칠 때: 보고 있는 탭 (어떤 항목 · 돈 · 더 정하기). 금액·나가는 곳을 가장 자주 고치니 돈에서 시작한다
-  const [tab, setTab] = useState<EditTab>("money");
+  const [openRow, setOpenRow] = useState<OpenRow>(null);
+  const toggleRow = (row: OpenRow) => setOpenRow((v) => (v === row ? null : row));
 
   // 열 때만 채운다 — 그리는 도중에 바꿔, 위에 겹친 지갑 시트에서 카드를 넣어 data 가 바뀌어도 적던 내용이 그대로 남는다
   const [wasOpen, setWasOpen] = useState(false);
@@ -231,8 +244,9 @@ export function ItemSheet({
       setGroup(g);
       setAmount(paired ? ia!.amount + ib!.amount : item?.amount ?? null);
       setTotalLed(Boolean(item));
-      setPayer(paired ? "joint" : item?.payer ?? "joint");
+      setPayer(paired ? "joint" : item?.payer ?? initialPayer ?? "joint");
       setFundedBy(paired ? null : item?.funded_by ?? null);
+      setRepay(paired ? null : item?.repay_in ?? null);
       setSource(sourceOf(paired ? ia : item, dm));
       setSourceB(!paired && item?.method_b ? sourceFor(item, "b") : null);
       setSplit(paired);
@@ -246,7 +260,8 @@ export function ItemSheet({
       setNote(item?.note ?? "");
       setGoal(plan?.goal_amount ?? null);
       setGoalStart(plan?.goal_start ?? null);
-      setForward(true);
+      // 이미 이번 달만 다른 항목이면 이번 달만 고치는 것으로 시작한다 — 무심코 저장해도 다음 달부터 바뀌지 않게
+      setForward(!item || !onlyThisMonth(data, paired ? [ia!, ib!] : [item]));
       setRanged(Boolean(plan?.start_month || plan?.end_month));
       setStartM(plan?.start_month ?? month);
       setEndM(plan?.end_month ?? "");
@@ -255,12 +270,12 @@ export function ItemSheet({
       setTried(false);
       setStep(1);
       setMore(false);
-      setTab("money");
+      setOpenRow(focus === "source" && paired ? "src-a" : focus ?? null);
       setInitial(null);
     }
   }
   // 적던 내용이 있는지: 연 순간의 값과 비교 (다시 불러오기로 바뀌지 않게 채운 바로 다음 그리기에서 한 번 찍어 둔다)
-  const form = JSON.stringify([name, group, amount, payer, fundedBy, source, sourceB, split, parts, dueDay, toAcc, toName, note, goal, goalStart, forward, ranged, startM, endM]);
+  const form = JSON.stringify([name, group, amount, payer, fundedBy, repay, source, sourceB, split, parts, dueDay, toAcc, toName, note, goal, goalStart, forward, ranged, startM, endM]);
   if (open && wasOpen && initial === null) setInitial(form);
   const dirty = initial !== null && form !== initial;
 
@@ -289,8 +304,6 @@ export function ItemSheet({
   // 받는 곳은 고정비가 통장에서 나갈 때만 (카드 자동결제는 카드사로 나간다. 생활비·용돈·저축은 나가는 통장이 곧 도착 계좌).
   // 나눠 내면 한 사람이라도 통장이면
   const payeeOn = group === "fixed" && (splitOn ? parts.a.method !== "card_auto" || parts.b.method !== "card_auto" : perPerson ? source.method !== "card_auto" || sourceOfB.method !== "card_auto" : source.method !== "card_auto");
-  // 이미 있는 항목에서 나눠 내기를 켜고 끄는 건 다음 달부터도 적용할 때만 (이번 달만 바꾸면 다음 달에 한 사람 몫만 넘어간다)
-  const splitLocked = Boolean(item) && !forward;
   const toggleSplit = (on: boolean) => {
     setSplit(on);
     if (on) {
@@ -336,7 +349,7 @@ export function ItemSheet({
         ? "끝 달은 시작 달과 이번 달보다 앞일 수 없어요"
         : null;
   // 이번 달만 바꿀 때 나눠 내기를 켜거나 끄면(공동 → 한 사람으로 바꿔도) 다음 달에 한 사람 몫만 넘어간다
-  const splitError = item && !forward && splitOn !== paired ? "나눠 내기를 켜고 끄는 건 ‘다음 달부터도 적용’을 켰을 때만 돼요" : null;
+  const splitError = item && !forward && splitOn !== paired ? `직접 나누기를 켜고 끄는 건 적용이 ‘${monthLabel(month)}부터 매달’일 때만 돼요` : null;
   // 칸마다 틀린 이유 (저장을 눌러 본 뒤에만 보인다)
   const nameError = name.trim().length === 0 ? "이름을 적어 주세요" : null;
   const amountError = rangeError(amountValue, splitOn ? MAX_AMOUNT * 2 : MAX_AMOUNT, 1) ?? (amountValue === null ? "매달 금액을 적어 주세요." : null);
@@ -380,14 +393,32 @@ export function ItemSheet({
       if (stepped && nameError) goBackTo(1);
       else if (stepped && amountError) goBackTo(2);
       else if (stepped && (periodError || splitError)) setMore(true);
-      else if (!stepped) setTab(nameError ? "what" : firstError === "it-split-error" || firstError === "it-start" || firstError === "it-end" ? "more" : "money");
+      else if (!stepped && sourceIssue) setOpenRow(splitOn ? (sourceIssue === "a" ? "src-a" : "src-b") : "source");
+      else if (!stepped && !amountError && !partsError && !splitError) setOpenRow("more");
       requestAnimationFrame(focusError);
       return;
     }
+    const { planRows, monthRows, dropped, months } = build(newId);
+    const ops: Op[] = [];
+    if (planRows.length) ops.push(upsertOp("plan_items", planRows));
+    // 나중 달부터 시작하는 새 항목은 이번 달에는 넣지 않는다
+    if (!later) {
+      // 빈 플랜(아직 시작하지 않은 달)에 처음 넣는 항목이면 그 달도 같이 만든다
+      if (months.length) ops.push(upsertOp("months", months, { ignoreDuplicates: true }));
+      ops.push(upsertOp("month_items", [...monthRows, ...laterRows(data, month, planRows, today)]));
+      if (dropped) ops.push(deleteOp("month_items", [dropped.id]));
+    }
+    onOpenChange(false);
+    if (!(await batch(ops))) return;
+    toast(later ? `저장했어요 · ${monthLabel(startM)}부터 들어가요` : forward ? "저장했어요 · 다음 달부터도 적용" : item?.plan_item_id ? `${monthLabel(month)}만 바꿨어요 · 다음 달에는 원래대로 돌아가요` : `${monthLabel(month)}에만 넣었어요`);
+  };
+
+  /** 적은 값으로 저장할 줄을 만든다 — 저장과 미리보기(이렇게 옮겨요, 남는 돈)가 같은 줄을 쓴다. 미리보기는 임시 id 로 */
+  function build(idOf: (prefix: string, n: number) => string) {
     // 받는 곳은 두 사람 몫 줄에 똑같이 (받는 곳은 하나)
     const common = { group, name: name.trim(), due_day: dueDay, note: note.trim(), to_account_id: payeeOn ? toAcc : null, to_name: payeeOn && !toAcc ? toName.trim() : "" };
-    const pairId = splitOn ? (paired ? item!.pair_id! : newId("pair")) : null;
-    // 누가 낼지: 주인이 그대로 내면 비운다(ShareCalc 와 같다). 나눠 내면 둘 다 비운다
+    const pairId = splitOn ? (paired ? item!.pair_id! : idOf("pair", 0)) : null;
+    // 누가 낼지: 주인이 그대로 내면 비운다. 나눠 내면 둘 다 비운다
     const fund: Person | null = splitOn || fundedBy === payer ? null : fundedBy;
     // 저장할 줄: 나눠 내면 두 사람 몫 두 줄, 아니면 한 줄. 나눠 내기를 끄면 a 몫 줄을 공동 항목으로 되돌리고 b 몫 줄은 뺀다
     const lines: { prev?: MonthItem; payer: Owner; amount: number; src: Source }[] = splitOn
@@ -402,18 +433,16 @@ export function ItemSheet({
     const secondFields = (prev?: Pick<MonthItem, "method_b">) =>
       second ? { method_b: second.method, card_id_b: second.card_id, account_id_b: second.account_id } : prev && prev.method_b !== undefined ? { method_b: null, card_id_b: null, account_id_b: null } : {};
 
-    // 플랜 항목과 이번 달 항목을 한 트랜잭션으로 (하나만 저장되고 끝나지 않게)
-    const ops: Op[] = [];
     const planRows: PlanItem[] = [];
     const monthRows: MonthItem[] = [];
     let nextPlanSort = Math.max(0, ...data.plan_items.map((p) => p.sort)) + 1;
     const monthSort = item?.sort ?? Math.max(0, ...data.month_items.filter((i) => i.month === month).map((i) => i.sort)) + 1;
-    for (const line of lines) {
+    for (const [n, line] of lines.entries()) {
       const prevPlan = line.prev?.plan_item_id ? data.plan_items.find((p) => p.id === line.prev!.plan_item_id) : undefined;
       const fields = { ...common, amount: line.amount, payer: line.payer, ...sourceFields(line.src), pair_id: pairId };
       let planId = line.prev?.plan_item_id ?? null;
       if (forward) {
-        planId = planId ?? newId("pi");
+        planId = planId ?? idOf("pi", n);
         const base: PlanItem = prevPlan ?? { id: planId, ...fields, sort: nextPlanSort++, active: true, goal_amount: null, goal_start: null };
         planRows.push({
           ...base,
@@ -423,15 +452,13 @@ export function ItemSheet({
           goal_start: group === "saving" && (goal ?? 0) > 0 ? goalStart ?? 0 : null,
           start_month: periodOn && startM ? startM : null,
           end_month: periodOn && endM ? endM : null,
-          // 직접 나눈 두 줄에는 누가 낼지를 두지 않는다 (DB CHECK, migrations/025)
-          // 칸이 없는 옛 DB(025 전)에는 정했을 때만 보낸다
-          ...(fund !== null || base.funded_by !== undefined ? { funded_by: fund } : {}),
+          ...fundFields(base, line.payer, fund, repay),
           ...secondFields(prevPlan),
         });
       }
       const prev = line.prev;
       monthRows.push({
-        id: prev?.id ?? (planId ? `${month}:${planId}` : `${month}:${newId("one")}`),
+        id: prev?.id ?? (planId ? `${month}:${planId}` : `${month}:${idOf("one", n)}`),
         month,
         plan_item_id: planId,
         // 두 사람 몫은 같은 자리에 (화면에서 한 줄로 묶인다)
@@ -440,9 +467,10 @@ export function ItemSheet({
         paid_at: prev?.paid_at ?? null,
         paid_by: prev?.paid_by ?? null,
         paid_amount: prev?.paid_amount ?? null,
-        // 025 전 DB 의 줄에는 칸이 없어 정하지 않았으면 보내지 않는다
-        ...(fund !== null || (prev && prev.funded_by !== undefined) ? { funded_by: fund } : {}),
+        ...fundFields(prev, line.payer, fund, repay),
         ...secondFields(prev),
+        // 쉬던 항목을 저장하면 다시 넣는다
+        ...(prev?.skipped ? { skipped: false } : {}),
         ...fields,
         rev: prev?.rev,
       });
@@ -451,20 +479,11 @@ export function ItemSheet({
       const dp = dropped.plan_item_id ? data.plan_items.find((p) => p.id === dropped.plan_item_id) : undefined;
       if (dp) planRows.push({ ...dp, active: false });
     }
-    if (planRows.length) ops.push(upsertOp("plan_items", planRows));
-    // 나중 달부터 시작하는 새 항목은 이번 달에는 넣지 않는다
-    if (!later) {
-      // 빈 플랜(아직 시작하지 않은 달)에 처음 넣는 항목이면 그 달도 같이 만든다
-      if (!monthRow(data, month)) ops.push(upsertOp("months", [blankMonth(data, month)], { ignoreDuplicates: true }));
-      ops.push(upsertOp("month_items", monthRows));
-      if (dropped) ops.push(deleteOp("month_items", [dropped.id]));
-    }
-    onOpenChange(false);
-    if (!(await batch(ops))) return;
-    toast(later ? `저장했어요 · ${monthLabel(startM)}부터 들어가요` : forward ? "저장했어요 · 다음 달부터도 적용" : "이번 달만 바꿨어요");
-  };
+    return { planRows, monthRows, dropped, months: monthRow(data, month) ? [] : [blankMonth(data, month)] };
+  }
 
-  // 빼기: 나눠 낸 항목은 두 사람 몫을 함께 뺀다. "다음 달부터도 적용"이 켜져 있고 플랜 항목이 있으면 다음 달부터도 끈다
+  // 빼기: 나눠 낸 항목은 두 사람 몫을 함께 뺀다. "다음 달부터도 적용"이 켜져 있고 플랜 항목이 있으면 다음 달부터도 끈다.
+  // 반복 항목을 이번 달만 빼면 줄은 남기고 쉰다 — 지우면 다음 달에 돌아올 근거가 없다 (migrations/030)
   const delRows = item ? (paired ? [ia!, ib!] : [item]) : [];
   const delPlans = delRows.flatMap((r) => {
     const p = r.plan_item_id ? data.plan_items.find((x) => x.id === r.plan_item_id) : undefined;
@@ -478,9 +497,15 @@ export function ItemSheet({
     onOpenChange(false);
     // 이번 달에서 빼기와 다음 달부터 끄기를 한 트랜잭션으로
     const off = delForward;
-    if (!(await batch([deleteOp("month_items", rows.map((r) => r.id)), ...(off ? [upsertOp("plan_items", plans.map((p) => ({ ...p, active: false })))] : [])]))) return;
+    if (!off && plans.length > 0) {
+      if (!(await batch([upsertOp("month_items", rows.map((r) => ({ ...r, skipped: true })))]))) return;
+      toast(`${monthLabel(month)}만 쉬어요 · 다음 달에는 다시 들어가요`, () => void batch([upsertOp("month_items", rows.map((r) => ({ ...r, skipped: false })))]));
+      return;
+    }
+    const gone = off ? [...rows, ...laterDrops(data, month, plans, today)] : rows;
+    if (!(await batch([deleteOp("month_items", gone.map((r) => r.id)), ...(off ? [upsertOp("plan_items", plans.map((p) => ({ ...p, active: false })))] : [])]))) return;
     toast(off ? "이번 달과 다음 달부터 뺐어요" : "이번 달에서 뺐어요", () => {
-      void batch([...(plans.length ? [upsertOp("plan_items", plans)] : []), upsertOp("month_items", rows)]);
+      void batch([...(plans.length ? [upsertOp("plan_items", plans)] : []), upsertOp("month_items", gone)]);
     });
   };
 
@@ -507,7 +532,7 @@ export function ItemSheet({
   const draft = { group, payer: splitOn ? ("joint" as Owner) : payer, amount, pair_id: null, funded_by: splitOn || fundedBy === payer ? null : fundedBy };
   // 나중 달부터 시작하는 새 항목은 이번 달에 들어가지 않으니 비율에도 넣지 않는다
   const rA = ratioA(s, monthNow, later ? others : [...others, draft]);
-  const rBefore = ratioA(s, monthNow, item ? data.month_items.filter((i) => i.month === month) : others);
+  const rBefore = ratioA(s, monthNow, item ? data.month_items.filter((i) => i.month === month && !i.skipped) : others);
   const pctA = Math.round(rA * 100);
   const pctBefore = Math.round(rBefore * 100);
 
@@ -549,7 +574,7 @@ export function ItemSheet({
 
   // 칸 조각 — 고칠 때는 예전 순서 그대로 한 화면, 새로 넣을 때는 단계마다 몇 개씩
   // 남는 돈 비율이면 개인 고정비·저축이 공동비 비율을 바꾼다 (금액이 있어야 하니 단계 입력에서는 금액 단계에)
-  const residualHint = payer !== "joint" && s.split_mode === "residual" && (group === "fixed" || group === "saving") && pctA !== pctBefore && (
+  const residualHint = stepped && payer !== "joint" && s.split_mode === "residual" && (group === "fixed" || group === "saving") && pctA !== pctBefore && (
     <p className="help">
       {nameOf(s, payer)} 개인 몫이라 공동비 비율이 {pctBefore} : {100 - pctBefore} → {pctA} : {100 - pctA}로 바뀌어요.
     </p>
@@ -575,10 +600,10 @@ export function ItemSheet({
           setPayer(v);
           // 주인을 바꾸면 '누가 낼지'는 다시 기본으로 (주인이 그대로 내거나 공동이면 비율대로)
           setFundedBy(null);
+          setRepay(null);
         }}
         options={people}
       />
-      {!stepped && residualHint}
     </div>
   );
   // 누가 낼지 — 공동은 [나눠서 | 현빈 | 예진], 개인은 [현빈 | 예진] (상대가 대신 내면 상대 월급에서 옮겨요). 용돈은 그 사람 몫이라 묻지 않는다
@@ -607,20 +632,11 @@ export function ItemSheet({
   );
   const jointBlock = payer === "joint" && (
     <div className="field">
-      {/* 새 공동 항목은 누구 것만 고른다 — 나누는 방법은 다 적은 뒤 플랜 '월급이 나뉘는 곳' 머리의 '공동비 ›'에서. 이 항목만 금액을 직접 나누는 건 적은 뒤 고칠 때 */}
-      {item && (
-        <div className="switchrow">
-          <div>
-            <div className="t">직접 나누기</div>
-            <div className="s">{splitLocked ? "켜고 끄는 건 ‘다음 달부터도 적용’을 켰을 때만 돼요." : "이 항목만 비율 대신 사람마다 금액과 나가는 곳을 정해요."}</div>
-          </div>
-          <Switch on={split} onChange={toggleSplit} label="직접 나누기" disabled={splitLocked} />
-        </div>
-      )}
+      {/* 새 공동 항목은 누구 것만 고른다 — 나누는 방법은 플랜의 비율에서. 이 항목만 금액을 직접 나누는 건 넣은 뒤 고칠 때 */}
       {!splitOn && !fundedBy && amount > 0 && (
         <p className="help">
           {s.split_mode === "residual" ? `남는 돈 비율(${pctA} : ${100 - pctA})` : "분담 비율"}대로 {nameOf(s, "a")} {num(splitBy(amount, rA).a)}원 · {nameOf(s, "b")} {num(splitBy(amount, rA).b)}원씩 각자 월급통장에서 옮겨요.
-          {!item && " 나누는 방법은 플랜 ‘월급이 나뉘는 곳’의 ‘공동비’를 눌러 바꿔요."}
+          {!item && " 나누는 방법은 플랜의 ‘같이 내는 돈’ 옆 비율을 눌러 바꿔요."}
         </p>
       )}
     </div>
@@ -783,6 +799,12 @@ export function ItemSheet({
       </Suggest>
     </div>
   );
+  // 목표는 플랜 항목에만 저장된다 — 이번 달만 바꾸면 적은 목표가 말없이 버려지지 않게
+  const goalDropped = group === "saving" && !forward && (goal !== (plan?.goal_amount ?? null) || goalStart !== (plan?.goal_start ?? null)) && (
+    <p className="help" role="alert">
+      목표 금액은 {stepped ? "‘다음 달부터도 적용’을 켰을" : `적용이 ‘${monthLabel(month)}부터 매달’일`} 때만 저장돼요
+    </p>
+  );
   const forwardField = (
     <div className="field">
       <div className="switchrow">
@@ -797,12 +819,7 @@ export function ItemSheet({
           {splitError}
         </p>
       )}
-      {/* 목표는 플랜 항목에만 저장된다 — 이번 달만 바꾸면 적은 목표가 말없이 버려지지 않게 */}
-      {group === "saving" && !forward && (goal !== (plan?.goal_amount ?? null) || goalStart !== (plan?.goal_start ?? null)) && (
-        <p className="help" role="alert">
-          목표 금액은 ‘다음 달부터도 적용’을 켰을 때만 저장돼요
-        </p>
-      )}
+      {goalDropped}
     </div>
   );
   const periodField = forward && (
@@ -854,31 +871,276 @@ export function ItemSheet({
   // 접힌 '더 정하기'에 무엇이 정해져 있는지 한 줄로
   const moreSummary = [forward ? (periodOn ? "기간 있음" : "매달 반복") : "이번 달만", note.trim() ? "메모" : null].filter(Boolean).join(" · ");
 
-  // ---- 고칠 때: 이름 아래 한 줄 요약과 세 탭 (탭마다 한 화면 분량) ----
-  const funderText = splitOn
-    ? "직접 나누기"
-    : group === "allowance"
-      ? null
-      : payer === "joint"
-        ? fundedBy
-          ? `${iga(nameOf(s, fundedBy))} 내요`
-          : "나눠서 내요"
-        : fundedBy && fundedBy !== payer
-          ? `${iga(nameOf(s, fundedBy))} 내요`
-          : null;
-  const editSub = [nameOf(s, payer), group === "living" ? "생활비" : GROUP_LABEL[group], funderText].filter(Boolean).join(" · ");
+  // 저장하면 어떻게 되는지: 적는 중인 줄을 넣은 자료를 체크·이체와 같은 계산에 넣는다
+  const preview = (() => {
+    if (!open || (stepped && step < 3) || later || amount <= 0 || amountError || partsError) return null;
+    const b = build((prefix, n) => `${prefix}-draft-${n}`);
+    const next = draftOf(data, { months: b.months, items: b.monthRows, drop: b.dropped ? [b.dropped.id] : [] });
+    return { flow: flowRows(next, month, new Set(b.monthRows.map((r) => r.id)), today), left: leftOf(next, month), sent: driftsOf(data, next, month, today) };
+  })();
+  const funder = !splitOn && fundedBy && fundedBy !== payer ? fundedBy : null;
+  // 늦게 받는 사람이 내주면 그 월급날까지는 주인 돈으로 먼저 낸다
+  const ownerFirst = funder && payer !== "joint" && paydayDate(month, s, payer) < paydayDate(month, s, funder);
+  const shortOne = preview && (["a", "b"] as const).find((p) => preview.left[p] < 0);
+  const result = preview && (
+    <>
+      <Flow
+        rows={preview.flow}
+        note={
+          ownerFirst
+            ? `${nameOf(s, payer)} 월급날이 빨라서 ${monthDay(paydayDate(month, s, funder))}까지는 ${nameOf(s, payer)} 돈으로 먼저 내요.`
+            : "월급날에 옮길 돈은 체크에 할 일로 들어가요."
+        }
+      />
+      {preview.sent.map((x, n) => (
+        <section className="pl-block" key={n}>
+          <h3>
+            {nameOf(s, x.person)} · {monthDay(ymd(new Date(x.doneAt)))}에 이미 보냈어요
+          </h3>
+          <div className="pl-group">
+            <Pair label="보낸 돈">
+              <Money value={x.sent} />
+            </Pair>
+            <Pair label="바뀐 돈">
+              <Money value={x.now} />
+            </Pair>
+            <Pair label={x.now > x.sent ? "더 보낼 돈" : "덜 보내도 되는 돈"} strong>
+              <Money value={Math.abs(x.now - x.sent)} />
+            </Pair>
+          </div>
+          <p className="pl-note">저장하면 {nameOf(s, x.person)} 체크에 바뀐 금액이 보여요.</p>
+        </section>
+      ))}
+      <Left
+        data={data}
+        left={preview.left}
+        note={
+          <>
+            {shortOne && `${nameOf(s, shortOne)} 월급이 ${num(-preview.left[shortOne])}원 부족해요. `}
+            {pctA !== pctBefore && `같이 내는 돈 비율이 ${pctBefore} : ${100 - pctBefore}에서 ${pctA} : ${100 - pctA}로 바뀌어요.`}
+          </>
+        }
+      />
+    </>
+  );
+
+  // ---- 고칠 때: 한 장. 금액 → 누구 것 → 누가 낼지 → 한 줄씩 누르면 펼쳐지는 것들 → 어떻게 옮기는지 → 남는 돈 ----
+  const sourceName = (x: Source) => {
+    const a = data.accounts.find((v) => v.id === (x.method === "card_auto" ? x.card_id : x.account_id));
+    return a?.name ?? (x.method === "cash" ? METHOD_LABEL.cash : "골라 주세요");
+  };
+  const mustSource = (x: Source) => sourceName(x) === "골라 주세요";
+  const differ = perPerson && sourceB !== null;
+  const who: Person | "ratio" | "split" = splitOn ? "split" : fundValue;
+  const whoOptions: { value: Person | "ratio" | "split"; label: string }[] =
+    payer === "joint"
+      ? [
+          { value: "ratio", label: `${pctA} : ${100 - pctA}` },
+          ...(group === "allowance" ? [] : (["a", "b"] as const).map((p) => ({ value: p, label: nameOf(s, p) }))),
+          { value: "split", label: "직접 나누기" },
+        ]
+      : [payer, other(payer)].map((p) => ({ value: p, label: nameOf(s, p) }));
+  const pickWho = (v: Person | "ratio" | "split") => {
+    if ((v === "split") !== split) toggleSplit(v === "split");
+    setFundedBy(v === "a" || v === "b" ? v : null);
+    if (v === payer) setRepay(null);
+  };
+  const applyText = forward ? (periodOn && endM ? `${monthLabel(month)}부터 ${monthLabel(endM)}까지` : `${monthLabel(month)}부터 매달`) : `${monthLabel(month)}만`;
+  const sourceRow = (row: "source" | "src-a" | "src-b", value: string, warn: boolean, children: React.ReactNode) => (
+    <div className="pl-fold">
+      <Pair label={group === "saving" ? "모으는 곳" : "나가는 곳"} onClick={() => toggleRow(row)} open={openRow === row}>
+        <span className={warn ? "warn" : undefined}>{value}</span>
+      </Pair>
+      {openRow === row && <div className="pl-open">{children}</div>}
+    </div>
+  );
+  const picker = (key: string, value: Source, onChange: (v: Source) => void, person: Owner, target: "one" | "second" | Person, label = sourceLabel) => (
+    <>
+      <SourcePicker id={`it-src-${key}`} label={label} value={value} onChange={onChange} accounts={wallet} person={person} saving={group === "saving"} onAdd={() => openAdd(target)} />
+      {shown(sourceError(value)) && (
+        <p className="help error" tabIndex={-1} id={`it-source-error-${key}`}>
+          {sourceError(value)}
+        </p>
+      )}
+    </>
+  );
+  const repayOn = funder !== null && payer !== "joint";
+  // 같은 달에 돌려받는 건 주인이 더 늦게 받을 때만 뜻이 있다
+  const sameMonthBack = repayOn && paydayDate(month, s, payer) > paydayDate(month, s, funder);
+  const backDay = repayOn && repay !== null ? paydayDate(addMonths(month, repay), s, payer) : null;
+
+  const edit = !stepped && (
+    <>
+      <BigAmount id="it-amount" value={amountValue} onChange={setTotal} error={shown(amountError) ? amountError : null}>
+        {forward ? "매달" : `${monthLabel(month)}만`}
+      </BigAmount>
+      <section className="pl-block">
+        <h3>누구 것</h3>
+        <Segmented
+          label="누구 것"
+          value={payer}
+          onChange={(v) => {
+            setPayer(v);
+            setFundedBy(null);
+            setRepay(null);
+          }}
+          options={people}
+        />
+      </section>
+      {(payer === "joint" || group !== "allowance") && (
+        <section className="pl-block">
+          <h3>누가 낼지</h3>
+          <Segmented label="누가 낼지" value={who} onChange={pickWho} options={whoOptions} />
+          {splitError && (
+            <p className="pl-note warn" id="it-split-error" role="alert" tabIndex={-1}>
+              {splitError}
+            </p>
+          )}
+        </section>
+      )}
+      {splitOn && (
+        <section className="pl-block">
+          {(["a", "b"] as const).map((p) => (
+            <div className="pl-group" key={p}>
+              <div className="pl-share">
+                <PersonMark owner={p} size={24} />
+                <Label htmlFor={`it-amt-${p}`}>{nameOf(s, p)}</Label>
+                <AmountInput id={`it-amt-${p}`} value={parts[p].amount} onChange={(v) => setShare(p, v ?? 0)} error={shown(partsError) && ((!shareErrors.a && !shareErrors.b) || shareErrors[p]) ? "it-parts-err" : undefined} />
+              </div>
+              {sourceRow(p === "a" ? "src-a" : "src-b", sourceName(parts[p]), mustSource(parts[p]), picker(p, parts[p], (v) => setPartSource(p, v), p, p))}
+            </div>
+          ))}
+          {shown(partsError) ? (
+            <p className="help error" id="it-parts-err">
+              {partsError}
+            </p>
+          ) : (
+            <p className="pl-note">한쪽을 바꾸면 나머지가 상대 몫이 돼요.</p>
+          )}
+        </section>
+      )}
+      <section className="pl-block">
+        <div className="pl-group">
+          <label className="pl-pair">
+            <span className="k">나가는 날</span>
+            <select id="it-due" value={dueDay ?? ""} onChange={(e) => setDueDay(e.target.value ? Number(e.target.value) : null)}>
+              <option value="">정하지 않음</option>
+              {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+                <option key={d} value={d}>
+                  {d}일
+                </option>
+              ))}
+            </select>
+            <Icon icon={ChevronDown} size={16} className="chev" />
+          </label>
+          {!splitOn &&
+            sourceRow(
+              "source",
+              differ && sourceName(source) !== sourceName(sourceOfB) ? `${nameOf(s, "a")} ${sourceName(source)} · ${nameOf(s, "b")} ${sourceName(sourceOfB)}` : sourceName(source),
+              mustSource(source) || (perPerson && mustSource(sourceOfB)),
+              <>
+                {picker(perPerson ? "a" : "one", source, setSource, perPerson && differ ? "a" : payer, "one", differ ? `${nameOf(s, "a")} 몫` : undefined)}
+                {perPerson && (
+                  <div className="switchrow">
+                    <div className="t">{iga(nameOf(s, "b"))} 다른 곳에서 내기</div>
+                    <Switch on={differ} onChange={(on) => setSourceB(on ? source : null)} label={`${iga(nameOf(s, "b"))} 다른 곳에서 내기`} />
+                  </div>
+                )}
+                {differ && picker("b", sourceOfB, setSourceB, "b", "second", `${nameOf(s, "b")} 몫`)}
+              </>,
+            )}
+          {payeeOn && (
+            <Pair label="받는 곳" onClick={() => setPayeeOpen(true)}>
+              {payeeText || "정하지 않음"}
+            </Pair>
+          )}
+          <div className="pl-fold">
+            <Pair label="적용" onClick={() => toggleRow("apply")} open={openRow === "apply"}>
+              {applyText}
+            </Pair>
+            {openRow === "apply" && (
+              <div className="pl-open">
+                <Segmented
+                  label="적용"
+                  value={forward ? "always" : "month"}
+                  onChange={(v) => setForward(v === "always")}
+                  options={[
+                    { value: "month", label: `${monthLabel(month)}만` },
+                    { value: "always", label: `${monthLabel(month)}부터 매달` },
+                  ]}
+                />
+                <p className="help">{forward ? "다음 달에도 이 값으로 들어가요." : item?.plan_item_id ? "다음 달에는 원래 값으로 돌아가요." : "다음 달에는 들어가지 않아요."}</p>
+              </div>
+            )}
+          </div>
+          {repayOn && (
+            <div className="pl-fold">
+              <Pair label="돌려받기" onClick={() => toggleRow("repay")} open={openRow === "repay"}>
+                {backDay ? `${monthDay(backDay)} ${nameOf(s, payer)} 월급날` : "안 함"}
+              </Pair>
+              {openRow === "repay" && (
+                <div className="pl-open">
+                  <Segmented
+                    label="돌려받기"
+                    value={repay === null ? "no" : repay === 0 ? "this" : "next"}
+                    onChange={(v) => setRepay(v === "no" ? null : v === "this" ? 0 : 1)}
+                    options={[
+                      { value: "no" as const, label: "그냥 내주기" },
+                      ...(sameMonthBack || repay === 0 ? [{ value: "this" as const, label: `${monthLabel(month)}에` }] : []),
+                      { value: "next" as const, label: `${monthLabel(addMonths(month, 1))}에` },
+                    ]}
+                  />
+                  {repay === 1 && <p className="help">{monthLabel(addMonths(month, 1))} 플랜의 {nameOf(s, payer)} 돈에 ‘{nameOf(s, funder)}에게 갚기’로 들어가요.</p>}
+                </div>
+              )}
+            </div>
+          )}
+          <div className="pl-fold">
+            <Pair label="더 정하기" onClick={() => toggleRow("more")} open={openRow === "more"}>
+              {[note.trim() ? "메모" : null, periodOn ? "기간" : null, goal ? "목표" : null].filter(Boolean).join(", ") || (group === "saving" ? "이름, 목표, 기간" : "이름, 메모, 기간")}
+            </Pair>
+            {openRow === "more" && (
+              <div className="pl-open">
+                {nameField}
+                {typeField}
+                {goalFields}
+                {goalDropped}
+                {noteField}
+                {payeeOn && payeeText && (
+                  <Button
+                    variant="tinted"
+                    size="sm"
+                    onClick={() => {
+                      setToAcc(null);
+                      setToName("");
+                    }}
+                  >
+                    받는 곳 지우기
+                  </Button>
+                )}
+                {periodField}
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+      {result}
+    </>
+  );
 
   return (
     <Sheet
+      {...pane}
       open={open}
       page
       onOpenChange={onOpenChange}
       keep={dirty}
+      className={stepped ? undefined : "planpage"}
       title={stepped ? question : item!.name}
       headerAction={
         item && (
           <Button variant="danger" size="sm" onClick={() => void del()}>
-            {/* 범위는 맨 아래 "다음 달부터도 적용"이 정한다 — 버튼 글에도 적는다 */}
+            {/* 범위는 아래 "적용"이 정한다 — 버튼 글에도 적는다 */}
             <Icon icon={Trash2} /> {delForward ? "다음 달부터도 빼기" : "이번 달만 빼기"}
           </Button>
         )
@@ -953,53 +1215,12 @@ export function ItemSheet({
                     {periodField}
                   </>
                 )}
+                {result}
               </>
             )}
           </>
         ) : (
-          <div className="it-edit">
-            <p className="it-sub">{editSub}</p>
-            <div className="it-tabs">
-              <Segmented
-                label="고치는 곳"
-                value={tab}
-                onChange={setTab}
-                options={[
-                  { value: "what", label: "어떤 항목" },
-                  { value: "money", label: "돈" },
-                  { value: "more", label: "더 정하기" },
-                ]}
-              />
-            </div>
-            {/* 탭이 바뀔 때만 새로 그려 짧게 나타난다 (key) */}
-            <Card className="it-pane" key={tab}>
-              {tab === "what" && (
-                <>
-                  {typeField}
-                  {nameField}
-                  {whoField}
-                  {fundField}
-                </>
-              )}
-              {tab === "money" && (
-                <>
-                  {amountFields}
-                  {sourceBlock}
-                  {goalFields}
-                  {/* 직접 나누기는 덜 쓰는 설정이라 나가는 곳 아래로 */}
-                  {jointBlock}
-                </>
-              )}
-              {tab === "more" && (
-                <>
-                  {payeeField}
-                  {noteField}
-                  {forwardField}
-                  {periodField}
-                </>
-              )}
-            </Card>
-          </div>
+          edit
         )}
       </div>
       <PayeePicker
@@ -1012,92 +1233,6 @@ export function ItemSheet({
         }}
       />
       <AddPass open={adding} onOpenChange={setAdding} owner={addTarget === "one" ? payer : addTarget === "second" ? "b" : addTarget} onSaved={added} />
-    </Sheet>
-  );
-}
-
-type Income = Pick<Month, "income_a" | "income_b" | "extra_income" | "extra_note">;
-
-export function IncomeSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
-  const { data, month, batch, upsert, toast } = useData();
-  const s = data.settings;
-  const saved = data.months.find((x) => x.id === month);
-  // 빈 플랜이면 지난달(없으면 설정) 월급으로 채운 새 달 — 저장하면 그 달이 시작된다
-  const m = useMemo(() => saved ?? blankMonth(data, month), [saved, data, month]);
-  const [a, setA] = useState<number | null>(null);
-  const [b, setB] = useState<number | null>(null);
-  const [extra, setExtra] = useState<number | null>(null);
-  const [tried, setTried] = useState(false);
-  const [note, setNote] = useState("");
-  // 열 때만 채운다 — 다른 앱에 다녀와 다시 불러오거나 상대가 그 달을 고쳐도 적던 값이 되돌아가지 않게
-  const [wasOpen, setWasOpen] = useState(false);
-  const [base, setBase] = useState<Income>({ income_a: 0, income_b: 0, extra_income: 0, extra_note: "" });
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) {
-      setTried(false);
-      setA(m.income_a);
-      setB(m.income_b);
-      setExtra(m.extra_income);
-      setNote(m.extra_note);
-      setBase({ income_a: m.income_a, income_b: m.income_b, extra_income: m.extra_income, extra_note: m.extra_note });
-    }
-  }
-  // 연 뒤 고친 칸만 — 저장은 지금 줄 위에 이것만 얹어, 그사이 상대가 바꾼 다른 칸을 연 때 값으로 되돌리지 않는다
-  const form: Income = { income_a: a ?? 0, income_b: b ?? 0, extra_income: extra ?? 0, extra_note: note.trim() };
-  const changed = Object.fromEntries((Object.keys(form) as (keyof Income)[]).filter((k) => form[k] !== base[k]).map((k) => [k, form[k]])) as Partial<Income>;
-  const dirty = Object.keys(changed).length > 0;
-  const errors = { a: rangeError(a, MAX_AMOUNT), b: rangeError(b, MAX_AMOUNT), x: rangeError(extra, MAX_AMOUNT) };
-
-  const saveIncome = async () => {
-    const first = (["a", "b", "x"] as const).find((key) => errors[key]);
-    if (first) {
-      setTried(true);
-      requestAnimationFrame(() => document.getElementById(`in-${first}`)?.focus());
-      return;
-    }
-    onOpenChange(false);
-    const ok = saved
-      ? await batch([{ table: "months", op: "upsert", rows: [{ id: saved.id, rev: saved.rev, ...changed }] }])
-      : await upsert("months", [{ ...m, ...changed }]);
-    if (!ok) return;
-    toast("수입을 저장했어요");
-  };
-
-  return (
-    <Sheet
-      open={open}
-      page
-      onOpenChange={onOpenChange}
-      keep={dirty}
-      title="이번 달 수입"
-      footer={
-        <Button
-          size="lg"
-          block
-          onClick={() => void saveIncome()}
-        >
-          저장
-        </Button>
-      }
-    >
-      <div className="field">
-        <Label htmlFor="in-a">{nameOf(s, "a")} 월급 (실수령)</Label>
-        <AmountInput id="in-a" value={a} onChange={setA} error={tried && errors.a ? "in-a-error" : undefined} />
-        {tried && errors.a && <p className="help error" id="in-a-error">{errors.a}</p>}
-      </div>
-      <div className="field">
-        <Label htmlFor="in-b">{nameOf(s, "b")} 월급 (실수령)</Label>
-        <AmountInput id="in-b" value={b} onChange={setB} error={tried && errors.b ? "in-b-error" : undefined} />
-        {tried && errors.b && <p className="help error" id="in-b-error">{errors.b}</p>}
-      </div>
-      <div className="field">
-        <Label htmlFor="in-x">기타 수입</Label>
-        <AmountInput id="in-x" value={extra} onChange={setExtra} error={tried && errors.x ? "in-x-error" : undefined} aria-describedby="in-x-help" />
-        {tried && errors.x && <p className="help error" id="in-x-error">{errors.x}</p>}
-        <Input className="input" aria-label="기타 수입 메모" placeholder="예: 명절 상여금" value={note} onChange={(e) => setNote(e.target.value)} maxLength={40} />
-        <p className="help" id="in-x-help">기타 수입은 합계에만 더해지고 이체 목록에는 들어가지 않아요.</p>
-      </div>
     </Sheet>
   );
 }

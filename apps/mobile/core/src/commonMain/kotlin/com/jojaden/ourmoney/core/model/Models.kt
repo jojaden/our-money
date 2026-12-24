@@ -154,6 +154,8 @@ data class PlanItem(
     @SerialName("pair_id") val pairId: String? = null,
     /** 누구 월급에서 내는가 (migrations/025). 비우면 payer — 공동이면 비율로. 정하면 그 사람이 다 낸다 — fundOf() */
     @SerialName("funded_by") val fundedBy: Person? = null,
+    /** 상대의 개인 항목을 대신 낼 때 돌려받는 때 (migrations/030): 0 같은 달, 1 다음 달. 비우면 그냥 내준다 */
+    @SerialName("repay_in") val repayIn: Int? = null,
     /** 비율로 나누는 공동 항목에서 B 몫이 나가는 곳 (migrations/027). methodB 가 비면 위 method·cardId·accountId 하나로 두 몫 — sourceFor() */
     @SerialName("method_b") val methodB: Method? = null,
     @SerialName("card_id_b") val cardIdB: String? = null,
@@ -208,12 +210,16 @@ data class MonthItem(
     val paid: Boolean = false,
     @SerialName("paid_at") val paidAt: String? = null,
     @SerialName("paid_by") val paidBy: Person? = null,
+    /** 그달만 쉬는 반복 항목 (migrations/030). 계산에서 빼고 다음 달에는 다시 들어간다 */
+    val skipped: Boolean = false,
     /** 실제로 나간 금액 (플랜 금액과 다를 때) */
     @SerialName("paid_amount") val paidAmount: Long? = null,
     /** 공동 항목을 나눠 낼 때 두 사람 몫(payer A·B) 두 줄을 묶는 값 (migrations/016) */
     @SerialName("pair_id") val pairId: String? = null,
     /** 누구 월급에서 내는가 (migrations/025). 비우면 payer — 공동이면 비율로. 정하면 그 사람이 다 낸다 — fundOf() */
     @SerialName("funded_by") val fundedBy: Person? = null,
+    /** 상대의 개인 항목을 대신 낼 때 돌려받는 때 (migrations/030): 0 같은 달, 1 다음 달. 비우면 그냥 내준다 */
+    @SerialName("repay_in") val repayIn: Int? = null,
     /** 비율로 나누는 공동 항목에서 B 몫이 나가는 곳 (migrations/027). methodB 가 비면 위 method·cardId·accountId 하나로 두 몫 — sourceFor() */
     @SerialName("method_b") val methodB: Method? = null,
     @SerialName("card_id_b") val cardIdB: String? = null,
@@ -235,11 +241,12 @@ enum class CheckKind {
     @SerialName("card") CARD,
     @SerialName("settle") SETTLE,
     @SerialName("event") EVENT,
+    @SerialName("move") MOVE,
 }
 
 @Serializable
 data class Check(
-    /** transfer: `t:${month}:${from}>${to}`  card: `c:${month}:${cardId}`  settle: `s:${month}`  event: `e:${month}:${eventId}@${start}` */
+    /** transfer: `t:${month}:${from}>${to}`  card: `c:${month}:${cardId}`  settle: `s:${month}`  event: `e:${month}:${eventId}@${start}`  move: `m:${month}:${r|w|e}:${id}` (갚기·꺼내기·미리 옮기기) */
     val id: String,
     val month: String,
     val kind: CheckKind,
@@ -338,6 +345,34 @@ data class CalEvent(
     @SerialName("living_reserve") val livingReserve: Long? = null,
 )
 
+@Serializable
+enum class InflowKind {
+    @SerialName("extra") EXTRA,
+    @SerialName("withdraw") WITHDRAW,
+}
+
+/** 월급 말고 그달에 들어온 돈 (migrations/030) */
+@Serializable
+data class MonthInflow(
+    val id: String,
+    val month: String,
+    val person: Person,
+    /** EXTRA: 더 들어온 돈(상여금 등) / WITHDRAW: 저축·비상금에서 꺼낸 돈 */
+    val kind: InflowKind,
+    val amount: Long,
+    val name: String = "",
+    /** WITHDRAW: 꺼낼 통장 */
+    @SerialName("account_id") val accountId: String? = null,
+    /** WITHDRAW: 모은 돈이 줄어드는 저축 목표 */
+    @SerialName("plan_item_id") val planItemId: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+    /** 서버가 채우는 칸 (migrations/004). rev 는 읽은 그대로 돌려보낸다 — 다른 기기가 그사이 고쳤으면 저장 거절 */
+    val rev: Int? = null,
+    @SerialName("created_by") val createdBy: Person? = null,
+    @SerialName("updated_at") val updatedAt: String? = null,
+    @SerialName("updated_by") val updatedBy: Person? = null,
+)
+
 /** 앱이 한 번에 들고 있는 전체 데이터 */
 data class AppData(
     val settings: Settings = Settings(),
@@ -350,6 +385,7 @@ data class AppData(
     val spendings: List<Spending> = emptyList(),
     val users: List<User> = emptyList(),
     val events: List<CalEvent> = emptyList(),
+    val monthInflows: List<MonthInflow> = emptyList(),
 )
 
 val GROUP_ORDER = listOf(Group.FIXED, Group.LIVING, Group.ALLOWANCE, Group.SAVING)
