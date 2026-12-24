@@ -25,7 +25,7 @@ ROUTES = [("home", "/"), ("plan", "/plan/"), ("check", "/check/"), ("ledger", "/
 VIEWS = [("360", 360, 740, 2, True), ("390", 390, 844, 2, True), ("600", 600, 960, 1, True), ("1024", 1024, 800, 1, False)]
 THEME_KEY = "our-money-theme"  # lib/theme.ts
 PLAN_ITEM = 'main button.pl-row'
-PLAN_EDITOR = '[role="dialog"] .pl-amt'
+PLAN_EDITOR = '.pl-amt'
 
 # (이름, 경로, 누를 것) — 누를 것이 없으면 건너뛰고 알린다(데모 데이터가 바뀌어도 나머지는 찍히게)
 STATES = [

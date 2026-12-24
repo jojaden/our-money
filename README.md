@@ -11,7 +11,7 @@
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres_·_RLS_·_Realtime-939597?style=flat-square&labelColor=222326)
 ![Kotlin](https://img.shields.io/badge/Kotlin_Multiplatform-Android-939597?style=flat-square&labelColor=222326)
 
-<img src="docs/screenshots/home.jpg" width="19%" alt="홈"> <img src="docs/screenshots/plan.jpg" width="19%" alt="플랜 월급 나뉨 막대"> <img src="docs/screenshots/check.jpg" width="19%" alt="체크"> <img src="docs/screenshots/ledger.jpg" width="19%" alt="가계부 누적 지출"> <img src="docs/screenshots/calendar.jpg" width="19%" alt="달력">
+<img src="docs/screenshots/home.jpg" width="19%" alt="홈"> <img src="docs/screenshots/plan.jpg" width="19%" alt="플랜"> <img src="docs/screenshots/check.jpg" width="19%" alt="체크"> <img src="docs/screenshots/ledger.jpg" width="19%" alt="가계부 누적 지출"> <img src="docs/screenshots/calendar.jpg" width="19%" alt="달력">
 
 </div>
 
@@ -42,10 +42,10 @@ flowchart LR
 
 ### 월급날 · 플랜
 
-| 월급이 나뉘는 곳 | 수입 · 묶음 | 나눠 내기 | 목표 이정표 |
+| 월급날에 옮길 돈 | 누가 낼지와 돈의 흐름 | 직접 나누기 | 부족한 달 채우기 |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/plan-pick.jpg" width="180" alt="월급이 나뉘는 곳"> | <img src="docs/screenshots/plan-items.jpg" width="180" alt="수입 · 묶음"> | <img src="docs/screenshots/split.jpg" width="180" alt="나눠 내기"> | <img src="docs/screenshots/goal.jpg" width="180" alt="목표 이정표"> |
-| 두 사람 수입을 묶음별 막대로, 고정비를 누르면 항목이 펼쳐짐 | 월급 · 기타 수입과 묶음 카드, ＋로 항목 추가 | 공동 항목을 두 사람 몫으로, 나가는 통장도 따로 | 모은 돈과 25 · 50 · 75 · 100% 도장 |
+| <img src="docs/screenshots/plan-pick.jpg" width="180" alt="월급날에 옮길 돈"> | <img src="docs/screenshots/plan-items.jpg" width="180" alt="항목 등록"> | <img src="docs/screenshots/split.jpg" width="180" alt="직접 나누기"> | <img src="docs/screenshots/plan-fill.jpg" width="180" alt="부족한 달 채우기"> |
+| 월급에서 어디로 얼마를 옮기고 얼마가 남는지 | 저장하기 전에 언제 어디로 가는지와 두 사람의 남는 돈 | 공동 항목을 두 사람 몫으로, 나가는 통장도 따로 | 상대가 내기 · 저축 쉬기 · 꺼내 쓰기로 0원까지 |
 
 ### 체크 · 결산
 
