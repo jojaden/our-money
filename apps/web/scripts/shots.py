@@ -24,8 +24,7 @@ ROUTES = [("home", "/"), ("plan", "/plan/"), ("check", "/check/"), ("ledger", "/
 # (이름, 폭, 높이, 배율, 폰인가)
 VIEWS = [("360", 360, 740, 2, True), ("390", 390, 844, 2, True), ("600", 600, 960, 1, True), ("1024", 1024, 800, 1, False)]
 THEME_KEY = "our-money-theme"  # lib/theme.ts
-PLAN_OWNER = 'main button[aria-controls="owner-joint"]'
-PLAN_ITEM = '#owner-joint button.row'
+PLAN_ITEM = 'main button.pl-row'
 PLAN_EDITOR = '[role="dialog"] .src-chips .chip[role="radio"]'
 
 # (이름, 경로, 누를 것) — 누를 것이 없으면 건너뛰고 알린다(데모 데이터가 바뀌어도 나머지는 찍히게)
@@ -34,11 +33,12 @@ STATES = [
     ("bell", "/", "button.bell"),
     ("month-picker", "/", ".bar-month-btn"),
     ("check-expanded", "/check/", "main [aria-expanded='false']"),
-    ("plan-owner", "/plan/", PLAN_OWNER),
-    ("plan-item", "/plan/", PLAN_OWNER),
+    ("plan-payday", "/plan/", ".pl-people > button"),
+    ("plan-salary", "/plan/", ".pl-ratio"),
+    ("plan-item", "/plan/", PLAN_ITEM),
     ("house", "/", "button:text-is('우리 집')"),
     ("together-recap", "/", "button:has(.t:text-is('월간·연간 돌아보기'))"),
-    ("simulation", "/plan/", "button:has(strong:text-is('가정 계산'))"),
+    ("simulation", "/plan/", "button.pl-more:has-text('계산하기')"),
     ("settings-wallet", "/settings/", "nav.set-list >> text=지갑"),
 ]
 VARS_JS = """() => {
@@ -79,7 +79,7 @@ def open_route(page, url: str) -> None:
     page.locator("main.canvas").wait_for(state="visible")
     page.locator(".stage-screen.loading").wait_for(state="hidden")
     # 홈 머리는 읽는 제목만 남아 크기가 0이라 보이는 것으로 치지 않는다 — 홈은 카드 칸(Arrange 슬롯)을 기다린다
-    content = ".cal-grid" if url.split("?")[0].endswith("/calendar/") else ".page-head, .settings-wrap, .slot[data-card]"
+    content = ".cal-grid" if url.split("?")[0].endswith("/calendar/") else ".page-head, .pl-home, .settings-wrap, .slot[data-card]"
     page.locator("main.canvas").locator(content).filter(visible=True).first.wait_for()
     page.evaluate("document.fonts.ready")
 
@@ -134,12 +134,8 @@ def shoot(dest: Path, port: int, now: str) -> int:
                             page.locator("#acc-h").scroll_into_view_if_needed(timeout=5000)
                         else:
                             hit.click(timeout=5000)
-                        if target == PLAN_OWNER:
-                            item = page.locator(PLAN_ITEM).first
-                            item.wait_for(timeout=5000)
-                            if name == "plan-item":
-                                item.click(timeout=5000)
-                                page.locator(PLAN_EDITOR).first.wait_for(timeout=5000)
+                        if target == PLAN_ITEM:
+                            page.locator(PLAN_EDITOR).first.wait_for(timeout=5000)
                     except PlaywrightTimeoutError:
                         skipped.append({"file": filename, "target": target, "reason": "상태 진입 시간 초과"})
                         print(f"건너뜀: {filename} ({target} 상태 진입 시간 초과)")
