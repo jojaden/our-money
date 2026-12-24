@@ -281,17 +281,19 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
   color: var(--label-1);
   font: inherit;
 }
-.cal-day::before { content: ""; position: absolute; z-index: -1; inset: 3px 0 2px; border-radius: var(--radius-small); transition: background-color var(--dur-fast) ease; }
-.cal-day.picked::before { background: var(--brand-soft); }
 .cal-day:focus-visible { outline-offset: -2px; }
 /* 다른 달 칸: 통째로 투명하게 하면 칠한 일정 글자가 2:1 아래로 떨어진다 → 글자·칠만 옅은 토큰으로 (글자 3:1 이상) */
 .cal-day.out :is(.n, .cal-item, .amt, .cal-over) { color: var(--label-2); }
 .cal-day.out .cal-item.fill { background: var(--who-soft); }
-/* 날짜 숫자: 오늘은 고르면 brand 로 채우고, 다른 날을 고르면 테두리만 남는다. 고른 날은 진한 원 (홈의 한 주 띠와 같다) */
-.cal-day .n { position: relative; display: grid; flex: none; place-items: center; width: 1.7em; height: 1.7em; border-radius: 50%; font: 600 1.353em/1 var(--font-display); font-variant-numeric: tabular-nums; }
-.cal-day.today .n { box-shadow: inset 0 0 0 1.6px var(--brand-line); }
-.cal-day.picked .n { background: var(--label-1); color: var(--bg-base); }
-.cal-day.today.picked .n { background: var(--brand); box-shadow: none; color: var(--on-brand); }
+/* 고른 날은 칸 전체를 옅은 회색 바탕으로 묶어 숫자와 아래 금액이 한 덩어리로 읽히게 하고, 노랑은 오늘에만 쓴다 */
+.cal-day::before { content: ""; position: absolute; z-index: -1; inset: 3px 1px 2px; border-radius: var(--radius-small); transition: background-color var(--dur-fast) ease; }
+.cal-day.picked::before { background: var(--fill-2); }
+.cal-day:active:not(.picked)::before { background: var(--fill-1); }
+/* 날짜 숫자: 음수 여백은 오늘 표시를 키워도 칸 안 높이가 그대로이게 */
+.cal-day .n { position: relative; display: grid; flex: none; place-items: center; width: 1.8em; height: 1.8em; margin-block: -0.05em; border-radius: 32%; font: 600 1.353em/1 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.cal-day:is(.today, .picked) .n { font-weight: 700; }
+/* 노란 바탕 위의 숫자는 공휴일·기념일·주말 색보다 앞서야 읽힌다 → 칸 선택자를 붙여 우선순위를 올린다 */
+.cal-grid-cell > .cal-day.today .n { background: var(--brand); color: var(--on-brand); }
 /* 날짜 옆 납부 표시: 남았으면 고리(둘 이상이면 남은 수), 다 냈으면 채운 점 */
 .cal-pay { position: absolute; top: 50%; left: calc(50% + 1.05em); display: flex; align-items: center; gap: 1px; color: var(--label-2); font: 600 0.65em/1 var(--font-display); translate: 0 -50%; }
 .cal-pay b { font-weight: 600; }
@@ -299,7 +301,7 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 .cal-pay i.on { background: var(--control-outline); box-shadow: none; }
 /* 큰 글자나 아주 좁은 칸: 건수가 옆 날짜에 닿아 고리만 남긴다(건수는 읽는 이름과 날짜 창에 있다) */
 @container cal (max-width: 25em) { .cal-pay b { display: none; } }
-.cal-day:is(.today, .picked) .cal-pay { top: 4px; left: calc(100% - 3px); }
+.cal-day.today .cal-pay { top: 4px; left: calc(100% - 3px); }
 /* 칸 안 목록: 남는 높이를 다 쓰고, 넘치는 것은 그린 뒤 재서 숨기고 "+N"(.cal-over)으로 접는다 (CalendarCard fitCells) */
 .cal-events { position: relative; display: flex; flex: 1; flex-direction: column; gap: 2px; width: 100%; min-width: 0; min-height: 0; overflow: hidden; }
 .cal-events > [hidden] { display: none; }
@@ -345,7 +347,7 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 /* 큰 글자에서 칸보다 넓어지면 말줄임 대신 다음 줄로 */
 .cal-day .amt { flex: none; max-width: 100%; color: var(--label-2); font: 550 1em/1.24 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.04em; overflow-wrap: anywhere; }
 .cal-day .amt span { display: inline-block; }
-.cal-day.picked .amt:not(.in) { color: var(--brand-ink); font-weight: 650; }
+.cal-day.picked .amt:not(.in) { color: var(--label-1); font-weight: 700; }
 .mark-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--brand); }
 /* 날짜 패널의 점: 월급날은 그 사람 색, 카드 결제일·이체일은 고정비 색, 일정은 입력한 사람 색. k- 를 붙인다: .card 같은 공용 이름과 겹치지 않게 */
 .mark-dot.k-payday.a, .mark-dot.k-event.a { background: var(--person-a); }
