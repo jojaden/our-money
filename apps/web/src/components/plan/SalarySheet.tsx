@@ -19,6 +19,7 @@ import { AmountInput } from "@/components/ds/AmountInput";
 import { amountError, MAX_AMOUNT } from "@/components/ds/logic";
 import { PersonMark } from "@/components/ds/PersonMark";
 import { Block, Left } from "./parts";
+import { laterMonths } from "@/lib/plan";
 import { usePlanPane } from "./pane";
 
 type Mode = Settings["split_mode"];
@@ -26,7 +27,7 @@ const PEOPLE: Person[] = ["a", "b"];
 
 /** 월급과 나누기 — 두 사람 월급(이번 달만 · 매달)과 같이 내는 돈을 나누는 방법. 저장 전에 두 사람 몫과 남는 돈을 보인다 */
 export function SalarySheet({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
-  const { data, month, batch, toast } = useData();
+  const { data, month, today, batch, toast } = useData();
   const pane = usePlanPane();
   const s = data.settings;
   const m = monthRow(data, month) ?? blankMonth(data, month);
@@ -81,8 +82,7 @@ export function SalarySheet({ open, onOpenChange }: { open: boolean; onOpenChang
     // 월급날에 미리 만들어진 다음 달들 — 그 달만 다르게 정하지 않았으면(설정 월급 그대로면) 같이 바꾼다
     const later = !forever
       ? []
-      : data.months.flatMap((x) => {
-          if (x.id <= month) return [];
+      : laterMonths(data, month, today).flatMap((x) => {
           const next = { ...(changed.includes("a") && x.income_a === s.salary_a ? { income_a: income.income_a } : {}), ...(changed.includes("b") && x.income_b === s.salary_b ? { income_b: income.income_b } : {}) };
           return Object.keys(next).length ? [{ table: "months" as const, op: "upsert" as const, rows: [{ id: x.id, rev: x.rev, ...next }] }] : [];
         });

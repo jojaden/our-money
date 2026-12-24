@@ -13,7 +13,7 @@ import { blankMonth, useData } from "@/lib/store";
 import { deleteOp, upsertOp, type Op } from "@/lib/repo";
 import { addMonths, monthRow, nameOf, other, partnerOf, paydayDate, ratioA, sourceFor, split as splitBy } from "@/lib/calc";
 import { iga, monthDay, monthLabel, num, ymd } from "@/lib/format";
-import { draftOf, driftsOf, flowRows, laterRows, fundFields, leftOf, onlyThisMonth } from "@/lib/plan";
+import { draftOf, driftsOf, flowRows, laterDrops, laterRows, fundFields, leftOf, onlyThisMonth } from "@/lib/plan";
 import { logoOf } from "@/lib/institutions";
 import { itemNames, itemNotes, suggest } from "@/lib/suggest";
 import { Suggest } from "./Suggest";
@@ -405,7 +405,7 @@ export function ItemSheet({
     if (!later) {
       // 빈 플랜(아직 시작하지 않은 달)에 처음 넣는 항목이면 그 달도 같이 만든다
       if (months.length) ops.push(upsertOp("months", months, { ignoreDuplicates: true }));
-      ops.push(upsertOp("month_items", [...monthRows, ...laterRows(data, month, planRows)]));
+      ops.push(upsertOp("month_items", [...monthRows, ...laterRows(data, month, planRows, today)]));
       if (dropped) ops.push(deleteOp("month_items", [dropped.id]));
     }
     onOpenChange(false);
@@ -502,9 +502,10 @@ export function ItemSheet({
       toast(`${monthLabel(month)}만 쉬어요 · 다음 달에는 다시 들어가요`, () => void batch([upsertOp("month_items", rows.map((r) => ({ ...r, skipped: false })))]));
       return;
     }
-    if (!(await batch([deleteOp("month_items", rows.map((r) => r.id)), ...(off ? [upsertOp("plan_items", plans.map((p) => ({ ...p, active: false })))] : [])]))) return;
+    const gone = off ? [...rows, ...laterDrops(data, month, plans, today)] : rows;
+    if (!(await batch([deleteOp("month_items", gone.map((r) => r.id)), ...(off ? [upsertOp("plan_items", plans.map((p) => ({ ...p, active: false })))] : [])]))) return;
     toast(off ? "이번 달과 다음 달부터 뺐어요" : "이번 달에서 뺐어요", () => {
-      void batch([...(plans.length ? [upsertOp("plan_items", plans)] : []), upsertOp("month_items", rows)]);
+      void batch([...(plans.length ? [upsertOp("plan_items", plans)] : []), upsertOp("month_items", gone)]);
     });
   };
 

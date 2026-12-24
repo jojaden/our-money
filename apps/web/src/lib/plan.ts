@@ -17,6 +17,8 @@ import {
   paydayDate,
   ratioA,
   PLAN_FIELDS,
+  snapshotItems,
+  currentMonth,
   sameAsPlan,
   sourceFor,
   split,
@@ -156,19 +158,36 @@ export function onlyThisMonth(data: Data, rows: MonthItem[]): boolean {
   });
 }
 
+/** '매달'로 바꾼 것이 같이 닿아야 하는, 이미 만들어 둔 달 — 월급날이 되면 다음 달이 미리 만들어진다. 지난 달은 건드리지 않는다 */
+export function laterMonths(data: Data, month: string, today: string): Month[] {
+  const now = currentMonth(data.settings.cycle_start, today);
+  return data.months.filter((m) => m.id > month && m.id >= now && !m.closed_at);
+}
+
 /**
- * '매달'로 고친 플랜을 이미 만들어 둔 다음 달들에도 넣는다 — 월급날이 되면 다음 달이 미리 만들어진다.
- * 그 달만 다르게 정해 둔 줄은 그대로 둔다. 나눠 내기를 켜고 끈 것은 줄 수가 달라져 다음에 만드는 달부터 바뀐다
+ * 그 달들에 바뀔 줄. 새 항목은 넣고, 고친 항목은 원래 플랜 그대로이던 줄만 바꾼다(그 달만 다르게 정한 값은 지킨다).
+ * 나눠 내기를 켜고 끈 것은 줄 수가 달라져 다음에 만드는 달부터 바뀐다
  */
-export function laterRows(data: Data, month: string, plans: PlanItem[]): MonthItem[] {
+export function laterRows(data: Data, month: string, plans: PlanItem[], today: string): MonthItem[] {
+  const months = laterMonths(data, month, today).map((m) => m.id);
   return plans.flatMap((next) => {
     const was = data.plan_items.find((p) => p.id === next.id);
-    if (!was || (was.pair_id ?? null) !== (next.pair_id ?? null)) return [];
-    return data.month_items
-      .filter((i) => i.month > month && i.plan_item_id === next.id && !i.skipped && sameAsPlan(i, was))
+    if (!was) return next.pair_id && data.plan_items.some((p) => p.pair_id === next.pair_id) ? [] : months.flatMap((m) => snapshotItems(m, [next]));
+    if ((was.pair_id ?? null) !== (next.pair_id ?? null)) return [];
+    return plainRows(data, months, was)
       .map((i) => ({ ...i, ...Object.fromEntries(PLAN_FIELDS.filter((k) => next[k] !== undefined).map((k) => [k, next[k]])) }))
       .filter((i) => !sameAsPlan(i, was));
   });
+}
+
+/** 매달 빼면 그 달들에서도 뺄 줄 */
+export function laterDrops(data: Data, month: string, plans: PlanItem[], today: string): MonthItem[] {
+  const months = laterMonths(data, month, today).map((m) => m.id);
+  return plans.flatMap((p) => plainRows(data, months, p));
+}
+
+function plainRows(data: Data, months: string[], plan: PlanItem): MonthItem[] {
+  return data.month_items.filter((i) => months.includes(i.month) && i.plan_item_id === plan.id && !i.paid && sameAsPlan(i, plan));
 }
 
 /* ---------- 이미 보낸 뒤 바꾸기 ---------- */

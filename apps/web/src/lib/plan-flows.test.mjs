@@ -129,7 +129,7 @@ test("나눠서 체크한 기록은 어느 쪽을 먼저 해도, 달이 지나�
   for (const [checks, today] of [[[e], TODAY], [[t], TODAY], [[e, t], "2027-03-02"]]) assert.deepEqual(steps(make(EARLY, { checks }), today), [["move", 330_000, true], ["transfer", 740_000, false]]);
 });
 
-const { draftOf, driftsOf, earlyDues, fillChoices, fillRows, flowRows, fundFields, isFronted, laterRows, leftOf, missingSource, onlyThisMonth, partnerChanges, stashRow, suggestedCover } = await import("./plan.ts");
+const { draftOf, driftsOf, earlyDues, fillChoices, fillRows, flowRows, fundFields, isFronted, laterDrops, laterMonths, laterRows, leftOf, missingSource, onlyThisMonth, partnerChanges, stashRow, suggestedCover } = await import("./plan.ts");
 const one = (d, name) => d.month_items.find((i) => i.id === `2027-01:${name}`);
 const paths = (rows) => rows.map((r) => [r.date, r.from, r.to ?? r.how, r.amount]);
 
@@ -277,6 +277,17 @@ test("같은 월급통장이면 갚는 이체가 없고, 달을 건너뛰어도 
 
 test("매달로 고치면 이미 만든 다음 달에도 들어가고, 그 달만 바꾼 값은 지킨다", () => {
   const plan = { ...PLAN.find((p) => p.id === "관리비"), amount: 300_000 };
-  assert.deepEqual(laterRows(make(), "2027-01", [plan]).map((i) => [i.id, i.amount]), [["2027-02:관리비", 300_000]]);
-  assert.deepEqual(laterRows(make({ "2027-02:관리비": { amount: 310_000 } }), "2027-01", [plan]), []);
+  assert.deepEqual(laterRows(make(), "2027-01", [plan], TODAY).map((i) => [i.id, i.amount]), [["2027-02:관리비", 300_000]]);
+  assert.deepEqual(laterRows(make({ "2027-02:관리비": { amount: 310_000 } }), "2027-01", [plan], TODAY), []);
+});
+
+test("매달로 고쳐도 지난 달은 그대로 두고, 새 항목과 빼기도 다음 달에 닿는다", () => {
+  const plan = PLAN.find((p) => p.id === "관리비");
+  const d = make();
+  // 오늘이 2월이면 1월을 고쳐도 2월부터, 3월이면 이미 지난 2월은 그대로
+  assert.deepEqual(laterMonths(d, "2027-01", "2027-02-10").map((m) => m.id), ["2027-02"]);
+  assert.deepEqual(laterRows(d, "2027-01", [{ ...plan, amount: 300_000 }], "2027-03-10"), []);
+  assert.deepEqual(laterRows(d, "2027-01", [{ ...plan, id: "새것" }], TODAY).map((i) => i.id), ["2027-02:새것"]);
+  assert.deepEqual(laterDrops(d, "2027-01", [plan], TODAY).map((i) => i.id), ["2027-02:관리비"]);
+  assert.deepEqual(laterDrops(make({ "2027-02:관리비": { amount: 1 } }), "2027-01", [plan], TODAY), []);
 });
