@@ -1,5 +1,6 @@
 "use client";
 
+import { useShownMonth } from "@/lib/shownMonth";
 import { useData } from "@/lib/store";
 import { itemsFromMonth, itemsOf, latestMonthBefore, monthRow, periodOf, periodProgress, salaryAccount } from "@/lib/calc";
 import { useState } from "react";
@@ -24,7 +25,8 @@ function rangeText(month: string, cycle: number) {
  * sub="" 이면 기간 줄을 뺀다 (달력: 1일~말일은 달력이 보여 준다).
  */
 export function MonthHeader({ name, sub, back, children }: { /** 탭 이름 (홈은 없음) */ name?: string; /** 기간 줄 대신 */ sub?: string; /** 상세 화면의 "‹ 가계부" 돌아가기 (기간 줄 위) */ back?: React.ReactNode; children?: React.ReactNode }) {
-  const { data, month, today } = useData();
+  const { data, today } = useData();
+  const { month } = useShownMonth();
   const prog = periodProgress(month, data.settings.cycle_start, today);
   const tail = prog.state === "current" ? ` · ${prog.daysLeft}일 남음` : prog.state === "past" ? " · 지난 달" : " · 다가오는 달";
   const label = monthLabel(month);

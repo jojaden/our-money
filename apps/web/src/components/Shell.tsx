@@ -11,10 +11,10 @@ import { useRouter } from "next/navigation";
 import { StoreProvider, useStore } from "@/lib/store";
 import { useMatch } from "@/lib/media";
 import { signInWithGoogle, signOut } from "@/lib/repo";
-import { addMonths, currentMonth, type MonthSpending } from "@/lib/calc";
+import { addMonths, type MonthSpending } from "@/lib/calc";
 import { monthLabel } from "@/lib/format";
 import type { Spending } from "@/lib/types";
-import type { Range } from "@/lib/calendar";
+import { addDays, type Range } from "@/lib/calendar";
 import { Mark } from "./ui";
 import { afterSheet } from "./ds/Layer";
 import { Toasts } from "./ds/Toast";
@@ -31,7 +31,10 @@ import { CalendarSync } from "./CalendarSync";
 import { ReminderSync } from "./ReminderSync";
 import { PageTransition } from "./PageTransition";
 import { monthTargets } from "@/lib/monthMotion";
-import { cssTimeMs } from "@/lib/motion";
+import { useShownMonth } from "@/lib/shownMonth";
+import { leaveWeek, showWeek, useWeekView } from "@/lib/calendarView";
+import { Segmented } from "./ds/Segmented";
+import { cssTimeMs, dragAxis, fromEdge } from "@/lib/motion";
 import { LoadingScreen, StageScreen } from "./Stage";
 
 // 설정은 탭이 아니다 — 폰은 위쪽 막대의 내 동전 버튼, 데스크톱은 레일 맨 아래
@@ -136,7 +139,15 @@ function Nav() {
       <nav className="rail" aria-label="주요 메뉴">
         <Mark size={32} />
         {TABS.map(({ href, label, icon: Glyph }) => (
-          <Link key={href} href={href} aria-current={onTab(path, href) ? "page" : undefined} aria-label={label}>
+          <Link
+            key={href}
+            href={href}
+            aria-current={onTab(path, href) ? "page" : undefined}
+            aria-label={label}
+            onClick={(e) => {
+              if (path === href && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) && leaveWeek()) e.preventDefault();
+            }}
+          >
             <Icon icon={Glyph} />
             <span className="tip">{label}</span>
           </Link>
@@ -272,7 +283,9 @@ function Gate({ path, children }: { path: string; children: React.ReactNode }) {
  * 좌우로 쓸면 손가락을 따라 움직이다가 충분히 끌거나 빠르게 튕기면 그 자리에서 이어 달이 넘어간다.
  */
 function PageMotion({ path, children }: { path: string; children: React.ReactNode }) {
-  const { month, setMonth } = useStore();
+  const { month, setMonth } = useShownMonth();
+  const { setCalDay } = useStore();
+  const week = useWeekView();
   const box = useRef<HTMLDivElement>(null);
 
   const g = useRef<{ x: number; y: number; t: number; id: number; lock: "x" | "y" | null; dx: number } | null>(null);
@@ -282,15 +295,21 @@ function PageMotion({ path, children }: { path: string; children: React.ReactNod
     for (const c of monthTargets(box.current)) Object.assign(c.style, { transform, opacity, transition });
   };
 
-  const shift = (n: number) => {
-    const [y, m] = month.split("-").map(Number);
-    const d = new Date(y, m - 1 + n, 1);
-    setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+  // 주간 보기의 띠는 같은 요일로 한 주씩 — 띠 밖(하루 내역)은 data-no-swipe 로 뺀다
+  const shift = (n: 1 | -1) => (week ? setCalDay((now) => addDays(now, 7 * n), n) : setMonth(addMonths(month, n)));
+
+  const back = () => slide("translateX(0)", "1", "transform var(--dur-slow) var(--ease-sheet), opacity 300ms ease");
+  const drop = () => {
+    const s0 = g.current;
+    g.current = null;
+    if (s0?.lock === "x") back();
   };
 
   const onDown = (e: React.PointerEvent) => {
     // 달 머리가 있는 화면에서만 (모아 보기·설정은 아님)
+    if (!e.isPrimary) return drop(); // 두 번째 손가락이 닿으면 끌기가 아니다
     if (e.pointerType === "mouse" || !box.current?.querySelector(".page-head[data-month-head]")) return;
+    if (path.startsWith("/calendar") && fromEdge(e.clientX)) return;
     // 카드를 옮기는 동안은 달을 넘기지 않는다
     if (document.documentElement.hasAttribute("data-arranging")) return;
     // 상세 판이 열려 있으면 그 달을 보는 중이다
@@ -311,8 +330,8 @@ function PageMotion({ path, children }: { path: string; children: React.ReactNod
     const dx = e.clientX - s0.x;
     const dy = e.clientY - s0.y;
     if (!s0.lock) {
-      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-      s0.lock = Math.abs(dx) > Math.abs(dy) * 1.3 ? "x" : "y";
+      s0.lock = dragAxis(dx, dy);
+      if (!s0.lock) return;
       if (s0.lock === "x") (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     }
     if (s0.lock !== "x") return;
@@ -321,6 +340,10 @@ function PageMotion({ path, children }: { path: string; children: React.ReactNod
     const w = box.current?.offsetWidth || 360;
     const r = (dx * w * 0.55) / (w + 0.55 * Math.abs(dx));
     slide(`translateX(${r}px)`, String(1 - Math.min(0.35, Math.abs(r) / w)), "none");
+  };
+  // 브라우저가 가져갔거나 전화·두 번째 손가락으로 끊긴 끌기는 놓은 것이 아니다 — 거리와 속도에 상관없이 제자리로
+  const onCancel = (e: React.PointerEvent) => {
+    if (g.current?.id === e.pointerId) drop();
   };
   const onUp = (e: React.PointerEvent) => {
     const s0 = g.current;
@@ -333,7 +356,7 @@ function PageMotion({ path, children }: { path: string; children: React.ReactNod
       // 끈 자리에서 그대로 빠져나가게 인라인 위치는 두고 넘긴다 (monthMotion 이 이어받고, 새 달은 새로 그린다)
       shift(s0.dx < 0 ? 1 : -1);
     } else {
-      slide("translateX(0)", "1", "transform var(--dur-slow) var(--ease-sheet), opacity 300ms ease");
+      back();
     }
   };
 
@@ -347,7 +370,7 @@ function PageMotion({ path, children }: { path: string; children: React.ReactNod
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
-      onPointerCancel={onUp}
+      onPointerCancel={onCancel}
     >
       {children}
     </div>
@@ -358,10 +381,14 @@ function PageMotion({ path, children }: { path: string; children: React.ReactNod
  * 위쪽 막대의 달 이름. 바뀌면 옛 이름은 넘긴 쪽으로 빠지고 새 이름이 반대쪽에서 굴러 들어온다
  * (다음 달은 아래에서 위로, 지난달은 위에서 아래로 — 숫자 카운터처럼). 두 이름은 같은 칸에 겹쳐 둔다.
  */
-function BarMonth({ month }: { month: string }) {
+function BarMonth({ month, stacked }: { month: string; /** 다른 해의 연도를 달 위에 작게 — 옆에 보기 전환이 있는 달력 */ stacked?: boolean }) {
   const [view, setView] = useState({ month, prev: "", dir: 0 });
   if (view.month !== month) setView({ month, prev: view.month, dir: month > view.month ? 1 : -1 });
   // 이름 길이가 바뀌면("12월" ↔ "2027년 1월") 뒤따르는 "이번 달로"·알약이 한 번에 튀지 않게 칸 폭이 옛 폭에서 새 폭으로 이어서 변한다
+  const name = (m: string) => {
+    const [year, only] = monthLabel(m).split(" ");
+    return stacked && only ? <><small>{year}</small>{only}</> : monthLabel(m);
+  };
   const box = useRef<HTMLSpanElement>(null);
   const shown = useRef<number | null>(null);
   useLayoutEffect(() => {
@@ -378,14 +405,14 @@ function BarMonth({ month }: { month: string }) {
     el.animate([{ width: `${from}px` }, { width: `${to}px` }], { duration: cssTimeMs(css.getPropertyValue("--dur-base"), 260), easing: css.getPropertyValue("--ease-decelerate").trim() || "ease-out" });
   }, [view.month]);
   return (
-    <span ref={box} className="bar-month-n num" style={{ ["--dir" as string]: view.dir }}>
+    <span ref={box} className={`bar-month-n num ${stacked ? "stacked" : ""}`} style={{ ["--dir" as string]: view.dir }}>
       {view.prev && (
         <span key={`out-${view.prev}`} className="out" aria-hidden="true" onAnimationEnd={() => setView((v) => ({ ...v, prev: "" }))}>
-          {monthLabel(view.prev)}
+          {name(view.prev)}
         </span>
       )}
       <span key={view.month} className={view.prev ? "in" : undefined}>
-        {monthLabel(view.month)}
+        {name(view.month)}
       </span>
     </span>
   );
@@ -399,7 +426,8 @@ function BarMonth({ month }: { month: string }) {
  * 내용이 막대 밑으로 지나가면 막대가 유리 바탕이 된다. 데스크톱은 종·톱니가 레일 아래에 있어 막대에서는 뺀다.
  */
 function TopBar({ path }: { path: string }) {
-  const { auth, data, month, today, setMonth } = useStore();
+  const { auth, calDay, today } = useStore();
+  const { month, now, setMonth, toNow } = useShownMonth();
   const { openMonths } = useSheets();
   const q = useSearchParams();
   const search = q.toString();
@@ -407,6 +435,9 @@ function TopBar({ path }: { path: string }) {
   const summary = path === "/calendar" && q.has("from");
   const settings = path === "/settings";
   const monthPage = !settings && !summary && Boolean(month);
+  const calendar = monthPage && path === "/calendar";
+  const week = useWeekView();
+  const away = calendar ? calDay !== today : month !== now;
   const bar = useRef<HTMLDivElement>(null);
   const [glass, setGlass] = useState(false);
   const [title, setTitle] = useState("");
@@ -428,33 +459,30 @@ function TopBar({ path }: { path: string }) {
     io.observe(row);
     return () => io.disconnect();
   }, [path, month, search]);
-  const now = data ? currentMonth(data.settings.cycle_start, today) : month;
   const demo = auth.state === "demo" && (
     <Link href="/settings" className="pill warning">
       예시<span className="demo-label"> 데이터</span>
     </Link>
   );
   return (
-    <div ref={bar} className={`topbar ${glass ? "glass" : ""}`}>
+    <div ref={bar} className={`topbar ${glass ? "glass" : ""} ${calendar ? "cal-bar" : ""}`}>
       {monthPage ? (
         <div className="bar-month">
           <button type="button" className="bar-step" aria-label={`지난달 (${monthLabel(addMonths(month, -1))})`} onClick={() => setMonth(addMonths(month, -1))}>
             <Icon icon={ChevronLeft} />
           </button>
           <button type="button" className="bar-month-btn" aria-haspopup="dialog" aria-label={`${monthLabel(month)}, 다른 달 고르기`} onClick={() => openMonths()}>
-            <BarMonth month={month} />
+            <BarMonth month={month} stacked={calendar} />
           </button>
           <button type="button" className="bar-step" aria-label={`다음 달 (${monthLabel(addMonths(month, 1))})`} onClick={() => setMonth(addMonths(month, 1))}>
             <Icon icon={ChevronRight} />
           </button>
-          {month !== now && (
-            <button type="button" className="to-now" onClick={() => setMonth(now)}>
-              이번 달로
+          {away && (
+            <button type="button" className="to-now" onClick={toNow}>
+              {calendar ? "오늘" : "이번 달로"}
             </button>
           )}
-          {demo}
-          {/* 달력 화면이 일정·쓴 돈 요약 알약을 넣는 자리. 자리가 모자라면 뒤의 알약부터 줄 밖으로 밀려 안 보인다 */}
-          {path === "/calendar" && <span id="bar-summary" className="bar-summary" />}
+          {!(calendar && away) && demo}
         </div>
       ) : (
         <>
@@ -465,6 +493,7 @@ function TopBar({ path }: { path: string }) {
           </span>
         </>
       )}
+      {calendar && <Segmented label="달력 보기" value={week ? "week" : "month"} onChange={(v) => showWeek(v === "week")} options={[{ value: "month", label: "월간" }, { value: "week", label: "주간" }]} />}
       <div className="bar-actions">
         <BellButton />
         <Link href="/settings" className="sq gear" aria-label="설정" aria-current={settings ? "page" : undefined}>
@@ -513,6 +542,8 @@ function Frame({ children }: { children: React.ReactNode }) {
     if (!app) return;
     const open = (e: Event) => {
       const key = String((e as CustomEvent).detail);
+      // 이미 달력이면 이동하지 않는다. 같은 주소로 이동하면 Next 가 뒤로 가기 기록(주간·열린 시트)을 조용히 지운다
+      if (key === "calendar" && norm(location.pathname) === "/calendar" && !new URLSearchParams(location.search).has("from")) return void leaveWeek();
       if (Object.hasOwn(OPEN_PATHS, key)) router.push(OPEN_PATHS[key]);
     };
     window.addEventListener("ourmoney-open", open);

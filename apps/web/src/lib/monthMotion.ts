@@ -85,5 +85,12 @@ export function createMonthMotion() {
       el.animate([{ transform: `translateX(${shift}px)`, opacity: 0 }, { transform: "translateX(0)", opacity: 1 }], { duration, easing }),
     );
   };
-  return { run, cancel };
+  return {
+    run,
+    /** 넘기기를 버리면 끌던 자리도 지운다. 남기면 격자가 어긋난 채 멈춘다 */
+    cancel: () => {
+      cancel();
+      clearDrag();
+    },
+  };
 }

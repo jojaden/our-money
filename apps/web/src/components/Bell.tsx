@@ -34,6 +34,9 @@ const ADDED_DAYS = 7;
 /** 콕 찌르기를 며칠 남겨 두나 */
 const NUDGE_DAYS = 3;
 
+/** at: 같은 날을 다시 눌러도 새 주소라 다시 열린다 (달력은 주소의 날짜를 한 번만 쓴다) */
+const dayHref = (date: string) => `/calendar/?day=${date}&at=${Math.random().toString(36).slice(2, 8)}`;
+
 /** 체크할 것이 아닌 다가오는 날 (월급날, 미리 알림을 켠 일정·D-day) */
 interface Upcoming {
   key: string;
@@ -191,7 +194,7 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
     });
     setOpen(false);
   };
-  const calendar = (date: string) => go(`/calendar/?day=${date}`, date.slice(0, 7));
+  const calendar = (date: string) => go(dayHref(date));
   const empty = keys.length === 0;
 
   const group = (title: string, tasks: Task[]) =>

@@ -63,10 +63,10 @@ flowchart LR
 
 ### 달력
 
-| 접힌 메뉴 | 바로 쓰기 | 날짜 창 | 꾹 누르기 메뉴 |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/calendar-peek.jpg" width="180" alt="접힌 메뉴"> | <img src="docs/screenshots/calendar-quick.jpg" width="180" alt="바로 쓰기"> | <img src="docs/screenshots/calendar-day.jpg" width="180" alt="날짜 창"> | <img src="docs/screenshots/calendar-hold.jpg" width="180" alt="꾹 누르기 메뉴"> |
-| 달력만 꽉 차게, 동그라미로 메뉴를 다시 펼침 | "치과 3시"를 쓰면 시간 알약으로 | 그날 일정과 쓴 돈 | 줄이 떠오르고 수정 · 복사 · 공유 · 삭제 |
+| 월간 | 주간 | 바로 쓰기 | 날짜 창 | 꾹 누르기 메뉴 |
+|:---:|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/calendar.jpg" width="180" alt="월간"> | <img src="docs/screenshots/calendar-week.jpg" width="180" alt="주간"> | <img src="docs/screenshots/calendar-quick.jpg" width="180" alt="바로 쓰기"> | <img src="docs/screenshots/calendar-day.jpg" width="180" alt="날짜 창"> | <img src="docs/screenshots/calendar-hold.jpg" width="180" alt="꾹 누르기 메뉴"> |
+| 마지막 주까지 한 화면에 | 한 주의 돈과 고른 날의 내역 | "치과 3시"를 쓰면 시간 알약으로 | 그날 일정과 쓴 돈 | 줄이 떠오르고 수정 · 복사 · 공유 · 삭제 |
 
 ### 일정
 

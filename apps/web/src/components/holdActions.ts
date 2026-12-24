@@ -12,7 +12,8 @@ import type { Task } from "./tasks";
 
 /** 메뉴의 일이 다른 화면·시트로 갈 때 — 날짜 패널 안이면 패널을 먼저 닫고 간다(부르는 쪽이 정한다) */
 export interface HoldNav {
-  go: (path: string) => void;
+  /** month: 그 화면을 이 가계부 달로 연다 — 달력의 달은 가계부 달과 따로라 넘기지 않으면 엉뚱한 달이 열린다 */
+  go: (path: string, month?: string) => void;
   edit: (e: CalEvent) => void;
   copy: (e: CalEvent) => void;
   editSpending?: (x: Spending) => void;
@@ -96,18 +97,18 @@ export function useHoldActions(nav: HoldNav) {
   };
 
   /** 나갈 돈 체크 (카드값·이체·납부·정산) */
-  const forCheck = (done: boolean, toggle: () => void, item?: MonthItem): HoldAction[] => [
+  const forCheck = (done: boolean, toggle: () => void, month: string, item?: MonthItem): HoldAction[] => [
     doneAction(done, toggle),
-    { label: "체크에서 보기", icon: ListChecks, run: () => nav.go("/check/") },
-    ...(item ? [{ label: "플랜에서 보기", icon: Layers, run: () => nav.go("/plan/") }] : []),
+    { label: "체크에서 보기", icon: ListChecks, run: () => nav.go("/check/", month) },
+    ...(item ? [{ label: "플랜에서 보기", icon: Layers, run: () => nav.go("/plan/", month) }] : []),
   ];
 
   /** 모아 보기의 할 일 줄 — 일정 할 일이면 일정 메뉴, 아니면 체크 메뉴 */
-  const forTask = (t: Task): HoldAction[] => (t.todo ? forEvent(t.todo.occ) : forCheck(t.done, t.toggle, t.item));
+  const forTask = (t: Task, month: string): HoldAction[] => (t.todo ? forEvent(t.todo.occ) : forCheck(t.done, t.toggle, month, t.item));
 
-  const forPayday = (): HoldAction[] => [
-    { label: "체크에서 나누기", icon: ListChecks, run: () => nav.go("/check/") },
-    { label: "플랜에서 월급 고치기", icon: Layers, run: () => nav.go("/plan/") },
+  const forPayday = (month?: string): HoldAction[] => [
+    { label: "체크에서 나누기", icon: ListChecks, run: () => nav.go("/check/", month) },
+    { label: "플랜에서 월급 고치기", icon: Layers, run: () => nav.go("/plan/", month) },
     { label: "월급날 바꾸기", icon: Gear, run: () => nav.go("/settings/?s=people") },
   ];
 

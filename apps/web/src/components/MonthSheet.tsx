@@ -4,8 +4,9 @@ import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Icon } from "./ds/Icon";
+import { useShownMonth } from "@/lib/shownMonth";
 import { useData } from "@/lib/store";
-import { addMonths, currentMonth } from "@/lib/calc";
+import { addMonths } from "@/lib/calc";
 import { calendarMonth, monthGrid, rangeDays, rangeText, summaryHref, weekOf, type Range } from "@/lib/calendar";
 import { monthLabel } from "@/lib/format";
 import { enterSummary, leaveSummary } from "@/lib/summaryNav";
@@ -28,12 +29,12 @@ const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
  * "모아 보기"를 누르면 달력 자리가 그 기간 모아 보기로 바뀐다(주소 ?from=…&to=…, 뒤로가기로 돌아온다).
  */
 export function MonthSheet({ open, onOpenChange, range }: { open: boolean; onOpenChange: (v: boolean) => void; /** 모아 보기에서 열었으면 지금 기간 */ range?: Range }) {
-  const { data, month, today, setMonth } = useData();
+  const { data, today } = useData();
+  const { month, now, setMonth } = useShownMonth();
   const router = useRouter();
   const onCalendar = usePathname()?.startsWith("/calendar") ?? false;
   const [tab, setTab] = useState<Tab>(range ? "period" : "month");
   const [year, setYear] = useState(() => Number(month.slice(0, 4)));
-  const now = currentMonth(data.settings.cycle_start, today);
   const started = new Set(data.months.map((m) => m.id));
 
   // 기간: 보고 있는 달을 기준으로 (이번 주만 오늘 기준)

@@ -21,7 +21,7 @@
   - `plain`(기본) — `.iconbtn`, 투명 원 40px, 아이콘 20px. `::before`로 누르는 자리만 44px(사방 2px)로 넓힙니다.
   - `glass` — `.glass-btn`, 지갑·카드 상세 위의 유리 원 44px, 아이콘 22px. 삭제는 `className="danger"`.
   - `close` — `.cal-close`, 시트·팝업·달력 패널의 닫기 44px 둥근 네모, 아이콘 22px. 시트 머리에서는 `className="sheet-close"`.
-  - 뒤로 가기(`.back-btn`)는 아이콘과 글이 함께 있어 IconButton이 아닙니다. `.cal-down`·`.nav-peek`·`.done-mark`·`.page-back`도 자기 모양이 있어 그대로 둡니다.
+  - 뒤로 가기(`.back-btn`)는 아이콘과 글이 함께 있어 IconButton이 아닙니다. `.nav-peek`·`.done-mark`·`.page-back`도 자기 모양이 있어 그대로 둡니다.
 - `<Icon icon size className>` — lucide 래퍼(`strokeWidth` 2 고정, `aria-hidden`). 별도 문서 없이 이 문서에 둡니다: 규칙이 "장식, 굵기 2"뿐입니다. 화면의 장식 아이콘은 모두 이것으로 그립니다(PR 9-3).
   - 크기는 자리의 CSS(`.row svg` 등)가 정하면 그 값이 이깁니다. `size`(14·16·20·22·24, 기본 20)는 CSS가 없는 자리의 크기입니다.
   - 뜻이 있는 아이콘(예: 할 일 줄의 "에서"·"받는 곳" 화살표)은 이름을 읽어야 하므로 `Icon`이 아니라 lucide에 `aria-label`을 줍니다.

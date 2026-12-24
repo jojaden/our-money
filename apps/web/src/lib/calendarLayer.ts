@@ -7,8 +7,7 @@ export type CalLayer = "all" | "event" | "check";
 
 export const CAL_LAYER_KEY = "our-money-cal-layer";
 
-/** 눌러서 바꾸는 순서 */
-export const CAL_LAYER_NEXT: Record<CalLayer, CalLayer> = { all: "check", check: "event", event: "all" };
+export const CAL_LAYERS: CalLayer[] = ["all", "check", "event"];
 export const CAL_LAYER_NAME: Record<CalLayer, string> = { all: "일정과 체크", event: "일정만", check: "체크만" };
 
 const listeners = new Set<() => void>();

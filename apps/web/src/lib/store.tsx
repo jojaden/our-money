@@ -7,7 +7,8 @@ import { addMonths, currentMonth, itemsFromMonth, latestMonthBefore, monthRow, n
 import { createMonthMotion } from "./monthMotion";
 import { haptic } from "./native";
 import { markArrival } from "./fresh";
-import { num } from "./format";
+import { isDay } from "./calendar";
+import { num, ymd } from "./format";
 
 type Auth =
   | { state: "loading" }
@@ -71,6 +72,12 @@ interface Store {
   month: string;
   setMonth: (m: string) => void;
   setLinkedMonth: (m: string, href: string) => void;
+  /** 달력에서 고른 날 — 월간·주간이 함께 쓴다. 가계부 월(month)과 따로라 달력에서 달을 넘겨도 다른 화면의 월은 그대로다 */
+  calDay: string;
+  /** 함수를 주면 마지막으로 고른 날에서 센다 — 넘어가는 중에 또 눌러도 한 주씩 쌓이게. dir: 내용이 넘어가는 쪽. 비우면 달이 바뀔 때만 앞뒤로 넘긴다 */
+  setCalDay: (day: string | ((now: string) => string), dir?: -1 | 0 | 1) => void;
+  /** 이 날짜부터의 지출은 모두 받았다. 아직 하나도 안 받았으면 null — 그 앞은 0원이 아니라 모르는 것 */
+  spendingsSince: string | null;
   today: string;
   reload: (table?: TableName) => Promise<void>;
   exportSpendings: () => Promise<Spending[]>;
@@ -153,6 +160,7 @@ function todayStr() {
 
 const ME_KEY = "our-money-me";
 const MONTH_KEY = "our-money-month";
+const CAL_DAY_KEY = "our-money-cal-day";
 
 /** 처음 보여 줄 달: 이 탭에서 보던 달, 없으면 오늘이 든 가계부 달 */
 function openingMonth(d: Data, today: string): string {
@@ -303,9 +311,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // 서버에 아직 없는 카드 순서 (보내는 중이거나 못 보낸 것). 있으면 서버 순서보다 앞선다
   const [localOrder, setLocalOrder] = useState<LocalOrder | null>(readLocalOrder);
   const [month, setMonthState] = useState<string>("");
+  const [calPick, setCalPick] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [doneSeq, setDoneSeq] = useState(0);
   const [today] = useState(todayStr);
+  const openAt = useCallback((d: Data) => {
+    setMonthState((m) => m || openingMonth(d, today));
+    setCalPick((c) => {
+      if (c) return c;
+      try {
+        const saved = sessionStorage.getItem(CAL_DAY_KEY);
+        return isDay(saved) ? saved : null;
+      } catch {
+        return null;
+      }
+    });
+  }, [today]);
   const toastSeq = useRef(0);
   const repo = useMemo(() => (typeof window === "undefined" ? null : getRepo()), []);
 
@@ -318,13 +339,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
 
   // 지출은 최근 약 13개월만 불러온다 (그 이전 달을 열면 그때 그 기간만 더 불러온다)
-  const spendingsFrom = useRef<string>(
-    (() => {
-      const d = new Date(today);
-      d.setDate(d.getDate() - 400);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    })(),
-  );
+  const [spendingsSince, setSpendingsSince] = useState<string>(() => {
+    const d = new Date(today);
+    d.setDate(d.getDate() - 400);
+    return ymd(d);
+  });
+  const spendingsFrom = useRef(spendingsSince);
   const spendingLoad = useRef<Promise<boolean>>(Promise.resolve(true));
   const lastFull = useRef(0);
   const outbox = useRef<Pending[]>([]);
@@ -364,7 +384,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           first: (early) => {
             setData((cur) => cur ?? applyOpsLocal(early, outbox.current.flatMap((p) => p.ops)));
             setLoaded((l) => l ?? "calendar");
-            setMonthState((m) => m || openingMonth(early, today));
+            openAt(early);
           },
         });
         lastFull.current = Date.now();
@@ -379,12 +399,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         });
         setLoaded("full");
         setError(null);
-        setMonthState((m) => m || openingMonth(d, today));
+        openAt(d);
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
       }
     },
-    [repo, today],
+    [repo, openAt],
   );
 
   const exportSpendings = useCallback(async () => (repo ? repo.exportSpendings() : []), [repo]);
@@ -413,9 +433,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setMeState(snap.person);
     setData(snap.data);
     setLoaded("saved");
-    setMonthState((m) => m || openingMonth(snap.data, today));
+    openAt(snap.data);
     setAuth({ state: "member", email: snap.email, saved: true });
-  }, [repo, today]);
+  }, [repo, today, openAt]);
 
   // 로그인 상태
   useEffect(() => {
@@ -478,7 +498,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (early) {
           setData((cur) => cur ?? applyOpsLocal(early, outbox.current.flatMap((p) => p.ops)));
           setLoaded((l) => l ?? "calendar");
-          setMonthState((m) => m || openingMonth(early, today));
+          openAt(early);
         }
         setMeState(res.member.person);
         setAuth({ state: "member", email: res.email });
@@ -496,7 +516,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       sub?.data.subscription.unsubscribe();
       window.removeEventListener("online", online);
     };
-  }, [repo, today]);
+  }, [repo, today, openAt]);
 
   // 데이터 로드와 실시간 동기화: 처음엔 전체, 그다음엔 바뀐 테이블만. 저장본으로 열었으면 계정 확인과 함께 바로 시작한다
   const live = auth.state === "member" ? auth.email : auth.state === "demo" ? "demo" : null;
@@ -550,6 +570,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         try {
           const older = await repo.loadSpendings(start, until);
           spendingsFrom.current = start;
+          setSpendingsSince(start);
           setData((d) => {
             if (!d) return d;
             const have = new Set(d.spendings.map((x) => x.id));
@@ -575,25 +596,59 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => () => monthMotion.cancel(), [monthMotion]);
   // 넘기는 방향(앞 달·뒤 달)을 정하려고 지금 보고 있는 달을 둔다
   const monthNow = useRef(month);
+  const openMonth = useRef("");
   useEffect(() => {
     monthNow.current = month;
-  }, [month]);
+    if (data) openMonth.current = currentMonth(data.settings.cycle_start, today);
+  }, [month, data, today]);
+  const calDay = calPick ?? today;
+  // 마지막으로 고른 날. 넘기는 움직임이 끝나야 화면(calDay)이 따라온다
+  const calNow = useRef(calDay);
+  useEffect(() => {
+    calNow.current = calDay;
+  }, [calDay]);
   const setMonth = useCallback((m: string) => {
     const now = monthNow.current;
     void monthMotion.run(() => setMonthState(m), m > now ? 1 : m < now ? -1 : 0);
+    // 다른 화면에서 고른 달로 달력도 열린다. 반대로 달력에서 넘긴 달은 가계부 월을 바꾸지 않는다
+    const day = m === openMonth.current ? null : `${m}-01`;
+    calNow.current = day ?? today;
+    setCalPick(day);
     try {
       sessionStorage.setItem(MONTH_KEY, m);
+      if (day) sessionStorage.setItem(CAL_DAY_KEY, day);
+      else sessionStorage.removeItem(CAL_DAY_KEY);
     } catch {}
-  }, [monthMotion]);
+  }, [monthMotion, today]);
+
+  const setCalDay = useCallback((next: string | ((now: string) => string), dir?: -1 | 0 | 1) => {
+    const day = typeof next === "function" ? next(calNow.current) : next;
+    const [to, from] = [day.slice(0, 7), calNow.current.slice(0, 7)];
+    const way = dir ?? (to > from ? 1 : to < from ? -1 : 0);
+    calNow.current = day;
+    // 오늘은 날짜로 남기지 않는다 — 날이 바뀐 뒤 다시 열면 그날이 오늘이다
+    const pick = day === today ? null : day;
+    if (way) void monthMotion.run(() => setCalPick(pick), way);
+    else {
+      monthMotion.cancel();
+      setCalPick(pick);
+    }
+    try {
+      if (pick) sessionStorage.setItem(CAL_DAY_KEY, pick);
+      else sessionStorage.removeItem(CAL_DAY_KEY);
+    } catch {}
+  }, [monthMotion, today]);
 
   // 알림·선이체로 다른 기간을 열 때만 출발한 달을 기록한다. 같은 페이지의 시트 닫기는 제외한다.
   const applyLinkedMonth = useCallback((target: string) => {
     monthMotion.cancel();
+    // 넘어가던 달력의 날은 버리지 않는다
+    setCalPick(calNow.current === today ? null : calNow.current);
     setMonthState(target);
     try {
       sessionStorage.setItem(MONTH_KEY, target);
     } catch {}
-  }, [monthMotion]);
+  }, [monthMotion, today]);
   const setLinkedMonth = (target: string, href: string) => {
     if (target === month) return;
     const destination = new URL(href, location.href);
@@ -1004,6 +1059,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     month,
     setMonth,
     setLinkedMonth,
+    calDay,
+    setCalDay,
+    spendingsSince: loaded === "calendar" ? null : spendingsSince,
     today,
     reload,
     exportSpendings,
