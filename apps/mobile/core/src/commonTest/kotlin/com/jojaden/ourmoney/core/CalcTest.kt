@@ -711,6 +711,16 @@ class CalcTest {
         assertEquals(4_700_000, checked.goalProgress(goal)!!.saved)
     }
 
+    @Test fun stashed_money_does_not_move_the_ratio() {
+        val data = flowData()
+        val m = data.monthRow("2027-01")
+        val items = data.itemsOf("2027-01")
+        val saving = items.first { it.planItemId == "save-b" }.copy(id = "2027-01:stash-1", planItemId = null, amount = 500_000)
+        val residual = data.settings.copy(splitMode = SplitMode.RESIDUAL)
+        assertEquals(ratioA(residual, m, items), ratioA(residual, m, items + saving))
+        assertTrue(ratioA(residual, m, items) != ratioA(residual, m, items + saving.copy(id = "2027-01:once")))
+    }
+
     @Test fun early_dues_split_the_transfer_until_it_was_checked_whole() {
         val today = "2026-12-24"
         val data = flowData(patch = mapOf("2027-01:loan-b" to { it.copy(dueDay = 5) }))

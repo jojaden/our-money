@@ -129,7 +129,7 @@ test("나눠서 체크한 기록은 어느 쪽을 먼저 해도, 달이 지나�
   for (const [checks, today] of [[[e], TODAY], [[t], TODAY], [[e, t], "2027-03-02"]]) assert.deepEqual(steps(make(EARLY, { checks }), today), [["move", 330_000, true], ["transfer", 740_000, false]]);
 });
 
-const { draftOf, driftsOf, earlyDues, fillChoices, fillRows, flowRows, fundFields, leftOf, missingSource, onlyThisMonth, partnerChanges, suggestedCover } = await import("./plan.ts");
+const { draftOf, driftsOf, earlyDues, fillChoices, fillRows, flowRows, fundFields, isFronted, leftOf, missingSource, onlyThisMonth, partnerChanges, stashRow, suggestedCover } = await import("./plan.ts");
 const one = (d, name) => d.month_items.find((i) => i.id === `2027-01:${name}`);
 const paths = (rows) => rows.map((r) => [r.date, r.from, r.to ?? r.how, r.amount]);
 
@@ -213,4 +213,49 @@ test("상대가 바꾼 것 — 내 몫의 전후, 이미 본 것과 완료 표�
   ];
   assert.deepEqual(partnerChanges(d, rows, "2027-01", "a", -1).map((c) => [c.name, c.op, c.mine]), [["월세", "update", [600_000, 660_000]]]);
   assert.deepEqual(partnerChanges(d, rows, "2027-01", "a", 5), []);
+});
+
+test("더 들어온 돈을 옮겨 둬도 공동비 비율은 그대로다", () => {
+  for (const split_mode of MODES) {
+    const o = { settings: { split_mode } };
+    const base = make({ "2027-01:b보험": { funded_by: "a" } }, o);
+    const to = base.accounts.find((x) => x.id === "a-save");
+    const d = draftOf(base, { items: [stashRow(base, "2027-01", "a", to, 500_000, "s1")], inflows: [{ id: "in-1", month: "2027-01", person: "a", kind: "extra", amount: 800_000, name: "상여금", account_id: null, plan_item_id: null }] });
+    const [was, now] = [leftOf(base, "2027-01"), leftOf(d, "2027-01")];
+    assert.deepEqual([now.a - was.a, now.b - was.b], [300_000, 0]);
+    if (split_mode === "fixed") assert.deepEqual(now, { a: 975_172, b: 63_448 });
+    assert.equal(transferSteps(d, "2027-01", TODAY).some((t) => t.transfer.parts.some((p) => p.item.id === "2027-01:stash-s1")), true);
+  }
+});
+
+test("월급이 줄어든 달을 세 가지로 정확히 0원까지 채운다", () => {
+  const d = make({}, { month: { income_b: 1_200_000 } });
+  const rows = fillRows(d, "2027-01", "b", { cover: ["2027-01:b보험", "2027-01:b학자금", "2027-01:b통신"], rest: ["2027-01:b적금"], allowance: {}, withdraw: null });
+  const w = { id: "in-1", month: "2027-01", person: "b", kind: "withdraw", amount: 236_552, name: "비상금", account_id: "b-save", plan_item_id: null };
+  assert.deepEqual(leftOf(draftOf(d, { items: rows, inflows: [w] }), "2027-01"), { a: 275_172, b: 0 });
+});
+
+test("돌려받기 — 고치고, 취소하고, 서로 내주고, 다음 달이 아직 없을 때", () => {
+  const cover = { funded_by: "a", repay_in: 1 };
+  const repay = (d) => movesOf(d, "2027-02").map((m) => [m.person, m.amount]);
+  assert.deepEqual(repay(make({ "2027-01:b보험": cover })), [["b", 170_000]]);
+  // 앞 달 금액을 고치면 갚을 돈도 따라 바뀐다
+  assert.deepEqual(repay(make({ "2027-01:b보험": { ...cover, amount: 180_000 } })), [["b", 180_000]]);
+  assert.deepEqual(repay(make({ "2027-01:b보험": { ...cover, funded_by: null } })), []);
+  assert.deepEqual(repay(make({ "2027-01:b보험": { ...cover, skipped: true } })), []);
+  // 서로 내준 돈은 상계하지 않고 각자 갚는다
+  const both = make({ "2027-01:b보험": cover, "2027-01:a통신": { funded_by: "b", repay_in: 1 } });
+  assert.deepEqual(repay(both).sort(), [["a", 90_000], ["b", 170_000]]);
+  const base = left(make(), "2027-02");
+  assert.deepEqual(left(both, "2027-02").map((v, n) => v - base[n]), [80_000, -80_000]);
+  // 다음 달을 아직 만들지 않았어도 저장 전 화면에 갚는 날이 보인다
+  const d = make({ "2027-01:b보험": cover });
+  const early = { ...d, months: d.months.slice(0, 1), month_items: d.month_items.filter((i) => i.month === "2027-01") };
+  assert.deepEqual(flowRows(early, "2027-01", new Set(["2027-01:b보험"]), TODAY).at(-1), { date: "2027-02-10", from: "b-pay", to: "a-pay", amount: 170_000 });
+});
+
+test("상대가 먼저 보내 준 돈은 지난 월급에서 옮기지 않는다", () => {
+  const steps = (patch) => transferSteps(make({ "2027-01:b학자금": { due_day: 5, ...patch } }), "2027-01", TODAY).filter((t) => t.early).map(isFronted);
+  assert.deepEqual(steps({}), [false]);
+  assert.deepEqual(steps({ funded_by: "a", repay_in: 0 }).includes(false), false);
 });

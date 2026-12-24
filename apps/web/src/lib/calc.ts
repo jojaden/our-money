@@ -150,12 +150,20 @@ function ownerForRatio(i: Funded): Owner {
   return repayIn(i) === null ? fundOf(i) : i.payer;
 }
 
+/** 이번 달만 옮겨 두는 돈(더 들어온 돈·남는 돈 둘 곳)의 항목 id. 다른 달로 가져와도 앞 달 부분만 바뀐다 */
+export const stashId = (month: string, key: string) => `${month}:stash-${key}`;
+
+function isStash(i: Partial<Pick<MonthItem, "id" | "plan_item_id">>): boolean {
+  return !i.plan_item_id && Boolean(i.id?.includes(":stash-"));
+}
+
 /**
  * 이 사람이 내는 개인 고정비·저축 — '남는 돈 비율'에서 월급에서 먼저 빼는 몫.
  * 누구 것이 개인이고(공동·나눠 낸 항목은 빼고) 이 사람이 내는 것: 상대의 개인 항목을 대신 내면 내 몫이다.
+ * 이번 달만 옮겨 두는 돈은 뺀다 — 상여금이나 남는 돈을 어디에 두는지로 공동비 비율이 움직이면 안 된다.
  */
-export function personalOf(items: (Funded & Pick<MonthItem, "group" | "amount">)[], p: Person): number {
-  return sum(items.filter((i) => i.payer !== "joint" && !i.pair_id && ownerForRatio(i) === p && (i.group === "fixed" || i.group === "saving")), (i) => i.amount);
+export function personalOf(items: (Funded & Pick<MonthItem, "group" | "amount"> & Partial<Pick<MonthItem, "id" | "plan_item_id">>)[], p: Person): number {
+  return sum(items.filter((i) => i.payer !== "joint" && !i.pair_id && !isStash(i) && ownerForRatio(i) === p && (i.group === "fixed" || i.group === "saving")), (i) => i.amount);
 }
 
 /** 이 사람이 맡아 다 내는 공동 항목 (어느 종류든) — 남는 돈 비율에서 이것도 먼저 뺀다 */
@@ -172,7 +180,7 @@ export function assignedJointOf(items: (Funded & Pick<MonthItem, "amount">)[], p
 export function ratioA(
   s: Settings,
   m: Pick<Month, "income_a" | "income_b"> | null,
-  items: (Funded & Pick<MonthItem, "group" | "amount">)[],
+  items: (Funded & Pick<MonthItem, "group" | "amount"> & Partial<Pick<MonthItem, "id" | "plan_item_id">>)[],
 ): number {
   if (s.split_mode === "residual" && m) {
     const a = Math.max(0, m.income_a - personalOf(items, "a") - assignedJointOf(items, "a"));

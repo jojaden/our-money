@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import type { Group, Person } from "@/lib/types";
 import { GROUP_LABEL } from "@/lib/types";
 import { blankMonth, useData } from "@/lib/store";
-import { accountMap, flowsOf, itemsOf, lanes, monthRow, nameOf, other, paydayDate, repaysOf, sum } from "@/lib/calc";
+import { accountMap, flowsOf, inflowsOf, itemsOf, lanes, monthRow, nameOf, other, paydayDate, repaysOf, sum } from "@/lib/calc";
 import { num, ro, monthDay } from "@/lib/format";
 import { Money } from "@/components/ui";
 import { useTasks } from "@/components/tasks";
@@ -17,7 +17,7 @@ import { Block, Pair } from "./parts";
 const GROUPS: Group[] = ["fixed", "living", "allowance", "saving"];
 
 /** 한 사람의 월급날 — 들어온 돈, 플랜대로 옮길 돈(체크와 같은 할 일), 남는 돈. 아래에는 월급이 종류별로 어떻게 나뉘는지 */
-export function PaydaySheet({ person, onClose, onSalary, onFill }: { person: Person | null; onClose: () => void; onSalary: () => void; onFill?: (p: Person) => void }) {
+export function PaydaySheet({ person, onClose, onSalary, onFill, onRest }: { person: Person | null; onClose: () => void; onSalary: () => void; onFill?: (p: Person) => void; onRest?: (p: Person) => void }) {
   const { data, month } = useData();
   const router = useRouter();
   const { paydays } = useTasks(month);
@@ -84,11 +84,13 @@ export function PaydaySheet({ person, onClose, onSalary, onFill }: { person: Per
         >
           <Money value={lane.income} />
         </Pair>
-        {lane.inflow > 0 && (
-          <Pair label="더 들어온 돈">
-            <Money value={lane.inflow} />
-          </Pair>
-        )}
+        {inflowsOf(data, month)
+          .filter((f) => f.person === p)
+          .map((f) => (
+            <Pair key={f.id} label={f.kind === "withdraw" ? `${f.name || "모아 둔 돈"}에서 꺼낸 돈` : f.name || "더 들어온 돈"}>
+              <Money value={f.amount} />
+            </Pair>
+          ))}
         {given > 0 && (
           <Pair label={`${extra.name}에게 받는 돈`}>
             <Money value={given} />
@@ -129,6 +131,17 @@ export function PaydaySheet({ person, onClose, onSalary, onFill }: { person: Per
         <Pair label={lane.left < 0 ? "부족한 돈" : "남는 돈"} strong>
           <Money value={Math.abs(lane.left)} className={lane.left < 0 ? "neg" : ""} />
         </Pair>
+        {lane.left > 0 && onRest && (
+          <Pair
+            label="남는 돈 둘 곳 정하기"
+            onClick={() => {
+              afterSheet(() => onRest(p));
+              onClose();
+            }}
+          >
+            {""}
+          </Pair>
+        )}
       </Block>
       <Block title="월급이 나뉘는 곳">
         {GROUPS.filter((g) => lane.byGroup[g] > 0).map((g) => (

@@ -1,7 +1,10 @@
-import type { Check, Data, HistoryRow, Month, MonthInflow, MonthItem, Person, PlanItem, Settings } from "./types";
+import type { Account, Check, Data, HistoryRow, Month, MonthInflow, MonthItem, Person, PlanItem, Settings } from "./types";
 import { METHOD_LABEL } from "./types";
 import {
   addMonths,
+  goalProgress,
+  salaryAccount,
+  stashId,
   burdenOf,
   cardBills,
   dateInMonth,
@@ -17,6 +20,7 @@ import {
   sourceFor,
   split,
   transferSteps,
+  type TransferStep,
 } from "./calc";
 import { payeeOf } from "./payee";
 
@@ -72,6 +76,11 @@ export interface FlowRow {
 
 const NO_ACCOUNT = "계좌 미지정";
 
+/** 월급날보다 먼저 나가지만 상대가 먼저 보내 준 돈으로 옮기는 이체 — 지난 월급이 아니라 나가는 날까지만 옮기면 된다 */
+export function isFronted({ early, transfer: t }: Pick<TransferStep, "early" | "transfer">): boolean {
+  return early && t.parts.every((p) => p.item.funded_by && p.item.funded_by !== t.person);
+}
+
 /** 고른 항목들의 돈이 언제 어디에서 어디로 가는지 — 월급날 이체, 갚기(다음 달 것까지), 항목이 실제로 나가는 날 */
 export function flowRows(data: Data, month: string, ids: Set<string>, today: string): FlowRow[] {
   const s = data.settings;
@@ -82,8 +91,7 @@ export function flowRows(data: Data, month: string, ids: Set<string>, today: str
     const parts = t.parts.filter((p) => ids.has(p.item.id));
     const amount = parts.reduce((a, p) => a + p.amount, 0);
     if (amount <= 0) continue;
-    // 상대가 먼저 보내 준 돈이면 지난 월급이 아니라 나가는 날까지만 옮기면 된다
-    const covered = early && parts.every((p) => p.item.funded_by && p.item.funded_by !== t.person);
+    const covered = isFronted({ early, transfer: { ...t, parts } });
     const date = !early ? paydayDate(month, s, t.person) : covered && t.dueDay ? dateInMonth(month, t.dueDay, s.cycle_start) : paydayDate(addMonths(month, -1), s, t.person);
     rows.push({ date, until: covered || undefined, from: nameOfAcc(t.from), to: nameOfAcc(t.to), amount });
   }
@@ -222,6 +230,57 @@ export function suggestedCover(data: Data, month: string, person: Person): strin
     .cover.filter((i) => i.amount >= short && i.amount <= left[other(person)])
     .sort((x, y) => x.amount - y.amount);
   return fits.length ? [fits[0].id] : [];
+}
+
+/* ---------- 이번 달만 옮겨 두기 ---------- */
+
+/** 더 들어온 돈이나 남는 돈을 옮겨 둘 수 있는 통장 — 저축이 가는 통장부터 */
+export function stashAccounts(data: Data, person: Person): Account[] {
+  const saved = new Set(data.plan_items.filter((p) => p.active && p.group === "saving" && p.payer !== other(person)).map((p) => p.account_id));
+  const pay = [salaryAccount(data.settings, "a"), salaryAccount(data.settings, "b")];
+  return data.accounts
+    .filter((a) => a.kind === "bank" && !a.archived && a.owner !== other(person) && !pay.includes(a.id))
+    .sort((x, y) => Number(saved.has(y.id)) - Number(saved.has(x.id)) || x.sort - y.sort);
+}
+
+/** 이번 달만 있는 저축 한 줄 — 월급날 옮길 돈이 되어 체크에 들어간다 */
+export function stashRow(data: Data, month: string, person: Person, to: Account, amount: number, key: string): MonthItem {
+  return {
+    id: stashId(month, key),
+    month,
+    plan_item_id: null,
+    group: "saving",
+    name: to.name.slice(0, 40),
+    amount,
+    payer: person,
+    account_id: to.id,
+    card_id: null,
+    method: "manual",
+    due_day: null,
+    sort: Math.max(0, ...data.month_items.filter((i) => i.month === month).map((i) => i.sort)) + 1,
+    note: "",
+    paid: false,
+    paid_at: null,
+    paid_by: null,
+  };
+}
+
+export interface Pocket {
+  account: Account;
+  /** 이 통장에 모으는 목표 저축. 꺼내면 모은 돈이 줄어든다 */
+  goal: PlanItem | null;
+  /** 앱이 아는 모은 돈 — 목표를 정한 저축만. 통장 잔액은 모른다 */
+  saved: number | null;
+}
+
+/** 돈을 꺼내 올 수 있는 통장. 모은 돈을 아는 저축부터 */
+export function pocketsOf(data: Data, person: Person): Pocket[] {
+  return stashAccounts(data, person)
+    .flatMap((account): Pocket[] => {
+      const goals = data.plan_items.filter((p, n, list) => p.active && p.group === "saving" && p.goal_amount && p.account_id === account.id && p.payer !== other(person) && (!p.pair_id || list.findIndex((x) => x.pair_id === p.pair_id) === n));
+      return goals.length ? goals.map((goal) => ({ account, goal, saved: goalProgress(data, goal)!.saved })) : [{ account, goal: null, saved: null }];
+    })
+    .sort((x, y) => (y.saved ?? -1) - (x.saved ?? -1));
 }
 
 /* ---------- 정할 것 ---------- */

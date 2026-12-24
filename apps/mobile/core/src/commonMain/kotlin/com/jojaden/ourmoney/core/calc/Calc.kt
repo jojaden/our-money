@@ -59,12 +59,16 @@ private fun MonthItem.repayWhen(): Int? =
 /** 갚기로 한 항목은 비율을 정할 때 주인이 낸 것으로 본다 — 내준 사람 몫으로 보면 공동비 몫이 움직여 갚아도 원래대로 맞지 않는다 */
 private fun MonthItem.ownerForRatio(): Owner = if (repayWhen() == null) fundOf() else payer
 
+/** 이번 달만 옮겨 두는 돈(더 들어온 돈·남는 돈 둘 곳)의 항목인가 (웹 stashId 와 같은 모양) */
+private fun MonthItem.isStash(): Boolean = planItemId == null && ":stash-" in id
+
 /**
  * 이 사람이 내는 개인 고정비·저축 — '남는 돈 비율'에서 월급에서 먼저 빼는 몫 (웹 personalOf 와 같음).
  * 누구 것이 개인이고(공동·나눠 낸 항목은 빼고) 이 사람이 내는 것: 상대의 개인 항목을 대신 내면 내 몫이다.
+ * 이번 달만 옮겨 두는 돈은 뺀다 — 상여금이나 남는 돈을 어디에 두는지로 공동비 비율이 움직이면 안 된다.
  */
 fun personalOf(items: List<MonthItem>, p: Person): Long =
-    items.filter { it.payer != Owner.JOINT && it.pairId == null && it.ownerForRatio() == p.owner && (it.group == Group.FIXED || it.group == Group.SAVING) }.sumOf { it.amount }
+    items.filter { it.payer != Owner.JOINT && it.pairId == null && !it.isStash() && it.ownerForRatio() == p.owner && (it.group == Group.FIXED || it.group == Group.SAVING) }.sumOf { it.amount }
 
 /** 이 사람이 맡아 다 내는 공동 항목 (어느 종류든) — 남는 돈 비율에서 이것도 먼저 뺀다 (웹 assignedJointOf 와 같음) */
 fun assignedJointOf(items: List<MonthItem>, p: Person): Long =

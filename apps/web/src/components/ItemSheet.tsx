@@ -7,7 +7,7 @@ import { DateField } from "./ds/DateField";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Plus, Trash2 } from "lucide-react";
 import { Icon } from "./ds/Icon";
-import type { Account, Group, Method, Month, MonthItem, Owner, Person, PlanItem } from "@/lib/types";
+import type { Account, Group, Method, MonthItem, Owner, Person, PlanItem } from "@/lib/types";
 import { GROUP_LABEL, METHOD_LABEL } from "@/lib/types";
 import { blankMonth, useData } from "@/lib/store";
 import { deleteOp, upsertOp, type Op } from "@/lib/repo";
@@ -31,10 +31,11 @@ import { Button } from "./ds/Button";
 import { InstitutionLogo } from "./ds/InstitutionLogo";
 import { PersonMark } from "./ds/PersonMark";
 import { Disclosure } from "./ds/Disclosure";
+import { BigAmount } from "./plan/BigAmount";
 import { Flow, Left, Pair } from "./plan/parts";
 import { Money } from "./ui";
 
-function newId(prefix: string) {
+export function newId(prefix: string) {
   return `${prefix}-${typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().slice(0, 8) : Date.now().toString(36)}`;
 }
 
@@ -967,19 +968,9 @@ export function ItemSheet({
 
   const edit = !stepped && (
     <>
-      <div className="pl-big">
-        <label className="amt" style={{ "--digits": Math.max(String(amount).length, 1), "--commas": num(amount).split(",").length - 1 } as React.CSSProperties}>
-          <span className="sr-only">금액</span>
-          <AmountInput bare id="it-amount" className="pl-amt" value={amountValue} onChange={setTotal} aria-invalid={shown(amountError) ? true : undefined} aria-describedby={shown(amountError) ? "it-amount-err" : undefined} />
-          <span aria-hidden>원</span>
-        </label>
-        <p className="s">{forward ? "매달" : `${monthLabel(month)}만`}</p>
-        {shown(amountError) && (
-          <p className="help error" id="it-amount-err">
-            {amountError}
-          </p>
-        )}
-      </div>
+      <BigAmount id="it-amount" value={amountValue} onChange={setTotal} error={shown(amountError) ? amountError : null}>
+        {forward ? "매달" : `${monthLabel(month)}만`}
+      </BigAmount>
       <section className="pl-block">
         <h3>누구 것</h3>
         <Segmented
@@ -1238,113 +1229,6 @@ export function ItemSheet({
         }}
       />
       <AddPass open={adding} onOpenChange={setAdding} owner={addTarget === "one" ? payer : addTarget === "second" ? "b" : addTarget} onSaved={added} />
-    </Sheet>
-  );
-}
-
-type Income = Pick<Month, "income_a" | "income_b" | "extra_income" | "extra_note">;
-
-export function IncomeSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
-  const { data, month, batch, toast } = useData();
-  const s = data.settings;
-  const saved = data.months.find((x) => x.id === month);
-  // 빈 플랜이면 지난달(없으면 설정) 월급으로 채운 새 달 — 저장하면 그 달이 시작된다
-  const m = useMemo(() => saved ?? blankMonth(data, month), [saved, data, month]);
-  const [a, setA] = useState<number | null>(null);
-  const [b, setB] = useState<number | null>(null);
-  const [extra, setExtra] = useState<number | null>(null);
-  const [tried, setTried] = useState(false);
-  const [note, setNote] = useState("");
-  // 월급이 이번 달만 다른지, 앞으로도 이 금액인지 — 새 달은 설정의 월급으로 시작한다
-  const [always, setAlways] = useState(true);
-  // 열 때만 채운다 — 다른 앱에 다녀와 다시 불러오거나 상대가 그 달을 고쳐도 적던 값이 되돌아가지 않게
-  const [wasOpen, setWasOpen] = useState(false);
-  const [base, setBase] = useState<Income>({ income_a: 0, income_b: 0, extra_income: 0, extra_note: "" });
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) {
-      setTried(false);
-      setA(m.income_a);
-      setB(m.income_b);
-      setExtra(m.extra_income);
-      setNote(m.extra_note);
-      setAlways(true);
-      setBase({ income_a: m.income_a, income_b: m.income_b, extra_income: m.extra_income, extra_note: m.extra_note });
-    }
-  }
-  // 연 뒤 고친 칸만 — 저장은 지금 줄 위에 이것만 얹어, 그사이 상대가 바꾼 다른 칸을 연 때 값으로 되돌리지 않는다
-  const form: Income = { income_a: a ?? 0, income_b: b ?? 0, extra_income: extra ?? 0, extra_note: note.trim() };
-  const changed = Object.fromEntries((Object.keys(form) as (keyof Income)[]).filter((k) => form[k] !== base[k]).map((k) => [k, form[k]])) as Partial<Income>;
-  const dirty = Object.keys(changed).length > 0;
-  const salaryChanged = changed.income_a !== undefined || changed.income_b !== undefined;
-  const errors = { a: rangeError(a, MAX_AMOUNT), b: rangeError(b, MAX_AMOUNT), x: rangeError(extra, MAX_AMOUNT) };
-
-  const saveIncome = async () => {
-    const first = (["a", "b", "x"] as const).find((key) => errors[key]);
-    if (first) {
-      setTried(true);
-      requestAnimationFrame(() => document.getElementById(`in-${first}`)?.focus());
-      return;
-    }
-    onOpenChange(false);
-    const salary = { ...(changed.income_a !== undefined ? { salary_a: changed.income_a } : {}), ...(changed.income_b !== undefined ? { salary_b: changed.income_b } : {}) };
-    const forever = salaryChanged && always;
-    const ok = await batch([
-      ...(forever ? [upsertOp("settings", [{ ...s, ...salary }])] : []),
-      saved ? { table: "months", op: "upsert", rows: [{ id: saved.id, rev: saved.rev, ...changed }] } : upsertOp("months", [{ ...m, ...changed }]),
-    ]);
-    if (!ok) return;
-    toast(!salaryChanged ? "수입을 저장했어요" : forever ? `${monthLabel(month)}부터 매달 이 월급으로 계산해요` : `${monthLabel(month)}만 바꿨어요 · 다음 달에는 원래 월급으로 돌아가요`);
-  };
-
-  return (
-    <Sheet
-      open={open}
-      page
-      onOpenChange={onOpenChange}
-      keep={dirty}
-      title="이번 달 수입"
-      footer={
-        <Button
-          size="lg"
-          block
-          onClick={() => void saveIncome()}
-        >
-          저장
-        </Button>
-      }
-    >
-      <div className="field">
-        <Label htmlFor="in-a">{nameOf(s, "a")} 월급 (실수령)</Label>
-        <AmountInput id="in-a" value={a} onChange={setA} error={tried && errors.a ? "in-a-error" : undefined} />
-        {tried && errors.a && <p className="help error" id="in-a-error">{errors.a}</p>}
-      </div>
-      <div className="field">
-        <Label htmlFor="in-b">{nameOf(s, "b")} 월급 (실수령)</Label>
-        <AmountInput id="in-b" value={b} onChange={setB} error={tried && errors.b ? "in-b-error" : undefined} />
-        {tried && errors.b && <p className="help error" id="in-b-error">{errors.b}</p>}
-      </div>
-      {salaryChanged && (
-        <div className="field">
-          <span className="label">월급은 언제까지</span>
-          <Segmented
-            label="월급 적용"
-            value={always ? "always" : "month"}
-            onChange={(v) => setAlways(v === "always")}
-            options={[
-              { value: "month", label: `${monthLabel(month)}만` },
-              { value: "always", label: `${monthLabel(month)}부터 매달` },
-            ]}
-          />
-        </div>
-      )}
-      <div className="field">
-        <Label htmlFor="in-x">기타 수입</Label>
-        <AmountInput id="in-x" value={extra} onChange={setExtra} error={tried && errors.x ? "in-x-error" : undefined} aria-describedby="in-x-help" />
-        {tried && errors.x && <p className="help error" id="in-x-error">{errors.x}</p>}
-        <Input className="input" aria-label="기타 수입 메모" placeholder="예: 명절 상여금" value={note} onChange={(e) => setNote(e.target.value)} maxLength={40} />
-        <p className="help" id="in-x-help">기타 수입은 합계에만 더해지고 이체 목록에는 들어가지 않아요.</p>
-      </div>
     </Sheet>
   );
 }

@@ -59,7 +59,7 @@ export function TaskRow({ task, expandable = false, fix, home }: { task: Task; h
   ) : asking(task, today) ? (
     // 자동으로 나가는 돈은 날짜가 지나도 늦은 게 아니라 확인할 일
     <Tag>{shortDate(task.due!)} 나갔나요?</Tag>
-  ) : task.early && state !== "overdue" ? (
+  ) : task.early && !task.fronted && state !== "overdue" ? (
     <Tag tone="warning">미리 · {dueText(task.due, today, auto)}</Tag>
   ) : state === "overdue" ? (
     <Tag tone="negative">{dueText(task.due, today, auto)}</Tag>

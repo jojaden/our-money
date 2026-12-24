@@ -16,6 +16,7 @@ import {
   monthRow,
   movesOf,
   nameOf,
+  other,
   paydayDate,
   paysOnCheck,
   settlementOf,
@@ -25,7 +26,7 @@ import {
   type Transfer,
 } from "@/lib/calc";
 import { iga, monthLabel, num, parseYmd, shortDate, ymd } from "@/lib/format";
-import { driftAmount } from "@/lib/plan";
+import { driftAmount, isFronted } from "@/lib/plan";
 import { eventTodos, timeText, type EventTodo } from "@/lib/calendar";
 import { useData } from "@/lib/store";
 import { payeeOf } from "@/lib/payee";
@@ -49,6 +50,8 @@ export interface Task {
   payday?: string;
   /** 이체: 결제일이 월급날보다 빨라서 지난 월급에서 미리 옮겨야 함 */
   early?: boolean;
+  /** 이체: 월급날보다 빠르지만 상대가 먼저 보내 준 돈으로 옮긴다 */
+  fronted?: boolean;
   /** 납부: 받는 곳 (copy 는 복사할 계좌번호) */
   payee?: { text: string; copy: string | null } | null;
   /** 보조 줄과 따로 끝까지 보여 줄 경고 (보조 줄은 한 줄에서 잘릴 수 있다) */
@@ -168,6 +171,7 @@ function build(
     // 각자 자기 월급날에 옮긴다. 결제일이 월급날보다 늦으면 그 결제일이 기한,
     // 월급날보다 빠르면 이번 월급으로는 늦으니 지난 월급에서 미리 옮겨 둬야 한다
     const payday = paydayDate(month, s, t.person);
+    const fronted = isFronted({ early, transfer: t });
     const pay = t.dueDay ? dateInMonth(month, t.dueDay, s.cycle_start) : null;
     return {
       key: id,
@@ -177,7 +181,7 @@ function build(
       to: accName(t.to),
       route: { from: t.from, to: t.to },
       sub: names(t.parts),
-      warn: early ? `결제일 ${shortDate(pay!)}이 월급날보다 빨라요` : undefined,
+      warn: fronted ? `${iga(nameOf(s, other(t.person)))} 먼저 보내 준 돈이에요` : early ? `결제일 ${shortDate(pay!)}이 월급날보다 빨라요` : undefined,
       // 남는 돈 비율이면 상대 개인 항목만 바뀌어도 금액이 바뀐다 — 체크할 때 옮긴 금액과 다르면 차액을 말한다
       drift: driftOf(c, t.amount),
       settleDrift: c && c.amount !== t.amount ? () => toggleCheck({ ...c, amount: t.amount }, true) : undefined,
@@ -185,6 +189,7 @@ function build(
       due: pay ?? payday,
       payday,
       early,
+      fronted,
       done: Boolean(c),
       doneBy: c?.done_by ?? null,
       person: t.person,

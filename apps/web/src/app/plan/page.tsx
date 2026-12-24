@@ -2,24 +2,27 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, Plus } from "lucide-react";
-import type { HistoryRow, MonthItem, Owner, Person, PlanItem } from "@/lib/types";
+import type { HistoryRow, MonthInflow, MonthItem, Owner, Person, PlanItem } from "@/lib/types";
 import { METHOD_LABEL } from "@/lib/types";
 import { blankMonth, useData } from "@/lib/store";
 import { upsertOp } from "@/lib/repo";
-import { currentMonth, flowsOf, goalProgress, itemRows, itemsOf, lanes, monthRow, nameOf, other, paydayDate, ratioA, sourceFor, split, type PaySource } from "@/lib/calc";
+import { currentMonth, flowsOf, goalProgress, inflowsOf, itemRows, itemsOf, lanes, monthRow, nameOf, other, paydayDate, ratioA, repaysOf, sourceFor, split, type PaySource } from "@/lib/calc";
 import { eul, iga, monthLabel, num, monthDay } from "@/lib/format";
 import { answer, useAnswered } from "@/lib/answered";
-import { missingSource, partnerChanges } from "@/lib/plan";
+import { earlyDues, missingSource, type EarlyDue, partnerChanges } from "@/lib/plan";
 import { FirstRun, MonthHeader } from "@/components/MonthHeader";
 import { Money } from "@/components/ui";
 import { Icon } from "@/components/ds/Icon";
 import { Button } from "@/components/ds/Button";
 import { PersonMark } from "@/components/ds/PersonMark";
-import { IncomeSheet, ItemSheet } from "@/components/ItemSheet";
+import { ItemSheet } from "@/components/ItemSheet";
 import { ImportSheet } from "@/components/ImportSheet";
 import { SimulationSheet } from "@/components/SimulationSheet";
 import { usePrimaryAction } from "@/components/Shell";
 import { HistorySheet } from "@/components/HistorySheet";
+import { EarlySheet, earlyKey } from "@/components/plan/EarlySheet";
+import { ExtraSheet } from "@/components/plan/ExtraSheet";
+import { RestSheet } from "@/components/plan/RestSheet";
 import { FillSheet } from "@/components/plan/FillSheet";
 import { NextMonthSheet, nextMonthAsk, nextMonthKey } from "@/components/plan/NextMonthSheet";
 import { PaydaySheet } from "@/components/plan/PaydaySheet";
@@ -42,11 +45,13 @@ export default function PlanPage() {
   usePrimaryAction("항목 추가", "add", () => setSheet({ open: true }));
   const [salaryOpen, setSalaryOpen] = useState(false);
   const [payday, setPayday] = useState<Person | null>(null);
-  const [incomeOpen, setIncomeOpen] = useState(false);
+  const [extra, setExtra] = useState<{ open: boolean; inflow?: MonthInflow }>({ open: false });
+  const [restFor, setRestFor] = useState<Person | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [simulationOpen, setSimulationOpen] = useState(false);
   const [nextOpen, setNextOpen] = useState(false);
   const [fillFor, setFillFor] = useState<Person | null>(null);
+  const [early, setEarly] = useState<EarlyDue | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const answered = useAnswered();
 
@@ -84,6 +89,18 @@ export default function PlanPage() {
   if (live)
     for (const l of ls)
       if (l.left < 0 && l.income > 0) todos.push({ key: `short-${l.person}`, title: `${nameOf(s, l.person)} 월급이 부족해요`, sub: `${num(-l.left)}원`, action: "채우기", run: () => setFillFor(l.person) });
+  const earlies = live ? earlyDues(data, month, today).filter((e) => e.due >= today && !answered(earlyKey(e))) : [];
+  if (earlies.length > 0) {
+    // 하나씩 묻는다 — 정하면 다음 것이 올라온다
+    const [e] = earlies;
+    todos.push({
+      key: "early",
+      title: `${iga(e.item.name)} 월급보다 먼저 나가요`,
+      sub: [`${monthDay(e.due)} · ${nameOf(s, e.person)} 월급 ${monthDay(e.payday)}`, earlies.length > 1 ? `그 밖에 ${earlies.length - 1}건` : null].filter(Boolean).join(" · "),
+      action: "정하기",
+      run: () => setEarly(e),
+    });
+  }
   if (live)
     for (const i of missingSource(data, month).filter((x, n, list) => !x.pair_id || list.findIndex((y) => y.pair_id === x.pair_id) === n))
       todos.push({ key: `source-${i.id}`, title: `${i.name} ${i.method === "card_auto" ? "낼 카드가" : "보낼 통장이"} 없어요`, sub: `${num(i.amount)}원`, action: "고르기", run: () => setSheet({ open: true, item: i, focus: "source" }) });
@@ -129,7 +146,7 @@ export default function PlanPage() {
           {payer && (
             <span className="who">
               <PersonMark owner={payer} size={16} />
-              {iga(nameOf(s, payer))} 내요
+              {iga(nameOf(s, payer))} {i.repay_in === 0 ? "먼저 내요" : "내요"}
             </span>
           )}
           {each && (
@@ -151,6 +168,9 @@ export default function PlanPage() {
     const of = (r: (typeof rows)[number]) => (r.partner ? "joint" : r.item.payer) === owner;
     const mine = rows.filter(of);
     const rests = resting.filter(of);
+    // 지난달에 상대가 내준 돈 갚기 — 지난달 항목에서 계산한 줄이라 고치는 곳도 그 달이다
+    const came = owner === "joint" ? [] : inflowsOf(data, month).filter((f) => f.person === owner);
+    const debts = repaysOf(data, month).filter((r) => r.from === owner && r.item.month !== month);
     const title = owner === "joint" ? "같이 내는 돈" : `${nameOf(s, owner)} 돈`;
     return (
       <section className="pl-sec" aria-labelledby={`pl-${owner}`}>
@@ -166,11 +186,31 @@ export default function PlanPage() {
             추가
           </button>
         </div>
-        {mine.length + rests.length === 0 ? (
+        {mine.length + rests.length + debts.length + came.length === 0 ? (
           <p className="pl-empty">{owner === "joint" ? "월세, 관리비, 생활비처럼 둘이 나눠 낼 돈을 넣어 주세요" : `${nameOf(s, owner)} 보험료, 적금, 용돈을 넣어 주세요`}</p>
         ) : (
           <ul className="pl-list">
             {mine.map(renderRow)}
+            {came.map((f) => (
+              <li key={f.id}>
+                <button type="button" className="pl-row" onClick={() => setExtra({ open: true, inflow: f })}>
+                  <span className="t">{f.kind === "withdraw" ? `${f.name || "모아 둔 돈"}에서 꺼내기` : f.name || "더 들어온 돈"}</span>
+                  <span className="pl-in">
+                    +<Money value={f.amount} />
+                  </span>
+                  <span className="s">{monthLabel(month)}만 {f.kind === "withdraw" ? "꺼내 쓰는 돈" : "더 들어온 돈"}</span>
+                </button>
+              </li>
+            ))}
+            {debts.map((r) => (
+              <li key={`repay-${r.item.id}`} className="pl-row">
+                <span className="t">{nameOf(s, r.to)}에게 갚기</span>
+                <Money value={r.amount} />
+                <span className="s">
+                  {monthDay(paydayDate(month, s, r.from))} · {monthLabel(r.item.month)} {r.item.name}
+                </span>
+              </li>
+            ))}
             {rests.map((r) => (
               <li key={r.item.id} className="pl-row rest">
                 <span className="t">{r.item.name}</span>
@@ -246,18 +286,20 @@ export default function PlanPage() {
       </div>
 
       <div className="pl-mores">
-        {more("이번 달 더 들어온 돈", () => setIncomeOpen(true), m.extra_income)}
+        {more("이번 달 더 들어온 돈", () => setExtra({ open: true }), m.extra_income)}
         {more("바꾸면 어떻게 될지 계산하기", () => setSimulationOpen(true))}
         {saved && data.months.length > 1 && more("다른 달에서 가져오기", () => setImportOpen(true))}
       </div>
 
-      <PaydaySheet person={payday} onClose={() => setPayday(null)} onSalary={() => setSalaryOpen(true)} onFill={live ? setFillFor : undefined} />
+      <PaydaySheet person={payday} onClose={() => setPayday(null)} onSalary={() => setSalaryOpen(true)} onFill={live ? setFillFor : undefined} onRest={live ? setRestFor : undefined} />
       <FillSheet person={fillFor} onClose={() => setFillFor(null)} />
+      <EarlySheet due={early} onClose={() => setEarly(null)} />
       <HistorySheet open={historyOpen} onOpenChange={setHistoryOpen} />
       <SalarySheet open={salaryOpen} onOpenChange={setSalaryOpen} />
       <NextMonthSheet open={nextOpen} onOpenChange={setNextOpen} ask={ask} month={month} />
       <ItemSheet open={sheet.open} item={sheet.item} payer={sheet.payer} focus={sheet.focus} onOpenChange={(open) => setSheet((x) => ({ ...x, open }))} />
-      <IncomeSheet open={incomeOpen} onOpenChange={setIncomeOpen} />
+      <ExtraSheet open={extra.open} inflow={extra.inflow} onOpenChange={(open) => setExtra((x) => ({ ...x, open }))} />
+      <RestSheet person={restFor} onClose={() => setRestFor(null)} />
       <ImportSheet open={importOpen} onOpenChange={setImportOpen} />
       <SimulationSheet open={simulationOpen} onOpenChange={setSimulationOpen} data={data} month={m} today={today} />
     </div>
