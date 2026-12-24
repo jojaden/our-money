@@ -39,7 +39,8 @@ function Rows({ tasks, expandable, fix, all }: { tasks: Task[]; expandable?: boo
   const flip = useMorphFlip();
   const sorted = [...tasks].sort(byUrgency);
   const done = sorted.filter((t) => t.done).length;
-  const shown = open || all ? sorted : sorted.filter((t) => !t.done);
+  // 보낸 뒤 금액이 바뀐 줄은 끝냈어도 접지 않는다 — 더 보낼 돈이 가려진다
+  const shown = open || all ? sorted : sorted.filter((t) => !t.done || t.settleDrift);
   // 키보드로 체크하면 그 줄이 목록에서 빠지며 초점이 BODY 로 떨어진다 — 같은 자리(다음 줄)의 체크, 없으면 "끝낸 N건" 줄로 옮긴다
   const list = useRef<HTMLDivElement>(null);
   const fold = useRef<HTMLButtonElement>(null);

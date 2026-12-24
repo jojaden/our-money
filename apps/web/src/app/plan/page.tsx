@@ -1,14 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, Plus } from "lucide-react";
-import type { MonthItem, Owner, Person, PlanItem } from "@/lib/types";
+import type { HistoryRow, MonthItem, Owner, Person, PlanItem } from "@/lib/types";
 import { METHOD_LABEL } from "@/lib/types";
 import { blankMonth, useData } from "@/lib/store";
 import { upsertOp } from "@/lib/repo";
-import { currentMonth, flowsOf, goalProgress, itemRows, itemsOf, lanes, monthRow, nameOf, paydayDate, ratioA, sourceFor, split, type PaySource } from "@/lib/calc";
-import { iga, monthLabel, num, monthDay } from "@/lib/format";
-import { useAnswered } from "@/lib/answered";
+import { currentMonth, flowsOf, goalProgress, itemRows, itemsOf, lanes, monthRow, nameOf, other, paydayDate, ratioA, sourceFor, split, type PaySource } from "@/lib/calc";
+import { eul, iga, monthLabel, num, monthDay } from "@/lib/format";
+import { answer, useAnswered } from "@/lib/answered";
+import { missingSource, partnerChanges } from "@/lib/plan";
 import { FirstRun, MonthHeader } from "@/components/MonthHeader";
 import { Money } from "@/components/ui";
 import { Icon } from "@/components/ds/Icon";
@@ -18,21 +19,26 @@ import { IncomeSheet, ItemSheet } from "@/components/ItemSheet";
 import { ImportSheet } from "@/components/ImportSheet";
 import { SimulationSheet } from "@/components/SimulationSheet";
 import { usePrimaryAction } from "@/components/Shell";
+import { HistorySheet } from "@/components/HistorySheet";
+import { FillSheet } from "@/components/plan/FillSheet";
 import { NextMonthSheet, nextMonthAsk, nextMonthKey } from "@/components/plan/NextMonthSheet";
 import { PaydaySheet } from "@/components/plan/PaydaySheet";
 import { SalarySheet } from "@/components/plan/SalarySheet";
+
+/** 상대가 바꾼 기록을 어디까지 봤는지 (lib/answered) */
+const SEEN = "plan-history";
 
 /**
  * 플랜 — 돈이 어디로 오갈지 등록하는 곳. 보내고 체크하는 일은 체크 화면이 한다 (docs/design-system/plan-stages.md).
  * 위에서부터 두 사람의 남는 돈 · 정할 것 · 같이 내는 돈 · 사람마다 자기 돈 · 가끔 쓰는 것.
  */
 export default function PlanPage() {
-  const { data, month, today, batch, toast } = useData();
+  const { data, month, today, me, batch, toast, loadHistory } = useData();
   const s = data.settings;
   // 아직 시작하지 않은 달도 빈 플랜을 그대로 보여 준다 (항목·월급을 처음 저장하면 그 달이 생긴다)
   const saved = monthRow(data, month);
   const m = saved ?? blankMonth(data, month);
-  const [sheet, setSheet] = useState<{ open: boolean; item?: MonthItem; payer?: Owner }>({ open: false });
+  const [sheet, setSheet] = useState<{ open: boolean; item?: MonthItem; payer?: Owner; focus?: "source" }>({ open: false });
   usePrimaryAction("항목 추가", "add", () => setSheet({ open: true }));
   const [salaryOpen, setSalaryOpen] = useState(false);
   const [payday, setPayday] = useState<Person | null>(null);
@@ -40,6 +46,8 @@ export default function PlanPage() {
   const [importOpen, setImportOpen] = useState(false);
   const [simulationOpen, setSimulationOpen] = useState(false);
   const [nextOpen, setNextOpen] = useState(false);
+  const [fillFor, setFillFor] = useState<Person | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const answered = useAnswered();
 
   const items = itemsOf(data, month);
@@ -51,9 +59,49 @@ export default function PlanPage() {
   // 이 달을 만들면서 원래대로 돌아간 것 — 지난 달에는 묻지 않는다
   const ask = useMemo(() => (month >= currentMonth(s.cycle_start, today) ? nextMonthAsk(data, month) : null), [data, month, s.cycle_start, today]);
 
+  const live = month >= currentMonth(s.cycle_start, today);
+
+  // 상대가 바꾼 것 — 변경 기록에서 이 기기가 마지막으로 본 뒤의 것만. 처음 쓰는 기기는 지금부터 센다
+  const [history, setHistory] = useState<HistoryRow[]>([]);
+  useEffect(() => {
+    let on = true;
+    // 기록을 못 읽어도 플랜은 그대로 쓴다 (다음에 다시 읽는다)
+    loadHistory(null).then((rows) => on && setHistory(rows), () => {});
+    return () => {
+      on = false;
+    };
+  }, [loadHistory, data.month_items]);
+  const seen = answered(SEEN);
+  const newest = history[0]?.id;
+  useEffect(() => {
+    if (seen === undefined && newest !== undefined) answer(SEEN, String(newest));
+  }, [seen, newest]);
+  const changes = useMemo(() => (live && seen !== undefined ? partnerChanges(data, history, month, me, Number(seen)) : []), [data, history, month, me, live, seen]);
+
   const todos: { key: string; title: string; sub: string; action: string; run: () => void }[] = [];
   if (ask && !answered(nextMonthKey(month)))
     todos.push({ key: "next", title: `${monthLabel(ask.from)}에만 바꾼 것이 있어요`, sub: `${ask.items.length + ask.salary.length}건은 원래대로 돌아왔어요`, action: "보기", run: () => setNextOpen(true) });
+  if (live)
+    for (const l of ls)
+      if (l.left < 0 && l.income > 0) todos.push({ key: `short-${l.person}`, title: `${nameOf(s, l.person)} 월급이 부족해요`, sub: `${num(-l.left)}원`, action: "채우기", run: () => setFillFor(l.person) });
+  if (live)
+    for (const i of missingSource(data, month).filter((x, n, list) => !x.pair_id || list.findIndex((y) => y.pair_id === x.pair_id) === n))
+      todos.push({ key: `source-${i.id}`, title: `${i.name} ${i.method === "card_auto" ? "낼 카드가" : "보낼 통장이"} 없어요`, sub: `${num(i.amount)}원`, action: "고르기", run: () => setSheet({ open: true, item: i, focus: "source" }) });
+  if (changes.length > 0) {
+    const [c] = changes;
+    const verb = c.op === "insert" ? "넣었어요" : c.op === "delete" || c.item?.skipped ? "뺐어요" : "바꿨어요";
+    todos.push({
+      key: "partner",
+      title: `${iga(nameOf(s, other(me)))} ${eul(c.name)} ${verb}`,
+      sub: changes.length > 1 ? `그 밖에 ${changes.length - 1}건도 바뀌었어요` : c.mine ? `${nameOf(s, me)} 몫 ${num(c.mine[0])} → ${num(c.mine[1])}원` : c.item ? "내 몫은 그대로예요" : "이번 달 플랜에서 빠졌어요",
+      action: "보기",
+      run: () => {
+        answer(SEEN, String(newest ?? c.id));
+        if (changes.length === 1 && c.item && !c.item.skipped) setSheet({ open: true, item: c.item });
+        else setHistoryOpen(true);
+      },
+    });
+  }
 
   const accName = (id: string | null) => (id ? data.accounts.find((a) => a.id === id)?.name ?? "삭제된 계좌" : null);
   const whereOf = (x: PaySource) => (x.method === "card_auto" ? accName(x.card_id) : accName(x.account_id)) ?? (x.method === "cash" ? METHOD_LABEL.cash : null);
@@ -203,10 +251,12 @@ export default function PlanPage() {
         {saved && data.months.length > 1 && more("다른 달에서 가져오기", () => setImportOpen(true))}
       </div>
 
-      <PaydaySheet person={payday} onClose={() => setPayday(null)} onSalary={() => setSalaryOpen(true)} />
+      <PaydaySheet person={payday} onClose={() => setPayday(null)} onSalary={() => setSalaryOpen(true)} onFill={live ? setFillFor : undefined} />
+      <FillSheet person={fillFor} onClose={() => setFillFor(null)} />
+      <HistorySheet open={historyOpen} onOpenChange={setHistoryOpen} />
       <SalarySheet open={salaryOpen} onOpenChange={setSalaryOpen} />
       <NextMonthSheet open={nextOpen} onOpenChange={setNextOpen} ask={ask} month={month} />
-      <ItemSheet open={sheet.open} item={sheet.item} payer={sheet.payer} onOpenChange={(open) => setSheet((x) => ({ ...x, open }))} />
+      <ItemSheet open={sheet.open} item={sheet.item} payer={sheet.payer} focus={sheet.focus} onOpenChange={(open) => setSheet((x) => ({ ...x, open }))} />
       <IncomeSheet open={incomeOpen} onOpenChange={setIncomeOpen} />
       <ImportSheet open={importOpen} onOpenChange={setImportOpen} />
       <SimulationSheet open={simulationOpen} onOpenChange={setSimulationOpen} data={data} month={m} today={today} />

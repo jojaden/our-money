@@ -162,6 +162,7 @@ export function ItemSheet({
   item,
   group: initialGroup,
   payer: initialPayer,
+  focus,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -169,6 +170,8 @@ export function ItemSheet({
   group?: Group;
   /** 새로 넣을 때 누구 것으로 시작할지 */
   payer?: Owner;
+  /** 고칠 때 처음부터 펼쳐 둘 줄 (통장이 없다는 알림에서 온 경우) */
+  focus?: "source";
 }) {
   const { data, month, today, batch, toast } = useData();
   const s = data.settings;
@@ -264,7 +267,7 @@ export function ItemSheet({
       setTried(false);
       setStep(1);
       setMore(false);
-      setOpenRow(null);
+      setOpenRow(focus === "source" && paired ? "src-a" : focus ?? null);
       setInitial(null);
     }
   }

@@ -129,7 +129,7 @@ test("나눠서 체크한 기록은 어느 쪽을 먼저 해도, 달이 지나�
   for (const [checks, today] of [[[e], TODAY], [[t], TODAY], [[e, t], "2027-03-02"]]) assert.deepEqual(steps(make(EARLY, { checks }), today), [["move", 330_000, true], ["transfer", 740_000, false]]);
 });
 
-const { draftOf, driftsOf, earlyDues, fillChoices, fillRows, flowRows, fundFields, leftOf, missingSource, onlyThisMonth, suggestedCover } = await import("./plan.ts");
+const { draftOf, driftsOf, earlyDues, fillChoices, fillRows, flowRows, fundFields, leftOf, missingSource, onlyThisMonth, partnerChanges, suggestedCover } = await import("./plan.ts");
 const one = (d, name) => d.month_items.find((i) => i.id === `2027-01:${name}`);
 const paths = (rows) => rows.map((r) => [r.date, r.from, r.to ?? r.how, r.amount]);
 
@@ -198,4 +198,19 @@ test("이번 달만 다른 항목인지", () => {
   const d = make({ "2027-01:월세": { amount: 1 } });
   assert.equal(onlyThisMonth(d, [one(d, "월세")]), true);
   assert.equal(onlyThisMonth(d, [one(d, "관리비")]), false);
+});
+
+test("상대가 바꾼 것 — 내 몫의 전후, 이미 본 것과 완료 표시는 뺀다", () => {
+  const d = make();
+  const h = (id, row, before, after, o = {}) => ({ id, at: `t${id}`, person: "b", table_name: "month_items", row_id: `2027-01:${row}`, op: "update", before, after, ...o });
+  const rows = [
+    h(5, "월세", { amount: 1_050_000 }, { amount: 1_100_000 }),
+    h(4, "월세", { amount: 1_000_000 }, { amount: 1_050_000 }),
+    h(3, "관리비", { paid: false }, { paid: true }),
+    h(2, "생활비", { amount: 1 }, { amount: 1_000_000 }, { person: "a" }),
+    h(1, "b보험", null, { name: "b보험" }, { op: "insert", at: "start" }),
+    { id: 0, at: "start", person: "b", table_name: "months", row_id: "2027-01", op: "insert", before: null, after: {} },
+  ];
+  assert.deepEqual(partnerChanges(d, rows, "2027-01", "a", -1).map((c) => [c.name, c.op, c.mine]), [["월세", "update", [600_000, 660_000]]]);
+  assert.deepEqual(partnerChanges(d, rows, "2027-01", "a", 5), []);
 });

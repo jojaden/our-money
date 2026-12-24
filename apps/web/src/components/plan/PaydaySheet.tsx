@@ -17,7 +17,7 @@ import { Block, Pair } from "./parts";
 const GROUPS: Group[] = ["fixed", "living", "allowance", "saving"];
 
 /** 한 사람의 월급날 — 들어온 돈, 플랜대로 옮길 돈(체크와 같은 할 일), 남는 돈. 아래에는 월급이 종류별로 어떻게 나뉘는지 */
-export function PaydaySheet({ person, onClose, onSalary }: { person: Person | null; onClose: () => void; onSalary: () => void }) {
+export function PaydaySheet({ person, onClose, onSalary, onFill }: { person: Person | null; onClose: () => void; onSalary: () => void; onFill?: (p: Person) => void }) {
   const { data, month } = useData();
   const router = useRouter();
   const { paydays } = useTasks(month);
@@ -48,7 +48,18 @@ export function PaydaySheet({ person, onClose, onSalary }: { person: Person | nu
       className="planpage"
       title={`${name} 월급날`}
       footer={
-        tasks.length > 0 ? (
+        lane.left < 0 && onFill ? (
+          <Button
+            size="lg"
+            block
+            onClick={() => {
+              afterSheet(() => onFill(p));
+              onClose();
+            }}
+          >
+            부족한 돈 채우기
+          </Button>
+        ) : tasks.length > 0 ? (
           <Button
             size="lg"
             block

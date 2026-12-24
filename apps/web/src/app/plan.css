@@ -117,7 +117,7 @@ button.pl-row:active { opacity: 0.6; }
 .pl-big .amt { display: inline-flex; align-items: baseline; justify-content: center; max-width: 100%; font: 700 38px/48px var(--font-display); letter-spacing: -0.02em; cursor: text; }
 .pl-big .amt > span:last-child { font-size: 28px; }
 .pl-amt { width: calc(var(--digits) * 1ch + var(--commas) * 0.42ch + 2px); min-width: 0; max-width: 100%; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--label-1); font: inherit; letter-spacing: inherit; font-variant-numeric: tabular-nums; text-align: right; caret-color: var(--brand-ink); }
-.pl-amt:focus-visible { outline: none; box-shadow: 0 2px 0 var(--focus-ring); }
+.pl-amt:focus-visible { outline: none; border-radius: 0; box-shadow: 0 2px 0 var(--focus-ring); }
 .pl-amt[aria-invalid="true"] { color: var(--negative-ink); }
 .pl-big .s { margin: 0; color: var(--label-2); font: 500 14px/20px var(--font-text); }
 .pl-pair select { max-width: 60%; padding: 0; border: 0; background: none; color: var(--label-2); font: 500 16px/24px var(--font-text); text-align: right; text-align-last: right; appearance: none; cursor: pointer; }
@@ -129,3 +129,14 @@ button.pl-row:active { opacity: 0.6; }
 .pl-open > .btn { margin-top: 14px; }
 .pl-share { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.5fr); align-items: center; gap: 9px; padding: 12px 0; }
 .pl-share label { margin: 0; color: var(--label-1); font: 600 16px/24px var(--font-text); overflow-wrap: anywhere; }
+
+/* ---------- 채우기 ---------- */
+
+.pl-pair .k:has(.pl-way) { align-items: flex-start; min-width: 0; flex-basis: 50%; }
+.pl-way { font: 600 17px/24px var(--font-text); }
+.pl-way small { display: block; overflow-wrap: anywhere; }
+.pl-picks { margin: 0; padding: 0; list-style: none; }
+.pl-picks li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 48px; }
+.pl-picks .t { font: 500 16px/22px var(--font-text); overflow-wrap: anywhere; }
+.pl-picks .t small { display: block; color: var(--label-2); font: 500 13px/18px var(--font-text); }
+.pl-picks .money { font: 600 15px/22px var(--font-display); }

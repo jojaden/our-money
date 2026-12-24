@@ -1,7 +1,8 @@
-import type { Check, Data, Month, MonthInflow, MonthItem, Person, PlanItem, Settings } from "./types";
+import type { Check, Data, HistoryRow, Month, MonthInflow, MonthItem, Person, PlanItem, Settings } from "./types";
 import { METHOD_LABEL } from "./types";
 import {
   addMonths,
+  burdenOf,
   cardBills,
   dateInMonth,
   flowsOf,
@@ -261,4 +262,46 @@ export function earlyDues(data: Data, month: string, today: string): EarlyDue[] 
 /** 나가는 통장을 정하지 않은 항목 */
 export function missingSource(data: Data, month: string): MonthItem[] {
   return itemsOf(data, month).filter((i) => i.amount > 0 && i.method !== "cash" && (i.method === "card_auto" ? !i.card_id : !i.account_id));
+}
+
+/* ---------- 상대가 바꾼 것 ---------- */
+
+export interface PartnerChange {
+  /** 마지막 기록 번호 */
+  id: number;
+  op: HistoryRow["op"];
+  name: string;
+  item: MonthItem | undefined;
+  /** 내 몫이 달라졌으면 전후 금액 */
+  mine: [number, number] | null;
+}
+
+/** 돈이 오가는 데 상관있는 칸. 완료 표시나 메모만 바뀐 것은 알리지 않는다 */
+const MATTERS = ["name", "amount", "payer", "funded_by", "repay_in", "pair_id", "due_day", "method", "account_id", "card_id", "method_b", "account_id_b", "card_id_b", "to_account_id", "to_name", "skipped"];
+
+/** 상대가 seen 뒤로 이 달 플랜에서 바꾼 항목들 — 최근 것부터, 항목마다 하나 */
+export function partnerChanges(data: Data, rows: HistoryRow[], month: string, me: Person, seen: number): PartnerChange[] {
+  // 새 달을 만들며 한꺼번에 들어간 줄은 바꾼 것이 아니다 (같은 트랜잭션이라 시각이 같다)
+  const started = new Set(rows.filter((h) => h.table_name === "months" && h.op === "insert").map((h) => h.at));
+  const mineOf = rows.filter(
+    (h) =>
+      h.id > seen && h.person === other(me) && h.table_name === "month_items" && h.row_id?.startsWith(`${month}:`) && !started.has(h.at) && (h.op !== "update" || Object.keys(h.after ?? {}).some((k) => MATTERS.includes(k))),
+  );
+  const byRow = new Map<string, HistoryRow[]>();
+  for (const h of [...mineOf].sort((x, y) => y.id - x.id)) byRow.set(h.row_id!, [...(byRow.get(h.row_id!) ?? []), h]);
+  const rA = ratioA(data.settings, monthRow(data, month), itemsOf(data, month));
+  const share = (i: MonthItem) => (i.skipped ? 0 : burdenOf(i, me, rA));
+  return [...byRow.values()].flatMap((list): PartnerChange[] => {
+    const item = data.month_items.find((i) => i.id === list[0].row_id);
+    const last = list[0];
+    const name = item?.name ?? ((last.before?.name ?? last.after?.name) as string | undefined);
+    if (!name) return [];
+    // 넣었다가 지운 것은 남은 변화가 없다
+    if (!item && list.some((h) => h.op === "insert")) return [];
+    const op = list.some((h) => h.op === "insert") ? "insert" : last.op;
+    // 바뀐 칸만 남으므로 지금 줄에서 거꾸로 되돌려 처음 값을 만든다
+    const was = item && op === "update" ? list.reduce((i, h) => ({ ...i, ...(h.op === "update" ? h.before : {}) }), item) : null;
+    const mine: [number, number] | null = item && was && share(was) !== share(item) ? [share(was), share(item)] : null;
+    return [{ id: last.id, op, name, item, mine }];
+  });
 }
