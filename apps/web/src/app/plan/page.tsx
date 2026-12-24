@@ -8,6 +8,7 @@ import { blankMonth, useData } from "@/lib/store";
 import { upsertOp } from "@/lib/repo";
 import { currentMonth, flowsOf, goalProgress, inflowsOf, itemRows, itemsOf, lanes, monthRow, nameOf, other, paydayDate, ratioA, repaysOf, sourceFor, split, type PaySource } from "@/lib/calc";
 import { eul, iga, monthLabel, num, monthDay } from "@/lib/format";
+import { useMatch } from "@/lib/media";
 import { answer, useAnswered } from "@/lib/answered";
 import { earlyDues, missingSource, type EarlyDue, partnerChanges } from "@/lib/plan";
 import { FirstRun, MonthHeader } from "@/components/MonthHeader";
@@ -24,6 +25,7 @@ import { EarlySheet, earlyKey } from "@/components/plan/EarlySheet";
 import { ExtraSheet } from "@/components/plan/ExtraSheet";
 import { RestSheet } from "@/components/plan/RestSheet";
 import { FillSheet } from "@/components/plan/FillSheet";
+import { PlanPane } from "@/components/plan/pane";
 import { NextMonthSheet, nextMonthAsk, nextMonthKey } from "@/components/plan/NextMonthSheet";
 import { PaydaySheet } from "@/components/plan/PaydaySheet";
 import { SalarySheet } from "@/components/plan/SalarySheet";
@@ -49,6 +51,8 @@ export default function PlanPage() {
   const [restFor, setRestFor] = useState<Person | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [simulationOpen, setSimulationOpen] = useState(false);
+  const wide = useMatch("(min-width: 1024px)");
+  const [host, setHost] = useState<HTMLElement | null>(null);
   const [nextOpen, setNextOpen] = useState(false);
   const [fillFor, setFillFor] = useState<Person | null>(null);
   const [early, setEarly] = useState<EarlyDue | null>(null);
@@ -240,6 +244,8 @@ export default function PlanPage() {
 
       {!saved && <FirstRun inPlan />}
 
+      <div className="pl-cols">
+      <div className="pl-side">
       <div className="pl-people">
         {ls.map((l) => (
           <button type="button" key={l.person} onClick={() => setPayday(l.person)}>
@@ -279,6 +285,9 @@ export default function PlanPage() {
         </section>
       )}
 
+      </div>
+
+      <div className="pl-list">
       <div className="pl-secs">
         {section("joint")}
         {section("a")}
@@ -291,6 +300,12 @@ export default function PlanPage() {
         {saved && data.months.length > 1 && more("다른 달에서 가져오기", () => setImportOpen(true))}
       </div>
 
+      </div>
+      {/* 넓은 화면: 고른 것이 오른쪽 이 자리에 열린다 */}
+      {wide && <div className="pane-host" ref={setHost} />}
+      </div>
+
+      <PlanPane.Provider value={wide ? host : null}>
       <PaydaySheet person={payday} onClose={() => setPayday(null)} onSalary={() => setSalaryOpen(true)} onFill={live ? setFillFor : undefined} onRest={live ? setRestFor : undefined} />
       <FillSheet person={fillFor} onClose={() => setFillFor(null)} />
       <EarlySheet due={early} onClose={() => setEarly(null)} />
@@ -302,6 +317,7 @@ export default function PlanPage() {
       <RestSheet person={restFor} onClose={() => setRestFor(null)} />
       <ImportSheet open={importOpen} onOpenChange={setImportOpen} />
       <SimulationSheet open={simulationOpen} onOpenChange={setSimulationOpen} data={data} month={m} today={today} />
+      </PlanPane.Provider>
     </div>
   );
 }

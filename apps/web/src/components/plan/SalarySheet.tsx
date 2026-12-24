@@ -19,6 +19,7 @@ import { AmountInput } from "@/components/ds/AmountInput";
 import { amountError, MAX_AMOUNT } from "@/components/ds/logic";
 import { PersonMark } from "@/components/ds/PersonMark";
 import { Block, Left } from "./parts";
+import { usePlanPane } from "./pane";
 
 type Mode = Settings["split_mode"];
 const PEOPLE: Person[] = ["a", "b"];
@@ -26,6 +27,7 @@ const PEOPLE: Person[] = ["a", "b"];
 /** 월급과 나누기 — 두 사람 월급(이번 달만 · 매달)과 같이 내는 돈을 나누는 방법. 저장 전에 두 사람 몫과 남는 돈을 보인다 */
 export function SalarySheet({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const { data, month, batch, toast } = useData();
+  const pane = usePlanPane();
   const s = data.settings;
   const m = monthRow(data, month) ?? blankMonth(data, month);
   const [pay, setPay] = useState<Record<Person, number | null>>({ a: null, b: null });
@@ -86,6 +88,7 @@ export function SalarySheet({ open, onOpenChange }: { open: boolean; onOpenChang
 
   return (
     <Sheet
+      {...pane}
       open={open}
       onOpenChange={onOpenChange}
       page

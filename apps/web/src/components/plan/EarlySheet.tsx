@@ -13,6 +13,7 @@ import { Button } from "@/components/ds/Button";
 import { RadioGroup } from "@/components/ds/RadioGroup";
 import { Label } from "@/components/ds/Label";
 import { Block, Flow, Left } from "./parts";
+import { usePlanPane } from "./pane";
 
 type Way = "ahead" | "partner" | "day";
 
@@ -22,6 +23,7 @@ export const earlyKey = (e: EarlyDue) => `early:${e.item.plan_item_id ?? e.item.
 /** 월급보다 먼저 나가는 돈을 어떻게 준비할지 */
 export function EarlySheet({ due, onClose }: { due: EarlyDue | null; onClose: () => void }) {
   const { data, month, today, batch, toast } = useData();
+  const pane = usePlanPane();
   const s = data.settings;
   const [shown, setShown] = useState<EarlyDue | null>(due);
   const [way, setWay] = useState<Way>("ahead");
@@ -73,6 +75,7 @@ export function EarlySheet({ due, onClose }: { due: EarlyDue | null; onClose: ()
 
   return (
     <Sheet
+      {...pane}
       open={open}
       onOpenChange={(v) => !v && onClose()}
       page

@@ -153,3 +153,18 @@ button.pl-row:active { opacity: 0.6; }
 .pl-in { grid-area: auto; justify-self: end; white-space: nowrap; font: 700 17px/24px var(--font-display); }
 .pl-group > .pl-open:first-child { padding-top: 16px; }
 .pl-group > [role="radiogroup"] > .pl-radio + .pl-radio { border-top: 1px solid var(--separator); }
+
+/* ---------- 넓은 화면: 왼쪽 항목, 오른쪽 남는 돈과 고른 항목 ---------- */
+
+@media (min-width: 1024px) {
+  .pl-cols { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: 40px; align-items: start; }
+  .pl-list { grid-area: 1 / 1; }
+  .pl-side { position: sticky; top: 88px; grid-area: 1 / 2; }
+  .pl-list .pl-sec:first-child { margin-top: 0; }
+  /* 판의 높이가 목록을 밀지 않게 크기 계산에서 뺀다 (home.css 와 같은 방식) */
+  .pl-cols > .pane-host { grid-area: 1 / 2; align-self: stretch; contain: size; }
+  .pl-cols:has(.detail-pane) > .pl-side { visibility: hidden; }
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
+  .pl-side, .pl-side * { transition: none !important; }
+}

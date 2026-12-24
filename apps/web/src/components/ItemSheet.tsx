@@ -34,6 +34,7 @@ import { Disclosure } from "./ds/Disclosure";
 import { BigAmount } from "./plan/BigAmount";
 import { Flow, Left, Pair } from "./plan/parts";
 import { Money } from "./ui";
+import { usePlanPane } from "./plan/pane";
 
 export function newId(prefix: string) {
   return `${prefix}-${typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().slice(0, 8) : Date.now().toString(36)}`;
@@ -175,6 +176,7 @@ export function ItemSheet({
   focus?: "source";
 }) {
   const { data, month, today, batch, toast } = useData();
+  const pane = usePlanPane();
   const s = data.settings;
   const plan = item?.plan_item_id ? data.plan_items.find((p) => p.id === item.plan_item_id) : undefined;
   // 나눠 낸 공동 항목이면 두 사람 몫 (같은 달에서 같은 pair_id)
@@ -1127,6 +1129,7 @@ export function ItemSheet({
 
   return (
     <Sheet
+      {...pane}
       open={open}
       page
       onOpenChange={onOpenChange}

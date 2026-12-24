@@ -16,6 +16,7 @@ import { AmountInput } from "@/components/ds/AmountInput";
 import { Label } from "@/components/ds/Label";
 import { newId } from "@/components/ItemSheet";
 import { Block, Flow, Left, Pair } from "./parts";
+import { usePlanPane } from "./pane";
 
 type Way = "cover" | "rest" | "withdraw" | "allowance" | null;
 const NONE: Fill = { cover: [], rest: [], allowance: {}, withdraw: null };
@@ -23,6 +24,7 @@ const NONE: Fill = { cover: [], rest: [], allowance: {}, withdraw: null };
 /** 월급이 모자란 사람의 돈을 이번 달만 채운다. 고르는 대로 더 채울 돈과 두 사람의 남는 돈을 다시 센다 */
 export function FillSheet({ person, onClose }: { person: Person | null; onClose: () => void }) {
   const { data, month, today, batch, toast } = useData();
+  const pane = usePlanPane();
   const s = data.settings;
   const [shown, setShown] = useState<Person>(person ?? "a");
   const [fill, setFill] = useState<Fill>(NONE);
@@ -123,6 +125,7 @@ export function FillSheet({ person, onClose }: { person: Person | null; onClose:
 
   return (
     <Sheet
+      {...pane}
       open={open}
       onOpenChange={(v) => !v && onClose()}
       page

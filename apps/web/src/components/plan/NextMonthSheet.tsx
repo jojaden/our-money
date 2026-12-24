@@ -12,6 +12,7 @@ import { Sheet } from "@/components/ds/Sheet";
 import { Segmented } from "@/components/ds/Segmented";
 import { Button } from "@/components/ds/Button";
 import { Block, Left, Pair } from "./parts";
+import { usePlanPane } from "./pane";
 
 /** 월급도 '1월만' 바꿨으면 새 달은 설정의 월급으로 시작한다 */
 interface SalaryChange {
@@ -59,6 +60,7 @@ function describe(data: Data, c: MonthOnlyChange, label: string): string {
  */
 export function NextMonthSheet({ open, onOpenChange, ask, month }: { open: boolean; onOpenChange: (v: boolean) => void; ask: NextMonthAsk | null; month: string }) {
   const { data, batch, toast } = useData();
+  const pane = usePlanPane();
   const [keep, setKeep] = useState<string[]>([]);
   // 닫히는 동안에도 내용이 남게 마지막으로 물은 것을 들고 있는다
   const [shown, setShown] = useState(ask);
@@ -108,6 +110,7 @@ export function NextMonthSheet({ open, onOpenChange, ask, month }: { open: boole
 
   return (
     <Sheet
+      {...pane}
       open={open}
       onOpenChange={onOpenChange}
       page

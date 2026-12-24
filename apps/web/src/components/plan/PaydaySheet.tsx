@@ -13,12 +13,14 @@ import { afterSheet } from "@/components/ds/Layer";
 import { Sheet } from "@/components/ds/Sheet";
 import { Button } from "@/components/ds/Button";
 import { Block, Pair } from "./parts";
+import { usePlanPane } from "./pane";
 
 const GROUPS: Group[] = ["fixed", "living", "allowance", "saving"];
 
 /** 한 사람의 월급날 — 들어온 돈, 플랜대로 옮길 돈(체크와 같은 할 일), 남는 돈. 아래에는 월급이 종류별로 어떻게 나뉘는지 */
 export function PaydaySheet({ person, onClose, onSalary, onFill, onRest }: { person: Person | null; onClose: () => void; onSalary: () => void; onFill?: (p: Person) => void; onRest?: (p: Person) => void }) {
   const { data, month } = useData();
+  const pane = usePlanPane();
   const router = useRouter();
   const { paydays } = useTasks(month);
   // 닫히는 동안에도 내용이 남게
@@ -42,6 +44,7 @@ export function PaydaySheet({ person, onClose, onSalary, onFill, onRest }: { per
 
   return (
     <Sheet
+      {...pane}
       open={person !== null}
       onOpenChange={(v) => !v && onClose()}
       page

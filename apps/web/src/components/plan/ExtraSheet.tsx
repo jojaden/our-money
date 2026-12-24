@@ -17,10 +17,12 @@ import { newId } from "@/components/ItemSheet";
 import { BigAmount } from "./BigAmount";
 import { Block, Flow, Left } from "./parts";
 import { StashFields, stashError } from "./StashFields";
+import { usePlanPane } from "./pane";
 
 /** 월급 말고 이번 달에 들어온 돈. 받은 사람의 남는 돈에만 더하고 공동비 비율은 그대로 둔다 */
 export function ExtraSheet({ open, inflow, onOpenChange }: { open: boolean; inflow?: MonthInflow; onOpenChange: (v: boolean) => void }) {
   const { data, month, today, me, batch, toast } = useData();
+  const pane = usePlanPane();
   const s = data.settings;
   const saved = data.months.find((x) => x.id === month);
   const [amount, setAmount] = useState<number | null>(null);
@@ -96,6 +98,7 @@ export function ExtraSheet({ open, inflow, onOpenChange }: { open: boolean; infl
 
   return (
     <Sheet
+      {...pane}
       open={open}
       onOpenChange={onOpenChange}
       page

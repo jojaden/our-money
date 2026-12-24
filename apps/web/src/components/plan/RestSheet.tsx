@@ -13,10 +13,12 @@ import { Button } from "@/components/ds/Button";
 import { newId } from "@/components/ItemSheet";
 import { Flow } from "./parts";
 import { StashFields, stashError } from "./StashFields";
+import { usePlanPane } from "./pane";
 
 /** 월급날에 다 옮기고 남는 돈을 이번 달만 어디에 둘지 */
 export function RestSheet({ person, onClose }: { person: Person | null; onClose: () => void }) {
   const { data, month, today, batch, toast } = useData();
+  const pane = usePlanPane();
   const [shown, setShown] = useState<Person>(person ?? "a");
   const [to, setTo] = useState<string | null>(null);
   const [amount, setAmount] = useState<number | null>(null);
@@ -53,6 +55,7 @@ export function RestSheet({ person, onClose }: { person: Person | null; onClose:
 
   return (
     <Sheet
+      {...pane}
       open={open}
       onOpenChange={(v) => !v && onClose()}
       page
