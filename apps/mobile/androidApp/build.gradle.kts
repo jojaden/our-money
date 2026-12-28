@@ -46,6 +46,8 @@ android {
         compose = true
         buildConfig = true
     }
+    // 위젯을 실제로 그려 보는 검사가 앱 자원(레이아웃·글)을 읽는다
+    testOptions.unitTests.isIncludeAndroidResources = true
 }
 
 dependencies {
