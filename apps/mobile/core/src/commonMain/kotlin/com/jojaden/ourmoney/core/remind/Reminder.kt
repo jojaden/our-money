@@ -30,9 +30,9 @@ data class Reminder(val id: String, val at: LocalDateTime, val ch: String, val t
     /** 글이 "오늘"·"내일"이라 그날이 지나면 틀린 말이 된다 */
     val until: LocalDateTime get() = at.date.plus(DatePeriod(days = 1)).atTime(LocalTime(0, 0))
 
-    /** 오늘 요약에 이미 들어 있는 당일 일정 미리 알림 */
+    /** 오늘 요약에 이미 들어 있는 당일 일정 미리 알림. 아침 9시보다 이른 것은 시작 한 시간 전 알림이라 요약에 없다(웹 lib/reminders.ts early) */
     fun coveredBy(summary: Reminder): Boolean =
-        id.startsWith("e:") && id.endsWith(":0") && summary.isSummary && summary.at.date == at.date && at > summary.at
+        id.startsWith("e:") && id.endsWith(":0") && summary.isSummary && summary.at.date == at.date && at.hour >= 9
 
     companion object {
         const val TODAY = "today"

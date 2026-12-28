@@ -38,6 +38,9 @@ class ReminderTest {
     fun 요약보다_이른_일정은_요약이_있어도_따로_알린다() {
         val early = r("e:fly@2026-12-29:0", "2026-12-29T06:00")
         assertEquals(listOf(early.id), ReminderState(listOf(early, summary)).ids("2026-12-29T06:01"))
+        // 9시 30분 일정 — 요약(8시)보다 늦게 울리지만 요약에는 없다
+        val half = r("e:half@2026-12-29:0", "2026-12-29T08:30")
+        assertEquals(listOf(half.id), ReminderState(listOf(half, summary), posted = setOf(summary.id)).ids("2026-12-29T08:31"))
     }
 
     @Test
