@@ -75,6 +75,43 @@ class Check(CalendarCase):
         self.settle(page)
         self.assertEqual({k: v["amount"] for k, v in self.checks(page).items()}, {k: v["amount"] for k, v in old.items()})
 
+    def test_keyboard_goes_to_next(self):
+        page = self.screen()
+        page.locator(SEND).focus()
+        page.keyboard.press("Enter")
+        self.settle(page)
+        self.assertIn("예진에게", page.evaluate("document.activeElement.getAttribute('aria-label')"))
+        page.keyboard.press("Enter")
+        self.settle(page)
+        self.assertEqual(page.evaluate("document.activeElement.id"), "ck-hero-h")
+        self.assertIn("내가 보낼 돈은 다 보냈어요", page.locator(".toasts").inner_text())
+        self.assertEqual(self.total(page), "모두 보냈어요")
+
+    def test_all_done_shows_one_celebration(self):
+        page = self.screen()
+        for _ in range(2):
+            page.locator(SEND).click()
+            self.settle(page)
+        page.get_by_role("button", name="공동 신용카드 나갔어요").click()
+        self.settle(page)
+        page.get_by_role("button", name="대신 체크하기").click()
+        page.wait_for_timeout(5200)
+        page.locator("section:has(> .group-head > #ck-theirs-h) .check").click()
+        self.settle(page)
+        self.assertNotIn("보냈어요", " ".join(page.locator(".toasts").all_inner_texts()))
+        self.assertIn("12건 모두 끝", page.locator(".ck-count").inner_text())
+        self.assertEqual(page.locator("#ck-next-h").count(), 1)
+        self.assertGreater(page.locator("[role=dialog]").count(), 0)
+
+    def test_partner_finished_first(self):
+        page = self.screen()
+        before = len(self.checks(page))
+        key = page.locator(".ck-now").get_attribute("data-task")
+        self.write(page, "checks", [{"id": key, "month": "2025-12", "kind": "transfer", "amount": 500000, "done_at": "2025-12-17T00:00:00Z", "done_by": "b"}])
+        self.assertEqual(self.total(page), "20,500원")
+        self.assertEqual(len(self.checks(page)), before + 1)
+        self.assertIn("예진에게", page.locator(".ck-now h3").inner_text())
+
     def test_undone_from_finished_list(self):
         page = self.screen()
         page.get_by_role("button", name="끝낸 것").click()

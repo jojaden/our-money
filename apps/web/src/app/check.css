@@ -3,7 +3,8 @@ body:has(.ck), .route-page:has(.ck) { background: var(--bg-base); }
 .ck { padding-inline: 4px; }
 .ck .grid, .ck .col { row-gap: 0; }
 .ck-hero { padding-top: 6px; }
-.ck-hero h2 { color: var(--label-2); font: 500 15px/22px var(--font-text); }
+.ck-hero h2 { width: fit-content; color: var(--label-2); font: 500 15px/22px var(--font-text); }
+.ck-hero h2:focus-visible { outline: 2px solid var(--brand-line); outline-offset: 4px; border-radius: var(--radius-sm); }
 .ck-total { margin: 2px 0 12px; color: var(--label-1); font: 700 32px/44px var(--font-text); letter-spacing: -0.03em; }
 .ck-total .money { font: var(--t-figure-xl-weight) var(--t-figure-xl-size)/var(--t-figure-xl-lh) var(--font-display); letter-spacing: var(--t-figure-xl-ls); white-space: normal; }
 .ck-total .unit, .ck-now-amt .unit { font-size: 0.62em; }
@@ -29,8 +30,10 @@ body:has(.ck), .route-page:has(.ck) { background: var(--bg-base); }
 .ck .rows { --inset: 0px; }
 .ck .rows > .hold + .hold { border-top: 1px solid var(--fill-1); }
 .ck .rows > .hold > .row::before { display: none; }
+.ck .rows > a.row + a.row::before { inset-inline: 10px; }
 .ck-lead { display: grid; place-items: center; width: 26px; min-height: 34px; color: var(--label-2); }
 .ck-lead > svg { width: 22px; height: 22px; }
+.ck .row > svg:last-child { width: 18px; height: 18px; color: var(--label-2); }
 .ck-later { margin: 18px 0 2px; color: var(--label-2); font: 600 15px/22px var(--font-text); }
 .ck-plan { display: flex; align-items: center; gap: 8px; min-height: 52px; color: var(--label-2); font: 500 14px/20px var(--font-text); }
 .ck-plan > span { flex: 1; min-width: 0; }

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { BellRing, ChevronRight, Layers } from "lucide-react";
+import { BellRing, ChevronRight, Layers, ReceiptText } from "lucide-react";
 import { AskRow, AutoRow, SendCard, SendRow, TodoRow, personLead } from "@/components/CheckRows";
 import { Button } from "@/components/ds/Button";
 import { Disclosure } from "@/components/ds/Disclosure";
@@ -19,7 +19,7 @@ import { TaskRow } from "@/components/TaskRow";
 import { byUrgency, eventTasks, useTasks, waiting, type RouteFix, type Task } from "@/components/tasks";
 import { Money } from "@/components/ui";
 import { answer, useAnswered } from "@/lib/answered";
-import { currentMonth, nameOf, other, periodOf, sourceFor, sum } from "@/lib/calc";
+import { addMonths, currentMonth, nameOf, other, paydayDate, periodOf, sourceFor, sum } from "@/lib/calc";
 import { checkGroups, heroLabel, leftText } from "@/lib/check";
 import { iga, monthDay, monthLabel, num } from "@/lib/format";
 import { haptic, shareText } from "@/lib/native";
@@ -121,13 +121,13 @@ function Nudge({ to, name, month, count, amount }: { to: Person; name: string; m
 }
 
 export default function CheckPage() {
-  const { data, month, today, toggleCheck, me, calDay, setCalDay } = useData();
+  const { data, month, today, toggleCheck, me, calDay, setCalDay, setLinkedMonth } = useData();
   const s = data.settings;
   const you = other(me);
   const otherName = nameOf(s, you);
   const { tasks, transfers, paydays, started } = useTasks(month);
   const answered = useAnswered();
-  const finish = useFinish();
+  const done = useFinish();
   // 달력에서 만든 할 일(재산세 내기 등) — 같은 가계부 달(예: 10/25~11/24). 이체·납부 진행률과 축하에는 넣지 않는다
   const p = periodOf(month, s.cycle_start);
   // 달력의 달은 가계부 달과 따로라, 보던 가계부 달에 든 날로 연다
@@ -162,6 +162,14 @@ export default function CheckPage() {
   const g = checkGroups(tasks, me, today, (key) => answered(`check:${key}`) === today);
   const [first, ...rest] = g.now;
   const mine = [...g.now, ...g.later];
+  const finish = (t: Task) => {
+    const left = g.now.length + g.later.length + g.theirs.length + g.ask.length + g.soon.length;
+    return done(t, t.kind === "event" ? undefined : left === 1 ? "all" : mine.length === 1 && mine[0].key === t.key ? "mine" : undefined);
+  };
+  const allDone = tasks.length > 0 && g.done.length === tasks.length;
+  const nextMonth = addMonths(month, 1);
+  const count = (who: Task["person"]) => tasks.filter((t) => t.person === who).length;
+  const shares = [me, you, "joint" as const].filter(count).map((who) => `${who === "joint" ? "공동" : nameOf(s, who)} ${count(who)}`).join(" · ");
   const todoLeft = todos.filter((t) => !t.done).sort(byUrgency);
   const todoDone = todos.filter((t) => t.done);
 
@@ -196,14 +204,14 @@ export default function CheckPage() {
       <div className="grid">
         <div className="col span-7">
           <section className="ck-hero" aria-labelledby="ck-hero-h">
-            <h2 id="ck-hero-h">{heroLabel(g, month, current)}</h2>
+            <h2 id="ck-hero-h" tabIndex={-1}>{heroLabel(g, month, current)}</h2>
             <p className="ck-total">{mine.length ? <Money value={total(mine)} animate /> : tasks.length ? "모두 보냈어요" : "보낼 돈이 없어요"}</p>
             {tasks.length > 0 && (
               <>
                 <TaskMeter done={g.done.length} total={tasks.length} />
                 <p className="ck-count">
-                  <span>{leftText(g, otherName)}</span>
-                  <span>{g.done.length === tasks.length ? `${tasks.length}건 모두 끝` : `둘이 합쳐 ${tasks.length}건 중 ${g.done.length}건 끝`}</span>
+                  <span>{allDone ? shares : leftText(g, otherName)}</span>
+                  <span>{allDone ? `${tasks.length}건 모두 끝` : `둘이 합쳐 ${tasks.length}건 중 ${g.done.length}건 끝`}</span>
                 </p>
               </>
             )}
@@ -224,6 +232,25 @@ export default function CheckPage() {
                 <Icon icon={ChevronRight} />
               </Link>
             </section>
+          )}
+
+          {allDone && (
+            <Group id="ck-next-h" title="이어서 볼 것">
+              <div className="rows">
+                <ListRow href="/plan/" onClick={(e) => setLinkedMonth(nextMonth, e.currentTarget.href)} lead={<span className="ck-lead"><Icon icon={Layers} /></span>} trail={<Icon icon={ChevronRight} />}>
+                  <div>
+                    <div className="t">다음 월급날 준비</div>
+                    <div className="s wrap">{monthDay(paydayDate(nextMonth, s, me))} · {monthLabel(nextMonth)} 플랜에서 보낼 돈 보기</div>
+                  </div>
+                </ListRow>
+                <ListRow href="/ledger/" lead={<span className="ck-lead"><Icon icon={ReceiptText} /></span>} trail={<Icon icon={ChevronRight} />}>
+                  <div>
+                    <div className="t">{monthLabel(month)}에 쓴 돈</div>
+                    <div className="s wrap">가계부에서 지난달과 비교하기</div>
+                  </div>
+                </ListRow>
+              </div>
+            </Group>
           )}
         </div>
 

@@ -499,3 +499,25 @@ test("확인 직후의 두 번째 누름은 그 자리에 밀려온 챙길 것 �
   h.tap(undo, { area: "toasts" });
   assert.deepEqual(h.calls, ["확인 저장", "메뉴", "지난달 마감", "되돌리기"]);
 });
+
+test("체크에서 저장이 거절되면 끝냈다고 알리지 않고, 되돌리기는 끝내기 전 기록으로 물린다", async () => {
+  const calls = [];
+  const before = { id: "t:1", amount: 100 };
+  const store = {
+    data: { checks: [before] }, today: "2025-12-17",
+    upsert: (table, rows) => calls.push([table, rows]), remove: (table, ids) => calls.push([table, ids]),
+    toast: (text, undo) => { calls.push(text); undo(); },
+  };
+  const document = { addEventListener() {}, removeEventListener() {}, querySelector: () => null };
+  const { useFinish } = loadTsx("./finish.ts", {
+    "@/lib/check": { doneText: () => "보냈어요", isMore: (t) => t.key.endsWith(":more") },
+    "@/lib/store": { useData: () => store },
+  }, { document, window: { setTimeout() {} }, CSS: { escape: (x) => x } });
+  const finish = useFinish();
+  assert.equal(await finish({ key: "t:2", toggle: async () => false }), false);
+  assert.deepEqual(calls, []);
+  await finish({ key: "t:2", toggle: async () => true });
+  await finish({ key: "t:1:more", toggle: async () => true });
+  // 다른 실행 공간에서 만든 배열이라 값만 견준다
+  assert.equal(JSON.stringify(calls), JSON.stringify(["보냈어요", ["checks", ["t:2"]], "보냈어요", ["checks", [before]]]));
+});
