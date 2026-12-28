@@ -1,237 +1,105 @@
 "use client";
 
 import Link from "next/link";
-import { upsertOp } from "@/lib/repo";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BellRing, Check, ChevronRight, CircleCheck, Clock, Target } from "lucide-react";
-import { Icon } from "@/components/ds/Icon";
-import { useData } from "@/lib/store";
-import { currentMonth, nameOf, other, periodOf, sourceFor } from "@/lib/calc";
-import type { MonthItem, Person } from "@/lib/types";
-import { FirstRun, MonthHeader } from "@/components/MonthHeader";
-import { Money } from "@/components/ui";
-import { byUrgency, eventTasks, useTasks, type PaydayGroup, type RouteFix, type Task } from "@/components/tasks";
-import { dDay, dateWithDay, iga, monthLabel, num, shortDate } from "@/lib/format";
-import { haptic, shareText } from "@/lib/native";
-import { nudgeId, sentRecently } from "@/lib/partner";
-import { TaskRow } from "@/components/TaskRow";
-import { RouteFixSheet, SalaryFixSheet } from "@/components/RouteFixSheet";
-import { MAX_STEPS, StepTrack } from "@/components/StepTrack";
-import { MonthClose } from "@/components/MonthClose";
-import { Morph, still, tokens, useMorphFlip } from "@/components/Morph";
-import { Arrange, Slot } from "@/components/Arrange";
-import { TaskMeter } from "@/components/BudgetCard";
+import { useMemo, useState } from "react";
+import { BellRing, ChevronRight, Layers } from "lucide-react";
+import { AskRow, AutoRow, SendCard, SendRow, TodoRow, personLead } from "@/components/CheckRows";
 import { Button } from "@/components/ds/Button";
 import { Disclosure } from "@/components/ds/Disclosure";
-import { Card, CardHeader } from "@/components/ds/Card";
+import { Icon } from "@/components/ds/Icon";
+import { ListRow } from "@/components/ds/ListRow";
 import { buttonClasses } from "@/components/ds/logic";
+import { useFinish } from "@/components/finish";
+import { TaskMeter } from "@/components/BudgetCard";
+import { MonthClose } from "@/components/MonthClose";
+import { FirstRun, MonthHeader } from "@/components/MonthHeader";
+import { Morph, useMorphFlip } from "@/components/Morph";
+import { RouteFixSheet, SalaryFixSheet } from "@/components/RouteFixSheet";
+import { TaskRow } from "@/components/TaskRow";
+import { byUrgency, eventTasks, useTasks, waiting, type RouteFix, type Task } from "@/components/tasks";
+import { Money } from "@/components/ui";
+import { answer, useAnswered } from "@/lib/answered";
+import { currentMonth, nameOf, other, periodOf, sourceFor, sum } from "@/lib/calc";
+import { checkGroups, heroLabel, leftText } from "@/lib/check";
+import { iga, monthDay, monthLabel, num } from "@/lib/format";
+import { haptic, shareText } from "@/lib/native";
+import { nudgeId, sentRecently } from "@/lib/partner";
+import { upsertOp } from "@/lib/repo";
+import { useData } from "@/lib/store";
+import type { MonthItem, Person } from "@/lib/types";
 
-/** 체크에서 옮길 수 있는 카드와 처음 순서 (폰) */
-const CHECK_CARDS = ["payday", "summary", "saving", "cards", "settle", "todos", "close"];
+const total = (l: Task[]) => sum(l, (t) => t.amount);
 
-/**
- * 할 일 줄 — 끝낸 줄은 아래 "✓ 끝낸 N건 · 보기" 한 줄로 접어 남은 일만 보이게 한다.
- * all: 이미 "보기"를 눌러 펼친 안쪽이라 끝낸 줄까지 모두 보인다(보기를 또 누르게 하지 않는다)
- */
-function Rows({ tasks, expandable, fix, all }: { tasks: Task[]; expandable?: boolean; fix?: RouteFix; all?: boolean }) {
-  const [open, setOpen] = useState(false);
-  // 보기·접기는 이 컴포넌트만 다시 그리므로 바깥 Morph 에 바뀐다고 알린다
-  const flip = useMorphFlip();
-  const sorted = [...tasks].sort(byUrgency);
-  const done = sorted.filter((t) => t.done).length;
-  // 보낸 뒤 금액이 바뀐 줄은 끝냈어도 접지 않는다 — 더 보낼 돈이 가려진다
-  const shown = open || all ? sorted : sorted.filter((t) => !t.done || (t.kind === "transfer" && t.drift));
-  // 키보드로 체크하면 그 줄이 목록에서 빠지며 초점이 BODY 로 떨어진다 — 같은 자리(다음 줄)의 체크, 없으면 "끝낸 N건" 줄로 옮긴다
-  const list = useRef<HTMLDivElement>(null);
-  const fold = useRef<HTMLButtonElement>(null);
-  const checked = useRef<{ i: number; t: number } | null>(null);
-  const keys = shown.map((t) => t.key).join("|");
-  useLayoutEffect(() => {
-    const c = checked.current;
-    checked.current = null;
-    const a = document.activeElement;
-    if (!c || (a && a !== document.body) || performance.now() - c.t > 2000) return;
-    const checks = [...(list.current?.querySelectorAll<HTMLElement>(":scope > .row .check") ?? [])];
-    (checks[Math.min(c.i, checks.length - 1)] ?? fold.current)?.focus({ preventScroll: true });
-  }, [keys]);
+function Group({ id, title, count, aside, children }: { id: string; title: string; count?: number; aside?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <>
-      {shown.length > 0 && (
-        <div
-          ref={list}
-          className="rows"
-          style={{ ["--inset" as string]: "40px" }}
-          onClickCapture={(e) => {
-            const row = (e.target as Element).closest(".check")?.closest(".row");
-            if (row && list.current) checked.current = { i: [...list.current.querySelectorAll(":scope > .row")].indexOf(row), t: performance.now() };
-          }}
-        >
-          {shown.map((t) => (
-            <TaskRow key={t.key} task={t} expandable={expandable} fix={fix} />
-          ))}
-        </div>
-      )}
-      {done > 0 && !all && (
-        <Disclosure ref={fold} open={open} onToggle={() => flip(() => setOpen((v) => !v))} more="보기" ruled={shown.length > 0} icon={<Icon icon={Check} />}>
-          {done === sorted.length ? `모두 끝냈어요 · ${done}건` : `끝낸 ${done}건`}
-        </Disclosure>
-      )}
-    </>
-  );
-}
-
-/** 상대 몫 할 일은 한 줄로 접어 두고("예진 것 2건 · 남은 1건"), 누르면 펼친다 */
-function Others({ name, tasks, ruled }: { name: string; tasks: Task[]; ruled: boolean }) {
-  const [open, setOpen] = useState(false);
-  const flip = useMorphFlip();
-  const left = tasks.filter((t) => !t.done).length;
-  return (
-    <>
-      <Disclosure open={open} onToggle={() => flip(() => setOpen((v) => !v))} more="보기" ruled={ruled} className="others">
-        {name} 것 {tasks.length}건{left > 0 ? ` · 남은 ${left}건` : " · 모두 끝냄"}
-      </Disclosure>
-      {open && <Rows tasks={tasks} all />}
-    </>
-  );
-}
-
-/**
- * 내 것이 모두 끝났는데 상대 것도 있을 때: 접는 줄을 하나로 합친다.
- * "내 것 끝낸 N건"과 "예진 것 M건"을 따로 두면 전부 보려고 보기를 두 번 눌러야 한다
- */
-function Both({ name, mine, theirs }: { name: string; mine: Task[]; theirs: Task[] }) {
-  const [open, setOpen] = useState(false);
-  const flip = useMorphFlip();
-  const left = theirs.filter((t) => !t.done).length;
-  return (
-    <>
-      <Disclosure open={open} onToggle={() => flip(() => setOpen((v) => !v))} more="보기" icon={<Icon icon={Check} />}>
-        {`내 것 ${mine.length}건 끝 · ${name} 것 ${theirs.length}건${left > 0 ? ` · 남은 ${left}건` : " · 모두 끝냄"}`}
-      </Disclosure>
-      {open && (
-        <>
-          <Rows tasks={mine} all />
-          <div className="fold-row ruled" style={{ minHeight: 0 }}>
-            <span className="fold-t">{name} 것</span>
-          </div>
-          <Rows tasks={theirs} all />
-        </>
-      )}
-    </>
-  );
-}
-
-/**
- * 카드 위 이름표 + 끝낸 수, 카드 안에는 할 일 줄만. 체크하면 줄이 끝낸 쪽으로 스르륵 옮겨 간다.
- * 내 것·공동 것을 먼저 보이고, 상대 것은 아래 한 줄로 접어 둔다(각자 월급날·카드 결제일이 달라 내 할 일부터)
- */
-function Section({ id, title, tasks, empty, foot, me, otherName }: { id: string; title: string; tasks: Task[]; empty: string; foot?: React.ReactNode; me?: Person; otherName?: string }) {
-  const done = tasks.filter((t) => t.done).length;
-  const theirs = me ? tasks.filter((t) => t.person === other(me)) : [];
-  const mine = me ? tasks.filter((t) => t.person !== other(me)) : tasks;
-  return (
-    <section className="group" aria-labelledby={id}>
+    <section className="ck-group" aria-labelledby={id}>
       <div className="group-head">
-        <h2 id={id}>{title}</h2>
-        {tasks.length > 0 && <span className="aside num">{`${done} / ${tasks.length}`}</span>}
+        <h2 id={id}>{title}{count ? <> <span className="count">{count}<span className="sr-only">건</span></span></> : null}</h2>
+        {aside}
       </div>
-      <Card as={Morph} track=":scope > *, .rows > *" follow quick>
-        {tasks.length === 0 ? (
-          <p className="empty">{empty}</p>
-        ) : (
-          mine.length > 0 && theirs.length > 0 && mine.every((t) => t.done) ? (
-            <Both name={otherName ?? ""} mine={mine} theirs={theirs} />
-          ) : (
-          <>
-            {mine.length > 0 && <Rows tasks={mine} />}
-            {theirs.length > 0 && <Others name={otherName ?? ""} tasks={theirs} ruled={mine.length > 0} />}
-          </>
-          )
-        )}
-        {foot}
-      </Card>
+      <Morph track=".rows > *" follow quick>{children}</Morph>
     </section>
   );
 }
 
-/**
- * 맨 위 요약 카드 (토스·뱅크샐러드의 요약 카드처럼) — 화면 머리는 달만 두고 답은 여기에.
- * 큰 숫자는 남은 건수, 그 아래 진행 막대, 남은 묶음마다 한 줄(건수 · 금액). 줄을 누르면 그 섹션으로 내려간다.
- */
-function CheckSummary({ label, done, total, parts }: { label: string; done: number; total: number; parts: { id: string; name: string; tasks: Task[] }[] }) {
-  const left = total - done;
-  const rows = parts
-    .map((p) => {
-      const l = p.tasks.filter((t) => !t.done);
-      return { ...p, count: l.length, amount: l.reduce((a, t) => a + t.amount, 0) };
-    })
-    .filter((p) => p.count > 0);
-  const go = (id: string) => {
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById(id)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-  };
+/** 끝낸 줄 — 접어 두되, 끝낸 뒤 금액이 줄거나 없어진 줄은 안내가 묻히지 않게 늘 보인다 */
+function Finished({ tasks, title }: { tasks: Task[]; title: string }) {
+  const [open, setOpen] = useState(false);
+  const flip = useMorphFlip();
+  if (!tasks.length) return null;
+  const shown = open ? tasks : tasks.filter((t) => t.drift);
   return (
-    <Card as="section" className="check-sum" aria-labelledby="sum-h">
-      {/* 모두 끝내면 큰 숫자·막대·남은 줄 대신 한 줄로 줄어든다(Morph) — 축하는 100% 화면이 맡는다 */}
-      <Morph track=":scope > *">
-      {left === 0 && total > 0 ? (
-        <p className="done-line">
-          <Icon icon={CircleCheck} />
-          <span id="sum-h">{label}를 모두 끝냈어요</span>
-          <span className="num">{`${done} / ${total}`}</span>
-        </p>
-      ) : (
-      <>
-      <div className="sum-head">
-        <h2 id="sum-h" className="hero-label">{label}</h2>
-        <span className="num">{`${done} / ${total}`}</span>
-      </div>
-      <p className="hero-amt">
-        {left === 0 ? (
-          "모두 끝냈어요"
-        ) : (
-          <>
-            {left}
-            <small>건 남았어요</small>
-          </>
-        )}
-      </p>
-      <TaskMeter done={done} total={total} />
-      {rows.length > 0 && (
-        <ul className="sum-left">
-          {rows.map((r) => (
-            <li key={r.id}>
-              <button type="button" onClick={() => go(r.id)}>
-                <span className="n">{r.name}</span>
-                <span className="v">
-                  {r.count}건{r.amount > 0 && <> · <Money value={r.amount} /></>}
-                </span>
-                <Icon icon={ChevronRight} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      </>
-      )}
-      </Morph>
-    </Card>
+    <>
+      <Disclosure open={open} onToggle={() => flip(() => setOpen((v) => !v))} more="보기">
+        {title} <span className="num">{tasks.length}건</span>
+      </Disclosure>
+      {shown.length > 0 && <div className="rows">{shown.map((t) => <TaskRow key={t.key} task={t} expandable />)}</div>}
+    </>
   );
 }
 
-/** 한 사람의 월급날: 그날 자기 월급통장에서 옮길 돈. 머리는 칸 나눈 진행 막대(StepTrack), 아래는 할 일 줄 */
+/** 상대가 보낼 것. 월급날 전이면 합쳐서 한 줄로 두고, 체크는 `대신 체크하기`를 눌러야 나온다 */
+function Theirs({ tasks, name, person, today, nudge, fix, salaryFix, finish }: { tasks: Task[]; name: string; person: Person; today: string; nudge: React.ReactNode; fix: RouteFix; salaryFix: React.ReactNode; finish: (t: Task) => Promise<boolean> }) {
+  const [open, setOpen] = useState(false);
+  const [mark, setMark] = useState(false);
+  const flip = useMorphFlip();
+  const fold = tasks.length > 1 && tasks.every((t) => waiting(t, today));
+  return (
+    <>
+      <div className="rows">
+        {fold && (
+          <ListRow aria-expanded={open} onClick={() => flip(() => setOpen((v) => !v))} lead={personLead(person)} trail={<div className="r"><Money value={total(tasks)} /></div>}>
+            <div>
+              <div className="t">보낼 돈 {tasks.length}건</div>
+              <div className="s wrap">{name} · {monthDay(tasks[0].payday!)} 월급날에 시작해요</div>
+            </div>
+          </ListRow>
+        )}
+        {(!fold || open) && tasks.map((t) => <SendRow key={t.key} task={t} who={name} fix={fix} finish={finish} lead={mark ? undefined : personLead(person)} />)}
+      </div>
+      {salaryFix}
+      {(!fold || open) && (
+        <div className="ck-theirs-foot">
+          {nudge}
+          <Button variant="plain" aria-pressed={mark} onClick={() => setMark((v) => !v)}>{mark ? "대신 체크 그만하기" : "대신 체크하기"}</Button>
+        </div>
+      )}
+    </>
+  );
+}
+
 /**
  * 콕 찌르기 — 상대 월급날이 지났는데 옮길 돈이 남았으면 상대에게 알린다.
  * 앱 안 알림(nudges 표 → 상대 종·토스트, 하루 한 번)과 함께, 카톡 같은 앱으로 보낼 글을 공유 창으로 연다.
  */
-function NudgeFoot({ g, name, month, count, amount }: { g: PaydayGroup; name: string; month: string; count: number; amount: number }) {
+function Nudge({ to, name, month, count, amount }: { to: Person; name: string; month: string; count: number; amount: number }) {
   const { data, me, batchResult, toast } = useData();
   const send = async () => {
     haptic(10);
     const title = `${name} 월급날 옮길 돈 ${count}건 · ${num(amount)}원이 남았어요`;
-    const again = sentRecently(data.nudges, me, g.person, month, Date.now());
+    const again = sentRecently(data.nudges, me, to, month, Date.now());
     // 저장은 시작만 하고 공유 창을 먼저 연다 — 공유·복사는 누른 순간(사용자 제스처) 안에 불러야 막히지 않는다
-    const saving = again ? null : batchResult([upsertOp("nudges", [{ id: nudgeId(), to_person: g.person, month, title }])]);
+    const saving = again ? null : batchResult([upsertOp("nudges", [{ id: nudgeId(), to_person: to, month, title }])]);
     const r = await shareText(`[한지붕] ${title}`);
     const result = await saving;
     // 앱 알림과 공유 결과는 각각 확인한다. 거절·충돌 알림은 스토어에서 한 번만 보인다.
@@ -246,155 +114,20 @@ function NudgeFoot({ g, name, month, count, amount }: { g: PaydayGroup; name: st
     }
   };
   return (
-    <div className="card-foot">
-      <span className="s">앱 알림과 함께 카톡으로도 보낼 수 있어요</span>
-      <Button onClick={send} onActionError={() => toast("알림을 보내지 못했어요. 다시 콕 찌르기를 눌러 주세요", undefined, { error: true, key: "nudge-failed" })}>
-        <Icon icon={BellRing} /> 콕 찌르기
-      </Button>
-    </div>
-  );
-}
-
-function PaydaySection({
-  g,
-  today,
-  name,
-  month,
-  quiet = false,
-  fix,
-  onSalary,
-}: {
-  g: PaydayGroup;
-  today: string;
-  name: string;
-  month: string;
-  quiet?: boolean;
-  fix: RouteFix;
-  onSalary: () => void;
-}) {
-  const { data, doneSeq, toast } = useData();
-  // 콕 찌르기는 이번 달에만 — 받는 쪽 종은 이번 달 옮길 돈이 남았을 때만 보여 준다
-  const current = month === currentMonth(data.settings.cycle_start, today);
-  const id = `pay-${g.person}`;
-  // 상대의 월급날은 머리와 남은 상태 한 줄만, 옮길 돈 줄은 눌러야 펼친다
-  const [open, setOpen] = useState(!quiet);
-  const flip = useMorphFlip();
-  const left = g.transfers.filter((t) => !t.done);
-  const done = g.transfers.length - left.length;
-  const leftAmount = left.reduce((a, t) => a + t.amount, 0);
-  const arrived = g.date <= today;
-  const early = left.filter((t) => t.early && !t.fronted);
-  const fronted = left.filter((t) => t.fronted);
-  const sum = (l: Task[]) => l.reduce((a, t) => a + t.amount, 0);
-  // 월급통장을 안 정했으면 이 사람의 옮길 돈이 모두 '계좌 미지정'에서 나간다 — 머리에서 한 번 고른다.
-  // 이미 손으로 체크한 줄이 있으면 두지 않는다(정하면 이체 id 가 바뀌어 체크가 '옮길 돈이 없어졌어요' 줄로 떨어진다)
-  const noSalary = g.transfers.some((t) => t.transfer && t.transfer.from === null);
-  const salaryFix = noSalary && !g.transfers.some((t) => t.done && t.transfer?.from === null);
-  // 옮길 곳을 정해야 하는 줄 (접혀 있어도 보이게 접힌 줄 글에 센다)
-  const toFix = left.filter((t) => t.transfer && t.transfer.to === null).length;
-  // 내 월급날 옮길 돈을 이 기기에서 마지막 하나까지 체크한 순간: 카드가 살짝 부풀고 진동·토스트 (월급날 의식의 끝)
-  const card = useRef<HTMLElement>(null);
-  const seen = useRef({ left: left.length, seq: doneSeq });
-  useEffect(() => {
-    const was = seen.current;
-    seen.current = { left: left.length, seq: doneSeq };
-    if (quiet || was.left === 0 || left.length !== 0 || doneSeq === was.seq) return;
-    haptic([10, 50, 14]);
-    toast(`${name} 월급날 옮길 돈을 모두 옮겼어요`);
-    const t = tokens();
-    if (!still()) card.current?.animate([{ transform: "scale(1)" }, { transform: "scale(1.02)", offset: 0.4 }, { transform: "scale(1)" }], { duration: t.move, easing: t.out });
-  }, [left.length, doneSeq, quiet, name, toast]);
-  const when = <span className={arrived && left.length > 0 ? "neg" : undefined}>{dDay(g.date, today)}</span>;
-  let status: React.ReactNode;
-  if (left.length === 0) status = "모두 옮겼어요.";
-  else if (!arrived) {
-    const onPay = left.filter((t) => !t.early);
-    status = (
-      <>
-        {when} · 남은 <strong className="num">{left.length}건</strong> · <Money value={leftAmount} />
-        {early.length + fronted.length > 0 && onPay.length > 0 && (
-          <>
-            {" "}· 월급이 들어오면 <strong className="num">{onPay.length}건</strong> · <Money value={sum(onPay)} />을 옮겨요.
-          </>
-        )}
-        {early.length > 0 && (
-          <>
-            {" "}결제일이 이번 월급날보다 빠른 <strong className="num">{early.length}건</strong> · <Money value={sum(early)} />은 지난 월급({shortDate(g.prevDate)})에서 미리 옮겨요.
-          </>
-        )}
-        {fronted.length > 0 && (
-          <>
-            {" "}
-            {iga(nameOf(data.settings, other(g.person)))} 먼저 보내 준 <Money value={sum(fronted)} />은 {shortDate(fronted[0].due!)}까지 옮겨요.
-          </>
-        )}
-      </>
-    );
-  } else
-    status = (
-      <>
-        {g.date === today ? "오늘 월급날" : when} · 남은 <strong className="num">{left.length}건</strong> · <Money value={leftAmount} />
-      </>
-    );
-  return (
-    <Card as="section" className="payday" aria-labelledby={id} ref={card}>
-      <CardHeader id={id} title={quiet ? `${name} 월급날` : "내 월급날"} aside={<span className="aside">{dateWithDay(g.date)}</span>} />
-      {g.transfers.length === 0 ? (
-        <p className="empty">이번 달에 옮길 돈이 없어요.</p>
-      ) : (
-        <>
-          <p className="step-meta">
-            <Icon icon={Clock} />
-            <span>{status}</span>
-          </p>
-          <p className="step-meta">
-            <Icon icon={Target} />
-            <span>
-              <b className="num">
-                {done} / {g.transfers.length}
-              </b>
-              건 옮김
-            </span>
-          </p>
-          {noSalary && (
-            <div className="fix-line">
-              <span>{name} 월급통장을 정하면 어디서 옮길지 나와요</span>
-              {/* 손으로 체크한 '계좌 미지정' 줄이 있으면 정할 때 그 체크가 흐트러진다 — 설정에서 고르게 둔다 */}
-              {salaryFix ? (
-                <Button variant="tinted" size="sm" onClick={onSalary}>
-                  월급통장 정하기
-                </Button>
-              ) : (
-                <Link href={`/settings/?s=people#a-${g.person}`} className={buttonClasses({ variant: "tinted", size: "sm" })}>
-                  설정에서 정하기
-                </Link>
-              )}
-            </div>
-          )}
-          {/* 진행 막대는 접혀 있어도 늘 보인다 — 접는 것은 옮길 돈 줄뿐 */}
-          {g.transfers.length <= MAX_STEPS && <StepTrack done={done} total={g.transfers.length} />}
-          {/* 끝낸 건 보기·접기, 나눠 낸 몫 펼치기: 줄이 차례로 떠오르고 상자 높이가 따라간다 */}
-          <Morph track=":scope > *, .rows > *" follow quick>
-            {open ? (
-              <Rows tasks={g.transfers} expandable fix={fix} all={quiet} />
-            ) : (
-              <Disclosure open={false} onToggle={() => flip(() => setOpen(true))} more="보기" ruled>
-                옮길 돈 {g.transfers.length}건{toFix > 0 ? ` · 정할 곳 ${toFix}건` : ""}
-              </Disclosure>
-            )}
-          </Morph>
-          {quiet && current && arrived && left.length > 0 && <NudgeFoot g={g} name={name} month={month} count={left.length} amount={leftAmount} />}
-        </>
-      )}
-    </Card>
+    <Button variant="gray" onClick={send} onActionError={() => toast("알림을 보내지 못했어요. 다시 콕 찌르기를 눌러 주세요", undefined, { error: true, key: "nudge-failed" })}>
+      <Icon icon={BellRing} /> 콕 찌르기
+    </Button>
   );
 }
 
 export default function CheckPage() {
   const { data, month, today, toggleCheck, me, calDay, setCalDay } = useData();
-  const otherName = nameOf(data.settings, other(me));
   const s = data.settings;
-  const { tasks, transfers, pays, bills, settle, paydays, started } = useTasks(month);
+  const you = other(me);
+  const otherName = nameOf(s, you);
+  const { tasks, transfers, paydays, started } = useTasks(month);
+  const answered = useAnswered();
+  const finish = useFinish();
   // 달력에서 만든 할 일(재산세 내기 등) — 같은 가계부 달(예: 10/25~11/24). 이체·납부 진행률과 축하에는 넣지 않는다
   const p = periodOf(month, s.cycle_start);
   // 달력의 달은 가계부 달과 따로라, 보던 가계부 달에 든 날로 연다
@@ -425,91 +158,111 @@ export default function CheckPage() {
     );
   }
 
-  const done = tasks.filter((t) => t.done).length;
-  const saving = pays.filter((t) => t.item?.group === "saving");
+  const current = currentMonth(s.cycle_start, today);
+  const g = checkGroups(tasks, me, today, (key) => answered(`check:${key}`) === today);
+  const [first, ...rest] = g.now;
+  const mine = [...g.now, ...g.later];
+  const todoLeft = todos.filter((t) => !t.done).sort(byUrgency);
+  const todoDone = todos.filter((t) => t.done);
+
+  // 월급통장을 안 정했으면 이 사람의 옮길 돈이 모두 '계좌 미지정'에서 나간다 — 묶음에서 한 번 고른다.
+  // 이미 손으로 체크한 줄이 있으면 설정에서 고르게 둔다(정하면 이체 id 가 바뀌어 체크가 '옮길 돈이 없어졌어요' 줄로 떨어진다)
+  const salaryLine = (person: Person) => {
+    const list = transfers.filter((t) => t.person === person && t.transfer?.from === null);
+    if (!list.length) return null;
+    return (
+      <div className="ck-fix">
+        <span>{nameOf(s, person)} 월급통장을 정하면 어디서 옮길지 나와요</span>
+        {list.some((t) => t.done) ? (
+          <Link href={`/settings/?s=people#a-${person}`} className={buttonClasses({ variant: "tinted", size: "sm" })}>설정에서 정하기</Link>
+        ) : (
+          <Button variant="tinted" size="sm" onClick={() => fix.salary(person)}>월급통장 정하기</Button>
+        )}
+      </div>
+    );
+  };
+
+  // 콕 찌르기는 이번 달에만 — 받는 쪽 종은 이번 달 옮길 돈이 남았을 때만 보여 준다
+  const yours = paydays.find((x) => x.person === you);
+  const late = yours && month === current && yours.date <= today ? yours.transfers.filter((t) => !t.done) : [];
 
   return (
-    <>
+    <div className="ck">
       <MonthHeader name="체크" />
 
-      {/* 모자란 정보(월급통장·나가는 곳)는 빼지 않고 '계좌 미지정' 이체로 넣었다 — 맨 위 안내 대신 그 줄·월급날 카드에서 바로 정한다 */}
       <RouteFixSheet key={`route-${routeFix.n}`} open={routeFix.open} onOpenChange={(v) => setRouteFix((f) => ({ ...f, open: v }))} items={routeFix.items} person={routeFix.person} />
       <SalaryFixSheet key={`salary-${salaryFix.n}`} open={salaryFix.open} onOpenChange={(v) => setSalaryFix((f) => ({ ...f, open: v }))} person={salaryFix.person} />
-      {/* 폰에서는 카드를 꾹 눌러 옮긴다 */}
-      <Arrange page="check" defaults={CHECK_CARDS}>
-        <div className="col span-7">
-          <Slot k="payday">
-            <section className="group" aria-labelledby="payday-h">
-              <div className="group-head">
-                <h2 id="payday-h">월급날에 옮길 돈</h2>
-              </div>
-              <div className="stack">
-                {/* 내 월급날을 먼저 (날짜가 늦어도), 상대 월급날은 접어서 */}
-                {[...paydays]
-                  .sort((x, y) => Number(x.person !== me) - Number(y.person !== me))
-                  .map((g) => (
-                    <PaydaySection
-                      key={g.person}
-                      g={g}
-                      today={today}
-                      name={nameOf(s, g.person)}
-                      month={month}
-                      quiet={g.person !== me}
-                      fix={fix}
-                      onSalary={() => setSalaryFix((f) => ({ person: g.person, open: true, n: f.n + 1 }))}
-                    />
-                  ))}
-              </div>
-            </section>
-          </Slot>
-          <Slot k="summary">
-            <CheckSummary
-              label={`${monthLabel(month)} 체크`}
-              done={done}
-              total={tasks.length}
-              parts={[
-                { id: "payday-h", name: "옮길 돈", tasks: transfers },
-                { id: "saving", name: "저축·투자", tasks: saving },
-                { id: "cards", name: "카드값", tasks: bills },
-                { id: "settle", name: "두 사람 정산", tasks: settle ? [settle] : [] },
-              ]}
-            />
-          </Slot>
-        </div>
-        <div className="col span-5">
-          <Slot k="saving">
-            <Section id="saving" title="저축·투자 납입" tasks={saving} empty="이번 달 저축 항목이 없어요." me={me} otherName={otherName} />
-          </Slot>
-          <Slot k="cards">
-            <Section id="cards" title="카드값 준비" tasks={bills} empty="이번 달에 결제되는 카드값이 없어요." me={me} otherName={otherName} />
-          </Slot>
-          {settle && (
-            <Slot k="settle">
-              <Section id="settle" title="두 사람 정산" tasks={[settle]} empty="" />
-            </Slot>
-          )}
-          <Slot k="todos">
-            <Section
-              id="todos"
-              title="할 일"
-              tasks={todos}
-              empty="이번 달 할 일이 없어요. 달력의 일정 추가에서 ‘할 일’을 고르면 여기에도 모여요."
-              foot={
-                <div className="card-foot">
-                  <span />
-                  <Link href="/calendar" className="aside" onClick={() => setCalDay(calendarDay, 0)}>
-                    달력에서 보기
-                  </Link>
-                </div>
-              }
-            />
-          </Slot>
-          <Slot k="close">
-            <MonthClose key={month} month={month} />
-          </Slot>
-        </div>
-      </Arrange>
 
-    </>
+      <div className="grid">
+        <div className="col span-7">
+          <section className="ck-hero" aria-labelledby="ck-hero-h">
+            <h2 id="ck-hero-h">{heroLabel(g, month, current)}</h2>
+            <p className="ck-total">{mine.length ? <Money value={total(mine)} animate /> : tasks.length ? "모두 보냈어요" : "보낼 돈이 없어요"}</p>
+            {tasks.length > 0 && (
+              <>
+                <TaskMeter done={g.done.length} total={tasks.length} />
+                <p className="ck-count">
+                  <span>{leftText(g, otherName)}</span>
+                  <span>{g.done.length === tasks.length ? `${tasks.length}건 모두 끝` : `둘이 합쳐 ${tasks.length}건 중 ${g.done.length}건 끝`}</span>
+                </p>
+              </>
+            )}
+          </section>
+
+          {mine.length > 0 && (
+            <section className="ck-send-list" aria-label="내가 보낼 것">
+              <Morph track=":scope > *, .rows > *" follow quick>
+                {salaryLine(me)}
+                {first && <SendCard key={first.key} task={first} label={month < current ? `${monthLabel(month)}에 남은 것` : "지금 보낼 것"} fix={fix} finish={finish} />}
+                {rest.length > 0 && <div className="rows">{rest.map((t) => <SendRow key={t.key} task={t} fix={fix} finish={finish} />)}</div>}
+                {g.later.length > 0 && first && <h3 className="ck-later">{monthDay(g.later[0].payday!)} 월급날에 보낼 돈</h3>}
+                {g.later.length > 0 && <div className="rows">{g.later.map((t) => <SendRow key={t.key} task={t} fix={fix} finish={finish} />)}</div>}
+              </Morph>
+              <Link href="/plan/" className="ck-plan">
+                <Icon icon={Layers} />
+                <span>금액이 다르면 플랜에서 고치기</span>
+                <Icon icon={ChevronRight} />
+              </Link>
+            </section>
+          )}
+        </div>
+
+        <div className="col span-5">
+          {g.ask.length > 0 && (
+            <Group id="ck-ask-h" title="나갔는지 확인">
+              <div className="rows">
+                {g.ask.map((t) => t.person === you
+                  ? <AutoRow key={t.key} task={t} finish={finish} />
+                  : <AskRow key={t.key} task={t} finish={finish} notYet={() => answer(`check:${t.key}`, today)} />)}
+              </div>
+            </Group>
+          )}
+          {g.theirs.length > 0 && (
+            <Group id="ck-theirs-h" title={`${iga(otherName)} 보낼 것`}>
+              <Theirs tasks={g.theirs} name={otherName} person={you} today={today} fix={fix} finish={finish} salaryFix={salaryLine(you)}
+                nudge={late.length > 0 && <Nudge to={you} name={otherName} month={month} count={late.length} amount={total(late)} />} />
+            </Group>
+          )}
+          {g.soon.length > 0 && (
+            <Group id="ck-soon-h" title="곧 나갈 돈">
+              <div className="rows">{g.soon.map((t) => <AutoRow key={t.key} task={t} finish={finish} />)}</div>
+            </Group>
+          )}
+          {todos.length > 0 && (
+            <Group id="ck-todos-h" title="할 일" count={todoLeft.length}
+              aside={<Link href="/calendar/" className="aside" onClick={() => setCalDay(calendarDay, 0)}>달력</Link>}>
+              {todoLeft.length > 0 && <div className="rows">{todoLeft.map((t) => <TodoRow key={t.key} task={t} finish={finish} />)}</div>}
+              <Finished tasks={todoDone} title="끝낸 할 일" />
+            </Group>
+          )}
+          {g.done.length > 0 && (
+            <section className="ck-done" aria-label="끝낸 것">
+              <Morph track=":scope > *, .rows > *" follow quick><Finished tasks={g.done} title="끝낸 것" /></Morph>
+            </section>
+          )}
+          <MonthClose key={month} month={month} />
+        </div>
+      </div>
+    </div>
   );
 }

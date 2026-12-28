@@ -1,0 +1,59 @@
+/* 체크 (docs/design-system/check-ledger-stages.md) — 지금 보낼 것 하나만 바탕을 두고 나머지는 배경 위에 바로 얹는다 */
+body:has(.ck), .route-page:has(.ck) { background: var(--bg-base); }
+.ck { padding-inline: 4px; }
+.ck .grid, .ck .col { row-gap: 0; }
+.ck-hero { padding-top: 6px; }
+.ck-hero h2 { color: var(--label-2); font: 500 15px/22px var(--font-text); }
+.ck-total { margin: 2px 0 12px; color: var(--label-1); font: 700 32px/44px var(--font-text); letter-spacing: -0.03em; }
+.ck-total .money { font: var(--t-figure-xl-weight) var(--t-figure-xl-size)/var(--t-figure-xl-lh) var(--font-display); letter-spacing: var(--t-figure-xl-ls); white-space: normal; }
+.ck-total .unit, .ck-now-amt .unit { font-size: 0.62em; }
+.ck-hero .meter { height: 8px; margin: 0; }
+.ck-count { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; margin: 7px 0 0; color: var(--label-2); font: 500 13px/18px var(--font-text); }
+.ck-send-list { margin-top: 18px; }
+.ck-now { margin-bottom: 8px; padding: 18px; border-radius: var(--radius-lg); background: var(--fill-3); background: light-dark(var(--fill-3), var(--bg-elevated)); }
+.ck-now-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; color: var(--label-2); font: 600 14px/20px var(--font-text); }
+.ck .late { color: var(--negative-ink); }
+.ck-now h3 { margin-top: 8px; font: 700 20px/28px var(--font-text); letter-spacing: -0.02em; word-break: keep-all; overflow-wrap: anywhere; }
+.ck-now-amt { margin: 2px 0 6px; }
+.ck-now-amt .money { font: 700 28px/36px var(--font-display); letter-spacing: -0.03em; white-space: normal; }
+.ck-now .s { color: var(--label-2); font: 500 14px/20px var(--font-text); }
+.ck-send { margin-top: 16px; }
+.ck-now .fix-btn { margin-top: 10px; }
+.ck-why { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: 28px; padding: 0; border: 0; background: none; text-align: left; }
+.ck-why > span { min-width: 0; overflow-wrap: anywhere; }
+.ck-why svg { flex: none; transition: transform var(--dur-fast) var(--ease-decelerate); }
+.ck-why[aria-expanded="true"] svg { transform: rotate(180deg); }
+.ck .row .t { font: 600 16px/23px var(--font-text); white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+.ck .row .s { font: 500 14px/20px var(--font-text); white-space: normal; overflow-wrap: anywhere; }
+.ck .row > div { min-width: 0; }
+.ck .rows { --inset: 0px; }
+.ck .rows > .hold + .hold { border-top: 1px solid var(--fill-1); }
+.ck .rows > .hold > .row::before { display: none; }
+.ck-lead { display: grid; place-items: center; width: 26px; min-height: 34px; color: var(--label-2); }
+.ck-lead > svg { width: 22px; height: 22px; }
+.ck-later { margin: 18px 0 2px; color: var(--label-2); font: 600 15px/22px var(--font-text); }
+.ck-plan { display: flex; align-items: center; gap: 8px; min-height: 52px; color: var(--label-2); font: 500 14px/20px var(--font-text); }
+.ck-plan > span { flex: 1; min-width: 0; }
+.ck-plan > svg { flex: none; width: 18px; height: 18px; }
+.ck-plan:active { opacity: 0.6; }
+.ck-group { padding-top: 20px; }
+.ck .group-head { align-items: center; min-height: 36px; margin: 0 0 4px; }
+.ck .group-head h2 { color: var(--label-1); font: 700 19px/26px var(--font-text); letter-spacing: -0.03em; }
+.ck .group-head .count { color: var(--label-2); font: 600 17px/26px var(--font-display); }
+.ck-ask { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 12px 40px; }
+.ck .btn.tonal { background: var(--fill-1); }
+.ck-ask .btn { width: 100%; height: auto; min-height: 44px; padding: 8px; border-radius: var(--radius-control); font-size: 15px; }
+.ck-theirs-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 4px 40px; }
+.ck-theirs-foot .btn { height: auto; min-height: 44px; padding: 8px 16px; border-radius: var(--radius-control); font-size: 15px; }
+.ck-fix { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0 0 12px; color: var(--label-2); font: 500 14px/20px var(--font-text); }
+.ck-fix > span { flex: 1 1 12em; }
+.ck-done { margin-top: 16px; padding-top: 6px; border-top: 1px solid var(--fill-1); }
+.ck .fold-row { min-height: 52px; font-weight: 600; }
+.ck #month-close { margin-top: 16px; padding: 0; background: none; box-shadow: none; }
+.ck #month-close .group-head { margin: 0; padding: 0; }
+.ck #month-close .month-close { padding: 0; background: none; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .ck-why svg { transition: none; } }
+@media (min-width: 1024px) {
+  .ck .grid { column-gap: 40px; }
+  .ck .span-5 > .ck-group:first-child { padding-top: 6px; }
+}

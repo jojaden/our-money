@@ -13,6 +13,7 @@ import { CardBillsRow, openBills } from "./BudgetCard";
 import { Icon } from "./ds/Icon";
 import { ListRow } from "./ds/ListRow";
 import { Morph } from "./Morph";
+import { holdSecondTap } from "./finish";
 import { useSheets } from "./Shell";
 import { TaskRow } from "./TaskRow";
 import { asking, byUrgency, dueState, useTasks, waiting, type Task } from "./tasks";
@@ -94,20 +95,6 @@ export function HomeDue({ due }: { due: Due }) {
       <CardBillsRow bills={bills} />
     </section>
   );
-}
-
-/** 확인 버튼 뒤에 이만큼은 본문과 토스트의 누름을 받지 않는다 (ms) */
-const CONFIRM_GAP = 600;
-
-/** 확인하면 다음 줄·지난달 마감 안내·토스트의 되돌리기가 누른 자리에 바로 온다 — 두 번 누른 둘째가 그것을 누르지 않게 */
-function holdSecondTap() {
-  const hold = (event: MouseEvent) => {
-    if (!(event.target as Element).closest(".canvas, .toasts")) return;
-    event.preventDefault();
-    event.stopPropagation();
-  };
-  document.addEventListener("click", hold, true);
-  window.setTimeout(() => document.removeEventListener("click", hold, true), CONFIRM_GAP);
 }
 
 function ReviewRow({ reviews }: { reviews: Spending[] }) {

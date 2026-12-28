@@ -27,6 +27,13 @@ STORE_JS = """() => {
   return JSON.parse(JSON.stringify(fiber.memoizedProps.value.data));
 }"""
 
+WRITE_JS = """async ([table, rows]) => {
+  const el = document.querySelector("main.canvas");
+  let fiber = el[Object.keys(el).find((k) => k.startsWith("__reactFiber$"))];
+  while (fiber && !(fiber.memoizedProps?.value?.upsert && fiber.memoizedProps.value.data)) fiber = fiber.return;
+  await fiber.memoizedProps.value.upsert(table, rows);
+}"""
+
 # 앱 글자는 px 라 브라우저 기본 글자 크기로는 커지지 않는다. 안드로이드 웹뷰의 글자 확대처럼 글자와 줄 높이를 함께 키운다.
 # CSSOM 은 var() 가 든 font 와 다른 글꼴 속성을 함께 쓴 규칙의 값을 돌려주지 않아서 스타일 원문을 바꾼다
 ZOOM_JS = r"""async (k) => {
@@ -100,6 +107,10 @@ class CalendarCase(unittest.TestCase):
 
     def data(self, page):
         return page.evaluate(STORE_JS)
+
+    def write(self, page, table, rows):
+        page.evaluate(WRITE_JS, [table, rows])
+        page.wait_for_timeout(400)
 
     def month(self, page):
         return page.locator(".bar-month-btn").get_attribute("aria-label").split(",")[0]

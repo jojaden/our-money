@@ -52,12 +52,16 @@ export interface Task {
   early?: boolean;
   /** 이체: 월급날보다 빠르지만 상대가 먼저 보내 준 돈으로 옮긴다 */
   fronted?: boolean;
+  /** 이체: 모아 둔 돈에서 꺼내기 */
+  pull?: boolean;
   /** 납부: 받는 곳 (copy 는 복사할 계좌번호) */
   payee?: { text: string; copy: string | null } | null;
   /** 보조 줄과 따로 끝까지 보여 줄 경고 (보조 줄은 한 줄에서 잘릴 수 있다) */
   warn?: string;
   /** 이체: 체크한 뒤 금액이 바뀌었을 때 차액 안내 (끝낸 줄에도 보인다) */
   drift?: string;
+  /** 끝낸 뒤 달라진 금액 — 양수면 더 보낼 돈, 음수면 덜 보내도 되는 돈 */
+  gap?: number;
   /** 바뀐 금액만큼 더 보냈거나(덜 보냈거나) 확인했을 때 체크 금액을 지금 금액으로 맞춘다 */
   settleDrift?: () => Promise<boolean>;
   done: boolean;
@@ -170,6 +174,7 @@ export function buildTasks(
       warn: fronted ? `${iga(nameOf(s, other(t.person)))} 먼저 보내 준 돈이에요` : early ? `결제일 ${shortDate(pay!)}이 월급날보다 빨라요` : undefined,
       // 남는 돈 비율이면 상대 개인 항목만 바뀌어도 금액이 바뀐다 — 체크할 때 옮긴 금액과 다르면 차액을 말한다
       drift: driftOf(c, t.amount),
+      gap: driftAmount(c, t.amount),
       settleDrift: c && c.amount !== t.amount ? () => toggleCheck({ ...c, amount: t.amount }, true) : undefined,
       amount: t.amount,
       due: pay ?? payday,
@@ -199,7 +204,9 @@ export function buildTasks(
       route: { from: v.from, to: v.to },
       sub: v.repay ? `${v.repay.item.month === month ? "" : `${monthLabel(v.repay.item.month)} `}${v.name} — ${iga(nameOf(s, v.repay.to))} 대신 낸 돈` : `${v.name || "모아 둔 돈"}에서 꺼내기`,
       drift: driftOf(c, v.amount),
+      gap: driftAmount(c, v.amount),
       settleDrift: c && c.amount !== v.amount ? () => toggleCheck({ ...c, amount: v.amount }, true) : undefined,
+      pull: !v.repay,
       amount: v.amount,
       due: decided > payday ? decided : payday,
       payday,
@@ -225,6 +232,7 @@ export function buildTasks(
         kind: "transfer",
         title: key.startsWith("w:") ? "꺼내기로 한 돈" : "대신 낸 돈 갚기",
         sub: "이번 달엔 옮길 돈이 없어요",
+        gap: -c.amount,
         drift: `체크한 뒤 옮길 돈이 없어졌어요: 이미 옮긴 ${num(c.amount)}원은 되돌려도 돼요`,
         amount: 0,
         due: null,
@@ -247,6 +255,7 @@ export function buildTasks(
       to: accName(to),
       route: { from, to },
       sub: "이번 달엔 옮길 돈이 없어요",
+      gap: -c.amount,
       drift: `체크한 뒤 옮길 돈이 없어졌어요: ${num(c.amount)}원 덜 옮겨도 돼요`,
       amount: 0,
       due: null,
@@ -322,6 +331,8 @@ export function buildTasks(
       settlement: st,
       // 비율이나 지출이 바뀌어 정산 금액이 달라졌으면 차액을 말한다
       drift: c && c.amount !== st.amount ? `체크한 뒤 금액이 바뀌었어요: ${c.amount < st.amount ? `${num(st.amount - c.amount)}원 더 보내야 해요` : `${num(c.amount - st.amount)}원 덜 보내도 돼요`}` : undefined,
+      gap: driftAmount(c, st.amount),
+      settleDrift: c && c.amount !== st.amount ? () => toggleCheck({ ...c, amount: st.amount }, true) : undefined,
       toggle: () => toggleCheck({ id, month, kind: "settle", amount: st.amount }, !c),
     };
   } else if (settled) {
@@ -331,6 +342,7 @@ export function buildTasks(
       kind: "settle",
       title: "두 사람 정산",
       sub: "이번 달엔 정산할 돈이 없어요",
+      gap: -settled.amount,
       drift: `체크한 뒤 정산할 돈이 없어졌어요: 보낸 ${num(settled.amount)}원은 돌려받아도 돼요`,
       amount: 0,
       due: null,

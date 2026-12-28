@@ -404,6 +404,7 @@ function dueHarness() {
     "./BudgetCard": { CardBillsRow: names("CardBillsRow") },
     "./ds/Icon": {},
     "./ds/ListRow": { ListRow: names("ListRow") },
+    "./finish": loadTsx("./finish.ts", { "@/lib/check": {}, "@/lib/store": {} }, { document, window: { setTimeout } }),
     "./Morph": { Morph: names("Morph") },
     "./Shell": { useSheets: () => ({ openSpending: (s) => calls.push(`시트 ${s.id}`) }) },
     "./TaskRow": { TaskRow: names("TaskRow") },
