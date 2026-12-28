@@ -19,9 +19,19 @@ export function leaveDetail(router: { back(): void; replace(href: string): void 
   else router.replace(fallback);
 }
 
+/** 가계부에서 고른 사람·분류·날짜. 뒤로 가면 풀리게 주소에 남기지만 같은 페이지라 화면 전환은 하지 않는다 */
+const IN_PAGE = ["who", "cat", "day"];
+
+export function pageSearch(search: string): string {
+  const q = new URLSearchParams(search);
+  IN_PAGE.forEach((k) => q.delete(k));
+  return q.toString();
+}
+
 const route = (href: string) => {
   const url = new URL(href, window.location.href);
-  return `${url.pathname.replace(/\/$/, "") || "/"}${url.search}`;
+  const search = pageSearch(url.search);
+  return `${url.pathname.replace(/\/$/, "") || "/"}${search ? `?${search}` : ""}`;
 };
 
 /** Next의 기록을 보존하며 페이지 앞뒤 방향만 추적한다. 시트·해시 이동은 같은 페이지다. */

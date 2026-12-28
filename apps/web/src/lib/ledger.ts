@@ -1,5 +1,6 @@
-import { addMonths, periodOf, sum, type MonthSpending } from "./calc";
-import type { Spending } from "./types";
+import { addMonths, allowanceStatus, nameOf, periodOf, type MonthSpending } from "./calc";
+import { monthDay } from "./format";
+import type { Data, Owner, Spending } from "./types";
 
 // 지출 날짜의 DB 허용 범위 (supabase/schema.sql).
 export const FIRST_SPENDING_DATE = "2000-01-01";
@@ -26,14 +27,10 @@ export function searchSpendings(rows: Spending[], query: SpendingQuery): Spendin
 
 const DAY = 86_400_000;
 
-/** 가계부 시작일 기준으로 두 기간에 모두 있는 날짜 수만큼 비교한다. */
-export function spendingChanges(
-  month: string,
-  cycleStart: number,
-  today: string,
-  currentRows: MonthSpending[],
-  previousRows: MonthSpending[],
-) {
+type Range = { start: string; last: string };
+
+/** 이번 달과 지난달에서 견줄 날짜 — 가계부 시작일부터 두 기간에 모두 있는 날 수만큼. 아직 시작하지 않은 달이면 null */
+export function comparableRanges(month: string, cycleStart: number, today: string): { current: Range; previous: Range } | null {
   const current = periodOf(month, cycleStart);
   const previous = periodOf(addMonths(month, -1), cycleStart);
   const dayCount = Math.min(
@@ -42,28 +39,57 @@ export function spendingChanges(
     (Date.parse(previous.end) - Date.parse(previous.start)) / DAY,
   );
   if (dayCount <= 0) return null;
-
-  const comparable = (start: string) => ({
-    start,
-    last: new Date(Date.parse(start) + (dayCount - 1) * DAY).toISOString().slice(0, 10),
-  });
-  const currentRange = comparable(current.start);
-  const previousRange = comparable(previous.start);
-  const now = currentRows.filter((row) => row.date >= currentRange.start && row.date <= currentRange.last);
-  const before = previousRows.filter((row) => row.date >= previousRange.start && row.date <= previousRange.last);
-  const byCategory = new Map<string | null, { current: MonthSpending[]; previous: MonthSpending[] }>();
-  for (const [key, rows] of [["current", now], ["previous", before]] as const) {
-    for (const row of rows) {
-      const category = byCategory.get(row.category_id) ?? { current: [], previous: [] };
-      category[key].push(row);
-      byCategory.set(row.category_id, category);
-    }
-  }
-  const categories = [...byCategory.entries()].map(([id, rows]) => {
-    const currentAmount = sum(rows.current, (r) => r.amount);
-    const previousAmount = sum(rows.previous, (r) => r.amount);
-    return { id, ...rows, currentAmount, previousAmount, change: currentAmount - previousAmount };
-  }).filter((category) => category.change !== 0)
-    .sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
-  return { currentRange, previousRange, hasPrevious: before.length > 0, categories };
+  const range = (start: string): Range => ({ start, last: new Date(Date.parse(start) + (dayCount - 1) * DAY).toISOString().slice(0, 10) });
+  return { current: range(current.start), previous: range(previous.start) };
 }
+
+const within = (rows: MonthSpending[], r: Range) => rows.filter((x) => x.date >= r.start && x.date <= r.last);
+
+export interface UseRow {
+  /** 주소에 남기는 이름: 분류 id, 미분류는 none, 용돈은 a·b */
+  key: string;
+  owner: Owner;
+  name: string;
+  budget: number;
+  spent: number;
+  /** 지난달 같은 날까지와의 차이. 지난달 그때까지 기록이 없으면 null */
+  change: number | null;
+  /** 예산과 견주지 않는 까닭 */
+  note?: string;
+}
+
+/** 이 기록이 드는 줄 — 분류 줄과 아래 기록이 같은 기준을 쓴다 */
+export function lineOf(data: Pick<Data, "categories">, row: Pick<Spending, "owner" | "category_id">): string {
+  if (row.owner !== "joint") return row.owner;
+  return data.categories.some((c) => c.id === row.category_id) ? row.category_id! : "none";
+}
+
+/** 어디에 썼나요 — 공동 분류와 두 사람 용돈을 한 목록으로. 줄을 모두 더하면 그달에 쓴 돈 전부다 */
+export function ledgerUse(data: Data, month: string, today: string, rows: MonthSpending[], previousRows: MonthSpending[]): UseRow[] {
+  const s = data.settings;
+  const ranges = comparableRanges(month, s.cycle_start, today);
+  const byKey = (list: MonthSpending[]) => {
+    const out = new Map<string, number>();
+    for (const r of list) out.set(lineOf(data, r), (out.get(lineOf(data, r)) ?? 0) + r.amount);
+    return out;
+  };
+  const spent = byKey(rows);
+  const now = byKey(ranges ? within(rows, ranges.current) : []);
+  const before = byKey(ranges ? within(previousRows, ranges.previous) : []);
+  const change = (key: string) => (before.has(key) ? (now.get(key) ?? 0) - before.get(key)! : null);
+  const row = (key: string, owner: Owner, name: string, budget: number, note?: string): UseRow => ({ key, owner, name, budget, spent: spent.get(key) ?? 0, change: change(key), note });
+  const ledger = periodOf(month, s.cycle_start);
+  const joint = [...data.categories].sort((a, b) => a.sort - b.sort).map((c) => row(c.id, "joint", c.name, c.budget));
+  if (spent.has("none") || before.has("none")) joint.push(row("none", "joint", "미분류", 0));
+  const people = (["a", "b"] as const).map((p) => {
+    const status = allowanceStatus(data, month, p, today);
+    const same = status.period.start === ledger.start && status.period.last === ledger.last;
+    return row(p, p, `${nameOf(s, p)} 용돈`, same ? status.budget : 0, same ? undefined : `용돈 기간은 ${monthDay(status.period.start)}부터`);
+  });
+  return [...joint, ...people].sort((a, b) => b.spent - a.spent);
+}
+
+export const isOver = (r: UseRow) => r.budget > 0 && r.spent > r.budget;
+
+/** 처음에 보일 줄 — 많이 쓴 네 개와, 그 밖에 예산을 넘은 것 */
+export const topUse = (rows: UseRow[], count = 4) => rows.filter((r, i) => (i < count && r.spent > 0) || isOver(r));

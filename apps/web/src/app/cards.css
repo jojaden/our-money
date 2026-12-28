@@ -115,7 +115,6 @@
 .curve-plot .cross circle { stroke: var(--bg-elevated); stroke-width: 2; }
 .curve-plot .cross .then { fill: var(--chart-comparison); }
 .curve-plot .cross .now { fill: var(--brand-line); }
-.curve-unit { position: absolute; top: -18px; left: 6px; color: var(--label-2); font: 500 11px/14px var(--font-text); }
 .curve-tip { position: absolute; z-index: 1; display: grid; gap: 1px; padding: 8px 12px; border-radius: var(--radius-small); background: var(--bg-elevated); box-shadow: var(--elevation-2); color: var(--label-1); font: 500 12.5px/17px var(--font-text); width: max-content; max-width: 100%; pointer-events: none; transform: translateX(10px); }
 .curve-tip.to-l { transform: translateX(calc(-100% - 10px)); transform-origin: right center; }
 /* 누르면 말풍선이 살짝 작은 데서 커지며 나타나고(기준선·점은 흐린 데서), 손을 떼면 그 자리에서 흐려지며 사라진다.
@@ -127,20 +126,7 @@
 @keyframes cross-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .curve-tip, .curve-plot .cross { animation: none; transition: none; } .curve-tip.off, .curve-plot .cross.off { display: none; } }
 .curve-tip .then { color: var(--label-2); }
-.curve-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-top: 10px; color: var(--label-2); font: 500 13px/18px var(--font-text); }
-.curve-foot .r { display: grid; justify-items: end; }
-.curve-foot b { color: var(--label-1); font: 700 16px/22px var(--font-display); }
-.curve-foot small { font: inherit; }
 /* 예산 목록: 이름 ─ %(숫자) → 예산 대비 막대(Meter thin, accent 한 색) → 쓴 돈 / 예산 */
-.buckets .neg { color: var(--negative-ink); }
-.buckets { width: 100%; margin: 16px 0 0; padding: 0; list-style: none; text-align: left; }
-.buckets li { padding: 12px 0; }
-.buckets li + li { background: linear-gradient(var(--line), var(--line)) 0 0 / 100% 0.6px no-repeat; }
-.buckets .bh { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; }
-.buckets .n { font: 500 16px/24px var(--font-text); letter-spacing: -0.01em; }
-.buckets .meter { margin: 8px 0 6px; }
-.buckets .v { color: var(--label-2); font: 500 12.5px/16px var(--font-text); font-variant-numeric: tabular-nums; }
-.buckets b { font: 700 20px/26px var(--font-display); font-variant-numeric: tabular-nums; }
 
 /* ---------- 이번 달 기록 (StatTiles) ---------- */
 

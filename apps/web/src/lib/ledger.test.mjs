@@ -1,7 +1,10 @@
 import "./testImports.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-const { searchSpendings, spendingChanges } = await import("./ledger.ts");
+import { CASES, NOW } from "./check-cases.mjs";
+const { comparableRanges, ledgerUse, lineOf, searchSpendings, topUse } = await import("./ledger.ts");
+const { addMonths, livingStatus, spendingsIn } = await import("./calc.ts");
+const { buildDemoData } = await import("./demo-data.ts");
 
 const make = (date, amount) => ({ date, amount, memo: "카페 ABC", category_id: "coffee" });
 test("원거래 검색은 월과 무관하게 메모와 금액, 양쪽 날짜를 모두 반영", () => {
@@ -10,11 +13,37 @@ test("원거래 검색은 월과 무관하게 메모와 금액, 양쪽 날짜를
   assert.deepEqual(searchSpendings(rows, query), [rows[1], rows[0]]);
   assert.equal(searchSpendings(rows, { ...query, text: "숙소" }).length, 0);
 });
-test("25일 기준 월의 첫 이틀만 비교하고 미래 거래 제외", () => {
-  const r = spendingChanges("2026-12", 25, "2026-11-26",
-    [make("2026-11-25", 23000), make("2026-11-27", 50000)],
-    [make("2026-10-26", 9000), make("2026-10-27", 50000)]);
-  assert.equal(r.categories[0].change, 14000);
-  assert.equal(r.previousRange.last, "2026-10-26");
-  assert.equal(spendingChanges("2026-12", 25, "2026-11-26", [], []).hasPrevious, false);
+test("25일 기준 월의 첫 이틀만 견주고 미래 거래는 뺀다", () => {
+  assert.deepEqual(comparableRanges("2026-12", 25, "2026-11-26"), {
+    current: { start: "2026-11-25", last: "2026-11-26" }, previous: { start: "2026-10-25", last: "2026-10-26" },
+  });
+  assert.equal(comparableRanges("2027-02", 25, "2026-11-26"), null);
+  const data = { ...buildDemoData("2026-11-26"), spendings: [], categories: [{ id: "coffee", name: "카페", budget: 0, sort: 0 }] };
+  const joint = (date, amount) => ({ ...make(date, amount), owner: "joint" });
+  const [row] = ledgerUse(data, "2026-12", "2026-11-26",
+    [joint("2026-11-25", 23000), joint("2026-11-27", 50000)], [joint("2026-10-26", 9000), joint("2026-10-27", 50000)]);
+  assert.deepEqual([row.name, row.spent, row.change], ["카페", 73000, 14000]);
+  assert.equal(ledgerUse(data, "2026-12", "2026-11-26", [joint("2026-11-25", 1)], [])[0].change, null);
+});
+
+for (const [name, make] of Object.entries(CASES)) {
+  test(`분류 줄을 더하면 그달에 쓴 돈 전부이고, 고른 줄은 아래 기록의 합과 같다 — ${name}`, () => {
+    const { data, month, today } = { today: NOW, month: "2025-12", ...make() };
+    const rows = spendingsIn(data, month);
+    const use = ledgerUse(data, month, today, rows, spendingsIn(data, addMonths(month, -1)));
+    const total = (list) => list.reduce((a, r) => a + r.amount, 0);
+    assert.equal(use.reduce((a, r) => a + r.spent, 0), total(rows));
+    assert.equal(use.filter((r) => r.owner === "joint").reduce((a, r) => a + r.spent, 0), livingStatus(data, month, today).spent);
+    for (const r of use) assert.equal(r.spent, total(rows.filter((x) => lineOf(data, x) === r.key)), r.name);
+    assert.equal(new Set(use.map((r) => r.key)).size, use.length);
+  });
+}
+
+test("예산을 넘은 분류는 접지 않고, 기간이 다른 용돈은 예산과 견주지 않는다", () => {
+  const rows = [5, 4, 3, 2, 1, 0].map((n) => ({ key: `${n}`, spent: n, budget: n === 1 ? 0.5 : 10 }));
+  assert.deepEqual(topUse(rows).map((r) => r.key), ["5", "4", "3", "2", "1"]);
+  const { data } = CASES["용돈 기간이 다르다"]();
+  const use = ledgerUse(data, "2025-12", NOW, [], []);
+  assert.deepEqual([use.find((r) => r.key === "b").budget, Boolean(use.find((r) => r.key === "b").note)], [0, true]);
+  assert.equal(use.find((r) => r.key === "a").note, undefined);
 });
