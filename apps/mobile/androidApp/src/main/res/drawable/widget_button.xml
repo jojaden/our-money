@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 위젯의 지출 기록 버튼 (tokens brand — 두 테마 모두 같은 노랑 위에 어두운 글자) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FFE433" />
+    <corners android:radius="16dp" />
+</shape>
