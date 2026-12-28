@@ -58,41 +58,9 @@
 .budget-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 12px; }
 .budget-foot:empty { display: none; }
 
-/* ---------- 체크 요약 카드: 이름표 ─ 끝낸 수, 큰 숫자(남은 건수), 진행 막대, 남은 묶음 줄 ---------- */
-.check-sum .sum-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
-.check-sum .sum-head .num { color: var(--label-2); font: 600 14px/20px var(--font-display); }
-.check-sum .hero-amt { margin: 2px 0 0; }
-.check-sum .meter { margin: 14px 0 0; }
-/* 모두 끝낸 카드(체크 요약·홈 할 일): 큰 숫자·막대 대신 한 줄 — ✓ 11월 체크를 모두 끝냈어요 · 20 / 20 */
-.done-line { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--label-1); font: 600 16px/22px var(--font-text); }
-.done-line svg { flex: none; width: 22px; height: 22px; color: var(--positive-ink); stroke-width: 2.2; }
-.done-line .num { margin-left: auto; color: var(--label-2); font: 600 14px/20px var(--font-display); }
-.done-line + .more-row { margin-top: 12px; }
-.sum-left { margin: 16px 0 -8px; padding: 6px 0 0; border-top: 0.6px solid var(--line); list-style: none; }
-.sum-left button { display: grid; grid-template-columns: minmax(0, 1fr) auto 18px; align-items: center; gap: 8px; width: calc(100% + 24px); min-height: 48px; margin: 0 -12px; padding: 0 12px; border: 0; border-radius: var(--radius-small); background: transparent; color: var(--label-1); font: 500 15.5px/22px var(--font-text); text-align: left; transition: background-color var(--dur-fast) ease; }
-.sum-left button:active { background: var(--fill-2); }
-.sum-left .v { color: var(--label-2); font: 500 14.5px/20px var(--font-text); font-variant-numeric: tabular-nums; }
-.sum-left .v .money { color: var(--label-1); font-weight: 600; }
-.sum-left svg { width: 18px; height: 18px; color: var(--label-2); }
-/* 요약 줄을 눌러 내려가면 섹션 제목이 위 막대에 가리지 않게 */
-.group-head h2 { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 72px); }
-@media (prefers-reduced-motion: reduce) {
-  .sum-left button { transition: none; }
-}
-
 /* ---------- 칸 나눈 진행 막대 (StepTrack) ---------- */
 
-/* 월급날 카드: 제목 → 메타 줄 → 진행 막대 → 기한 줄 → 할 일 줄 */
-.payday .card-head { margin-bottom: 6px; }
-.payday .card-head h3 { font: 600 17px/24px var(--font-text); letter-spacing: -0.01em; }
-.step-meta { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--label-2); font: 500 12.5px/18px var(--font-text); }
-.step-meta svg { flex: none; width: 14px; height: 14px; margin-top: 2px; stroke-width: 2; }
-.step-meta b { color: var(--label-2); font-family: var(--font-display); font-weight: 600; }
-.step-meta strong { color: var(--label-2); font-weight: 600; }
-.step-meta .money { color: var(--label-2); }
-/* 모르는 곳을 그 자리에서 정하기: 월급날 카드 머리의 월급통장 줄, 옮길 통장을 모르는 이체 줄의 버튼 */
-.fix-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0 4px; padding: 10px 12px; border-radius: var(--radius-control); background: var(--fill-2); color: var(--label-2); font: 500 13.5px/19px var(--font-text); }
-.fix-line .btn { flex: none; }
+/* 모르는 곳을 그 자리에서 정하기: 옮길 통장을 모르는 이체 줄의 버튼 */
 .row .fix-btn { margin-top: 8px; max-width: 100%; }
 /* 좁은 폰(320px)에서도 끝까지 읽히게 */
 .row .t.fix-t { white-space: normal; }
@@ -106,9 +74,6 @@
 .step-track i { position: relative; flex: 1; overflow: hidden; border-radius: var(--radius-full); background: var(--fill-2); }
 .step-track i::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--brand); box-shadow: inset 0 0 0 1px var(--brand-line); transform: translateX(-100%); transition: transform var(--dur-value) var(--ease-standard); }
 .step-track i.done::after { transform: none; }
-.payday .rows { margin-top: 10px; }
-/* 상대 월급날의 콕 찌르기 줄 — 설명은 흐리게, 버튼은 오른쪽 */
-.payday .card-foot .s { min-width: 0; color: var(--label-2); font: 400 13px/18px var(--font-text); }
 @media (prefers-reduced-motion: reduce) {
   .step-track i::after { transition: none; }
 }
@@ -118,7 +83,6 @@
    축·눈금은 물러나게(rule·faint), 값은 글자색으로. 누르거나 끌면 그날 두 달 누적 말풍선 */
 .curve { padding-bottom: 8px; }
 .curve p { margin: 0; }
-.curve-title { display: grid; gap: 2px; margin: 0; }
 /* 큰 금액 — 이름표는 작고 흐리게, 금액만 크게 (색 대신 크기로 강조, 두 테마 같은 모습) */
 .hero-label { color: var(--label-2); font: 600 15px/20px var(--font-text); letter-spacing: -0.01em; }
 .hero-amt { color: var(--label-1); font: 700 34px/40px var(--font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
@@ -150,7 +114,6 @@
 .curve-plot .cross circle { stroke: var(--bg-elevated); stroke-width: 2; }
 .curve-plot .cross .then { fill: var(--chart-comparison); }
 .curve-plot .cross .now { fill: var(--brand-line); }
-.curve-unit { position: absolute; top: -18px; left: 6px; color: var(--label-2); font: 500 11px/14px var(--font-text); }
 .curve-tip { position: absolute; z-index: 1; display: grid; gap: 1px; padding: 8px 12px; border-radius: var(--radius-small); background: var(--bg-elevated); box-shadow: var(--elevation-2); color: var(--label-1); font: 500 12.5px/17px var(--font-text); width: max-content; max-width: 100%; pointer-events: none; transform: translateX(10px); }
 .curve-tip.to-l { transform: translateX(calc(-100% - 10px)); transform-origin: right center; }
 /* 누르면 말풍선이 살짝 작은 데서 커지며 나타나고(기준선·점은 흐린 데서), 손을 떼면 그 자리에서 흐려지며 사라진다.
@@ -162,36 +125,7 @@
 @keyframes cross-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .curve-tip, .curve-plot .cross { animation: none; transition: none; } .curve-tip.off, .curve-plot .cross.off { display: none; } }
 .curve-tip .then { color: var(--label-2); }
-.curve-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-top: 10px; color: var(--label-2); font: 500 13px/18px var(--font-text); }
-.curve-foot .r { display: grid; justify-items: end; }
-.curve-foot b { color: var(--label-1); font: 700 16px/22px var(--font-display); }
-.curve-foot small { font: inherit; }
 /* 예산 목록: 이름 ─ %(숫자) → 예산 대비 막대(Meter thin, accent 한 색) → 쓴 돈 / 예산 */
-.buckets .neg { color: var(--negative-ink); }
-.buckets { width: 100%; margin: 16px 0 0; padding: 0; list-style: none; text-align: left; }
-.buckets li { padding: 12px 0; }
-.buckets li + li { background: linear-gradient(var(--line), var(--line)) 0 0 / 100% 0.6px no-repeat; }
-.buckets .bh { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; }
-.buckets .n { font: 500 16px/24px var(--font-text); letter-spacing: -0.01em; }
-.buckets .meter { margin: 8px 0 6px; }
-.buckets .v { color: var(--label-2); font: 500 12.5px/16px var(--font-text); font-variant-numeric: tabular-nums; }
-.buckets b { font: 700 20px/26px var(--font-display); font-variant-numeric: tabular-nums; }
-
-/* ---------- 이번 달 기록 (StatTiles) ---------- */
-
-/* 두 칸씩. 타일이 글자 8개(8em)보다 좁아지면(큰 글자) 한 칸으로 */
-.stat-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8em, calc((100% - 10px) / 2))), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
-.stat-tiles .stat { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 14px; border-radius: var(--radius-inner); background: var(--bg-elevated); box-shadow: var(--shadow-card); }
-.stat-tiles .ic { width: 38px; height: 38px; }
-/* 좁은 폰(360px, 묶음 328px·타일 약 159px)에서는 아이콘 옆에 금액이 들어가지 않아 잘렸다 → 아이콘을 금액 위로 올린다 */
-.stat-tiles { container: stat-tiles / inline-size; }
-@container stat-tiles (max-width: 21.25em) { .stat-tiles .stat { flex-direction: column; align-items: flex-start; gap: 8px; } }
-.stat-tiles .ic svg { width: 22px; height: 22px; }
-.stat-tiles .stat div { min-width: 0; }
-.stat-tiles .stat .ic { flex: none; }
-.stat-tiles b { display: block; font: 700 18px/24px var(--font-display); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.stat-tiles b span { margin-left: 1px; color: var(--label-2); font-size: 0.72em; font-weight: 600; }
-.stat-tiles small { display: block; color: var(--label-2); font: 500 12.5px/16px var(--font-text); }
 
 /* ---------- 하루별 지출 막대 (DailyBars) ---------- */
 

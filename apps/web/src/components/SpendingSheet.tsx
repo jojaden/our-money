@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Icon } from "./ds/Icon";
 import type { Account, Data, Owner, PayKind, Spending } from "@/lib/types";
-import { REVIEW_LABEL } from "@/lib/types";
+import { PAY_KIND_LABEL, REVIEW_LABEL } from "@/lib/types";
 import { useData, type SaveResult } from "@/lib/store";
 import { upsertOp } from "@/lib/repo";
 import { hasLivingReserve, installmentShare, monthOf, nameOf } from "@/lib/calc";
@@ -19,6 +19,7 @@ import { Suggest } from "./Suggest";
 import { num, parseYmd, rase, shortDate, ymd } from "@/lib/format";
 import { haptic } from "@/lib/native";
 import { CategoryIcon } from "./ui";
+import { PersonMark } from "./ds/PersonMark";
 import { afterSheet } from "./ds/Layer";
 import { Sheet } from "./ds/Sheet";
 import { Segmented } from "./ds/Segmented";
@@ -48,7 +49,7 @@ export function newId() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `sp-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export function SpendingSheet({ open, session, onOpenChange, editing, preset, host }: { open: boolean; session: number; onOpenChange: (v: boolean) => void; editing?: Spending; /** 자주 쓰는 지출로 채워서 열고 금액칸에 초점 */ preset?: Preset; /** 시트 대신 판으로 열 자리 (ds/Sheet) */ host?: HTMLElement | null }) {
+export function SpendingSheet({ open, session, onOpenChange, editing, host }: { open: boolean; session: number; onOpenChange: (v: boolean) => void; editing?: Spending; /** 시트 대신 판으로 열 자리 (ds/Sheet) */ host?: HTMLElement | null }) {
   const { data, me, today, upsert, batchResult, remove, toast } = useData();
   const receipt = useReceipt();
   const s = data.settings;
@@ -76,6 +77,8 @@ export function SpendingSheet({ open, session, onOpenChange, editing, preset, ho
   const [autoOwner, setAutoOwner] = useState(false);
   // 자주 쓰는 지출 버튼으로 시작한 기록인지 (spendings.source)
   const [fromPreset, setFromPreset] = useState(false);
+  // 누른 자주 쓰는 지출 — 그 칸을 고른 것으로 보이고, 채운 내용을 금액 아래에 알린다
+  const [picked, setPicked] = useState<Preset | null>(null);
   // 저장을 서버가 거절하면(연결 문제가 아닌 거절·다른 폰이 먼저 고침) 적던 내용으로 시트를 다시 연다
   const [restore, setRestore] = useState<{ row: Spending; why: SaveFailure; session: number } | null>(null);
   // 다시 연 시트인지(와 그 이유) — 안에 이유 한 줄을 두고, 수정이면 다시 불러온 줄의 rev 로 저장한다
@@ -137,6 +140,7 @@ export function SpendingSheet({ open, session, onOpenChange, editing, preset, ho
       setAutoCat(false);
       setAutoOwner(false);
       setFromPreset(r.source === "preset");
+      setPicked(null);
       setRestore(null);
       return;
     }
@@ -177,15 +181,7 @@ export function SpendingSheet({ open, session, onOpenChange, editing, preset, ho
     setAutoCat(false);
     setAutoOwner(Boolean(card && card.owner === "joint"));
     setFromPreset(false);
-    if (preset) {
-      applyPreset(preset);
-      // 금액을 바꾸러 온 것이라 금액칸을 잡고 숫자를 통째로 고르게 한다 (시트가 다 열린 뒤에)
-      window.setTimeout(() => {
-        const el = document.getElementById("sp-amount") as HTMLInputElement | null;
-        el?.focus({ preventScroll: true });
-        el?.select();
-      }, 380);
-    }
+    setPicked(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, session, editing, cards, today, me]);
 
@@ -225,6 +221,7 @@ export function SpendingSheet({ open, session, onOpenChange, editing, preset, ho
     applyPreset({ memo: sp.memo.trim(), category_id: sp.category_id, pay_kind: sp.pay_kind, account_id: sp.account_id, owner: sp.owner, amount: sp.amount, count: 1 });
     // 자주 쓰는 지출 버튼으로 쓴 기록(source preset)은 아니다
     setFromPreset(false);
+    setPicked(null);
     if (typed > 0) setAmount(typed);
   };
 
@@ -347,6 +344,7 @@ export function SpendingSheet({ open, session, onOpenChange, editing, preset, ho
       setMonths(1);
       setEventId(null);
       setFromPreset(false);
+      setPicked(null);
       setTouched((t) => ({ ...t, category: false }));
       document.getElementById("sp-amount")?.focus({ preventScroll: true });
       document.querySelector(".sheet-body")?.scrollTo({ top: 0, behavior: still() ? "auto" : "smooth" });
@@ -403,6 +401,7 @@ export function SpendingSheet({ open, session, onOpenChange, editing, preset, ho
   };
 
   const dateChoice = date === today ? "today" : date === shiftDay(today, -1) ? "yesterday" : date === shiftDay(today, -2) ? "2days" : "other";
+  const payName = accountOptions.find((a) => a.value === (account ?? ""))?.label ?? PAY_KIND_LABEL[payKind];
   const ownerAcc = account && account !== MINE ? data.accounts.find((a) => a.id === account) : null;
 
   // 적던 내용이 있으면 바깥 누르기·끌어내리기로 닫히지 않게 (새 기록은 금액·메모를 적었을 때, 수정은 원래 값에서 바뀌었을 때)
@@ -485,6 +484,15 @@ export function SpendingSheet({ open, session, onOpenChange, editing, preset, ho
         <span className="unit" aria-hidden="true">원</span>
       </div>
       {tried && invalid && <p className="cap-hint" id="sp-amount-error">{invalid}</p>}
+      {picked ? (
+        <div className="picked" role="status">
+          {amount === picked.amount && <p>지난번에 쓴 금액이에요. 다르면 눌러서 고쳐요</p>}
+          <p className="to">
+            <PersonMark owner={owner} size={16} />
+            {[owner === "joint" ? "공동 생활비" : `${nameOf(s, owner)} 용돈`, payName, dateChoice === "today" ? "오늘" : shortDate(date)].join(" · ")}
+          </p>
+        </div>
+      ) : (
       <div className="quick">
         {[10_000, 50_000, 100_000].map((v) => (
           <button key={v} type="button" onClick={() => setAmount(amount + v)}>
@@ -497,6 +505,7 @@ export function SpendingSheet({ open, session, onOpenChange, editing, preset, ho
           </button>
         )}
       </div>
+      )}
 
       {!editing && presets.length > 0 && (
         <div className="field" style={{ marginTop: 22 }}>
@@ -505,9 +514,12 @@ export function SpendingSheet({ open, session, onOpenChange, editing, preset, ho
             {presets.map((p) => {
               const cat = data.categories.find((c) => c.id === p.category_id);
               return (
-                <button key={p.memo} type="button" className="preset" onClick={() => applyPreset(p)}>
+                <button key={p.memo} type="button" className="preset" aria-pressed={picked?.memo === p.memo} onClick={() => {
+                  applyPreset(p);
+                  setPicked(p);
+                }}>
                   <CategoryIcon visual={categoryVisual(cat?.name)} size="sm" />
-                  <span>
+                  <span style={{ minWidth: 0 }}>
                     <span className="t" style={{ display: "block" }}>
                       {p.memo}
                     </span>

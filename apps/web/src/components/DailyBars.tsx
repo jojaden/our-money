@@ -6,7 +6,7 @@ import { num, parseYmd, short, ymd } from "@/lib/format";
 import { useRevealOnce } from "./reveal";
 
 /** 스크린타임처럼 하루별 지출 막대 + 평균선. 막대를 누르면 그날 금액을 보여준다. */
-export function DailyBars({ rows, month, cycleStart, today }: { rows: { date: string; amount: number }[]; month: string; cycleStart: number; today: string }) {
+export function DailyBars({ rows, month, cycleStart, today, picked, onPick }: { rows: { date: string; amount: number }[]; month: string; cycleStart: number; today: string; picked: string | null; onPick: (day: string | null) => void }) {
   const days = useMemo(() => {
     const p = periodOf(month, cycleStart);
     const out: { date: string; amount: number; future: boolean }[] = [];
@@ -51,7 +51,8 @@ export function DailyBars({ rows, month, cycleStart, today }: { rows: { date: st
   // 막대 높이(0~1). 쓴 날은 보이게 3% 이상, 앞으로 올 날은 null(3px 자리 표시)
   const bars = days.map((d) => (d.future ? null : d.amount > 0 ? Math.max(0.03, d.amount / top) : 0));
   // 달을 넘겨도 화면을 새로 그리지 않으므로(PageMotion) 막대는 지난 달 높이에서 CSS 전환으로 이어 간다
-  const shown = sel !== null ? days[sel] : null;
+  const at = sel ?? days.findIndex((d) => d.date === picked);
+  const shown = days[at] ?? null;
   const label = (s: string) => {
     const d = parseYmd(s);
     return `${d.getMonth() + 1}/${d.getDate()}`;
@@ -98,12 +99,14 @@ export function DailyBars({ rows, month, cycleStart, today }: { rows: { date: st
             <button
               key={d.date}
               type="button"
-              className={`db ${bars[i] === null ? "future" : ""} ${d.date === today ? "today" : ""} ${sel === i ? "sel" : ""}`}
+              className={`db ${bars[i] === null ? "future" : ""} ${d.date === today ? "today" : ""} ${at === i ? "sel" : ""}`}
               aria-label={`${label(d.date)} ${num(d.amount)}원`}
               onMouseEnter={() => setSel(i)}
               onFocus={() => setSel(i)}
               onBlur={() => setSel(null)}
-              onClick={() => setSel(sel === i ? null : i)}
+              aria-pressed={d.date === picked}
+              disabled={d.future}
+              onClick={() => onPick(d.date === picked ? null : d.date)}
             >
               <span style={{ ["--h" as string]: bars[i] ?? 0 }} />
             </button>

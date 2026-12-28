@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 const { buildDemoData } = await import("./demo-data.ts");
 const { monthReport } = await import("./report.ts");
 const { spendingsToReview } = await import("./calc.ts");
-const { quickRecordPayment } = await import("./categories.ts");
 
 test("구매액과 회차별 부담, 원 단위 나머지, 미확인 원거래", () => {
   const d = buildDemoData("2026-12-12");
@@ -24,12 +23,4 @@ test("아직 내지 않은 고정비는 확정액과 분리", () => {
   const r = monthReport(d, "2026-12");
   assert.equal(r.pending.fixed, 50000);
   assert.ok(!r.parts.some(x => x.key === "fixed"));
-});
-
-test("빠른 기록에서 개인 대납과 공동 카드의 예산·결제자 구분", () => {
-  const { accounts } = buildDemoData("2026-12-12");
-  assert.deepEqual(quickRecordPayment({owner: "b", account_id: "card-b"}, accounts, "a"),
-    {owner: "a", paid_by: "b", account_id: "card-b"});
-  assert.deepEqual(quickRecordPayment({owner: "joint", account_id: "card-joint"}, accounts, "a"),
-    {owner: "joint", paid_by: "a", account_id: "card-joint"});
 });

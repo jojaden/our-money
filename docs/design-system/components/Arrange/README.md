@@ -6,9 +6,6 @@
 | 화면 | 처음 순서 (`Slot` 이름) | 고정 |
 |---|---|---|
 | 홈 | `living` · `todo` · `today` · `allowance` · `cards` · `recent` | 확인할 지출·지난달 마감·함께한 달 |
-| 플랜 | `flow` · `income` · `fixed` · `living` · `allowance` · `saving` · `goals` · `import` | — |
-| 체크 | `summary` · `payday` · `fixed` · `saving` · `cards` · `settle` · `todos` · `close` | — |
-| 가계부 | `curve` · `cat` · `stat` · `list` | — |
 
 저장된 순서에서 모르는 이름은 버리고, 빠진 카드(새로 생긴 카드)는 처음 순서의 자리에 끼워 넣습니다. 내용이 없는 카드(정산 없음, 목표 없음)는 `Slot` 도 두지 않아 간격이 비지 않습니다.
 

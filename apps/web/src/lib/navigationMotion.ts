@@ -12,6 +12,9 @@ export function completeNavigationMotion(href?: string) {
 /** 이 탭에서 앱 안으로 몇 번 들어왔는지 — 0 이면 주소로 바로 연 첫 화면이라 뒤로 갈 앱 화면이 없다 */
 export const historyDepth = (): number => window.history.state?.[POSITION] ?? 0;
 
+/** 뒤로 와서 다시 그린 화면인지 — 그러면 보던 자리를 지키고, 주소가 가리키는 것을 다시 열지 않는다. 이동이 끝난 뒤(effect)에만 맞다 */
+export const cameBack = (): boolean => document.documentElement.dataset.navigation === "back";
+
 /** 상세 화면의 "‹ 이전" 단추 — 앱 안에서 들어왔으면 history 뒤로(기록이 쌓이지 않게), 주소로 바로 열었으면 fallback 으로 바꿔 놓는다 */
 export function leaveDetail(router: { back(): void; replace(href: string): void }, fallback: string, fromApp = true) {
   document.documentElement.dataset.navigation = "back";
@@ -19,9 +22,20 @@ export function leaveDetail(router: { back(): void; replace(href: string): void 
   else router.replace(fallback);
 }
 
+/** 가계부에서 고른 사람·분류·날짜. 뒤로 가면 풀리게 주소에 남기지만 같은 페이지라 화면 전환은 하지 않는다 */
+const IN_PAGE = ["who", "cat", "day", "view"];
+const isLedger = (path: string) => /^\/ledger\/?$/.test(path);
+
+export function pageSearch(path: string, search: string): string {
+  const q = new URLSearchParams(search);
+  if (isLedger(path)) IN_PAGE.forEach((k) => q.delete(k));
+  return q.toString();
+}
+
 const route = (href: string) => {
   const url = new URL(href, window.location.href);
-  return `${url.pathname.replace(/\/$/, "") || "/"}${url.search}`;
+  const search = pageSearch(url.pathname, url.search);
+  return `${url.pathname.replace(/\/$/, "") || "/"}${search ? `?${search}` : ""}`;
 };
 
 /** Next의 기록을 보존하며 페이지 앞뒤 방향만 추적한다. 시트·해시 이동은 같은 페이지다. */

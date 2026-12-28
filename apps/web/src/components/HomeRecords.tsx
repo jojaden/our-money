@@ -41,7 +41,7 @@ function RecordRow({ row, recent, detail, payer, pane }: { row: MonthSpending; r
       onAnimationEnd={() => setArriving(false)}
       onClick={(e) => {
         e.currentTarget.focus({ preventScroll: true });
-        openSpending(row, undefined, { pane });
+        openSpending(row, { pane });
       }}
       lead={<CategoryIcon visual={spendingVisual(data, row)} />}
       trail={<div className="r"><Money value={-row.amount} />{Boolean(row.review?.length) && <div><Tag tone="warning">확인 필요</Tag></div>}</div>}>

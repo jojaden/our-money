@@ -2,26 +2,15 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Spending } from "@/lib/types";
-import { periodOf } from "@/lib/calc";
-import { num, parseYmd, ymd } from "@/lib/format";
-import { TextTabs, useRolling } from "./ui";
-import { Progress } from "./ds/Progress";
+import { periodOf, sum } from "@/lib/calc";
+import { monthDay, monthLabel, monthName, num, parseYmd, ymd } from "@/lib/format";
+import { useRolling } from "./ui";
 import { Morph } from "./Morph";
-import { useRevealOnce } from "./reveal";
 import { BreakableAmount } from "./ds/BreakableAmount";
-import { Card } from "./ds/Card";
-
-export interface CurveBucket {
-  key: "living" | "allowance";
-  name: string;
-  budget: number;
-  spent: number;
-  note?: string;
-}
 
 const VW = 340;
-const VH = 184;
-const PAD = { l: 34, r: 10, t: 12, b: 24 };
+const VH = 160;
+const PAD = { l: 3, r: 3, t: 12, b: 24 };
 const PW = VW - PAD.l - PAD.r;
 const PH = VH - PAD.t - PAD.b;
 
@@ -41,13 +30,6 @@ function cumulative(days: string[], rows: Pick<Spending, "date" | "amount">[]): 
   return days.map((d) => (acc += byDay.get(d) ?? 0));
 }
 
-/** 축 눈금: 0 과 위쪽 두 칸 (만원 단위로 반올림) */
-function ticks(max: number): number[] {
-  if (max <= 0) return [0];
-  const step = Math.max(10_000, Math.ceil(max / 2 / 100_000) * 100_000);
-  return [0, step, step * 2];
-}
-
 /** 범례의 선 조각 — 그래프와 같은 선 모양(이번 달 실선, 지난달 점선)이라 색을 구분하지 못해도 읽힌다 */
 const LegendLine = () => (
   <svg viewBox="0 0 18 4" width="18" height="4">
@@ -58,10 +40,9 @@ const LegendLine = () => (
 const md = (d: string) => `${Number(d.slice(5, 7))}.${d.slice(8)}`;
 
 /**
- * 가계부 머리 — 이번 달 누적 지출 (토스 "이번 달 누적 지출금액" 참고).
- * 이번 달은 Illuminating 면 + 진한 노랑 선, 지난달은 회색 비교 선. 오늘 자리에 세로 점선.
- * 그래프를 누르거나 끌면 그날의 두 달 누적이 말풍선으로 뜬다. 아래에는 생활비·용돈 예산 줄을 둔다.
- * daily 를 주면 "누적 / 하루별" 글자 탭이 생기고, 하루별에서는 그래프 자리에 daily 를 그린다.
+ * 가계부 머리 — 이번 달에 쓴 돈과 누적 그래프.
+ * 누르거나 끌면 그날의 두 달 누적이 말풍선으로 뜨고, 손을 떼면 그날이 골라진다. 세로로 넘기면(pointercancel) 고르지 않는다.
+ * 고른 날이 있으면 맨 위 금액이 그날까지 쓴 돈으로 바뀐다. daily 는 하루별로 볼 때 그래프 자리에 그린다.
  */
 export function SpendCurve({
   month,
@@ -70,7 +51,10 @@ export function SpendCurve({
   today,
   rows,
   prevRows,
-  buckets,
+  compare,
+  startDaily,
+  picked,
+  onPick,
   daily,
 }: {
   month: string;
@@ -79,11 +63,13 @@ export function SpendCurve({
   today: string;
   rows: Pick<Spending, "date" | "amount">[];
   prevRows: Pick<Spending, "date" | "amount">[];
-  buckets: CurveBucket[];
-  /** 하루별 지출 막대 (가계부) */
-  daily?: React.ReactNode;
+  /** 지난달 기록을 다 불러왔는지 */
+  compare: "ready" | "loading" | "failed";
+  startDaily: boolean;
+  picked: string | null;
+  onPick: (day: string | null) => void;
+  daily: React.ReactNode;
 }) {
-  const bucketsGrown = useRevealOnce("buckets");
   const days = daysOf(month, cycleStart);
   const prevDays = daysOf(prevMonth, cycleStart);
   const n = days.length;
@@ -92,33 +78,40 @@ export function SpendCurve({
   const live = today >= days[0] && today <= days[n - 1];
   const now = cumulative(days, rows).slice(0, upto + 1);
   const then = cumulative(prevDays, prevRows).slice(0, n);
-  const top = ticks(Math.max(1, ...now, ...then));
-  const yMax = top[top.length - 1] || 1;
+  const yMax = Math.max(1, ...now, ...then);
   const x = (i: number) => PAD.l + (n > 1 ? (i / (n - 1)) * PW : PW / 2);
   const y = (v: number) => PAD.t + PH - (v / yMax) * PH;
+  // 양 끝 날짜 글자와 겹치지 않는 자리에만 가운데 글자를 둔다
+  const axisAt = (i: number) => x(i) > 52 && x(i) < VW - 52;
   const line = (vs: number[]) => vs.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
   const area = now.length ? `${line(now)} L${x(now.length - 1).toFixed(1)} ${y(0)} L${x(0)} ${y(0)} Z` : "";
 
-  const spent = now.at(-1) ?? 0;
+  // 할부처럼 날짜가 오늘보다 뒤인 몫도 이번 달에 쓴 돈이다 — 아래 분류 줄의 합과 같다
+  const spent = sum(rows, (r) => r.amount);
+  const spentAt = now.at(-1) ?? 0;
   const at = Math.max(0, upto);
   const prevAt = then[Math.min(at, then.length - 1)] ?? 0;
-  const diff = spent - prevAt;
+  const diff = spentAt - prevAt;
+  const pickedAt = picked === null ? -1 : days.indexOf(picked);
 
-  const [view, setView] = useState<"sum" | "daily">("sum");
+  const [view, setView] = useState<"sum" | "daily">(startDaily ? "daily" : "sum");
   const [hover, setHover] = useState<number | null>(null);
   const svg = useRef<SVGSVGElement>(null);
   const plot = useRef<HTMLDivElement>(null);
   const tipEl = useRef<HTMLDivElement>(null);
   // 말풍선이 그래프 폭에서 차지하는 몫 — 글자를 키우면 넓어지므로 떠 있는 말풍선에서 다시 잰다
   const [tipShare, setTipShare] = useState(0.42);
+  const dayAt = (e: React.PointerEvent) => {
+    const r = svg.current!.getBoundingClientRect();
+    const vx = ((e.clientX - r.left) / r.width) * VW;
+    return Math.min(Math.max(0, upto), Math.max(0, Math.round(((vx - PAD.l) / PW) * (n - 1))));
+  };
   const pick = (e: React.PointerEvent) => {
-    const r = svg.current?.getBoundingClientRect();
-    if (!r) return;
+    if (!svg.current || upto < 0) return;
     const shown = tipEl.current?.offsetWidth;
     const box = plot.current?.clientWidth;
     if (shown && box) setTipShare(Math.min(1, shown / box));
-    const vx = ((e.clientX - r.left) / r.width) * VW;
-    setHover(Math.min(n - 1, Math.max(0, Math.round(((vx - PAD.l) / PW) * (n - 1)))));
+    setHover(dayAt(e));
   };
   // 손을 떼면 말풍선·기준선이 그 자리에서 흐려지며 사라진다 — 사라지는 동안 마지막 날을 붙들어 둔다
   const [held, setHeld] = useState<number | null>(null);
@@ -164,57 +157,44 @@ export function SpendCurve({
     const shift = left < 0 ? -left : left + w > room ? room - left - w : 0;
     el.style.translate = shift ? `${shift}px 0` : "";
   });
-  const pctOf = (v: number, b: number) => (b > 0 ? Math.round((v / b) * 100) : 0);
-
   // 기록이 늘면 큰 금액이 이전 값에서 굴러 바뀐다 (홈 예산 카드와 같은 useRolling)
-  const spentShown = useRolling(spent);
+  const shownAt = pickedAt >= 0 ? pickedAt : null;
+  const spentShown = useRolling(shownAt === null ? spent : now[shownAt] ?? 0);
+  const daySpent = shownAt === null ? 0 : (now[shownAt] ?? 0) - (now[shownAt - 1] ?? 0);
+  const mark = h ?? shownAt;
+  const which = monthName(month, live ? month : "");
   return (
-    <Card as="section" className="curve" aria-labelledby="curve-h">
-      {/* 이름표는 작고 흐리게, 금액만 크게 — 색 대신 크기로 강조한다 */}
-      <h2 id="curve-h" className="curve-title">
-        <span className="hero-label">이번 달 누적 지출</span>
-        <span className="hero-amt">
-          <BreakableAmount value={spentShown} unit={<small>원</small>} />
-        </span>
+    <section className="curve" aria-labelledby="curve-h">
+      <h2 id="curve-h" className="lg-title">
+        <span>{shownAt !== null ? `${monthDay(days[shownAt])}까지 쓴 돈` : `${which} 쓴 돈 · 공동과 두 사람 용돈`}</span>
+        <span className="lg-total"><BreakableAmount value={spentShown} unit={<small>원</small>} /></span>
       </h2>
-      {upto >= 0 && then.length > 0 && (
-        <p className="curve-sub">
-          지난달 이맘때보다{" "}
-          {diff === 0 ? "똑같이 썼어요" : (
-            <>
-              <b>{num(Math.abs(diff))}원</b> {diff > 0 ? "더" : "덜"} 썼어요
-            </>
-          )}
-        </p>
-      )}
+      <p className="curve-sub">
+        {shownAt !== null ? (
+          <>이날 하루에 <b>{num(daySpent)}원</b> 썼어요</>
+        ) : upto < 0 ? "아직 시작하지 않은 달이에요"
+          : compare === "loading" ? "지난달 기록을 불러오고 있어요"
+          : compare === "failed" ? "지난달 기록을 불러오지 못해 비교하지 못했어요"
+          : prevRows.length === 0 ? "지난달 기록이 없어 비교하지 않았어요"
+          : (
+          <>
+            {live ? "지난달 이맘때" : `${monthLabel(prevMonth)}`}보다 {diff === 0 ? "똑같이 썼어요" : <><b>{num(Math.abs(diff))}원</b> {diff > 0 ? "더" : "덜"} 썼어요</>}
+          </>
+        )}
+      </p>
 
       <div className="curve-controls">
-        {daily && (
-          <TextTabs
-            label="그래프"
-            value={view}
-            onChange={setView}
-            options={[
-              { value: "sum", label: "누적" },
-              { value: "daily", label: "하루별" },
-            ]}
-          />
-        )}
-        {/* 범례는 빈 폭이 부족하면 다음 줄로 옮긴다. */}
-        <div className={`curve-legend${daily && view === "daily" ? " off" : ""}`} aria-hidden="true">
-          <span className="then">
-            <LegendLine />
-            지난달
-          </span>
-          <span className="now">
-            <LegendLine />
-            이번 달
-          </span>
+        <div className={`curve-legend${view === "daily" ? " off" : ""}`} aria-hidden="true">
+          <span className="now"><LegendLine />{live ? "이번 달" : monthLabel(month)}</span>
+          <span className="then"><LegendLine />{live ? "지난달" : monthLabel(prevMonth)}</span>
         </div>
+        <button type="button" className="lg-view" onClick={() => setView((v) => (v === "sum" ? "daily" : "sum"))}>
+          {view === "sum" ? "하루별로 보기" : "누적으로 보기"}
+        </button>
       </div>
       {/* 누적 ↔ 하루별: 옛 그래프는 흐려지며 빠지고 새 그래프가 떠오르며, 카드 높이가 따라간다 (Morph) */}
       <Morph track=":scope > *">
-      {daily && view === "daily" ? (
+      {view === "daily" ? (
         <div className="curve-daily">{daily}</div>
       ) : (
       <>
@@ -228,34 +208,46 @@ export function SpendCurve({
           data-no-arrange=""
           data-no-swipe=""
           onPointerDown={pick}
+          onPointerUp={(e) => {
+            pick(e);
+            const day = days[dayAt(e)];
+            if (upto >= 0 && day) onPick(day);
+          }}
           onPointerMove={(e) => (e.pointerType === "mouse" || e.buttons ? pick(e) : undefined)}
           onPointerLeave={() => setHover(null)}
           onPointerCancel={() => setHover(null)}
         >
-          {top.map((t) => (
-            <g key={t}>
-              <line className="grid" x1={PAD.l} x2={VW - PAD.r} y1={y(t)} y2={y(t)} />
-              <text className="ax" x={PAD.l - 6} y={y(t) + 4} textAnchor="end">
-                {t === 0 ? "0" : `${num(Math.round(t / 10_000))}`}
-              </text>
-            </g>
-          ))}
+          <line className="grid" x1={PAD.l} x2={VW - PAD.r} y1={y(0)} y2={y(0)} />
           <text className="ax" x={PAD.l} y={VH - 6}>{md(days[0])}</text>
           <text className="ax" x={VW - PAD.r} y={VH - 6} textAnchor="end">{md(days[n - 1])}</text>
-          {live && <line className="today" x1={x(upto)} x2={x(upto)} y1={PAD.t} y2={PAD.t + PH} />}
+          {(shownAt !== null || live) && axisAt(shownAt ?? upto) && (
+            <text className="ax on" x={x(shownAt ?? upto)} y={VH - 6} textAnchor="middle">{shownAt !== null ? md(days[shownAt]) : "오늘"}</text>
+          )}
+          {live && shownAt === null && <line className="today" x1={x(upto)} x2={x(upto)} y1={PAD.t} y2={PAD.t + PH} />}
           {then.length > 1 && <path className="then" d={line(then)} />}
           {area && <path className="fill" d={area} />}
           {now.length > 1 && <path className="now" d={line(now)} />}
           {now.length > 0 && <circle className="end" cx={x(now.length - 1)} cy={y(spent)} r={4.5} />}
-          {h !== null && (
-            <g className={`cross${leaving ? " off" : ""}`}>
-              <line x1={x(h)} x2={x(h)} y1={PAD.t} y2={PAD.t + PH} />
-              {then[h] !== undefined && <circle className="then" cx={x(h)} cy={y(then[h])} r={4} />}
-              {now[h] !== undefined && <circle className="now" cx={x(h)} cy={y(now[h])} r={4} />}
+          {mark !== null && (
+            <g className={`cross${leaving && shownAt === null ? " off" : ""}`}>
+              <line x1={x(mark)} x2={x(mark)} y1={PAD.t} y2={PAD.t + PH} />
+              {then[mark] !== undefined && <circle className="then" cx={x(mark)} cy={y(then[mark])} r={4} />}
+              {now[mark] !== undefined && <circle className="now" cx={x(mark)} cy={y(now[mark])} r={4} />}
             </g>
           )}
         </svg>
-        <span className="curve-unit" aria-hidden="true">만원</span>
+        {upto >= 0 && (
+          <input
+            type="range"
+            className="curve-range"
+            aria-label="날짜 고르기"
+            min={0}
+            max={upto}
+            value={shownAt ?? upto}
+            aria-valuetext={`${monthDay(days[shownAt ?? upto])}까지 ${num(now[shownAt ?? upto])}원`}
+            onChange={(e) => onPick(days[Number(e.target.value)])}
+          />
+        )}
         {h !== null && tip && (
           <div
             ref={tipEl}
@@ -273,16 +265,6 @@ export function SpendCurve({
         )}
       </div>
 
-      {upto >= 0 && (
-        <div className="curve-foot">
-          <span>{Number(days[at].slice(5, 7))}월 {Number(days[at].slice(8))}일 기준</span>
-          <span className="r">
-            <b>{num(spent)}원</b>
-            {then.length > 0 && <small>지난달 같은 날 {num(prevAt)}원</small>}
-          </span>
-        </div>
-      )}
-
       <table className="sr-only">
         <caption>날짜별 누적 지출</caption>
         <thead>
@@ -298,19 +280,6 @@ export function SpendCurve({
       )}
       </Morph>
 
-      <ul className={`buckets${bucketsGrown ? "" : " flat"}`}>
-        {buckets.map((b) => (
-          <li key={b.key}>
-            <p className="bh">
-              <span className="n">{b.name}</span>
-              <b className={b.spent > b.budget ? "neg" : undefined}>{pctOf(b.spent, b.budget)}%</b>
-            </p>
-            <Progress thin value={b.budget > 0 ? b.spent / b.budget : 0} over={b.spent > b.budget} />
-            <p className="v">{num(b.spent)} / {num(b.budget)}원</p>
-            {b.note && <p className="v">{b.note}</p>}
-          </li>
-        ))}
-      </ul>
-    </Card>
+    </section>
   );
 }

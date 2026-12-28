@@ -43,11 +43,10 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 
 /* ---------- 그리드 ---------- */
 
-.stack { display: grid; gap: var(--layout-section-gap); }
 .grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--layout-section-gap); align-items: start; }
 .grid > *, .card { min-width: 0; }
 @media (min-width: 1024px) {
-  .stack, .grid { gap: 16px; }
+  .grid { gap: 16px; }
   .grid { grid-template-columns: repeat(12, minmax(0, 1fr)); }
   .span-7 { grid-column: span 7; }
   .span-5 { grid-column: span 5; }
@@ -121,8 +120,6 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 
 .dot { border-radius: 999px; }
 .dot.left { background: var(--bucket-left); box-shadow: inset 0 0 0 1px var(--label-3); }
-.keytick { display: inline-flex; align-items: center; gap: 6px; }
-.keytick::before { content: ""; width: 2px; height: 12px; border-radius: 2px; background: var(--label-1); }
 
 /* ---------- 체크: 이체 화살표 줄, 나눠 내는 몫 ---------- */
 
@@ -191,23 +188,30 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 .quick button:active { transform: scale(0.94); background: var(--brand-soft); color: var(--brand-ink); }
 
 .auto-tag { margin-left: 6px; color: var(--brand-ink); font-size: 12px; font-weight: 600; }
-.presets { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 14px -20px 0; padding: 0 20px 2px; }
-.presets::-webkit-scrollbar { display: none; }
+/* 자주 쓰는 지출을 고르면 금액 더하기 자리에 채운 내용이 온다 — 같은 높이라 아래 칸이 밀리지 않는다 */
+.quick, .picked { min-height: 40px; }
+.picked { margin-top: 10px; font: 500 13px/18px var(--font-text); color: var(--label-2); }
+.picked p { margin: 0; }
+.picked .to { display: flex; align-items: center; gap: 6px; margin-top: 2px; color: var(--label-1); font-size: 15px; font-weight: 600; line-height: 20px; }
+.presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
 .preset {
   display: flex;
   align-items: center;
   gap: 10px;
-  flex: none;
-  padding: 8px 14px 8px 8px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 7px 10px;
   border: 0;
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--fill-2);
   text-align: left;
   transition: transform 240ms var(--ease-spring), background-color 160ms ease;
 }
-.preset:active { transform: scale(0.95); background: var(--brand-soft); }
-.preset .t { font-size: 14px; font-weight: 600; white-space: nowrap; }
-.preset .s { color: var(--label-2); font-size: 12px; white-space: nowrap; }
+.preset:active { transform: scale(0.97); background: var(--brand-soft); }
+.preset[aria-pressed="true"] { background: var(--brand-soft); color: var(--brand-ink); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--brand-ink) 30%, transparent); }
+.preset .t { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.preset .s { color: var(--label-2); font-size: 14px; overflow-wrap: anywhere; }
+.preset[aria-pressed="true"] .s { color: inherit; }
 
 /* ---------- 첫 달 안내 ---------- */
 
@@ -473,7 +477,7 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 }
 
 /* 할 일 일정: 앞 동그라미는 체크, 가운데는 눌러서 고치기 */
-.row-open { min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.row-open { display: block; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 
 /* 이번 달 할 일: 끝낸 비율 막대 — 다른 진행과 같은 Meter(thin, accent) */
 .month-todo .mt-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin-bottom: 8px; color: var(--label-2); font: 600 13px/18px var(--font-text); }

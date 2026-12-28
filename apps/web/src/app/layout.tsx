@@ -11,6 +11,8 @@ import "./wallet.css";
 import "./shell.css";
 import "./home.css";
 import "./plan.css";
+import "./check.css";
+import "./ledger.css";
 
 
 export const metadata: Metadata = {

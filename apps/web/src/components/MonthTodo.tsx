@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { taskHref } from "@/lib/check";
 import { useMemo, useState } from "react";
 import type { CalEvent } from "@/lib/types";
 import { REPEAT_LABEL } from "@/lib/types";
@@ -82,7 +83,7 @@ export function MonthTodo({ month, onOpenEvent, hold, className = "" }: { month:
                   <div className="rows" style={{ ["--inset" as string]: "40px" }}>
                     {shown.map((t) => (
                       <HoldMenu key={t.key} label={`${t.title} 메뉴`} actions={hold.forTask(t, month)}>
-                        <TaskRow task={t} />
+                        <TaskRow task={t} link={{ href: taskHref(t.key), ...{ "data-check-month": month } }} />
                       </HoldMenu>
                     ))}
                   </div>

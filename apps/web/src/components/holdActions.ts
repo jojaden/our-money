@@ -1,5 +1,6 @@
 "use client";
 
+import { taskHref } from "@/lib/check";
 import { Check, Copy, Layers, ListChecks, Pencil, Settings as Gear, Share, Trash2, Undo2 } from "lucide-react";
 import type { CalEvent, MonthItem, Settings, Spending } from "@/lib/types";
 import { useData } from "@/lib/store";
@@ -97,14 +98,14 @@ export function useHoldActions(nav: HoldNav) {
   };
 
   /** 나갈 돈 체크 (카드값·이체·납부·정산) */
-  const forCheck = (done: boolean, toggle: () => void, month: string, item?: MonthItem): HoldAction[] => [
+  const forCheck = (key: string, done: boolean, toggle: () => void, month: string, item?: MonthItem): HoldAction[] => [
     doneAction(done, toggle),
-    { label: "체크에서 보기", icon: ListChecks, run: () => nav.go("/check/", month) },
+    { label: "체크에서 보기", icon: ListChecks, run: () => nav.go(taskHref(key), month) },
     ...(item ? [{ label: "플랜에서 보기", icon: Layers, run: () => nav.go("/plan/", month) }] : []),
   ];
 
   /** 모아 보기의 할 일 줄 — 일정 할 일이면 일정 메뉴, 아니면 체크 메뉴 */
-  const forTask = (t: Task, month: string): HoldAction[] => (t.todo ? forEvent(t.todo.occ) : forCheck(t.done, t.toggle, month, t.item));
+  const forTask = (t: Task, month: string): HoldAction[] => (t.todo ? forEvent(t.todo.occ) : forCheck(t.key, t.done, t.toggle, month, t.item));
 
   const forPayday = (month?: string): HoldAction[] => [
     { label: "체크에서 나누기", icon: ListChecks, run: () => nav.go("/check/", month) },

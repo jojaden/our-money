@@ -185,7 +185,7 @@ function CalendarMonth({ linkedDay }: { linkedDay: string | null }) {
     const link = (e.target as Element).closest<HTMLElement>("a[data-check-month]");
     if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    leave("/check/", link.dataset.checkMonth);
+    leave(`/check/${new URL(link.getAttribute("href")!, location.href).search}`, link.dataset.checkMonth);
   };
   const monthSpent = [...spent.entries()].filter(([d]) => inMonth(d)).reduce((a, [, v]) => a + v, 0);
   // 이번 달 일정: 기간·반복 일정은 이번 달 첫날 한 번만

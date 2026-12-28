@@ -1,6 +1,8 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { cameBack } from "@/lib/navigationMotion";
 import { ChevronRight } from "lucide-react";
 import type { HistoryRow, MonthInflow, MonthItem, Owner, Person, PlanItem } from "@/lib/types";
 import { METHOD_LABEL } from "@/lib/types";
@@ -44,6 +46,14 @@ export default function PlanPage() {
   const saved = monthRow(data, month);
   const m = saved ?? blankMonth(data, month);
   const [sheet, setSheet] = useState<{ open: boolean; item?: MonthItem; payer?: Owner; focus?: "source" }>({ open: false });
+  // 체크의 `플랜에서 고치기`로 왔으면 그 항목의 등록 화면을 연다. 닫고 다른 곳에 갔다가 뒤로 왔을 때는 다시 열지 않는다
+  const q = useSearchParams();
+  const [asked] = useState(() => data.month_items.find((i) => i.month === month && i.id === q.get("item")));
+  useEffect(() => {
+    if (!asked || cameBack()) return;
+    const frame = requestAnimationFrame(() => setSheet({ open: true, item: asked }));
+    return () => cancelAnimationFrame(frame);
+  }, [asked]);
   usePrimaryAction("항목 추가", "add", () => setSheet({ open: true }));
   const [salaryOpen, setSalaryOpen] = useState(false);
   const [payday, setPayday] = useState<Person | null>(null);

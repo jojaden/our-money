@@ -7,7 +7,7 @@
 //   요약이 있는 날(오늘 빼고)은 당일(0일 전) 일정 미리 알림을 따로 보내지 않는다. 채널은 예전 앱도 아는 event·due 를 쓴다.
 
 import type { Data, Person } from "./types";
-import type { PaydayGroup, Task } from "@/components/tasks";
+import type { PaydayGroup, Task } from "./tasks";
 import { addDays, eventTodo, occurrences, timeText } from "./calendar";
 import { nameOf, paydayDate } from "./calc";
 import { dateWithDay, num } from "./format";
