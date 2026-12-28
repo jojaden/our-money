@@ -71,6 +71,7 @@ import java.util.UUID
  *   화면 테마: {"type":"theme","dark","choice"} 시스템 막대·바탕·위젯 색. 폰 알림: {"type":"reminders","items"} 앞으로의 알림 저장,
  *   {"type":"notify-status"} 허용 여부를 "ourmoney-notify", 종류별 여부를 "ourmoney-notify-kinds" 로 알리기, {"type":"notify-ask"} 허용 묻기, {"type":"notify-settings"} 알림 설정 화면.
  * - 위젯·폰 알림을 누르면 EXTRA OPEN=calendar|check|ledger|record 로 열린다: 처음 열거나 웹이 아직 준비되지 않았으면 그 주소로, 이미 열려 있으면 웹에 "ourmoney-open" 을 알려 옮긴다.
+ * - Play 에 새 버전이 있으면 업데이트해야 쓸 수 있다 (MustUpdate).
  * - 뒤로 가기는 웹의 기록을 따른다 (웹은 시트·상세를 기록 한 칸으로 연다).
  */
 class MainActivity : ComponentActivity() {
@@ -80,6 +81,7 @@ class MainActivity : ComponentActivity() {
     /** 웹이 "ourmoney-open" 을 들을 수 있나 — 자료까지 불러온 화면만 READY 메시지를 보낸다 */
     private var webReady = false
     private lateinit var root: FrameLayout
+    private val mustUpdate = MustUpdate(this, ::isDark)
     private val home: Uri by lazy { BuildConfig.WEB_URL.toUri() }
     private val origin: String by lazy { "${home.scheme}://${home.authority}" }
 
@@ -90,10 +92,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         splash.setKeepOnScreenCondition { !webShown }
         Handler(Looper.getMainLooper()).postDelayed({ webShown = true }, SPLASH_MAX_MS)
-        // 웹이 마지막으로 알린 테마(없으면 기기 다크 모드)로 시작해 웹이 뜨기 전에도 막대·바탕이 맞게
-        val dark = getSharedPreferences(PREFS, MODE_PRIVATE).let { p ->
-            if (p.contains(DARK)) p.getBoolean(DARK, false) else (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        }
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         // 위젯 목록의 예시 그림을 시스템에 올린다 (앱 버전이 바뀐 뒤 한 번)
         WidgetPreviews.syncAsync(this)
@@ -121,7 +119,7 @@ class MainActivity : ComponentActivity() {
 
         // 웹뷰는 시스템 막대·키보드 안쪽에 둔다 (웹은 env(safe-area-inset-*) 없이도 가려지지 않는다)
         root = FrameLayout(this).apply { addView(web) }
-        applyTheme(dark)
+        applyTheme(isDark())
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val i = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime() or WindowInsetsCompat.Type.displayCutout())
             v.setPadding(i.left, i.top, i.right, i.bottom)
@@ -150,6 +148,12 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         CardNoticeListener.refresh(this)
         notifyResume()
+        mustUpdate.check()
+    }
+
+    /** 웹이 마지막으로 알린 테마(없으면 기기 다크 모드) — 웹이 뜨기 전에도 막대·바탕이 맞게 */
+    private fun isDark(): Boolean = getSharedPreferences(PREFS, MODE_PRIVATE).let { p ->
+        if (p.contains(DARK)) p.getBoolean(DARK, false) else (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     }
 
     private fun notifyResume() {
@@ -266,6 +270,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        mustUpdate.close()
         web.destroy()
         super.onDestroy()
     }
