@@ -2,9 +2,13 @@ package com.jojaden.ourmoney.core.calendar
 
 import com.jojaden.ourmoney.core.calc.isHoliday
 import com.jojaden.ourmoney.core.calc.isSpecialDay
+import com.jojaden.ourmoney.core.json.date
+import com.jojaden.ourmoney.core.json.flag
+import com.jojaden.ourmoney.core.json.text
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.plus
@@ -21,7 +25,7 @@ import kotlinx.serialization.json.intOrNull
 /** 날짜 칸 아래 점 — 일정은 입력한 사람, 월급날은 그 사람, 카드값·이체는 나갈 돈 (웹 달력과 같은 색) */
 enum class Dot { A, B, JOINT, OUT }
 
-/** 다가오는 것 하나. note 는 웹이 만든 시간·금액 글("오후 7시", "+380만"), income 이면 초록. check 는 체크(카드값·이체·납부·할 일), done 은 끝낸 체크 */
+/** 다가오는 것 하나. note 는 웹이 만든 시간·금액 글("오후 7시", "+380만"), income 이면 초록. check 는 체크(카드값·이체·납부·할 일), done 은 끝낸 체크, auto 는 저절로 나가는 고정비 */
 data class UpItem(
     val start: LocalDate,
     val end: LocalDate,
@@ -31,6 +35,7 @@ data class UpItem(
     val income: Boolean,
     val check: Boolean = false,
     val done: Boolean = false,
+    val auto: Boolean = false,
 )
 
 /** 그날 체크 — 끝낸 수 / 전체 수 */
@@ -38,13 +43,16 @@ data class CheckCount(val done: Int, val total: Int) {
     val all: Boolean get() = total > 0 && done >= total
 }
 
-/** 웹이 넘긴 달력 요약 — [from, to] 날짜의 점과 체크 수, 다가오는 것 */
+/** 웹이 넘긴 달력 요약 — [from, to] 날짜의 점과 체크 수, 다가오는 것, 보낼 것과 쓸 수 있는 돈(예전 웹이면 null), 넘긴 시각 */
 data class WidgetCalendar(
     val from: LocalDate,
     val to: LocalDate,
     val dots: Map<LocalDate, List<Dot>>,
     val up: List<UpItem>,
     val checks: Map<LocalDate, CheckCount> = emptyMap(),
+    val send: List<SendItem>? = null,
+    val money: WidgetMoney? = null,
+    val at: LocalDateTime? = null,
 ) {
     /** 요약이 그 날짜를 담고 있나 (오래 앱을 안 열면 이번 달이 범위 밖일 수 있다) */
     operator fun contains(date: LocalDate): Boolean = date >= from && date <= to
@@ -58,6 +66,12 @@ data class WidgetCalendar(
     /** 체크만 — 아직 안 끝낸 것을 앞에, 끝낸 것은 뒤에 두고 각각 가까운 순서로 */
     fun upcomingChecks(today: LocalDate, n: Int): List<UpItem> =
         up.filter { it.end >= today && it.check }.sortedWith(compareBy<UpItem> { it.done }.thenBy { it.start }).take(n)
+
+    /** 이번 주·오늘 한눈에 위젯의 목록 — 일정·카드값·할 일·고정비를 날짜순으로, 끝낸 것은 뺀다 */
+    fun agenda(today: LocalDate): List<UpItem> = up.filter { it.end >= today && !it.done }.sortedBy { maxOf(it.start, today) }
+
+    /** 그날의 대표 하나 (여러 날 일정은 걸친 날마다) */
+    fun onDay(d: LocalDate): List<UpItem> = up.filter { !it.done && d >= it.start && d <= it.end }
 
     /** 일정과 체크를 섞어 n 개 — 일정 먼저 절반, 나머지는 체크. 한쪽이 모자라면 다른 쪽으로 채운다 */
     fun mix(today: LocalDate, n: Int): List<UpItem> {
@@ -94,7 +108,7 @@ fun parseWidgetCalendar(json: String): WidgetCalendar? {
         val end = x.date("e")?.takeIf { it >= s } ?: s
         val title = x.text("t", 40).takeIf { it.isNotBlank() } ?: return@mapNotNull null
         val check = x.flag("k")
-        UpItem(s, end, title, DOTS[x.text("c", 8)] ?: Dot.JOINT, x.text("n", 20), (x["in"] as? JsonPrimitive)?.booleanOrNull == true, check, check && x.flag("d"))
+        UpItem(s, end, title, DOTS[x.text("c", 8)] ?: Dot.JOINT, x.text("n", 20), (x["in"] as? JsonPrimitive)?.booleanOrNull == true, check, check && x.flag("d"), check && x.flag("f"))
     }
     val checks = (o["chk"] as? JsonObject).orEmpty().mapNotNull { (k, v) ->
         val d = date(k)?.takeIf { it >= from && it <= to } ?: return@mapNotNull null
@@ -103,22 +117,8 @@ fun parseWidgetCalendar(json: String): WidgetCalendar? {
         val total = (pair.getOrNull(1) as? JsonPrimitive)?.intOrNull ?: return@mapNotNull null
         if (total !in 1..MAX_CHECKS || done !in 0..total) null else d to CheckCount(done, total)
     }.toMap()
-    return WidgetCalendar(from, to, dots, up, checks)
+    return WidgetCalendar(from, to, dots, up, checks, parseSend(o), parseMoney(o), parseAt(o))
 }
-
-private fun date(s: String?): LocalDate? = s?.takeIf { it.length == 10 }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-
-private fun JsonObject.date(key: String): LocalDate? = date((this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content)
-
-/** 1 또는 true 면 켜진 것 */
-private fun JsonObject.flag(key: String): Boolean {
-    val p = this[key] as? JsonPrimitive ?: return false
-    return p.booleanOrNull == true || p.intOrNull == 1
-}
-
-/** 글 칸 — 줄바꿈 같은 제어 문자는 빼고 max 글자까지 */
-private fun JsonObject.text(key: String, max: Int): String =
-    ((this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "").filter { !it.isISOControl() }.trim().take(max)
 
 /** 그 달의 칸: 일요일부터 시작하는 주 단위, 그 달이 아닌 칸은 null (애플 달력 위젯처럼 비워 둔다) */
 fun monthCells(year: Int, month: Int): List<LocalDate?> {
@@ -127,6 +127,12 @@ fun monthCells(year: Int, month: Int): List<LocalDate?> {
     val length = first.daysUntil(first.plus(DatePeriod(months = 1)))
     val cells = (lead + length + 6) / 7 * 7
     return List(cells) { i -> (i - lead).takeIf { it in 0 until length }?.let { first.plus(DatePeriod(days = it)) } }
+}
+
+/** 그 날이 든 주의 일요일부터 토요일 */
+fun weekOf(d: LocalDate): List<LocalDate> {
+    val sunday = d.plus(DatePeriod(days = -(d.dayOfWeek.isoDayNumber % 7)))
+    return List(7) { sunday.plus(DatePeriod(days = it)) }
 }
 
 /** 일요일·토요일 */

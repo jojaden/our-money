@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 달력 위젯의 아직 안 끝낸 체크 고리 — 색은 코드에서 칠한다 (웹 달력의 빈 체크 고리와 같다) -->
+<!-- 달력 위젯의 아직 안 끝낸 체크 고리 — 색은 코드에서 칠한다 (웹 달력의 빈 체크 고리와 같다).
+     투명한 solid 를 지우지 말 것: 없으면 색을 입힐 때 안드로이드가 속까지 채워 점이 된다 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="@android:color/transparent" />
     <stroke android:width="1.5dp" android:color="#FFFFFF" />
     <size android:width="6dp" android:height="6dp" />
 </shape>

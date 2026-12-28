@@ -1,19 +1,17 @@
 package com.jojaden.ourmoney.notice
 
-import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import com.jojaden.ourmoney.MainActivity
+import com.jojaden.ourmoney.PrivateFile
 import com.jojaden.ourmoney.R
+import com.jojaden.ourmoney.canNotify
 import com.jojaden.ourmoney.core.notice.Expect
 import com.jojaden.ourmoney.core.notice.Match
 import com.jojaden.ourmoney.core.notice.Payment
@@ -22,7 +20,6 @@ import com.jojaden.ourmoney.core.notice.Sureness
 import com.jojaden.ourmoney.core.notice.matchPayment
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
@@ -34,7 +31,7 @@ import java.util.UUID
 
 /** 웹이 넘긴 이번 달 남은 할 일 — 맞출 때만 쓴다 */
 object Expects {
-    private const val FILE = "notice-expect.json"
+    private val FILE = PrivateFile("notice-expect.json")
     private const val MAX = 300
 
     /** 웹이 보낸 목록을 검사해서 저장 (모양이 틀린 줄은 버린다) */
@@ -54,15 +51,17 @@ object Expects {
                     .put("cardName", o.optString("cardName").take(30).takeIf { it.isNotBlank() } ?: JSONObject.NULL),
             )
         }
-        File(context.filesDir, FILE).writeText(out.toString())
+        FILE.write(context, out.toString())
     }
 
     @Synchronized
+    fun clear(context: Context) = FILE.delete(context)
+
+    @Synchronized
     fun list(context: Context): List<Expect> {
-        val f = File(context.filesDir, FILE)
-        if (!f.exists()) return emptyList()
+        val text = FILE.read(context) ?: return emptyList()
         return runCatching {
-            val arr = JSONArray(f.readText())
+            val arr = JSONArray(text)
             (0 until arr.length()).map { i ->
                 val o = arr.getJSONObject(i)
                 Expect(
@@ -87,7 +86,7 @@ object Expects {
 
 /** 맞춘 것 대기열 — new(방금 맞춤) · confirmed(사람이 "체크하기") · dismissed("아니에요") */
 object MatchQueue {
-    private const val FILE = "notice-matches.json"
+    private val FILE = PrivateFile("notice-matches.json")
     private const val MAX = 50
     /** 오래된 것은 버린다 (그달이 지나면 쓸모없다) */
     private const val KEEP_MS = 40L * 24 * 60 * 60 * 1000
@@ -96,14 +95,11 @@ object MatchQueue {
 
     data class Entry(val id: String, val key: String, val title: String, val amount: Long, val sure: Boolean, val state: String, val at: Long, val what: String)
 
-    private fun file(context: Context) = File(context.filesDir, FILE)
-
     @Synchronized
     fun list(context: Context): List<Entry> {
-        val f = file(context)
-        if (!f.exists()) return emptyList()
+        val text = FILE.read(context) ?: return emptyList()
         return runCatching {
-            val arr = JSONArray(f.readText())
+            val arr = JSONArray(text)
             (0 until arr.length()).map { i ->
                 val o = arr.getJSONObject(i)
                 Entry(o.getString("id"), o.getString("key"), o.getString("title"), o.getLong("amount"), o.getBoolean("sure"), o.getString("state"), o.getLong("at"), o.optString("what"))
@@ -119,7 +115,7 @@ object MatchQueue {
                     .put("sure", it.sure).put("state", it.state).put("at", it.at).put("what", it.what),
             )
         }
-        file(context).writeText(arr.toString())
+        FILE.write(context, arr.toString())
     }
 
     /**
@@ -134,7 +130,9 @@ object MatchQueue {
         val repost = now.any { it.key == key && kotlin.math.abs(at - it.at) < SAME_MS }
         if (waiting || repost) return null
         val e = Entry(UUID.randomUUID().toString(), key, m.expect.title, m.expect.amount, m.sureness == Sureness.SURE, "new", at, what)
-        write(context, (listOf(e) + now.filterNot { it.key == key && it.state == "new" }).take(MAX))
+        val (replaced, rest) = now.partition { it.key == key && it.state == "new" }
+        replaced.forEach { MatchNotifier.cancel(context, it.id) }
+        write(context, (listOf(e) + rest).take(MAX))
         return e
     }
 
@@ -154,10 +152,19 @@ object MatchQueue {
         return arr
     }
 
-    /** 웹이 체크를 마친 것은 지운다 */
+    /** 웹이 체크를 마친 것은 지운다 — "앱을 열면 체크돼요" 알림도 함께 */
     @Synchronized
     fun remove(context: Context, ids: Set<String>) {
-        if (ids.isNotEmpty()) write(context, list(context).filterNot { it.id in ids })
+        if (ids.isEmpty()) return
+        val (done, rest) = list(context).partition { it.id in ids }
+        done.forEach { MatchNotifier.cancel(context, it.id) }
+        write(context, rest)
+    }
+
+    @Synchronized
+    fun clear(context: Context) {
+        list(context).forEach { MatchNotifier.cancel(context, it.id) }
+        FILE.delete(context)
     }
 }
 
@@ -168,10 +175,6 @@ object MatchQueue {
  */
 object MatchNotifier {
     private const val CHANNEL = "pay-match"
-
-    fun canNotify(context: Context): Boolean =
-        NotificationManagerCompat.from(context).areNotificationsEnabled() &&
-            (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
 
     fun show(context: Context, e: MatchQueue.Entry) {
         if (!canNotify(context)) return
@@ -240,7 +243,7 @@ class MatchActionReceiver : BroadcastReceiver() {
  * 아직 웹이 가져가지 않은 결제의 취소가 오면 둘 다 지운다(가져간 뒤의 취소는 웹이 원래 기록에 "취소 확인"을 단다).
  */
 object SpendQueue {
-    private const val FILE = "notice-spends.json"
+    private val FILE = PrivateFile("notice-spends.json")
     private const val MAX = 100
     private const val KEEP_MS = 40L * 24 * 60 * 60 * 1000
     /** 같은 결제가 다른 앱 알림으로 또 오는 간격 */
@@ -248,14 +251,11 @@ object SpendQueue {
 
     data class Entry(val id: String, val cancel: Boolean, val amount: Long, val merchant: String?, val last4: String?, val months: Int?, val at: Long, val hint: String? = null)
 
-    private fun file(context: Context) = File(context.filesDir, FILE)
-
     @Synchronized
     fun list(context: Context): List<Entry> {
-        val f = file(context)
-        if (!f.exists()) return emptyList()
+        val text = FILE.read(context) ?: return emptyList()
         return runCatching {
-            val arr = JSONArray(f.readText())
+            val arr = JSONArray(text)
             (0 until arr.length()).map { i ->
                 val o = arr.getJSONObject(i)
                 Entry(
@@ -273,7 +273,7 @@ object SpendQueue {
     private fun write(context: Context, all: List<Entry>) {
         val arr = JSONArray()
         all.forEach { arr.put(json(it)) }
-        file(context).writeText(arr.toString())
+        FILE.write(context, arr.toString())
     }
 
     private fun json(e: Entry) = JSONObject().put("id", e.id).put("cancel", e.cancel).put("amount", e.amount)
@@ -311,6 +311,9 @@ object SpendQueue {
     fun remove(context: Context, ids: Set<String>) {
         if (ids.isNotEmpty()) write(context, list(context).filterNot { it.id in ids })
     }
+
+    @Synchronized
+    fun clear(context: Context) = FILE.delete(context)
 }
 
 /**

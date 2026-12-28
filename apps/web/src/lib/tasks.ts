@@ -152,7 +152,7 @@ export function buildTasks(
 ) {
   const s = data.settings;
   const m = monthRow(data, month);
-  if (!m) return { tasks: [], transfers: [], pays: [], bills: [], settle: null, paydays: [], started: false };
+  if (!m) return { tasks: [], transfers: [], pays: [], fixed: [], bills: [], settle: null, paydays: [], started: false };
   const items = itemsOf(data, month);
   const acc = accountMap(data.accounts);
   const accName = (id: string | null) => (id ? acc.get(id)?.name ?? "삭제된 계좌" : "계좌 미지정");
@@ -267,7 +267,7 @@ export function buildTasks(
     });
   }
 
-  const pays: Task[] = items.filter(paysOnCheck).map((i) => {
+  const payTask = (i: MonthItem): Task => {
     const via = i.method === "card_auto" ? accName(i.card_id) : accName(i.account_id);
     const paid = actualAmount(i);
     // 누가 낼지 정한 항목은 그 사람의 체크 (남의 고정비도 내가 내기로 했으면 내 몫이다). 나눠 내는 줄은 줄마다 그 사람
@@ -289,7 +289,10 @@ export function buildTasks(
       item: i,
       toggle: () => togglePaid(i),
     };
-  });
+  };
+  const pays = items.filter(paysOnCheck).map(payTask);
+  // 저절로 나가는 고정비 — 체크 화면의 할 일은 아니라 tasks 에 넣지 않고, 폰 알림과 결제 알림 맞추기만 쓴다 (직접 보내는 것은 이체로 챙긴다)
+  const fixed = items.filter((i) => i.group === "fixed" && (i.method === "account_auto" || i.method === "card_auto")).map(payTask);
 
   const bills: Task[] = cardBills(data, month)
     .filter((b) => b.dueAmount > 0)
@@ -363,7 +366,7 @@ export function buildTasks(
     .sort((x, y) => x.date.localeCompare(y.date) || x.person.localeCompare(y.person));
 
   const tasks = [...transfers, ...pays, ...bills, ...(settle ? [settle] : [])];
-  return { tasks, transfers, pays, bills, settle, paydays, started: true };
+  return { tasks, transfers, pays, fixed, bills, settle, paydays, started: true };
 }
 
 /** [from, to] 의 일정 할 일 — 기간 일정은 끝 날이 기한 */

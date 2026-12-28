@@ -5,7 +5,7 @@ import type { ArrangePage, CardOrder, Check, Data, HistoryRow, Month, MonthItem,
 import { getRepo, hasSupabase, currentMember, supabase, LIST_TABLES, SNAPSHOT_KEY, ConflictError, RetryableError, upsertOp, deleteOp, type Change, type Op } from "./repo";
 import { addMonths, currentMonth, latestMonthBefore, monthRow, nameOf, paydayDate, paydayNextOf, periodOf, startItems, snapshotItems, withUserNames } from "./calc";
 import { createMonthMotion } from "./monthMotion";
-import { haptic } from "./native";
+import { claimApp, haptic, hideFromApp } from "./native";
 import { markArrival } from "./fresh";
 import { isDay } from "./calendar";
 import { num, ymd } from "./format";
@@ -490,7 +490,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setLoaded(null);
       }
       savedEmail.current = null;
-      if (!res || !res.member) authEmail.current = null;
+      if (!res || !res.member) {
+        authEmail.current = null;
+        hideFromApp();
+      } else claimApp(res.member.person);
       if (!res) setAuth({ state: "signed-out" });
       else if (!res.member) setAuth({ state: "not-member", email: res.email });
       else {

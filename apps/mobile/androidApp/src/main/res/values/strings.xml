@@ -10,7 +10,16 @@
     <string name="widget_wide_desc">오늘, 다가오는 일정 · 월급날 · 카드값, 이번 달 달력 (4×2)</string>
     <string name="widget_large">한지붕 큰 달력</string>
     <string name="widget_large_desc">날짜별 표시가 있는 이번 달 달력과 다가오는 것 (4×4)</string>
-    <string name="widget_loading">달력을 불러오는 중</string>
+    <string name="widget_send">한지붕 보낼 것</string>
+    <string name="widget_send_desc">가장 먼저 보낼 것 하나와 남은 개수 (2×1)</string>
+    <string name="widget_allowance">한지붕 내 용돈</string>
+    <string name="widget_allowance_desc">하루에 쓸 수 있는 내 용돈과 지출 기록 버튼 (2×2)</string>
+    <string name="widget_week">한지붕 이번 주</string>
+    <string name="widget_week_desc">이번 주 일정과 나갈 돈, 다음 일정 하나 (4×2)</string>
+    <string name="widget_glance">한지붕 오늘 한눈에</string>
+    <string name="widget_glance_desc">이번 주, 오늘 챙길 것, 쓸 수 있는 돈과 지출 기록 버튼 (4×4)</string>
+    <string name="widget_loading">불러오는 중</string>
+    <string name="remind_today">오늘 요약</string>
     <string name="remind_event">일정 미리 알림</string>
     <string name="remind_payday">월급날</string>
     <string name="remind_due">내일 나갈 돈</string>

@@ -19,8 +19,8 @@ android {
         applicationId = "com.jojaden.ourmoney"
         minSdk = 26
         targetSdk = 36
-        versionCode = 28
-        versionName = "1.3.0"
+        versionCode = 29
+        versionName = "1.3.1"
         // 웹앱 주소 — 디버그로 개발 서버를 열 때만 -PwebUrl=http://<맥 IP>:3000 (저장소에 IP 를 적지 않는다)
         val webUrl = providers.gradleProperty("webUrl").getOrElse("https://our-money-sage.vercel.app")
         buildConfigField("String", "WEB_URL", "\"$webUrl\"")
@@ -46,6 +46,8 @@ android {
         compose = true
         buildConfig = true
     }
+    // 위젯을 실제로 그려 보는 검사가 앱 자원(레이아웃·글)을 읽는다
+    testOptions.unitTests.isIncludeAndroidResources = true
 }
 
 dependencies {

@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useData } from "@/lib/store";
 import { addMonths, currentMonth } from "@/lib/calc";
-import { reminders } from "@/lib/reminders";
-import { toApp } from "@/lib/native";
+import { forOldApp, reminders } from "@/lib/reminders";
+import { appCan, toApp } from "@/lib/native";
 import { useTasks } from "./tasks";
 
 /**
@@ -19,12 +19,14 @@ export function ReminderSync() {
   // 다음 달 플랜에 드는 월급(migrations/023)은 한 달 앞서 들어와서, 달 말에는 다다음 달 월급날도 35일 안에 든다
   const after = useTasks(addMonths(month, 2));
   const items = useMemo(
-    () =>
-      reminders(data, me, today, [
+    () => {
+      const list = reminders(data, me, today, [
         { month, ...cur },
         { month: addMonths(month, 1), ...next },
         { month: addMonths(month, 2), ...after },
-      ]),
+      ]);
+      return appCan("today") ? list : forOldApp(list, today);
+    },
     [data, me, today, month, cur, next, after],
   );
   const latest = useRef(items);

@@ -19,6 +19,7 @@ import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
+import androidx.glance.action.Action
 import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.background
@@ -58,16 +59,18 @@ import kotlinx.datetime.plus
 // 테마는 웹 설정 › 화면을 따른다: 밝게·어둡게는 그 색으로, 기기 설정은 폰의 다크 모드에 맞춰 런처가 고른다(낮·밤 색 둘 다 넘김).
 
 /** 사람·버킷 색 — 테마와 상관없이 같다 */
-private object C {
+internal object C {
     val a = Color(DsColors.PERSON_A)
     val b = Color(DsColors.PERSON_B)
     val joint = Color(DsColors.PERSON_JOINT)
     val out = Color(DsColors.BUCKET_FIXED)
+    val allowance = Color(DsColors.BUCKET_ALLOWANCE)
+    val brand = Color(DsColors.BRAND)
     val onPrimary = ColorProvider(Color(DsColors.ON_BRAND)) // 노란 오늘 위 글자
 }
 
 /** 테마를 따르는 색 (라이트 값, 다크 값) */
-private class Pal(private val theme: String) {
+internal class Pal(private val theme: String) {
     private fun c(day: Long, night: Long): ColorProvider = when (theme) {
         "dark" -> ColorProvider(Color(night))
         "system" -> androidx.glance.color.ColorProvider(Color(day), Color(night))
@@ -80,6 +83,8 @@ private class Pal(private val theme: String) {
     val sunday = c(DsColors.NEGATIVE, DsColors.NEGATIVE_DARK)
     val saturday = c(DsColors.CALENDAR_SATURDAY, DsColors.CALENDAR_SATURDAY_DARK)
     val positive = c(DsColors.POSITIVE, DsColors.POSITIVE_DARK)
+    /** 막대의 빈 부분·저절로 나가는 돈의 바탕 */
+    val track = c(DsColors.FILL_3, DsColors.FILL_3_DARK)
     /** 바탕(surface)·나눔선(rule) — 모서리·밤 색을 런처가 고르도록 drawable 로 */
     val bg = when (theme) {
         "dark" -> R.drawable.widget_bg_dark
@@ -93,19 +98,19 @@ private class Pal(private val theme: String) {
     }
 }
 
-private val LocalPal = staticCompositionLocalOf { Pal("light") }
+internal val LocalPal = staticCompositionLocalOf { Pal("light") }
 
-private fun Dot.color() = when (this) {
+internal fun Dot.color() = when (this) {
     Dot.A -> C.a
     Dot.B -> C.b
     Dot.JOINT -> C.joint
     Dot.OUT -> C.out
 }
 
-private val WEEK = listOf("일", "월", "화", "수", "목", "금", "토")
-private val WEEKDAY = listOf("월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일")
+internal val WEEK = listOf("일", "월", "화", "수", "목", "금", "토")
+internal val WEEKDAY = listOf("월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일")
 
-private fun style(size: TextUnit, color: ColorProvider, bold: Boolean = false, strike: Boolean = false) =
+internal fun style(size: TextUnit, color: ColorProvider, bold: Boolean = false, strike: Boolean = false) =
     TextStyle(
         color = color,
         fontSize = size,
@@ -113,16 +118,18 @@ private fun style(size: TextUnit, color: ColorProvider, bold: Boolean = false, s
         textDecoration = if (strike) TextDecoration.LineThrough else null,
     )
 
-/** 위젯 한 장 — 어디를 눌러도 앱의 달력 화면. theme 은 light · dark · system. kind 가 null 이면 놓인 크기를 따른다 */
+/** 앱을 여는 동작 — 어느 화면으로(MainActivity.OPEN_*) */
+internal fun openApp(to: String): Action = actionStartActivity<MainActivity>(actionParametersOf(ActionParameters.Key<String>(MainActivity.OPEN) to to))
+
+/** 위젯 한 장 — 버튼이 아닌 곳을 누르면 그 위젯에 맞는 화면. theme 은 light · dark · system. kind 가 null 이면 놓인 크기를 따른다 */
 @Composable
 fun CalendarContent(cal: WidgetCalendar?, today: LocalDate, theme: String, kind: WidgetKind? = null) {
     val pal = Pal(theme)
     val size = LocalSize.current
-    val wide = kind == WidgetKind.WIDE || kind == WidgetKind.LARGE || (kind == null && size.width >= 250.dp)
+    val wide = kind?.wide ?: (size.width >= 250.dp)
     val tall = kind == WidgetKind.LARGE || (kind == null && size.height >= 260.dp)
-    // 2×1 은 높이가 낮은 런처가 많아 안쪽 여백과 날짜 글자를 줄인다
-    val low = kind == WidgetKind.TODAY && size.height < 90.dp
-    val open = actionStartActivity<MainActivity>(actionParametersOf(ActionParameters.Key<String>(MainActivity.OPEN) to MainActivity.OPEN_CALENDAR))
+    // 2×1 은 높이가 낮은 런처가 많아 안쪽 여백과 글자를 줄인다
+    val low = (kind == WidgetKind.TODAY || kind == WidgetKind.SEND) && !roomFor(100.dp)
     val rounded = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         GlanceModifier.cornerRadius(android.R.dimen.system_app_widget_background_radius)
     } else {
@@ -131,13 +138,19 @@ fun CalendarContent(cal: WidgetCalendar?, today: LocalDate, theme: String, kind:
     CompositionLocalProvider(LocalPal provides pal) {
         Box(
             GlanceModifier.fillMaxSize().appWidgetBackground().background(ImageProvider(pal.bg)).then(rounded)
-                .clickable(open).padding(if (wide) 16.dp else if (low) 10.dp else 12.dp),
+                .clickable(openApp(kind?.opens ?: MainActivity.OPEN_CALENDAR)).padding(if (wide) 16.dp else if (low) 10.dp else 12.dp),
         ) {
-            when {
-                kind == WidgetKind.TODAY -> Today(cal, today, low)
-                wide && tall -> Large(cal, today)
-                wide -> Medium(cal, today)
-                else -> MonthGrid(cal, today, dots = false, header = true)
+            when (kind) {
+                WidgetKind.TODAY -> Today(cal, today, low)
+                WidgetKind.SEND -> Send(cal, today, low)
+                WidgetKind.ALLOWANCE -> Allowance(cal, today)
+                WidgetKind.WEEK -> Week(cal, today)
+                WidgetKind.GLANCE -> Glance(cal, today)
+                else -> when {
+                    wide && tall -> Large(cal, today)
+                    wide -> Medium(cal, today)
+                    else -> MonthGrid(cal, today, dots = false, header = true)
+                }
             }
         }
     }
@@ -238,16 +251,17 @@ private fun MonthGrid(cal: WidgetCalendar?, today: LocalDate, dots: Boolean, hea
     }
 }
 
-private fun dayColor(index: Int, base: ColorProvider, pal: Pal) = when (index) {
+internal fun dayColor(index: Int, base: ColorProvider, pal: Pal) = when (index) {
     0 -> pal.sunday
     6 -> pal.saturday
     else -> base
 }
 
-/** 날짜 아래 표시: 일정은 사람 색 점(최대 둘), 체크는 색 없는 고리(안 끝낸 게 있으면 빈 고리, 모두 끝냈으면 노랗게 채움) */
-private class Marks(val events: List<Dot>, val check: CheckCount?)
+/** 날짜 아래 표시: 일정은 사람 색 점(최대 둘), 체크는 색 없는 고리(안 끝낸 게 있으면 빈 고리, 모두 끝냈으면 노랗게 채움).
+ * auto: 남은 것이 모두 저절로 나가는 돈이라 고리 대신 회색 점 (사람이 할 것만 고리로 그리는 위젯) */
+internal class Marks(val events: List<Dot>, val check: CheckCount?, val auto: Boolean = false)
 
-private fun marksOf(cal: WidgetCalendar?, d: LocalDate): Marks? {
+internal fun marksOf(cal: WidgetCalendar?, d: LocalDate): Marks? {
     val raw = cal?.dots?.get(d).orEmpty()
     val events = raw.filter { it != Dot.OUT }.take(2)
     // 옛 요약(체크 수가 없는)은 나갈 돈 점이 체크였다
@@ -256,7 +270,7 @@ private fun marksOf(cal: WidgetCalendar?, d: LocalDate): Marks? {
 }
 
 @Composable
-private fun Day(d: LocalDate, isToday: Boolean, num: TextUnit, circle: Dp, marks: Marks?, small: Boolean) {
+internal fun Day(d: LocalDate, isToday: Boolean, num: TextUnit, circle: Dp, marks: Marks?, small: Boolean) {
     val pal = LocalPal.current
     val color = when (dayTone(d)) {
         DayTone.RED -> pal.sunday
@@ -284,7 +298,7 @@ private fun Day(d: LocalDate, isToday: Boolean, num: TextUnit, circle: Dp, marks
                     if (marks.check.all) {
                         Image(ImageProvider(R.drawable.widget_dot), null, GlanceModifier.size(ring), colorFilter = ColorFilter.tint(ColorProvider(C.joint)))
                     } else {
-                        Image(ImageProvider(R.drawable.widget_ring), null, GlanceModifier.size(ring), colorFilter = ColorFilter.tint(pal.muted))
+                        Image(ImageProvider(if (marks.auto) R.drawable.widget_dot else R.drawable.widget_ring), null, GlanceModifier.size(if (marks.auto) dot else ring), colorFilter = ColorFilter.tint(pal.muted))
                     }
                 }
             }
@@ -354,7 +368,7 @@ private fun UpRow(item: UpItem, today: LocalDate, compact: Boolean = false) {
 }
 
 /** "오늘", "내일", "진행 중", "11월 25일 (수)" */
-private fun whenText(item: UpItem, today: LocalDate): String = when {
+internal fun whenText(item: UpItem, today: LocalDate): String = when {
     item.start <= today && item.end > today && item.start != item.end -> "진행 중"
     item.start <= today -> "오늘"
     item.start == today.plus(DatePeriod(days = 1)) -> "내일"

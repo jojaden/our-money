@@ -181,7 +181,7 @@ export function monthGrid(key: string): string[] {
 /** 위젯 점 색: 일정은 입력한 사람, 월급날은 그 사람, 카드값·이체는 나갈 돈 (apps/mobile core calendar/WidgetCalendar.kt 의 Dot) */
 type WidgetDot = "a" | "b" | "joint" | "out";
 
-/** 위젯의 다가오는 것 하나 — s~e(포함), t 이름, c 색, n 시간·금액 글, in 들어올 돈, k 체크(1), d 끝낸 체크(1) */
+/** 위젯의 다가오는 것 하나 — s~e(포함), t 이름, c 색, n 시간·금액 글, in 들어올 돈, k 체크(1), d 끝낸 체크(1), f 저절로 나가는 고정비(1) */
 interface WidgetUp {
   s: string;
   e: string;
@@ -191,6 +191,7 @@ interface WidgetUp {
   in: boolean;
   k?: 1;
   d?: 1;
+  f?: 1;
 }
 
 /** 위젯에 넘기는 달력 요약 — 이번 달 1일부터 다음 달 말일까지 (앱을 며칠 안 열어도 다가오는 것이 남게) */
@@ -233,6 +234,7 @@ export function widgetCalendar(data: Data, today: string): WidgetCalendar {
       if (isCheck) {
         u.k = 1;
         if (markDone(data, x)) u.d = 1;
+        if (x.item?.group === "fixed" && (x.item.method === "account_auto" || x.item.method === "card_auto")) u.f = 1;
       }
       up.set(key, { u, order: ORDER[x.kind] });
     }

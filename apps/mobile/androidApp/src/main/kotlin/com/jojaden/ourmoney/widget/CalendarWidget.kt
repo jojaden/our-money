@@ -23,6 +23,7 @@ import androidx.glance.currentState
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import com.jojaden.ourmoney.MainActivity
+import com.jojaden.ourmoney.PrivateFile
 import com.jojaden.ourmoney.core.calendar.WidgetCalendar
 import com.jojaden.ourmoney.core.calendar.parseWidgetCalendar
 import kotlinx.coroutines.CoroutineScope
@@ -30,41 +31,49 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.datetime.toKotlinLocalDate
-import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.reflect.KClass
 
-// 홈 화면 달력 위젯 (오늘 2×1, 이번 달 2×2, 오늘 + 다가오는 것 + 이번 달 4×2, 이번 달 + 다가오는 것 4×4 — 위젯 목록에 크기별로 따로 보인다).
+// 홈 화면 위젯 — 크기마다 둘씩, 위젯 목록에 따로 보인다.
+// 2×1 오늘 · 보낼 것, 2×2 이번 달 · 내 용돈, 4×2 일정과 달력 · 이번 주, 4×4 큰 달력 · 오늘 한눈에.
 // 로그인은 웹에만 있어서 위젯은 서버를 부르지 않는다 — 웹이 앱을 열어 둔 동안 넘긴 달력 요약(CalendarStore)과 폰의 오늘 날짜로 그린다.
-// 누르면 앱의 달력 화면이 열린다(MainActivity EXTRA_OPEN). 자정에 한 번 다시 그려 오늘 표시를 옮긴다.
+// 누르면 그 위젯에 맞는 앱 화면이 열린다(MainActivity OPEN). 자정에 한 번 다시 그려 오늘 표시를 옮긴다.
 
 /** 웹이 넘긴 달력 요약 — 앱 전용 저장소의 파일 하나 (백업·기기 이전에서 빠진다, data_extraction_rules) */
 object CalendarStore {
-    private const val FILE = "widget-calendar.json"
+    private val FILE = PrivateFile("widget-calendar.json")
 
     /** 검사를 통과한 것만 저장하고 위젯을 다시 그린다 */
     fun save(context: Context, json: String) {
         if (parseWidgetCalendar(json) == null) return
-        synchronized(this) { File(context.filesDir, FILE).writeText(json) }
+        synchronized(this) { FILE.write(context, json) }
         CalendarWidget.refreshAsync(context)
     }
 
     /** 로그아웃: 다음 사람이 보지 않게 지운다 */
     fun clear(context: Context) {
-        synchronized(this) { File(context.filesDir, FILE).delete() }
+        synchronized(this) { FILE.delete(context) }
         CalendarWidget.refreshAsync(context)
     }
 
     fun read(context: Context): WidgetCalendar? = synchronized(this) {
-        val f = File(context.filesDir, FILE)
-        if (f.exists()) runCatching { parseWidgetCalendar(f.readText()) }.getOrNull() else null
+        FILE.read(context)?.let(::parseWidgetCalendar)
     }
 }
 
 private val REV = intPreferencesKey("rev")
 
 /** 위젯 종류 — 목록에서 고를 때 크기가 정해진다. 처음부터 있던 위젯은 종류가 없고(null) 놓인 크기를 따른다 */
-enum class WidgetKind { TODAY, WIDE, LARGE }
+enum class WidgetKind(val wide: Boolean, val opens: String) {
+    TODAY(false, MainActivity.OPEN_CALENDAR),
+    WIDE(true, MainActivity.OPEN_CALENDAR),
+    LARGE(true, MainActivity.OPEN_CALENDAR),
+    SEND(false, MainActivity.OPEN_CHECK),
+    ALLOWANCE(false, MainActivity.OPEN_LEDGER),
+    WEEK(true, MainActivity.OPEN_CALENDAR),
+    GLANCE(true, MainActivity.OPEN_CALENDAR),
+}
 
 /** 달력 위젯의 공통 뼈대 — 크기마다 위젯을 따로 두어 위젯 목록에 크기별로 보이게 한다. 그림은 CalendarContent 하나를 쓴다 */
 abstract class BaseCalendarWidget(private val kind: WidgetKind?, previewSize: DpSize) : GlanceAppWidget() {
@@ -87,8 +96,9 @@ abstract class BaseCalendarWidget(private val kind: WidgetKind?, previewSize: Dp
         provideContent {
             // 그려 둔 동안(약 45초)은 provideGlance 가 다시 불리지 않는다 — 판(REV)이 바뀌면 요약과 오늘을 다시 읽는다
             val rev = currentState<Preferences>()[REV] ?: 0
-            val cal = remember(rev) { CalendarStore.read(context) }
             val today = remember(rev) { LocalDate.now().toKotlinLocalDate() }
+            // 오래 열지 않아 넘겨받은 기간이 지났으면 "일정이 없어요"가 아니라 앱을 열어 달라고 한다
+            val cal = remember(rev) { CalendarStore.read(context)?.takeIf { today in it } }
             // 웹 설정 › 화면의 테마 (앱이 웹에서 받아 둔다) — 바뀌면 앱이 판을 올린다
             val theme = remember(rev) { context.getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE).getString(MainActivity.THEME, null) ?: "system" }
             CalendarContent(cal, today, theme, kind)
@@ -104,8 +114,8 @@ class CalendarWidget : BaseCalendarWidget(null, DpSize(187.dp, 218.dp)) {
         /** 놓인 모든 종류의 위젯마다 판을 올리고 다시 그린 뒤 다음 자정을 예약한다 */
         suspend fun refresh(context: Context) {
             val manager = GlanceAppWidgetManager(context)
-            val widgets = listOf(CalendarWidget(), CalendarTodayWidget(), CalendarWideWidget(), CalendarLargeWidget())
-            for (widget in widgets) {
+            for (receiver in WIDGET_RECEIVERS) {
+                val widget = receiver.java.getDeclaredConstructor().newInstance().glanceAppWidget
                 for (id in manager.getGlanceIds(widget::class.java)) {
                     updateAppWidgetState(context, id) { it[REV] = (it[REV] ?: 0) + 1 }
                     widget.update(context, id)
@@ -129,6 +139,18 @@ class CalendarWideWidget : BaseCalendarWidget(WidgetKind.WIDE, DpSize(374.dp, 21
 
 /** 이번 달(점 포함) + 다가오는 것(4×4) */
 class CalendarLargeWidget : BaseCalendarWidget(WidgetKind.LARGE, DpSize(374.dp, 436.dp))
+
+/** 보낼 것(2×1) */
+class SendWidget : BaseCalendarWidget(WidgetKind.SEND, DpSize(187.dp, 109.dp))
+
+/** 내 용돈(2×2) */
+class AllowanceWidget : BaseCalendarWidget(WidgetKind.ALLOWANCE, DpSize(187.dp, 218.dp))
+
+/** 이번 주(4×2) */
+class WeekWidget : BaseCalendarWidget(WidgetKind.WEEK, DpSize(374.dp, 218.dp))
+
+/** 오늘 한눈에(4×4) */
+class GlanceWidget : BaseCalendarWidget(WidgetKind.GLANCE, DpSize(374.dp, 436.dp))
 
 /** 종류마다 받는 곳은 따로 두지만 하는 일은 같다: 놓이면 자정을 예약하고, 모두 치워지면 예약을 거둔다 */
 abstract class CalendarReceiver : GlanceAppWidgetReceiver() {
@@ -155,6 +177,22 @@ class CalendarLargeWidgetReceiver : CalendarReceiver() {
     override val glanceAppWidget: GlanceAppWidget = CalendarLargeWidget()
 }
 
+class SendWidgetReceiver : CalendarReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = SendWidget()
+}
+
+class AllowanceWidgetReceiver : CalendarReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = AllowanceWidget()
+}
+
+class WeekWidgetReceiver : CalendarReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = WeekWidget()
+}
+
+class GlanceWidgetReceiver : CalendarReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = GlanceWidget()
+}
+
 class CalendarWidgetReceiver : CalendarReceiver() {
     override val glanceAppWidget: GlanceAppWidget = CalendarWidget()
 
@@ -179,8 +217,23 @@ class CalendarWidgetReceiver : CalendarReceiver() {
     }
 }
 
+/** 위젯 종류 전부 — 다시 그리기·자정 예약·예시 올리기가 이 목록 하나를 쓴다. 새 종류는 여기와 매니페스트에 더한다 */
+internal val WIDGET_RECEIVERS: List<KClass<out CalendarReceiver>> = listOf(
+    CalendarWidgetReceiver::class,
+    CalendarTodayWidgetReceiver::class,
+    CalendarWideWidgetReceiver::class,
+    CalendarLargeWidgetReceiver::class,
+    SendWidgetReceiver::class,
+    AllowanceWidgetReceiver::class,
+    WeekWidgetReceiver::class,
+    GlanceWidgetReceiver::class,
+)
+
 /** 자정이 지나면 위젯을 다시 그린다. 깨우지 않는 알람이라 화면이 꺼져 있으면 다음에 켤 때 그린다 (배터리를 쓰지 않는다) */
 private object Midnight {
+    /** 시스템이 받아 주는 가장 좁은 창(10분). 창이 없으면 한 시간 넘게 밀려 새벽까지 어제가 오늘로 보일 수 있다 */
+    private const val WINDOW_MS = 10 * 60 * 1000L
+
     private fun intent(context: Context) = PendingIntent.getBroadcast(
         context,
         0,
@@ -191,19 +244,13 @@ private object Midnight {
     fun schedule(context: Context) {
         val zone = ZoneId.systemDefault()
         val at = LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() + 1_000
-        context.getSystemService(AlarmManager::class.java)?.set(AlarmManager.RTC, at, intent(context))
+        context.getSystemService(AlarmManager::class.java)?.setWindow(AlarmManager.RTC, at, WINDOW_MS, intent(context))
     }
 
     /** 종류 하나가 모두 치워져도 다른 종류가 남아 있으면 자정 예약은 둔다 */
     fun cancelIfNoWidgets(context: Context) {
         val manager = AppWidgetManager.getInstance(context)
-        val receivers = listOf(
-            CalendarWidgetReceiver::class.java,
-            CalendarTodayWidgetReceiver::class.java,
-            CalendarWideWidgetReceiver::class.java,
-            CalendarLargeWidgetReceiver::class.java,
-        )
-        if (receivers.sumOf { manager.getAppWidgetIds(ComponentName(context, it)).size } == 0) {
+        if (WIDGET_RECEIVERS.all { manager.getAppWidgetIds(ComponentName(context, it.java)).isEmpty() }) {
             context.getSystemService(AlarmManager::class.java)?.cancel(intent(context))
         }
     }

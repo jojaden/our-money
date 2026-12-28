@@ -5,7 +5,7 @@ import { Input } from "@/components/ds/Input";
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Download, BellRing, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, FlaskConical, History, LogOut, RotateCcw, Receipt, Scale, Smartphone, SunMoon, Tags, UserRound, Users, Wallet as Wallet2, WalletCards } from "lucide-react";
+import { Download, BellRing, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, FlaskConical, History, ListChecks, LogOut, RotateCcw, Receipt, Scale, Smartphone, SunMoon, Tags, UserRound, Users, Wallet as Wallet2, WalletCards } from "lucide-react";
 import { Icon } from "@/components/ds/Icon";
 import type { Account, AccountKind, Category, Person, Settings } from "@/lib/types";
 import { PAY_KIND_LABEL } from "@/lib/types";
@@ -13,7 +13,7 @@ import { blankMonth, useData } from "@/lib/store";
 import { cycleOf, holidayShiftOf, itemsOf, monthRow, nameOf, other, paydayDate, paydayNextOf, paydayOf, ratioA, salaryCycle } from "@/lib/calc";
 import { dateWithDay, iga, monthLabel, num, shortDate } from "@/lib/format";
 import { resetDemo, signOut } from "@/lib/repo";
-import { appCan, toApp, useInApp, useNotifyOn } from "@/lib/native";
+import { appCan, toApp, useInApp, useNotifyKinds, useNotifyOn } from "@/lib/native";
 import { Money } from "@/components/ui";
 import { Segmented } from "@/components/ds/Segmented";
 import { Switch } from "@/components/ds/Switch";
@@ -159,6 +159,7 @@ export default function SettingsPage() {
   const theme = useTheme().choice;
   const partnerPing = usePartnerPing();
   // 폰 알림 허용 여부 (열 때·돌아올 때마다 다시 묻는다)
+  const notifyKinds = useNotifyKinds();
   const notifyOn = useNotifyOn(canRemind);
   const SECS: Record<SecId, { title: string; desc: string; summary: string; icon: typeof Users }> = {
     people: {
@@ -636,14 +637,15 @@ export default function SettingsPage() {
             <Card>
               <div className="rows" style={{ ["--inset" as string]: "48px", marginBottom: 14 }}>
                 {[
-                  { icon: CalendarDays, t: "일정 미리 알림", s: "일정에서 고른 날 아침 9시" },
-                  { icon: Wallet2, t: "월급날", s: "내 월급날 아침 9시 · 그날 옮길 돈" },
-                  { icon: Receipt, t: "내일 나갈 돈", s: "고정비 · 카드값 전날 저녁 8시" },
-                ].map(({ icon: Glyph, t, s: sub }) => (
+                  { k: "today" as const, icon: ListChecks, t: "오늘 요약", s: "그날 일정과 나갈 돈을 아침 8시에 한 번" },
+                  { k: "event" as const, icon: CalendarDays, t: "일정 미리 알림", s: "고른 날 아침 9시 · 이른 일정은 한 시간 전" },
+                  { k: "payday" as const, icon: Wallet2, t: "월급날", s: "내 월급날 아침 9시 · 그날 옮길 돈" },
+                  { k: "due" as const, icon: Receipt, t: "내일 나갈 돈", s: "저절로 나가는 고정비 · 카드값 전날 저녁 8시" },
+                ].map(({ k, icon: Glyph, t, s: sub }) => (
                   <ListRow key={t} lead={<span className="alert-ic" aria-hidden="true"><Icon icon={Glyph} /></span>} trail={<span />}>
                     <div style={{ minWidth: 0 }}>
                       <div className="t">{t}</div>
-                      <div className="s">{sub}</div>
+                      <div className="s">{notifyOn && notifyKinds?.[k] === false ? "꺼 두었어요" : sub}</div>
                     </div>
                   </ListRow>
                 ))}

@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import com.jojaden.ourmoney.canNotify
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -90,7 +91,7 @@ class NoticeActivity : ComponentActivity() {
 
     private fun refresh() {
         enabled = CardNoticeListener.hasAccess(this)
-        canNotify = MatchNotifier.canNotify(this)
+        canNotify = canNotify(this)
         if (enabled) CardNoticeListener.refresh(this)
     }
 

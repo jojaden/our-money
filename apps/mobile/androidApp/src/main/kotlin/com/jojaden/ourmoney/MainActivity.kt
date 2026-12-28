@@ -13,6 +13,7 @@ import android.provider.Settings
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -65,16 +66,19 @@ import java.util.UUID
  *   {"type":"share","text":…} 는 짧은 글(콕 찌르기 등)을 공유 창으로 — 카톡 같은 앱을 사람이 고른다.
  *   결제 알림 맞추기: {"type":"expect"} 이번 달 남은 할 일 받기, {"type":"matches"} 맞춘 것과 확인할 지출을 답장으로 보내기,
  *   {"type":"applied"} 웹이 체크를 마친 것 지우기. 앱으로 돌아올 때마다 웹에 "ourmoney-resume" 를 알려 다시 가져가게 한다.
- *   달력 위젯: {"type":"calendar",…} 달력 요약 저장(위젯이 그린다), {"type":"calendar-clear"} 로그아웃할 때 지우기.
+ *   달력 위젯: {"type":"calendar",…} 달력 요약과 보낼 것·쓸 수 있는 돈 저장(위젯이 그린다), {"type":"calendar-clear"} 로그인이 풀리면 지우기,
+ *   {"type":"account-clear"} 로그아웃하거나 다른 사람이 로그인하면 결제 알림 대기 목록까지 지우기.
  *   화면 테마: {"type":"theme","dark","choice"} 시스템 막대·바탕·위젯 색. 폰 알림: {"type":"reminders","items"} 앞으로의 알림 저장,
- *   {"type":"notify-status"} 허용 여부를 "ourmoney-notify" 로 알리기, {"type":"notify-ask"} 허용 묻기, {"type":"notify-settings"} 알림 설정 화면.
- * - 위젯·폰 알림을 누르면 EXTRA OPEN=calendar|check 로 열린다: 처음 열 때는 그 주소로, 이미 열려 있으면 웹에 "ourmoney-open" 을 알려 옮긴다.
+ *   {"type":"notify-status"} 허용 여부를 "ourmoney-notify", 종류별 여부를 "ourmoney-notify-kinds" 로 알리기, {"type":"notify-ask"} 허용 묻기, {"type":"notify-settings"} 알림 설정 화면.
+ * - 위젯·폰 알림을 누르면 EXTRA OPEN=calendar|check|ledger|record 로 열린다: 처음 열거나 웹이 아직 준비되지 않았으면 그 주소로, 이미 열려 있으면 웹에 "ourmoney-open" 을 알려 옮긴다.
  * - 뒤로 가기는 웹의 기록을 따른다 (웹은 시트·상세를 기록 한 칸으로 연다).
  */
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     /** 웹이 첫 화면을 그렸나 — 시작 화면(스플래시)을 걷는 때 */
     private var webShown = false
+    /** 웹이 "ourmoney-open" 을 들을 수 있나 — 자료까지 불러온 화면만 READY 메시지를 보낸다 */
+    private var webReady = false
     private lateinit var root: FrameLayout
     private val home: Uri by lazy { BuildConfig.WEB_URL.toUri() }
     private val origin: String by lazy { "${home.scheme}://${home.authority}" }
@@ -101,7 +105,7 @@ class MainActivity : ComponentActivity() {
             settings.allowContentAccess = false
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             // 웹이 앱 안인지, 이 앱이 무엇을 할 수 있는지 알도록 (로그인 돌아올 주소, 카드 알림 메뉴, 일정 공유)
-            settings.userAgentString = "${settings.userAgentString} OurMoneyApp/${BuildConfig.VERSION_NAME} OurMoneyCan/ics,csv,match,widget,remind,share"
+            settings.userAgentString = "${settings.userAgentString} OurMoneyApp/${BuildConfig.VERSION_NAME} OurMoneyCan/ics,csv,match,widget,remind,share,today"
             webViewClient = ShellClient()
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
@@ -153,7 +157,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun onMessage(msg: JSONObject, raw: String, reply: JavaScriptReplyProxy) {
-        when (msg.optString("type")) {
+        val type = msg.optString("type")
+        if (type in READY) webReady = true
+        when (type) {
             "theme" -> {
                 val dark = msg.optBoolean("dark")
                 val choice = msg.optString("choice").takeIf { it in THEMES } ?: if (dark) "dark" else "light"
@@ -163,7 +169,7 @@ class MainActivity : ComponentActivity() {
                 prefs.edit { putBoolean(DARK, dark).putString(THEME, choice) }
                 if (widgetChanged) CalendarWidget.refreshAsync(this)
             }
-            "reminders" -> Reminders.save(this, msg.optJSONArray("items"))
+            "reminders" -> Reminders.save(this, msg.optJSONArray("items")?.toString().orEmpty())
             "notify-status" -> tellNotify()
             "notify-ask" -> askNotify()
             "notify-settings" -> openNotifySettings()
@@ -172,6 +178,11 @@ class MainActivity : ComponentActivity() {
             "share" -> shareText(msg.optString("text"))
             "calendar" -> CalendarStore.save(this, raw)
             "calendar-clear" -> CalendarStore.clear(this)
+            "account-clear" -> {
+                Expects.clear(this)
+                MatchQueue.clear(this)
+                SpendQueue.clear(this)
+            }
             "expect" -> Expects.save(this, msg.optJSONArray("items"))
             "matches" -> lifecycleScope.launch {
                 val response = withContext(CardNoticeListener.io) {
@@ -207,21 +218,26 @@ class MainActivity : ComponentActivity() {
         val open = intent.getStringExtra(OPEN)?.takeIf { it in OPEN_PATHS }
         when {
             callback != null -> web.loadUrl(callback)
+            open != null && !webReady -> openUrl(intent)?.let(web::loadUrl)
             open != null -> web.evaluateJavascript("window.dispatchEvent(new CustomEvent('ourmoney-open',{detail:'$open'}))", null)
         }
     }
 
     /** 위젯·폰 알림에서 열면 그 화면 주소. 정해 둔 값(OPEN_PATHS)만 쓴다 */
     private fun openUrl(intent: Intent?): String? =
-        OPEN_PATHS[intent?.getStringExtra(OPEN)]?.let { home.buildUpon().path(it).clearQuery().build().toString() }
+        OPEN_PATHS[intent?.getStringExtra(OPEN)]?.let { "$origin$it" }
 
     /* ---------- 폰 알림 허용 (웹 설정 › 폰 알림의 버튼에서만 묻는다 — 열자마자 묻지 않는다) ---------- */
 
-    private val notifyPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { tellNotify() }
+    private val notifyPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) Reminders.fire(this)
+        tellNotify()
+    }
 
     /** 허용 여부는 늘 그 자리에서 읽는다 (저장해 두지 않는다) */
     private fun tellNotify() {
-        web.evaluateJavascript("window.dispatchEvent(new CustomEvent('ourmoney-notify',{detail:${Reminders.canNotify(this)}}))", null)
+        web.evaluateJavascript("window.dispatchEvent(new CustomEvent('ourmoney-notify-kinds',{detail:${JSONObject(Reminders.kinds(this))}}))", null)
+        web.evaluateJavascript("window.dispatchEvent(new CustomEvent('ourmoney-notify',{detail:${canNotify(this)}}))", null)
     }
 
     private fun askNotify() {
@@ -311,6 +327,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private inner class ShellClient : WebViewClient() {
+        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+            webReady = false
+        }
+
         override fun onPageCommitVisible(view: WebView, url: String) {
             webShown = true
         }
@@ -336,7 +356,11 @@ class MainActivity : ComponentActivity() {
         const val OPEN = "open"
         const val OPEN_CALENDAR = "calendar"
         const val OPEN_CHECK = "check"
-        private val OPEN_PATHS = mapOf(OPEN_CALENDAR to "/calendar/", OPEN_CHECK to "/check/")
+        const val OPEN_LEDGER = "ledger"
+        /** 지출 기록 창 */
+        const val OPEN_RECORD = "record"
+        private val OPEN_PATHS = mapOf(OPEN_CALENDAR to "/calendar/", OPEN_CHECK to "/check/", OPEN_LEDGER to "/ledger/", OPEN_RECORD to "/ledger/?record=1")
+        private val READY = setOf("calendar", "reminders", "expect", "matches")
         private val THEMES = setOf("light", "dark", "system")
         /** 웹이 고른 화면 테마 (위젯이 따른다) */
         const val THEME = "theme"

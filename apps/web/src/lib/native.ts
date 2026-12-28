@@ -4,6 +4,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import type { WidgetCalendar } from "./calendar";
 import type { Reminder } from "./reminders";
 import type { ThemeChoice } from "./theme";
+import type { Person } from "./types";
+import type { WidgetExtra } from "./widget";
 
 /** 짧은 진동 (안드로이드). 의미 있는 순간에만: 완료, 저장, 삭제. */
 export function haptic(pattern: number | number[] = 10) {
@@ -32,7 +34,8 @@ export function inApp(): boolean {
  * - { type: "expect", items }: 이번 달 남은 할 일 — 결제 알림과 맞춰 보라고 (폰에만 둔다)
  * - { type: "matches" }: 결제 알림으로 맞춘 것과 확인할 지출을 보내 달라고 (답장은 onApp 으로 온다)
  * - { type: "applied", ids }: 체크를 마쳤으니 지우라고
- * - { type: "calendar", ... }: 홈 화면 달력 위젯이 그릴 달력 요약 / { type: "calendar-clear" }: 로그아웃할 때 지우라고
+ * - { type: "calendar", ... }: 홈 화면 달력 위젯이 그릴 달력 요약  (at: 넘긴 시각)
+ * - { type: "calendar-clear" }: 로그인이 풀렸으니 위젯을 비우라고 / { type: "account-clear" }: 다른 사람이 이어받지 않게 결제 알림 대기 목록까지 지우라고
  * - { type: "theme", dark, choice }: 화면 테마 — 시스템 막대 아이콘·웹뷰 바탕·달력 위젯을 맞추라고
  * - { type: "reminders", items }: 앞으로 35일의 폰 알림 (lib/reminders.ts)
  * - { type: "notify-status" } 폰 알림을 허용했는지 알려 달라고(답은 "ourmoney-notify" 이벤트),
@@ -47,8 +50,9 @@ export function toApp(
     | { type: "expect"; items: AppExpect[] }
     | { type: "matches" }
     | { type: "applied"; ids: string[] }
-    | ({ type: "calendar" } & WidgetCalendar)
+    | ({ type: "calendar"; at: string } & WidgetCalendar & WidgetExtra)
     | { type: "calendar-clear" }
+    | { type: "account-clear" }
     | { type: "theme"; dark: boolean; choice: ThemeChoice }
     | { type: "reminders"; items: Reminder[] }
     | { type: "notify-status" }
@@ -56,6 +60,33 @@ export function toApp(
     | { type: "notify-settings" },
 ) {
   bridge()?.postMessage(typeof message === "string" ? message : JSON.stringify(message));
+}
+
+const APP_PERSON = "our-money-app-person";
+
+/** 로그인이 풀렸을 때: 위젯과 예약한 폰 알림을 거둔다. 결제 알림 대기 목록은 같은 사람이 다시 로그인하면 이어 쓰게 둔다 */
+export function hideFromApp() {
+  toApp({ type: "calendar-clear" });
+  toApp({ type: "reminders", items: [] });
+}
+
+/** 직접 로그아웃했을 때: 대기 목록까지 지운다 */
+export function clearApp() {
+  hideFromApp();
+  toApp({ type: "account-clear" });
+  try {
+    localStorage.removeItem(APP_PERSON);
+  } catch {}
+}
+
+/** 로그인한 사람이 이 폰을 쓰던 사람과 다르면 앞사람의 결제 알림 대기 목록을 먼저 지운다 */
+export function claimApp(person: Person) {
+  if (!inApp()) return;
+  try {
+    const before = localStorage.getItem(APP_PERSON);
+    if (before && before !== person) toApp({ type: "account-clear" });
+    localStorage.setItem(APP_PERSON, person);
+  } catch {}
 }
 
 /** 결제 알림과 맞춰 볼 할 일 하나 (apps/mobile core notice/Match.kt 의 Expect) */
@@ -119,7 +150,7 @@ export function onApp(fn: (msg: { type: "matches"; items: AppMatch[]; spends: Ap
 }
 
 /** 이 앱이 그 일을 할 수 있나 — 앱이 user agent 에 OurMoneyCan/… 로 알린다 (예전 앱에는 없다) */
-export function appCan(feature: "ics" | "csv" | "match" | "widget" | "remind" | "share"): boolean {
+export function appCan(feature: "ics" | "csv" | "match" | "widget" | "remind" | "share" | "today"): boolean {
   return typeof navigator !== "undefined" && new RegExp(`\\bOurMoneyCan/\\S*\\b${feature}\\b`).test(navigator.userAgent);
 }
 
@@ -146,6 +177,19 @@ export function useNotifyOn(enabled: boolean): boolean | null {
     };
   }, [enabled]);
   return on;
+}
+
+/** 종류별로 켜 두었나 — 폰 설정에서 하나씩 끌 수 있다. 예전 앱은 알려 주지 않는다(null) */
+export type NotifyKinds = Record<"event" | "payday" | "due" | "today", boolean>;
+
+export function useNotifyKinds(): NotifyKinds | null {
+  const [kinds, setKinds] = useState<NotifyKinds | null>(null);
+  useEffect(() => {
+    const got = (e: Event) => setKinds((e as CustomEvent<NotifyKinds>).detail);
+    window.addEventListener("ourmoney-notify-kinds", got);
+    return () => window.removeEventListener("ourmoney-notify-kinds", got);
+  }, []);
+  return kinds;
 }
 
 /* 홈 화면에 앱으로 설치 (PWA). 크롬이 설치할 수 있다고 알리는 신호(beforeinstallprompt)는 페이지를 열자마자 한 번 오므로
