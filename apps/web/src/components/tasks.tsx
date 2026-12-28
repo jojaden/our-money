@@ -10,6 +10,8 @@ export function useTasks(month: string): {
   tasks: Task[];
   transfers: Task[];
   pays: Task[];
+  /** 저절로 나가는 고정비 (체크 화면에는 없다) */
+  fixed: Task[];
   bills: Task[];
   settle: Task | null;
   /** 두 사람의 월급날과 그날 옮길 돈 — 이번 달에 먼저 오는 월급날부터 */

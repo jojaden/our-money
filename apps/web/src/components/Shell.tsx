@@ -503,8 +503,8 @@ function TopBar({ path }: { path: string }) {
   );
 }
 
-/** 앱이 열어 달라는 화면 (위젯 → 달력, 폰 알림 → 달력·체크) */
-const OPEN_PATHS: Record<string, string> = { calendar: "/calendar/", check: "/check/" };
+/** 앱이 열어 달라는 화면 (위젯 → 달력·체크·가계부, 폰 알림 → 달력·체크). 위젯의 지출 기록은 "record" 로 기록 창을 연다 */
+const OPEN_PATHS: Record<string, string> = { calendar: "/calendar/", check: "/check/", ledger: "/ledger/" };
 
 function Frame({ children }: { children: React.ReactNode }) {
   const [sheet, setSheet] = useState<{ open: boolean; session: number; editing?: Spending; pane?: boolean }>({ open: false, session: 0 });
@@ -543,11 +543,22 @@ function Frame({ children }: { children: React.ReactNode }) {
       const key = String((e as CustomEvent).detail);
       // 이미 달력이면 이동하지 않는다. 같은 주소로 이동하면 Next 가 뒤로 가기 기록(주간·열린 시트)을 조용히 지운다
       if (key === "calendar" && norm(location.pathname) === "/calendar" && !new URLSearchParams(location.search).has("from")) return void leaveWeek();
+      if (key === "record") return openSpending();
       if (Object.hasOwn(OPEN_PATHS, key)) router.push(OPEN_PATHS[key]);
     };
     window.addEventListener("ourmoney-open", open);
     return () => window.removeEventListener("ourmoney-open", open);
-  }, [app, router]);
+  }, [app, router, openSpending]);
+
+  // 위젯의 지출 기록으로 처음 열면 앱이 /ledger/?record=1 을 연다 — 다시 읽어도 또 열리지 않게 주소에서 지운다
+  useEffect(() => {
+    if (!all || path !== "/ledger" || !new URLSearchParams(location.search).has("record")) return;
+    const t = setTimeout(() => {
+      window.history.replaceState(null, "", "/ledger/");
+      openSpending();
+    });
+    return () => clearTimeout(t);
+  }, [all, path, openSpending]);
 
   return (
     <SheetContext.Provider value={{ openSpending, openMonths, setPaneHost }}>

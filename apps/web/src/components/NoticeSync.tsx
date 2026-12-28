@@ -101,11 +101,11 @@ function canceledOf(data: Data, n: AppSpend): Spending | undefined {
 export function NoticeSync() {
   const { data, today, me, toast, toggleCheck, upsert, remove } = useData();
   const month = currentMonth(data.settings.cycle_start, today);
-  const cur = useTasks(month).tasks;
-  const prev = useTasks(addMonths(month, -1)).tasks;
+  const cur = useTasks(month);
+  const prev = useTasks(addMonths(month, -1));
   const all = useMemo(() => {
     const p = periodOf(month, data.settings.cycle_start);
-    return [...cur, ...prev, ...eventTasks(data, p.start, p.last, toggleCheck)];
+    return [...cur.tasks, ...cur.fixed, ...prev.tasks, ...prev.fixed, ...eventTasks(data, p.start, p.last, toggleCheck)];
   }, [cur, prev, data, month, toggleCheck]);
   const latest = useRef(all);
   const latestData = useRef(data);

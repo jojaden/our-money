@@ -4,7 +4,7 @@
 import { createClient, isAuthRetryableFetchError, type SupabaseClient } from "@supabase/supabase-js";
 import type { CardOrder, Data, HistoryRow, Member, Person, Row, Spending, TableName, User } from "./types";
 import { buildDemoData } from "./demo-data";
-import { inApp, toApp } from "./native";
+import { clearApp, inApp } from "./native";
 
 export const LIST_TABLES = [
   "accounts",
@@ -629,9 +629,8 @@ export async function signOut() {
     localStorage.removeItem("our-money-outbox");
     localStorage.removeItem(SNAPSHOT_KEY);
   } catch {}
-  // 안드로이드 앱이면 홈 화면 달력 위젯의 일정과 예약한 폰 알림도 지운다
-  toApp({ type: "calendar-clear" });
-  toApp({ type: "reminders", items: [] });
+  // 안드로이드 앱이면 위젯·폰 알림·결제 알림 대기 목록도 지운다
+  clearApp();
   await supabase()?.auth.signOut();
   window.location.reload();
 }
