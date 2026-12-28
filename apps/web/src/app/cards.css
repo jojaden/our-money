@@ -83,7 +83,6 @@
    축·눈금은 물러나게(rule·faint), 값은 글자색으로. 누르거나 끌면 그날 두 달 누적 말풍선 */
 .curve { padding-bottom: 8px; }
 .curve p { margin: 0; }
-.curve-title { display: grid; gap: 2px; margin: 0; }
 /* 큰 금액 — 이름표는 작고 흐리게, 금액만 크게 (색 대신 크기로 강조, 두 테마 같은 모습) */
 .hero-label { color: var(--label-2); font: 600 15px/20px var(--font-text); letter-spacing: -0.01em; }
 .hero-amt { color: var(--label-1); font: 700 34px/40px var(--font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
