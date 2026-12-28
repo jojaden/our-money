@@ -129,9 +129,16 @@ function useArrive(selector: string | null) {
     const el = document.querySelector<HTMLElement>(selector);
     if (!el) return;
     el.tabIndex = -1;
-    el.focus({ preventScroll: true });
     el.scrollIntoView({ block: "center" });
     el.dataset.arrived = "";
+    // 종처럼 창에서 왔으면 창이 다 닫히며 누른 버튼으로 초점을 돌려준다. 그 뒤에 둔다
+    let timer = 0;
+    const focus = () => {
+      if (document.querySelector('[role="dialog"]')) timer = window.setTimeout(focus, 100);
+      else timer = window.setTimeout(() => el.focus({ preventScroll: true }), 30);
+    };
+    focus();
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 끝내서 줄이 옮겨 가도 다시 따라가지 않는다
   }, []);
 }

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Search } from "lucide-react";
+import { CalendarDays, ChevronRight, Search } from "lucide-react";
 import { DailyBars } from "@/components/DailyBars";
 import { Button } from "@/components/ds/Button";
 import { EmptyState } from "@/components/ds/EmptyState";
@@ -20,6 +20,7 @@ import { UseList } from "@/components/UseList";
 import { addMonths, allowanceStatus, currentMonth, groupTotals, itemsOf, livingStatus, nameOf, periodOf, spendingsIn, sum } from "@/lib/calc";
 import { monthDay, monthLabel, monthName, num } from "@/lib/format";
 import { ledgerUse, lineOf } from "@/lib/ledger";
+import { useMatch } from "@/lib/media";
 import { useData } from "@/lib/store";
 import type { Owner } from "@/lib/types";
 
@@ -36,7 +37,11 @@ function usePick() {
     for (const [k, v] of Object.entries({ who, ...next })) if (v) p.set(k, v);
     const url = `/ledger/${p.size ? `?${p}` : ""}`;
     const on = Boolean(next.cat || next.day);
-    if (!on && window.history.state?.[PICKED] && next.who === undefined) window.history.back();
+    if (!on && window.history.state?.[PICKED]) {
+      // 고르며 쌓은 기록을 물린 뒤, 돌아간 자리에 지금 보는 사람을 남긴다
+      window.addEventListener("popstate", () => setTimeout(() => window.history.replaceState({}, "", url)), { once: true });
+      window.history.back();
+    }
     else if (on && !window.history.state?.[PICKED]) window.history.pushState({ [PICKED]: true }, "", url);
     // 지금 상태를 통째로 넘기면 Next 가 자기 이동으로 보고 주소 바뀜을 화면에 알리지 않는다
     else window.history.replaceState({ [PICKED]: window.history.state?.[PICKED] }, "", url);
@@ -99,6 +104,42 @@ export default function LedgerPage() {
     if (pickKey && el && el.getBoundingClientRect().top > window.innerHeight * 0.6) el.scrollIntoView({ block: "center", behavior: still() ? "auto" : "smooth" });
   }, [pickKey]);
 
+  // 폰에서 날짜를 고르면 그날 기록이 그래프 바로 아래로 온다
+  const wide = useMatch("(min-width: 1024px)");
+  const dayFirst = Boolean(day) && !wide;
+  const records = (
+    <section className="lg-group" aria-labelledby="list-h">
+      <div className="group-head">
+        <h2 id="list-h" ref={list} aria-live="polite">{title} <span className="count">{rows.length}<span className="sr-only">건</span></span></h2>
+        {picked ? (
+          <Button variant="gray" size="sm" onClick={() => pick.go({})}>모두 보기</Button>
+        ) : (
+          <Link href="/ledger/all/?from=ledger&search=1" className="iconbtn" aria-label="전체 기간 검색"><Icon icon={Search} /></Link>
+        )}
+      </div>
+      {picked && rows.length > 1 && <p className="lg-sum">하나씩 더하면 {num(sum(rows, (r) => r.amount))}원이에요</p>}
+      <Morph track=":scope > *, .rows > *" follow quick>
+        {rows.length > 0 ? (
+          <SpendingDays rows={rows} limit={picked || who ? undefined : 5} by={line ? "line" : day ? "day" : undefined} />
+        ) : picked || who ? (
+          <p className="empty">{day ? "이날은 기록이 없어요." : "아직 기록이 없어요."}</p>
+        ) : (
+          <EmptyState title={`${which} 기록이 아직 없어요`} body="쓴 돈을 적으면 그래프와 분류가 함께 채워져요. 자주 쓰는 지출은 금액 바로 아래에 있어요." action="지출 기록하기" onAction={() => openSpending()} />
+        )}
+      </Morph>
+      {!picked && !who && all.length > 5 && (
+        <Link className="more-row" href="/ledger/all/?from=ledger">모든 기록 <b>{all.length}건</b> 보기</Link>
+      )}
+      {day && (
+        <Link className="ck-plan" href={`/calendar/?day=${day}`}>
+          <Icon icon={CalendarDays} />
+          <span>이날 일정도 보기</span>
+          <Icon icon={ChevronRight} />
+        </Link>
+      )}
+    </section>
+  );
+
   return (
     <div className="lg">
       <MonthHeader name="가계부" />
@@ -108,7 +149,7 @@ export default function LedgerPage() {
             picked={day} onPick={(d) => pick.go({ day: d })}
             daily={<DailyBars rows={all} month={month} cycleStart={s.cycle_start} today={today} picked={day} onPick={(d) => pick.go({ day: d })} />} />
 
-          <ReviewCard rows={reviews} />
+          {dayFirst ? records : <ReviewCard rows={reviews} />}
 
           <section className="lg-group" aria-labelledby="cat-h">
             <div className="group-head"><h2 id="cat-h">어디에 썼나요</h2></div>
@@ -134,30 +175,7 @@ export default function LedgerPage() {
         </div>
 
         <div className="col span-5">
-          <section className="lg-group" aria-labelledby="list-h">
-            <div className="group-head">
-              <h2 id="list-h" ref={list} aria-live="polite">{title} <span className="count">{rows.length}<span className="sr-only">건</span></span></h2>
-              {picked ? (
-                <Button variant="gray" size="sm" onClick={() => pick.go({})}>모두 보기</Button>
-              ) : (
-                <Link href="/ledger/all/?from=ledger&search=1" className="iconbtn" aria-label="전체 기간 검색"><Icon icon={Search} /></Link>
-              )}
-            </div>
-            {day && <Link className="lg-day" href={`/calendar/?day=${day}`}>이날 일정도 보기</Link>}
-            {picked && rows.length > 1 && <p className="lg-sum">하나씩 더하면 {num(sum(rows, (r) => r.amount))}원이에요</p>}
-            <Morph track=":scope > *, .rows > *" follow quick>
-              {rows.length > 0 ? (
-                <SpendingDays rows={rows} limit={picked || who ? undefined : 5} />
-              ) : picked || who ? (
-                <p className="empty">{day ? "이날은 기록이 없어요." : "아직 기록이 없어요."}</p>
-              ) : (
-                <EmptyState title={`${which} 기록이 아직 없어요`} body="쓴 돈을 적으면 그래프와 분류가 함께 채워져요. 자주 쓰는 지출은 금액 바로 아래에 있어요." action="지출 기록하기" onAction={() => openSpending()} />
-              )}
-            </Morph>
-            {!picked && !who && all.length > 5 && (
-              <Link className="more-row" href="/ledger/all/?from=ledger">모든 기록 <b>{all.length}건</b> 보기</Link>
-            )}
-          </section>
+          {!dayFirst && records}
 
           <section className="lg-group" aria-labelledby="stat-h">
             <div className="group-head"><h2 id="stat-h">{which} 돌아보기</h2></div>

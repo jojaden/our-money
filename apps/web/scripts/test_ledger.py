@@ -60,6 +60,44 @@ class Ledger(CalendarCase):
         page.wait_for_timeout(700)
         self.assertNotIn("/ledger", page.url)
 
+    def test_person_chip_after_pick_keeps_person(self):
+        page = self.open(path="/")
+        page.locator("a[href='/ledger/']").filter(visible=True).first.click()
+        chip = page.locator(".lg-who").get_by_role("button", name="공동")
+        for _ in range(2):
+            page.locator(".lg-use button", has_text="장보기").click()
+            page.wait_for_timeout(400)
+            chip.click()
+            page.wait_for_timeout(500)
+        page.locator(".lg-use button", has_text="장보기").click()
+        page.wait_for_timeout(400)
+        page.get_by_role("button", name="모두 보기").click()
+        page.wait_for_timeout(500)
+        self.assertEqual((chip.get_attribute("aria-pressed"), page.locator(".lg-use button[aria-pressed='true']").count()), ("true", 0))
+        page.go_back()
+        page.wait_for_timeout(700)
+        self.assertNotIn("/ledger", page.url)
+
+    def test_record_sheet_returns_focus_to_row(self):
+        for width in (390, 1024):
+            page = self.screen(width=width, path="/ledger/?cat=cat-grocery")
+            row = page.locator("section:has(#list-h) .row").nth(2)
+            row.scroll_into_view_if_needed()
+            text = row.locator(".money").inner_text()
+            row.click()
+            page.locator("#sp-amount").wait_for()
+            page.wait_for_timeout(500)
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(900)
+            self.assertEqual(page.locator("#sp-amount").count(), 0)
+            self.assertTrue(page.evaluate("(t) => Boolean(document.activeElement.closest('section:has(#list-h) .row')?.textContent.includes(t))", text), f"{width}px")
+            self.assertTrue(self.title(page).startswith("장보기 기록"))
+
+    def test_day_records_come_right_after_graph(self):
+        page = self.screen(path="/ledger/?day=2025-12-14")
+        tops = page.evaluate("['.curve', '#list-h', '#cat-h'].map((s) => document.querySelector(s).getBoundingClientRect().top)")
+        self.assertEqual(tops, sorted(tops))
+
     def test_drag_picks_day_and_vertical_does_not(self):
         page = self.screen()
         box = page.locator(".curve-plot svg").bounding_box()

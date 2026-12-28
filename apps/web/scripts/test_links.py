@@ -64,6 +64,18 @@ class Links(CalendarCase):
         self.assertEqual(self.seen(page, "#ck-theirs-h"), [True, True])
         self.assertTrue(page.get_by_role("button", name="대신 체크하기").is_visible())
 
+    def test_payday_screen_and_bell_go_to_check(self):
+        page = self.open(path="/plan/")
+        page.locator("main button", has_text="예진").first.click()
+        page.get_by_role("dialog").get_by_role("button", name="체크에서 보기").click()
+        page.wait_for_url("**/check/?who=b")
+        self.assertEqual(self.seen(page, "#ck-theirs-h"), [True, True])
+        page.get_by_role("button", name="알림").first.click()
+        page.get_by_role("dialog").locator("a.row-open").first.click()
+        page.wait_for_url("**/check/?task=*")
+        self.assertEqual(self.seen(page, "[data-arrived]"), [True, True])
+        self.assertEqual(page.get_by_role("dialog").count(), 0)
+
     def test_settlement_records_add_up(self):
         page = self.open(path="/check/")
         link = page.get_by_role("link", name="들어간 기록 보기").first
