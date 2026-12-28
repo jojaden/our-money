@@ -19,8 +19,8 @@ android {
         applicationId = "com.jojaden.ourmoney"
         minSdk = 26
         targetSdk = 36
-        versionCode = 29
-        versionName = "1.3.1"
+        versionCode = 30
+        versionName = "1.3.2"
         // 웹앱 주소 — 디버그로 개발 서버를 열 때만 -PwebUrl=http://<맥 IP>:3000 (저장소에 IP 를 적지 않는다)
         val webUrl = providers.gradleProperty("webUrl").getOrElse("https://our-money-sage.vercel.app")
         buildConfigField("String", "WEB_URL", "\"$webUrl\"")
@@ -58,6 +58,9 @@ dependencies {
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.browser)
     implementation(libs.androidx.glance.appwidget)
+    implementation(libs.play.app.update)
+    // play.app.update 가 끌어오는 옛 fragment 는 registerForActivityResult 와 맞지 않는다(출시 린트가 막는다)
+    constraints { implementation(libs.androidx.fragment) }
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
     testImplementation(libs.junit)
