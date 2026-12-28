@@ -1,6 +1,6 @@
 import { addMonths, allowanceStatus, nameOf, periodOf, type MonthSpending } from "./calc";
 import { monthDay } from "./format";
-import type { Data, Owner, Spending } from "./types";
+import type { Data, Owner, Person, Spending } from "./types";
 
 // 지출 날짜의 DB 허용 범위 (supabase/schema.sql).
 export const FIRST_SPENDING_DATE = "2000-01-01";
@@ -93,3 +93,13 @@ export const isOver = (r: UseRow) => r.budget > 0 && r.spent > r.budget;
 
 /** 처음에 보일 줄 — 많이 쓴 네 개와, 그 밖에 예산을 넘은 것 */
 export const topUse = (rows: UseRow[], count = 4) => rows.filter((r, i) => (i < count && r.spent > 0) || isOver(r));
+
+/** 확인 창에서 물을 수 있는 것. 나머지(가게 이름·할부·취소·중복)는 기록을 열거나 여러 건을 견줘야 한다 */
+export const canAsk = (x: Spending) => Boolean(x.review?.length) && x.review!.every((f) => f === "owner" || f === "category" || f === "card");
+
+/** 확인한 기록. 카드를 바꾸면 낸 사람도 그 카드 주인을 따르고(공동 카드는 나), 내 돈이 되면 공동 행사와의 연결을 푼다 — 기록 창의 저장과 같은 규칙 */
+export function reviewedRow(data: Pick<Data, "accounts">, me: Person, x: Spending, next: Pick<Spending, "owner" | "category_id" | "account_id">): Spending {
+  const card = data.accounts.find((a) => a.id === next.account_id);
+  const paid_by = next.account_id === x.account_id ? x.paid_by : card && card.owner !== "joint" ? card.owner : me;
+  return { ...x, ...next, paid_by, ...(next.owner !== "joint" && x.event_id ? { event_id: null } : {}), review: [] };
+}

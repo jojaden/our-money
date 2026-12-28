@@ -15,6 +15,17 @@ body:has(.lg), .route-page:has(.lg) { background: var(--bg-base); }
 /* 그래프는 손가락과 마우스로, 이 막대는 키보드와 화면 읽기로 날짜를 옮긴다 */
 .curve-range { position: absolute; inset: auto 0 0; width: 100%; height: 24px; margin: 0; opacity: 0; pointer-events: none; }
 .curve-plot:has(.curve-range:focus-visible) { outline: 2px solid var(--brand-line); outline-offset: 4px; border-radius: var(--radius-sm); }
+.lg-review { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 18px; padding: 14px; border-radius: var(--radius-lg); background: light-dark(var(--fill-3), var(--bg-elevated)); }
+.lg-review .b { flex: 1 1 9em; min-width: 0; }
+.lg-review .t, .lg-ask-top .t { margin: 0; font: 600 16px/23px var(--font-text); overflow-wrap: anywhere; }
+.lg-review .s, .lg-ask-top .s { display: block; margin: 2px 0 0; color: var(--label-2); font: 500 14px/20px var(--font-text); word-break: keep-all; }
+.lg-review a.s { padding-block: 6px; text-decoration: underline; text-underline-offset: 3px; }
+.lg-review .btn { height: 44px; padding: 0 16px; border-radius: var(--radius-control); background: light-dark(var(--bg-elevated), var(--fill-1)); color: var(--label-1); font-size: 14.5px; }
+.lg-ask-top { display: flex; align-items: center; gap: 12px; }
+.lg-ask { margin-top: 22px; }
+.lg-ask h3 { margin: 0 0 8px; color: var(--label-2); font: 500 14px/20px var(--font-text); }
+.lg-ask .chips { flex-wrap: wrap; }
+.lg-fix { margin: 14px 0 0 -8px; }
 .lg-group { padding-top: 24px; }
 .lg .group-head { align-items: center; min-height: 44px; margin: 0; }
 .lg .group-head h2 { color: var(--label-1); font: 700 19px/26px var(--font-text); letter-spacing: -0.03em; }

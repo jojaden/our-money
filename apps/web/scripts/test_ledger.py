@@ -98,6 +98,30 @@ class Ledger(CalendarCase):
         page.wait_for_timeout(500)
         self.assertIn(str(won(page.locator(".lg-budget b").inner_text())), str(sum(self.rows(page))))
 
+    def test_review_asks_only_unknown(self):
+        page = self.screen()
+        first = next(s for s in self.data(page)["spendings"] if s["id"] == "sp-n1")
+        self.write(page, "spendings", [{**{k: v for k, v in first.items() if k != "rev"}, "id": "sp-n2", "memo": "문구점", "amount": 7000, "date": "2025-12-16", "review": ["card"]}])
+        page.locator(".lg-review").get_by_role("button", name="편의점 32,500원 확인").click()
+        sheet = page.get_by_role("dialog")
+        page.wait_for_timeout(500)
+        ok = sheet.get_by_role("button", name="맞아요, 다음")
+        self.assertTrue(ok.is_disabled())
+        sheet.get_by_text("공동 생활비").click()
+        sheet.get_by_role("button", name="장보기").click()
+        sheet.get_by_text("예진 카드").click()
+        ok.click()
+        page.wait_for_timeout(700)
+        saved = {s["id"]: s for s in self.data(page)["spendings"]}["sp-n1"]
+        self.assertEqual((saved["owner"], saved["category_id"], saved["paid_by"], saved["review"], saved["amount"]), ("joint", "cat-grocery", "b", [], 32500))
+        self.assertIn("문구점", sheet.inner_text())
+        self.assertEqual(sheet.get_by_text("누구 돈인가요").count(), 0)
+        sheet.get_by_text("현빈 카드").click()
+        sheet.get_by_role("button", name="맞아요").click()
+        page.wait_for_timeout(900)
+        self.assertEqual(page.locator(".lg-review").count(), 0)
+        self.assertEqual(page.get_by_role("dialog").count(), 0)
+
     def test_bad_address_opens_first_screen(self):
         page = self.screen(path="/ledger/?cat=zzz&day=1999-01-01&who=x")
         self.assertEqual(self.total(page), 916800)

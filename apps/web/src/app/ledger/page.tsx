@@ -11,6 +11,7 @@ import { Icon } from "@/components/ds/Icon";
 import { PersonMark } from "@/components/ds/PersonMark";
 import { MonthHeader } from "@/components/MonthHeader";
 import { Morph, still } from "@/components/Morph";
+import { ReviewCard } from "@/components/Review";
 import { usePrimaryAction, useSheets } from "@/components/Shell";
 import { SpendCurve } from "@/components/SpendCurve";
 import { SpendingDays } from "@/components/SpendingDays";
@@ -74,7 +75,8 @@ export default function LedgerPage() {
   const previous = spendingsIn(data, previousMonth);
   const compare = usePreviousReady(periodOf(previousMonth, s.cycle_start).start);
   const which = monthName(month, currentMonth(s.cycle_start, today));
-  const reviewCount = all.filter((r) => r.review?.length).length;
+  // 할부 몫이 아니라 원래 기록을 확인한다
+  const reviews = all.filter((r) => r.review?.length).map((r) => r.inst?.orig ?? r);
 
   const use = ledgerUse(data, month, today, all, previous).filter((r) => !who || r.owner === who);
   // 없는 분류나 이 달에 없는 날이면 조용히 고르지 않은 것으로 본다
@@ -105,6 +107,8 @@ export default function LedgerPage() {
           <SpendCurve month={month} prevMonth={previousMonth} cycleStart={s.cycle_start} today={today} rows={all} prevRows={previous} compare={compare}
             picked={day} onPick={(d) => pick.go({ day: d })}
             daily={<DailyBars rows={all} month={month} cycleStart={s.cycle_start} today={today} picked={day} onPick={(d) => pick.go({ day: d })} />} />
+
+          <ReviewCard rows={reviews} />
 
           <section className="lg-group" aria-labelledby="cat-h">
             <div className="group-head"><h2 id="cat-h">어디에 썼나요</h2></div>
@@ -140,7 +144,6 @@ export default function LedgerPage() {
               )}
             </div>
             {picked && rows.length > 1 && <p className="lg-sum">하나씩 더하면 {num(sum(rows, (r) => r.amount))}원이에요</p>}
-            {!picked && reviewCount > 0 && <Link className="more-row" href="/ledger/all/?from=ledger&review=1">확인 필요 {reviewCount}건</Link>}
             <Morph track=":scope > *, .rows > *" follow quick>
               {rows.length > 0 ? (
                 <SpendingDays rows={rows} limit={picked || who ? undefined : 5} />

@@ -2,7 +2,7 @@ import "./testImports.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CASES, NOW } from "./check-cases.mjs";
-const { comparableRanges, ledgerUse, lineOf, searchSpendings, topUse } = await import("./ledger.ts");
+const { canAsk, comparableRanges, ledgerUse, lineOf, reviewedRow, searchSpendings, topUse } = await import("./ledger.ts");
 const { addMonths, livingStatus, spendingsIn } = await import("./calc.ts");
 const { buildDemoData } = await import("./demo-data.ts");
 
@@ -46,4 +46,15 @@ test("예산을 넘은 분류는 접지 않고, 기간이 다른 용돈은 예�
   const use = ledgerUse(data, "2025-12", NOW, [], []);
   assert.deepEqual([use.find((r) => r.key === "b").budget, Boolean(use.find((r) => r.key === "b").note)], [0, true]);
   assert.equal(use.find((r) => r.key === "a").note, undefined);
+});
+
+test("확인한 기록은 고른 것만 바꾸고, 카드를 바꾸면 낸 사람이 카드 주인을 따른다", () => {
+  const data = { accounts: [{ id: "a1", owner: "a" }, { id: "b1", owner: "b" }, { id: "j1", owner: "joint" }] };
+  const x = { id: "x", rev: 3, amount: 100, owner: "joint", category_id: null, account_id: null, paid_by: "a", event_id: "e", review: ["owner", "card"] };
+  assert.equal(canAsk(x), true);
+  assert.equal(canAsk({ ...x, review: ["owner", "duplicate"] }), false);
+  assert.equal(canAsk({ ...x, review: [] }), false);
+  assert.deepEqual(reviewedRow(data, "a", x, { owner: "b", category_id: null, account_id: "b1" }), { ...x, owner: "b", account_id: "b1", paid_by: "b", event_id: null, review: [] });
+  assert.deepEqual(reviewedRow(data, "a", { ...x, paid_by: "b" }, { owner: "joint", category_id: "c", account_id: null }), { ...x, category_id: "c", paid_by: "b", review: [] });
+  assert.equal(reviewedRow(data, "a", { ...x, paid_by: "b" }, { owner: "joint", category_id: "c", account_id: "j1" }).paid_by, "a");
 });
