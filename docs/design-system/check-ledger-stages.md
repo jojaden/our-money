@@ -167,3 +167,11 @@
 - [check-cases.mjs](../../apps/web/src/lib/check-cases.mjs)의 자료 17가지로 할 일, 끝낸 건수, 지출 합계를 [check-baseline.json](../../apps/web/src/lib/check-baseline.json)에 남겼다. 승인 그림의 520,500원, 12건 중 8건, 916,800원이 이 자료에서 그대로 나온다.
 - 화면은 [check_ledger_shots.py](../../apps/web/scripts/check_ledger_shots.py)로 `900e0ef` 빌드를 320·390·600·1024px, 두 테마에서 24장 찍었다. 가로 넘침은 없다. 그림은 저장소 밖 `~/Documents/hanjibung-concept/check-ledger-v1/before/`에 있다.
 - 린트는 고치기 전부터 9건이다. 이보다 늘리지 않는다.
+
+### 1단계 — 2026-12-28
+
+- 기록 창의 자주 쓰는 지출을 두 칸씩 펼치고, 누르면 채운 내용을 금액 아래에 보인다. 가계부의 `QuickRecord`와 그 확인 창은 지웠다.
+- 결제자 규칙(`quickRecordPayment`)은 기록 창의 저장 코드와 같은 규칙이라 함께 지웠다. 저장된 줄의 열 칸은 [test_ledger_record.py](../../apps/web/scripts/test_ledger_record.py)가 비교한다.
+- `edge-to-edge`: 창을 열어도 금액칸에 초점을 주지 않아, 키보드가 자주 쓰는 지출을 가리지 않는다. 키보드 높이와 뒤로 가기는 `Sheet`가 하던 대로다.
+- 시안은 금액을 가운데 두었지만, 다른 입력 창과 같게 왼쪽 정렬을 그대로 둔다.
+- 320·390px, 글자 1배와 2배에서 넘침이 없다. 실제 폰의 키보드는 확인하지 않았다.
