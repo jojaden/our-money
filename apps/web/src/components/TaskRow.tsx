@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
+import Link from "next/link";
 import { ArrowRight, ChevronDown, Copy } from "lucide-react";
 import { Icon } from "./ds/Icon";
 import { useData } from "@/lib/store";
@@ -19,7 +20,8 @@ import { ListRow } from "./ds/ListRow";
 
 const accountLabelStyle = { minWidth: 0, whiteSpace: "normal", overflowWrap: "anywhere" } as const;
 
-export function TaskRow({ task, expandable = false, home }: { task: Task; home?: boolean; expandable?: boolean }) {
+/** link 를 주면 앞 동그라미는 그대로 끝내기, 이름을 누르면 그 화면으로 간다 */
+export function TaskRow({ task, expandable = false, home, link }: { task: Task; home?: boolean; expandable?: boolean; link?: ComponentProps<typeof Link> }) {
   const { data, today, toast } = useData();
   const s = data.settings;
   const [open, setOpen] = useState(false);
@@ -59,6 +61,24 @@ export function TaskRow({ task, expandable = false, home }: { task: Task; home?:
     <span className="s">{dueText(task.due, today, auto)}</span>
   ) : null;
 
+  const name = home && task.transfer?.to ? (
+            <div className="t">{ro(task.to!)} 보내기</div>
+          ) : task.kind === "transfer" ? (
+            <div className="t flow">
+              <span className="acc" style={accountLabelStyle}>{task.from}</span>
+              <span className="acc" style={accountLabelStyle}>
+                <ArrowRight aria-label="에서" />
+                <span>{task.to}</span>
+              </span>
+            </div>
+          ) : (
+            // 카드값: 작은 카드 그림이 "카드"를 말하므로 이름만 (읽어 주는 이름은 체크 버튼의 전체 제목)
+            <div className="t">
+              {task.bill && <MiniCard account={task.bill.card} />}
+              {task.bill ? task.bill.card.name : task.title}
+            </div>
+          );
+
   return (
     <>
       <ListRow
@@ -82,24 +102,7 @@ export function TaskRow({ task, expandable = false, home }: { task: Task; home?:
         }
       >
         <div style={{ minWidth: 0 }}>
-          {home && task.transfer?.to ? (
-            <div className="t">{ro(task.to!)} 보내기</div>
-          ) : task.kind === "transfer" ? (
-            <div className="t flow">
-              <span className="acc" style={accountLabelStyle}>{task.from}</span>
-              <span className="acc" style={accountLabelStyle}>
-                <ArrowRight aria-label="에서" />
-                <span>{task.to}</span>
-              </span>
-            </div>
-          ) : (
-            // 카드값: 작은 카드 그림이 "카드"를 말하므로 이름만 (읽어 주는 이름은 체크 버튼의 전체 제목)
-            <div className="t">
-              {task.bill && <MiniCard account={task.bill.card} />}
-              {task.bill ? task.bill.card.name : task.title}
-            </div>
-          )}
-          {home && homeMeta(task, today)}
+          {link ? <Link {...link} className="row-open">{name}{home && homeMeta(task, today)}</Link> : <>{name}{home && homeMeta(task, today)}</>}
           {home && task.kind === "transfer" ? <span className="sr-only">{task.from}에서 · {task.sub}</span> : expandable && task.transfer && task.transfer.parts.length > 1 ? (
             <button
               type="button"
@@ -143,7 +146,7 @@ export function TaskRow({ task, expandable = false, home }: { task: Task; home?:
 }
 
 /** 이체 한 건에 든 항목별 몫 */
-export function TransferParts({ task }: { task: Task }) {
+export function TransferParts({ task, linked }: { task: Task; linked?: boolean }) {
   const { data } = useData();
   if (!task.transfer) return null;
   return (
@@ -151,7 +154,7 @@ export function TransferParts({ task }: { task: Task }) {
       {task.transfer.parts.map((p) => (
         <div className="p" key={p.item.id}>
           <span>
-            {p.item.name}
+            {linked ? <Link href={`/plan/?item=${encodeURIComponent(p.item.id)}`} aria-label={`${p.item.name} 플랜에서 고치기`}>{p.item.name}</Link> : p.item.name}
             {p.item.payer === "joint" && p.amount !== p.item.amount ? ` (${nameOf(data.settings, task.transfer!.person)} 몫)` : ""}
           </span>
           <Money value={p.amount} />

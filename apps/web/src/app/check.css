@@ -60,3 +60,10 @@ body:has(.ck), .route-page:has(.ck) { background: var(--bg-base); }
   .ck .grid { column-gap: 40px; }
   .ck .span-5 > .ck-group:first-child { padding-top: 6px; }
 }
+.ck-records { display: inline-flex; align-items: center; min-height: 44px; margin-block: -6px; color: var(--label-2); font: 500 14px/20px var(--font-text); text-decoration: underline; text-underline-offset: 3px; }
+.ck .parts a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.ck [data-task]:focus, .ck h2:focus { outline: none; }
+/* 다른 화면에서 짚어 온 줄을 잠깐 밝힌다 */
+.ck [data-arrived] { border-radius: var(--radius-lg); animation: ck-arrived 1.6s ease-out; }
+@keyframes ck-arrived { 0%, 40% { background-color: var(--brand-soft); } }
+@media (prefers-reduced-motion: reduce) { .ck [data-arrived] { animation-timing-function: step-end; } }

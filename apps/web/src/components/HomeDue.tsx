@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { taskHref } from "@/lib/check";
 import { useLayoutEffect, useRef } from "react";
 import { Banknote, ReceiptText } from "lucide-react";
 import { addMonths, currentMonth, spendingsToReview, sum, type CardBill } from "@/lib/calc";
@@ -72,7 +73,7 @@ export function HomeDue({ due }: { due: Due }) {
           {rows.map((row) =>
             row.kind === "task" ? (
               <DueItem key={row.task.key}>
-                <TaskRow task={{ ...row.task, toggle: () => complete(row.task) }} home />
+                <TaskRow task={{ ...row.task, toggle: () => complete(row.task) }} home link={{ href: taskHref(row.task.key) }} />
               </DueItem>
             ) : row.kind === "early" ? (
               <div className="rows" key="early">

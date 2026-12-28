@@ -143,6 +143,7 @@ export default function LedgerPage() {
                 <Link href="/ledger/all/?from=ledger&search=1" className="iconbtn" aria-label="전체 기간 검색"><Icon icon={Search} /></Link>
               )}
             </div>
+            {day && <Link className="lg-day" href={`/calendar/?day=${day}`}>이날 일정도 보기</Link>}
             {picked && rows.length > 1 && <p className="lg-sum">하나씩 더하면 {num(sum(rows, (r) => r.amount))}원이에요</p>}
             <Morph track=":scope > *, .rows > *" follow quick>
               {rows.length > 0 ? (

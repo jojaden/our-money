@@ -58,9 +58,16 @@ function Why({ task, text, mark }: { task: Task; text: string; mark?: ReactNode 
         <span>{mark}{text}</span>
         <Icon icon={ChevronDown} size={14} className="parts-chev" />
       </button>
-      {open && <TransferParts task={task} />}
+      {open && <TransferParts task={task} linked />}
     </>
   );
+}
+
+/** 정산과 카드값은 어떤 기록이 모인 금액인지 열어 볼 수 있다 */
+function Records({ task }: { task: Task }) {
+  const query = task.settlement ? "settle=1" : task.bill ? `card=${encodeURIComponent(task.bill.card.id)}` : null;
+  if (!query) return null;
+  return <Link className="ck-records" href={`/ledger/all/?${query}&from=check`}>{task.bill ? "쓴 내역 보기" : "들어간 기록 보기"}</Link>;
 }
 
 /** 지금 보낼 것 하나를 크게 */
@@ -77,6 +84,7 @@ export function SendCard({ task, label, fix, finish }: { task: Task; label: stri
       <h3>{title}</h3>
       <p className="ck-now-amt"><Money value={task.amount} /></p>
       <Why task={task} text={sendWhy(task, data, true)} />
+      <Records task={task} />
       <FixRoute task={task} fix={fix} />
       <Button size="lg" block className="ck-send" aria-label={`${title} 완료, ${task.pull ? "꺼냈어요" : "보냈어요"}`} onClick={() => finish(task)}>
         {task.pull ? "꺼냈어요" : "보냈어요"}
@@ -97,6 +105,7 @@ export function SendRow({ task, fix, finish, who, lead }: { task: Task; fix: Rou
         <div>
           <div className="t">{title}</div>
           <Why task={task} text={why} />
+          <Records task={task} />
           {when.text && !isMore(task) && <div className={`s wrap${when.late ? " late" : ""}`}>{when.text}</div>}
           <FixRoute task={task} fix={fix} />
         </div>
@@ -117,6 +126,7 @@ export function AskRow({ task, finish, notYet }: { task: Task; finish: Finish; n
         <div>
           <div className="t">{title}</div>
           <div className="s wrap">{autoWhy(task, data, today)}</div>
+          <Records task={task} />
         </div>
       </ListRow>
       <div className="ck-ask">
@@ -137,6 +147,7 @@ export function AutoRow({ task, finish }: { task: Task; finish: Finish }) {
         <div>
           <div className="t">{title}</div>
           <div className="s wrap">{autoWhy(task, data, today)}</div>
+          <Records task={task} />
         </div>
       </ListRow>
     </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { taskHref } from "@/lib/check";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, BellOff, BellRing, CalendarCheck, CalendarDays, CalendarPlus, CreditCard, Heart, ReceiptText, Repeat, Smartphone, TrendingUp, Wallet, X } from "lucide-react";
@@ -203,7 +204,7 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
         <h3 className="sum-h">{title}</h3>
         <div className="rows" style={{ ["--inset" as string]: "40px" }}>
           {tasks.map((t) => (
-            <TaskRow key={t.key} task={t} />
+            <TaskRow key={t.key} task={t} link={{ href: taskHref(t.key), onClick: (e) => { e.preventDefault(); go(taskHref(t.key), current); } }} />
           ))}
         </div>
       </div>
@@ -308,7 +309,7 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
                 <h3 className="sum-h">상대 공동 지출</h3>
                 <div className="rows" style={{ ["--inset" as string]: "52px" }}>
                   <ListRow
-                    onClick={() => go("/ledger/", current)}
+                    onClick={() => go("/ledger/?who=joint", current)}
                     lead={
                       <span className={`alert-ic ${a.jointSpends[0].created_by}`} aria-hidden="true">
                         <Icon icon={ReceiptText} />

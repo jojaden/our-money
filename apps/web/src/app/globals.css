@@ -480,7 +480,7 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 }
 
 /* 할 일 일정: 앞 동그라미는 체크, 가운데는 눌러서 고치기 */
-.row-open { min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.row-open { display: block; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 
 /* 이번 달 할 일: 끝낸 비율 막대 — 다른 진행과 같은 Meter(thin, accent) */
 .month-todo .mt-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin-bottom: 8px; color: var(--label-2); font: 600 13px/18px var(--font-text); }

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { CASES, NOW } from "./check-cases.mjs";
 
 const { buildTasks } = await import("./tasks.ts");
-const { autoWhy, checkGroups, doneText, heroLabel, isMore, sendTitle, sendWhen, sendWhy } = await import("./check.ts");
+const { autoWhy, checkGroups, doneText, heroLabel, isMore, sendTitle, sendWhen, sendWhy, taskHref, wantedTask } = await import("./check.ts");
 const noop = async () => true;
 const NAMES = ["now", "later", "theirs", "ask", "soon", "done"];
 
@@ -64,4 +64,14 @@ test("월급날 전 이체는 지금 보낼 것에 넣지 않는다", () => {
 test("맨 위 금액의 이름", () => {
   assert.equal(heroLabel(setup("보통").g, "2025-12", "2025-12"), "내가 보낼 돈");
   assert.match(heroLabel(setup("보통").g, "2025-11", "2025-12"), /에 남은 돈$/);
+});
+
+test("주소가 가리키는 할 일은 id 로 찾고, 항목 id 면 그 항목이 든 이체를 찾는다", () => {
+  const send = { key: "t1", transfer: { parts: [{ item: { id: "rent" } }] } };
+  const list = [{ key: "x" }, send];
+  assert.equal(wantedTask(list, "x").key, "x");
+  assert.equal(wantedTask(list, "rent"), send);
+  assert.equal(wantedTask(list, "없음"), undefined);
+  assert.equal(wantedTask(list, null), undefined);
+  assert.equal(taskHref("a:b&c"), "/check/?task=a%3Ab%26c");
 });

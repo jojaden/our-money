@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { taskHref } from "@/lib/check";
 import { CalendarPlus } from "lucide-react";
 import { Icon } from "@/components/ds/Icon";
 import type { CalEvent, Spending } from "@/lib/types";
@@ -36,20 +37,20 @@ function CheckMark({ m, hold }: { m: Mark; hold: HoldActions }) {
   const st = (() => {
     if (m.item) {
       const i = m.item;
-      return { month: i.month, done: i.paid, by: i.paid_by, amount: actualAmount(i), sub: "이체·납부", toggle: () => void togglePaid(i) };
+      return { key: i.id, month: i.month, done: i.paid, by: i.paid_by, amount: actualAmount(i), sub: "이체·납부", toggle: () => void togglePaid(i) };
     }
     const { id, month } = m.bill!;
     const c = findCheck(data.checks, id);
-    return { month, done: Boolean(c), by: c?.done_by ?? null, amount: m.amount, sub: "카드값", toggle: () => void toggleCheck({ id, month, kind: "card", amount: m.amount ?? 0 }, !c) };
+    return { key: id, month, done: Boolean(c), by: c?.done_by ?? null, amount: m.amount, sub: "카드값", toggle: () => void toggleCheck({ id, month, kind: "card", amount: m.amount ?? 0 }, !c) };
   })();
   return (
-    <HoldMenu label={`${m.title} 메뉴`} actions={hold.forCheck(st.done, st.toggle, st.month, m.item)}>
+    <HoldMenu label={`${m.title} 메뉴`} actions={hold.forCheck(st.key, st.done, st.toggle, st.month, m.item)}>
       <ListRow
         className={`cal-mark ${st.done ? "done" : ""}`}
         lead={<Checkbox on={st.done} onToggle={st.toggle} label={`${m.title} 완료`} />}
         trail={<div className="r">{st.amount ? <Money value={-st.amount} /> : null}</div>}
       >
-        <Link href="/check" className="row-open" data-check-month={st.month}>
+        <Link href={taskHref(st.key)} className="row-open" data-check-month={st.month}>
           <div className="t">{m.title}</div>
           <div className="s">
             {st.sub}
@@ -206,7 +207,7 @@ export function DayAgenda({ inline, day, spending, marks, onOpenEvent, onOpenSpe
                 {incoming.map((m, i) => (
                   <HoldMenu key={`${m.kind}${i}`} label={`${m.title} 메뉴`} actions={hold.forPayday(m.month)}>
                   <ListRow
-                    href="/check"
+                    href={m.owner && m.owner !== "joint" ? `/check/?who=${m.owner}` : "/check/"}
                     data-check-month={m.month}
                     className="cal-mark"
                     lead={<span className="mark-lead" aria-hidden="true"><i className={`mark-dot k-${m.kind} ${m.owner ?? ""}`} /></span>}

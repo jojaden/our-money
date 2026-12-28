@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CASES, NOW } from "./check-cases.mjs";
 const { canAsk, comparableRanges, ledgerUse, lineOf, reviewedRow, searchSpendings, topUse } = await import("./ledger.ts");
-const { addMonths, livingStatus, spendingsIn } = await import("./calc.ts");
+const { addMonths, advancedRows, cardBillRows, cardBills, livingStatus, settlementOf, spendingsIn } = await import("./calc.ts");
 const { buildDemoData } = await import("./demo-data.ts");
 
 const make = (date, amount) => ({ date, amount, memo: "카페 ABC", category_id: "coffee" });
@@ -58,3 +58,15 @@ test("확인한 기록은 고른 것만 바꾸고, 카드를 바꾸면 낸 사�
   assert.deepEqual(reviewedRow(data, "a", { ...x, paid_by: "b" }, { owner: "joint", category_id: "c", account_id: null }), { ...x, category_id: "c", paid_by: "b", review: [] });
   assert.equal(reviewedRow(data, "a", { ...x, paid_by: "b" }, { owner: "joint", category_id: "c", account_id: "j1" }).paid_by, "a");
 });
+
+for (const [name, make] of Object.entries(CASES)) {
+  test(`정산과 카드값을 열면 그 금액에 든 기록이 나온다 — ${name}`, () => {
+    const { data, month } = { month: "2025-12", ...make() };
+    const total = (list) => list.reduce((a, r) => a + r.amount, 0);
+    const st = settlementOf(data, month);
+    assert.equal(total(advancedRows(data, month)), st ? st.advanced.a + st.advanced.b : 0);
+    // 카드로 자동결제하는 고정비를 빼면 남는 것이 모두 지출 기록이다
+    const noFixed = { ...data, month_items: [] };
+    for (const b of cardBills(noFixed, month)) assert.equal(total(cardBillRows(data, month, b.card)), b.dueAmount, b.card.name);
+  });
+}

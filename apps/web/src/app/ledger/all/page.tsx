@@ -13,8 +13,8 @@ import { Icon } from "@/components/ds/Icon";
 import type { Owner, PayKind } from "@/lib/types";
 import { PAY_KIND_LABEL } from "@/lib/types";
 import { useData } from "@/lib/store";
-import { currentMonth, nameOf, spendingsIn, spendingsToReview, sum } from "@/lib/calc";
-import { monthName } from "@/lib/format";
+import { advancedRows, cardBillRows, cardBills, currentMonth, nameOf, spendingsIn, spendingsToReview, sum } from "@/lib/calc";
+import { monthName, num, shortDate } from "@/lib/format";
 import { leaveDetail } from "@/lib/navigationMotion";
 import { MonthHeader } from "@/components/MonthHeader";
 import { Money } from "@/components/ui";
@@ -32,17 +32,17 @@ type KindFilter = "all" | PayKind;
 type OwnerFilter = "all" | Owner;
 
 // 들어온 화면(?from=)으로 돌아간다. 알림처럼 표시 없이 들어왔거나 주소로 바로 열었으면 그 화면으로 바꿔 놓는다
-const ORIGIN = { home: { label: "홈", href: "/" }, ledger: { label: "가계부", href: "/ledger/" } } as const;
+const ORIGIN = { home: { label: "홈", href: "/" }, ledger: { label: "가계부", href: "/ledger/" }, check: { label: "체크", href: "/check/" } } as const;
 
 /** 모든 기록 — 가계부 탭의 "모든 기록 보기", 홈의 "전체 보기", 알림의 "확인할 지출"(?review=1)에서 들어온다 */
 export default function AllSpendingsPage() {
   const q = useSearchParams();
   const review = q.get("review") === "1";
-  const from = q.get("from") === "home" ? "home" : q.get("from") === "ledger" ? "ledger" : null;
-  return <SpendingsList key={q.toString()} review={review} globalReview={q.get("scope") === "all"} search={!review && q.get("search") === "1"} from={from} />;
+  const from = (["home", "ledger", "check"] as const).find((x) => x === q.get("from")) ?? null;
+  return <SpendingsList key={q.toString()} review={review} globalReview={q.get("scope") === "all"} search={!review && q.get("search") === "1"} from={from} settle={q.get("settle") === "1"} cardId={q.get("card")} />;
 }
 
-function SpendingsList({ review: needsReview, globalReview, search, from }: { review: boolean; globalReview: boolean; search: boolean; from: keyof typeof ORIGIN | null }) {
+function SpendingsList({ review: needsReview, globalReview, search, from, settle, cardId }: { settle: boolean; cardId: string | null; review: boolean; globalReview: boolean; search: boolean; from: keyof typeof ORIGIN | null }) {
   const { data, month, today } = useData();
   const which = monthName(month, currentMonth(data.settings.cycle_start, today));
   const s = data.settings;
@@ -63,7 +63,13 @@ function SpendingsList({ review: needsReview, globalReview, search, from }: { re
   const allPeriods = needsReview && (from === null || globalReview);
   const monthly = allPeriods || search ? [] : spendingsIn(data, month);
   const reviews = allPeriods ? spendingsToReview(data) : monthly.filter((r) => r.review?.length);
-  const all = needsReview ? reviews : monthly;
+  // 체크의 정산·카드값에서 왔으면 그 금액에 든 기록만. 계산이 쓰는 목록을 그대로 받아 합계가 어긋나지 않는다
+  const bill = cardId ? cardBills(data, month).find((b) => b.card.id === cardId) : undefined;
+  const part = bill
+    ? { title: `${bill.card.name} 쓴 내역`, rows: cardBillRows(data, month, bill.card), note: bill.usage ? `${shortDate(bill.usage.start)}부터 ${shortDate(bill.usage.last)}까지 쓴 것` : "지난달에 쓴 것" }
+    : settle ? { title: "정산에 들어간 기록", rows: advancedRows(data, month), note: "공동 지출을 개인 돈으로 먼저 낸 기록이에요" } : null;
+  const autoPaid = bill && part ? bill.dueAmount - sum(part.rows, (r) => r.amount) : 0;
+  const all = part ? part.rows : needsReview ? reviews : monthly;
   const reviewCount = reviews.length;
   const rows = all.filter((r) => (kind === "all" || r.pay_kind === kind) && (owner === "all" || r.owner === owner));
   const count = (k: KindFilter, o: OwnerFilter) => all.filter((r) => (k === "all" || r.pay_kind === k) && (o === "all" || r.owner === o)).length;
@@ -83,17 +89,21 @@ function SpendingsList({ review: needsReview, globalReview, search, from }: { re
       {search ? <SpendingSearch /> : (
       <section className="group" aria-labelledby="list-h">
         <div className="group-head">
-          <h2 id="list-h">{allPeriods ? "전체 기간 · 확인할 지출" : needsReview ? "확인할 지출" : "모든 기록"}</h2>
+          <h2 id="list-h">{part ? part.title : allPeriods ? "전체 기간 · 확인할 지출" : needsReview ? "확인할 지출" : "모든 기록"}</h2>
           <span className="aside">
             {rows.length}건 · <Money value={sum(rows, (r) => r.amount)} />
           </span>
         </div>
         <Card>
-          <Link className="more-row" href={`/ledger/all/?search=1${from ? `&from=${from}` : ""}`} replace>
-            전체 기간 검색
-          </Link>
+          {part ? (
+            <p className="lg-sum">{part.note}{autoPaid > 0 && ` · 자동결제 고정비 ${num(autoPaid)}원은 플랜에 있어요`}</p>
+          ) : (
+            <Link className="more-row" href={`/ledger/all/?search=1${from ? `&from=${from}` : ""}`} replace>
+              전체 기간 검색
+            </Link>
+          )}
           <div className="chips scroll" role="group" aria-label="필터" style={{ marginBottom: 6 }}>
-            {(needsReview || reviewCount > 0) && (
+            {!part && (needsReview || reviewCount > 0) && (
               <>
                 <button type="button" className="chip" aria-pressed={needsReview} onClick={() => setNeedsReview(!needsReview)}>
                   확인 필요 <Badge count={reviewCount} />
@@ -118,7 +128,9 @@ function SpendingsList({ review: needsReview, globalReview, search, from }: { re
             {rows.length === 0 ? (
               <div style={{ marginTop: 12 }}>
                 {all.length === 0 ? (
-                  needsReview ? (
+                  part ? (
+                    <EmptyState title="들어간 기록이 없어요" />
+                  ) : needsReview ? (
                     <EmptyState title="확인할 지출이 없어요" action="모든 기록 보기" onAction={() => setNeedsReview(false)} />
                   ) : (
                     <EmptyState title={`${which} 기록이 아직 없어요`} action="지출 기록하기" onAction={() => openSpending()} />

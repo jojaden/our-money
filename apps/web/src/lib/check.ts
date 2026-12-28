@@ -119,3 +119,10 @@ export function leftText(g: CheckGroups, otherName: string): string {
   if (g.theirs.length) return `${iga(otherName)} 보낼 것 ${g.theirs.length}건`;
   return g.soon.length ? `곧 나갈 돈 ${g.soon.length}건` : "";
 }
+
+/** 그 할 일을 앞에 세운 체크 화면 — 주소에는 id 만 남긴다 */
+export const taskHref = (key: string) => `/check/?task=${encodeURIComponent(key)}`;
+
+/** 주소가 가리키는 할 일. 항목 id 로 왔으면 그 항목이 든 이체를 찾고, 없으면 undefined */
+export const wantedTask = (tasks: Task[], key: string | null): Task | undefined =>
+  key ? tasks.find((t) => t.key === key) ?? tasks.find((t) => t.transfer?.parts.some((p) => p.item.id === key)) : undefined;

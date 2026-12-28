@@ -389,6 +389,7 @@ function dueHarness() {
     "next/link": { default: names("Link") },
     "lucide-react": {},
     "@/lib/calc": { addMonths: () => "2026-01" },
+    "@/lib/check": { taskHref: (key) => key },
     "@/lib/format": { num: (n) => String(n), monthLabel: (m) => m },
     "@/lib/home": { reviewValues: (_, s) => (s.category_id ? ["식비"] : null), reviewAsk: () => "분류를 골라 주세요" },
     "@/lib/repo": { upsertOp: (table, rows) => ({ table, rows }) },

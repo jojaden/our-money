@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { BellRing, ChevronRight, Layers, ReceiptText } from "lucide-react";
 import { AskRow, AutoRow, SendCard, SendRow, TodoRow, personLead } from "@/components/CheckRows";
 import { Button } from "@/components/ds/Button";
@@ -20,9 +21,10 @@ import { byUrgency, eventTasks, useTasks, waiting, type RouteFix, type Task } fr
 import { Money } from "@/components/ui";
 import { answer, useAnswered } from "@/lib/answered";
 import { addMonths, currentMonth, nameOf, other, paydayDate, periodOf, sourceFor, sum } from "@/lib/calc";
-import { checkGroups, heroLabel, leftText } from "@/lib/check";
+import { checkGroups, heroLabel, leftText, wantedTask } from "@/lib/check";
 import { iga, monthDay, monthLabel, num } from "@/lib/format";
 import { haptic, shareText } from "@/lib/native";
+import { cameBack } from "@/lib/navigationMotion";
 import { nudgeId, sentRecently } from "@/lib/partner";
 import { upsertOp } from "@/lib/repo";
 import { useData } from "@/lib/store";
@@ -43,8 +45,8 @@ function Group({ id, title, count, aside, children }: { id: string; title: strin
 }
 
 /** 끝낸 줄 — 접어 두되, 끝낸 뒤 금액이 줄거나 없어진 줄은 안내가 묻히지 않게 늘 보인다 */
-function Finished({ tasks, title }: { tasks: Task[]; title: string }) {
-  const [open, setOpen] = useState(false);
+function Finished({ tasks, title, wanted }: { tasks: Task[]; title: string; wanted?: string }) {
+  const [open, setOpen] = useState(() => tasks.some((t) => t.key === wanted));
   const flip = useMorphFlip();
   if (!tasks.length) return null;
   const shown = open ? tasks : tasks.filter((t) => t.drift);
@@ -53,14 +55,14 @@ function Finished({ tasks, title }: { tasks: Task[]; title: string }) {
       <Disclosure open={open} onToggle={() => flip(() => setOpen((v) => !v))} more="보기">
         {title} <span className="num">{tasks.length}건</span>
       </Disclosure>
-      {shown.length > 0 && <div className="rows">{shown.map((t) => <TaskRow key={t.key} task={t} expandable />)}</div>}
+      {shown.length > 0 && <div className="rows">{shown.map((t) => <div key={t.key} className="hold" data-task={t.key}><TaskRow task={t} expandable /></div>)}</div>}
     </>
   );
 }
 
 /** 상대가 보낼 것. 월급날 전이면 합쳐서 한 줄로 두고, 체크는 `대신 체크하기`를 눌러야 나온다 */
-function Theirs({ tasks, name, person, today, nudge, fix, salaryFix, finish }: { tasks: Task[]; name: string; person: Person; today: string; nudge: React.ReactNode; fix: RouteFix; salaryFix: React.ReactNode; finish: (t: Task) => Promise<boolean> }) {
-  const [open, setOpen] = useState(false);
+function Theirs({ tasks, name, person, today, nudge, fix, salaryFix, finish, unfold }: { unfold: boolean; tasks: Task[]; name: string; person: Person; today: string; nudge: React.ReactNode; fix: RouteFix; salaryFix: React.ReactNode; finish: (t: Task) => Promise<boolean> }) {
+  const [open, setOpen] = useState(unfold);
   const [mark, setMark] = useState(false);
   const flip = useMorphFlip();
   const fold = tasks.length > 1 && tasks.every((t) => waiting(t, today));
@@ -120,7 +122,22 @@ function Nudge({ to, name, month, count, amount }: { to: Person; name: string; m
   );
 }
 
+/** 다른 화면에서 짚어 온 줄을 보이게 하고 초점을 둔다. 처음 한 번만, 뒤로 돌아왔으면 보던 자리를 지킨다 */
+function useArrive(selector: string | null) {
+  useEffect(() => {
+    if (!selector || cameBack()) return;
+    const el = document.querySelector<HTMLElement>(selector);
+    if (!el) return;
+    el.tabIndex = -1;
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ block: "center" });
+    el.dataset.arrived = "";
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 끝내서 줄이 옮겨 가도 다시 따라가지 않는다
+  }, []);
+}
+
 export default function CheckPage() {
+  const q = useSearchParams();
   const { data, month, today, toggleCheck, me, calDay, setCalDay, setLinkedMonth } = useData();
   const s = data.settings;
   const you = other(me);
@@ -149,6 +166,10 @@ export default function CheckPage() {
     locked: (items) => items.some((i) => lockedItems.has(i.id) || cardsOf(i).some((c) => lockedCards.has(c))),
   };
 
+  const wanted = wantedTask([...tasks, ...todos], q.get("task"));
+  const toTheirs = q.get("who") === you;
+  useArrive(wanted ? `[data-task="${CSS.escape(wanted.key)}"]` : toTheirs ? "#ck-theirs-h" : null);
+
   if (!started) {
     return (
       <>
@@ -160,7 +181,9 @@ export default function CheckPage() {
 
   const current = currentMonth(s.cycle_start, today);
   const g = checkGroups(tasks, me, today, (key) => answered(`check:${key}`) === today);
-  const [first, ...rest] = g.now;
+  // 짚어 온 것이 지금 보낼 것이면 맨 앞에 크게 세운다
+  const [first, ...rest] = [...g.now].sort((x, y) => Number(y.key === wanted?.key) - Number(x.key === wanted?.key));
+  const only = first?.transfer?.parts.length === 1 ? first.transfer.parts[0].item.id : null;
   const mine = [...g.now, ...g.later];
   const finish = (t: Task) => {
     const left = g.now.length + g.later.length + g.theirs.length + g.ask.length + g.soon.length;
@@ -226,7 +249,7 @@ export default function CheckPage() {
                 {g.later.length > 0 && first && <h3 className="ck-later">{monthDay(g.later[0].payday!)} 월급날에 보낼 돈</h3>}
                 {g.later.length > 0 && <div className="rows">{g.later.map((t) => <SendRow key={t.key} task={t} fix={fix} finish={finish} />)}</div>}
               </Morph>
-              <Link href="/plan/" className="ck-plan">
+              <Link href={only ? `/plan/?item=${encodeURIComponent(only)}` : "/plan/"} className="ck-plan">
                 <Icon icon={Layers} />
                 <span>금액이 다르면 플랜에서 고치기</span>
                 <Icon icon={ChevronRight} />
@@ -266,7 +289,7 @@ export default function CheckPage() {
           )}
           {g.theirs.length > 0 && (
             <Group id="ck-theirs-h" title={`${iga(otherName)} 보낼 것`}>
-              <Theirs tasks={g.theirs} name={otherName} person={you} today={today} fix={fix} finish={finish} salaryFix={salaryLine(you)}
+              <Theirs unfold={toTheirs || g.theirs.some((t) => t.key === wanted?.key)} tasks={g.theirs} name={otherName} person={you} today={today} fix={fix} finish={finish} salaryFix={salaryLine(you)}
                 nudge={late.length > 0 && <Nudge to={you} name={otherName} month={month} count={late.length} amount={total(late)} />} />
             </Group>
           )}
@@ -279,12 +302,12 @@ export default function CheckPage() {
             <Group id="ck-todos-h" title="할 일" count={todoLeft.length}
               aside={<Link href="/calendar/" className="aside" onClick={() => setCalDay(calendarDay, 0)}>달력</Link>}>
               {todoLeft.length > 0 && <div className="rows">{todoLeft.map((t) => <TodoRow key={t.key} task={t} finish={finish} />)}</div>}
-              <Finished tasks={todoDone} title="끝낸 할 일" />
+              <Finished tasks={todoDone} title="끝낸 할 일" wanted={wanted?.key} />
             </Group>
           )}
           {g.done.length > 0 && (
             <section className="ck-done" aria-label="끝낸 것">
-              <Morph track=":scope > *, .rows > *" follow quick><Finished tasks={g.done} title="끝낸 것" /></Morph>
+              <Morph track=":scope > *, .rows > *" follow quick><Finished tasks={g.done} title="끝낸 것" wanted={wanted?.key} /></Morph>
             </section>
           )}
           <MonthClose key={month} month={month} />

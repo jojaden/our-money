@@ -68,7 +68,7 @@ export function PaydaySheet({ person, onClose, onSalary, onFill, onRest }: { per
             block
             variant="tinted"
             onClick={() => {
-              afterSheet(() => router.push("/check/"));
+              afterSheet(() => router.push(`/check/?who=${p}`));
               onClose();
             }}
           >

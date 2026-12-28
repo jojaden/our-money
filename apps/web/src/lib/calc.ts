@@ -810,6 +810,9 @@ export function actualAmount(i: Pick<MonthItem, "amount" | "paid" | "paid_amount
   return i.paid && i.paid_amount != null ? i.paid_amount : i.amount;
 }
 
+const cardRows = (data: Data, cardId: string, key: string, cy: Cycle | null): MonthSpending[] =>
+  spendingsIn(data, key, cy ?? data.settings.cycle_start).filter((x) => x.pay_kind === "card" && x.account_id === cardId);
+
 /**
  * 그 카드로 key 기간에 쓴 금액 + 그 카드로 나간 자동결제 고정비.
  * 이용기간(cy)이 있으면 고정비는 카드에 찍힌 날(chargeDate)로 기간을 가르고, 없으면 그 공동 달의 항목이다.
@@ -817,10 +820,7 @@ export function actualAmount(i: Pick<MonthItem, "amount" | "paid" | "paid_amount
 function cardUsage(data: Data, cardId: string, key: string, cy: Cycle | null): number {
   const cs = data.settings.cycle_start;
   const p = cy ? cy.period(key) : null;
-  const spent = sum(
-    spendingsIn(data, key, cy ?? cs).filter((x) => x.pay_kind === "card" && x.account_id === cardId),
-    (x) => x.amount,
-  );
+  const spent = sum(cardRows(data, cardId, key, cy), (x) => x.amount);
   const ratios = new Map<string, number>();
   const ratioOf = (month: string) => {
     let r = ratios.get(month);
@@ -864,10 +864,7 @@ export function cardBills(data: Data, month: string): CardBill[] {
     .filter((a) => a.kind === "card" && !a.archived)
     .sort((a, b) => a.sort - b.sort)
     .map((card) => {
-      const dueDate = card.pay_day ? dateInMonth(month, card.pay_day, cs) : null;
-      const cy = card.usage_start && dueDate ? dayCycle(card.usage_start) : null;
-      // 결제일이 든 이용기간은 아직 안 끝났으니 그 앞 기간이 이번 결제분
-      const key = cy && dueDate ? addMonths(cy.monthOf(dueDate), -1) : addMonths(month, -1);
+      const { dueDate, cy, key } = billCycle(card, month, cs);
       const p = cy?.period(key);
       return {
         card,
@@ -880,7 +877,28 @@ export function cardBills(data: Data, month: string): CardBill[] {
     });
 }
 
+/** 그 달 결제분이 쓰인 기간 */
+function billCycle(card: Account, month: string, cs: number) {
+  const dueDate = card.pay_day ? dateInMonth(month, card.pay_day, cs) : null;
+  const cy = card.usage_start && dueDate ? dayCycle(card.usage_start) : null;
+  // 결제일이 든 이용기간은 아직 안 끝났으니 그 앞 기간이 이번 결제분
+  const key = cy && dueDate ? addMonths(cy.monthOf(dueDate), -1) : addMonths(month, -1);
+  return { dueDate, cy, key };
+}
+
+/** 그 달 카드값(cardBills 의 dueAmount)에 든 지출 기록. 나머지는 그 카드로 자동결제한 고정비다 */
+export function cardBillRows(data: Data, month: string, card: Account): MonthSpending[] {
+  const { cy, key } = billCycle(card, month, data.settings.cycle_start);
+  return cardRows(data, card.id, key, cy);
+}
+
 /* ---------- 정산 ---------- */
+
+/** 정산에 드는 기록: 공동 지출을 개인 카드·계좌·현금으로 먼저 낸 것 */
+export function advancedRows(data: Data, month: string): MonthSpending[] {
+  const acc = accountMap(data.accounts);
+  return spendingsIn(data, month).filter((x) => x.owner === "joint" && !(x.account_id && acc.get(x.account_id)?.owner === "joint"));
+}
 
 export interface Settlement {
   /** 돈을 보내야 하는 사람 */
@@ -893,7 +911,6 @@ export interface Settlement {
 
 /** 공동 지출을 개인 카드·계좌·현금으로 먼저 낸 만큼 서로 정산한다. */
 export function settlementOf(data: Data, month: string): Settlement | null {
-  const acc = accountMap(data.accounts);
   const m = monthRow(data, month);
   const items = itemsOf(data, month);
   // 공동 생활비를 누가 얼마나 내는가의 비율로 나눈다 (공동 생활비가 없으면 공동비 비율)
@@ -903,12 +920,7 @@ export function settlementOf(data: Data, month: string): Settlement | null {
   const livingTotal = sum(living, (i) => i.amount);
   const rA = livingTotal > 0 && living.some((i) => i.funded_by) ? sum(living, (i) => shareOf(i, "a", rA0)) / livingTotal : rA0;
   const advanced: Record<Person, number> = { a: 0, b: 0 };
-  for (const x of spendingsIn(data, month)) {
-    if (x.owner !== "joint") continue;
-    const account = x.account_id ? acc.get(x.account_id) : null;
-    if (account && account.owner === "joint") continue;
-    advanced[x.paid_by] += x.amount;
-  }
+  for (const x of advancedRows(data, month)) advanced[x.paid_by] += x.amount;
   // A가 먼저 낸 공동비용 중 B 몫, B가 먼저 낸 것 중 A 몫
   const bOwesA = split(advanced.a, rA).b;
   const aOwesB = split(advanced.b, rA).a;

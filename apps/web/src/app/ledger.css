@@ -35,6 +35,7 @@ body:has(.lg), .route-page:has(.lg) { background: var(--bg-base); }
 .lg .stat { background: light-dark(var(--fill-3), var(--bg-elevated)); box-shadow: none; }
 .lg-who { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 6px; }
 .lg-budget, .lg-sum { margin: 6px 0; color: var(--label-2); font: 500 14px/20px var(--font-text); word-break: keep-all; }
+.lg-day { display: inline-flex; align-items: center; min-height: 44px; color: var(--label-2); font: 500 14px/20px var(--font-text); text-decoration: underline; text-underline-offset: 3px; }
 .lg-budget b { color: var(--label-1); }
 .lg-use { margin: 0; padding: 0; list-style: none; }
 .lg-use > li + li { border-top: 1px solid var(--fill-1); }
