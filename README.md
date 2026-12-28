@@ -6,12 +6,12 @@
 
 **부부 두 사람의 월급 배분 → 이체 체크 → 지출 기록 → 일정까지, 한 달을 한 앱으로**
 
-![version](https://img.shields.io/badge/version-v1.0.0-f5df4d?style=flat-square&labelColor=222326)
+![version](https://img.shields.io/github/v/release/jojaden/our-money?style=flat-square&label=version&color=f5df4d&labelColor=222326)
 ![Next.js](https://img.shields.io/badge/Next.js_16-PWA-222326?style=flat-square)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres_·_RLS_·_Realtime-939597?style=flat-square&labelColor=222326)
 ![Kotlin](https://img.shields.io/badge/Kotlin_Multiplatform-Android-939597?style=flat-square&labelColor=222326)
 
-<img src="docs/screenshots/home.jpg" width="19%" alt="홈"> <img src="docs/screenshots/plan.jpg" width="19%" alt="플랜"> <img src="docs/screenshots/check.jpg" width="19%" alt="체크"> <img src="docs/screenshots/ledger.jpg" width="19%" alt="가계부 누적 지출"> <img src="docs/screenshots/calendar.jpg" width="19%" alt="달력">
+<img src="docs/screenshots/home.jpg" width="19%" alt="홈"> <img src="docs/screenshots/plan.jpg" width="19%" alt="플랜"> <img src="docs/screenshots/check.jpg" width="19%" alt="체크"> <img src="docs/screenshots/ledger.jpg" width="19%" alt="가계부"> <img src="docs/screenshots/calendar.jpg" width="19%" alt="달력">
 
 </div>
 
@@ -28,9 +28,9 @@
 
 ```mermaid
 flowchart LR
-  P["💰 월급날<br/>(주말·공휴일이면 앞 영업일)"] --> A["플랜<br/>4개 묶음으로 나누기"]
-  A --> B["체크<br/>옮길 돈 · 납부 · 카드값"]
-  B --> C["가계부<br/>지출 기록 · 누적 그래프"]
+  P["💰 월급날<br/>(주말·공휴일이면 앞 영업일)"] --> A["플랜<br/>같이 내는 돈 · 각자 돈 나누기"]
+  A --> B["체크<br/>보낼 돈 · 나갔는지 확인 · 할 일"]
+  B --> C["가계부<br/>지출 기록 · 지난달과 비교"]
   C --> D["달력<br/>일정 · 들어올/나갈 돈"]
   D --> E["알림 · 콕 찌르기<br/>한 장 결산 · 달 마감"]
   E -->|"다음 달 이어받기"| A
@@ -47,19 +47,19 @@ flowchart LR
 | <img src="docs/screenshots/plan-pick.jpg" width="180" alt="월급날에 옮길 돈"> | <img src="docs/screenshots/plan-items.jpg" width="180" alt="항목 등록"> | <img src="docs/screenshots/split.jpg" width="180" alt="직접 나누기"> | <img src="docs/screenshots/plan-fill.jpg" width="180" alt="부족한 달 채우기"> |
 | 월급에서 어디로 얼마를 옮기고 얼마가 남는지 | 저장하기 전에 언제 어디로 가는지와 두 사람의 남는 돈 | 공동 항목을 두 사람 몫으로, 나가는 통장도 따로 | 상대가 내기 · 저축 쉬기 · 꺼내 쓰기로 0원까지 |
 
-### 체크 · 결산
+### 홈 · 체크 · 결산
 
-| 이번 달 할 일 | 콕 찌르기 | 납부 · 카드값 · 정산 | 한 장 결산 |
+| 이번 달 할 일 | 지금 보낼 것 | 나갔는지 확인 · 콕 찌르기 | 한 장 결산 |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/home-todo.jpg" width="180" alt="챙길 것과 고른 날의 지출"> | <img src="docs/screenshots/nudge.jpg" width="180" alt="콕 찌르기"> | <img src="docs/screenshots/check-bills.jpg" width="180" alt="납부 · 카드값 · 정산"> | <img src="docs/screenshots/report.jpg" width="180" alt="한 장 결산"> |
-| 챙길 것과 이번 주, 날짜를 골라 본 그날 지출 | 상대 월급날 안 옮긴 돈을 알리고 카톡으로도 | 저축 납입 · 카드값 준비 · 두 사람 정산 | 지난달 쓴 돈 · 구성 · 눈에 띈 것 |
+| <img src="docs/screenshots/home-todo.jpg" width="180" alt="챙길 것과 고른 날의 지출"> | <img src="docs/screenshots/check.jpg" width="180" alt="지금 보낼 것"> | <img src="docs/screenshots/nudge.jpg" width="180" alt="나갔는지 확인과 콕 찌르기"> | <img src="docs/screenshots/report.jpg" width="180" alt="한 장 결산"> |
+| 챙길 것과 이번 주, 날짜를 골라 본 그날 지출 | 내가 보낼 돈을 하나씩, 보내면 다음 것 | 저절로 나간 돈은 나갔는지만, 상대가 안 보낸 돈은 콕 찌르기 | 지난달 쓴 돈 · 구성 · 눈에 띈 것 |
 
 ### 가계부
 
-| 하루별 지출 | 모든 기록 | 지출 기록 | 달 고르기 |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/ledger-daily.jpg" width="180" alt="하루별 지출"> | <img src="docs/screenshots/ledger-all.jpg" width="180" alt="모든 기록"> | <img src="docs/screenshots/spending.jpg" width="180" alt="지출 기록"> | <img src="docs/screenshots/month-pick.jpg" width="180" alt="달 고르기"> |
-| 누적 ↔ 하루별 막대, 버킷별 남은 예산 | 날짜별 목록, 확인 필요 · 카드 · 현금 거르기 | 자주 쓰는 지출 한 번에 금액 · 분류 · 결제수단 | 지난달 · 다음 달로 옮겨 보기 |
+| 하루별 지출 | 모든 기록 | 지출 기록 | 돌아보기 | 달 고르기 |
+|:---:|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/ledger-daily.jpg" width="180" alt="하루별 지출"> | <img src="docs/screenshots/ledger-all.jpg" width="180" alt="모든 기록"> | <img src="docs/screenshots/spending.jpg" width="180" alt="지출 기록"> | <img src="docs/screenshots/ledger-review.jpg" width="180" alt="돌아보기"> | <img src="docs/screenshots/month-pick.jpg" width="180" alt="달 고르기"> |
+| 누적 ↔ 하루별 막대, 분류를 누르면 그 기록만 | 날짜별 목록, 확인 필요 · 카드 · 현금 거르기 | 자주 쓰는 지출 한 번에 금액 · 분류 · 결제수단 | 지난달과 가장 달라진 것부터 | 지난달 · 다음 달로 옮겨 보기 |
 
 ### 달력
 
@@ -82,6 +82,13 @@ flowchart LR
 | <img src="docs/screenshots/bell.jpg" width="144" alt="알림 모음"> | <img src="docs/screenshots/settings.jpg" width="144" alt="설정"> | <img src="docs/screenshots/wallet.jpg" width="144" alt="지갑"> | <img src="docs/screenshots/card.jpg" width="144" alt="카드 열기"> | <img src="docs/screenshots/wallet-add.jpg" width="144" alt="카드 넣기"> |
 | 지난주 쓴 돈 · 지난달 마무리 · 지난 것 | 두 사람 · 분담 · 한 달의 기준 · 예산 · 화면 | 카드 · 통장이 실물처럼 겹친 지갑 | 카드값 · 결제일 · 이번 주 · 최근 사용 | 카드 · 통장 중 고르고 카드사는 로고로 |
 
+### 홈 화면 위젯 · 폰 알림 (안드로이드)
+
+<img src="docs/screenshots/widgets.jpg" width="100%" alt="홈 화면 위젯 여덟 가지">
+
+- **위젯 여덟 가지:** 2×1 오늘 · 보낼 것, 2×2 이번 달 · 내 용돈, 4×2 일정과 달력 · 이번 주, 4×4 큰 달력 · 오늘 한눈에
+- **폰 알림:** 오늘 요약 · 일정 미리 알림 · 월급날 · 내일 나갈 돈. 종류마다 따로 끌 수 있어요
+
 ### 밝은 화면 · 데스크톱
 
 <img src="docs/screenshots/light.jpg" width="19%" alt="밝은 화면: 홈"> <img src="docs/screenshots/desktop-plan.jpg" width="79%" alt="데스크톱: 플랜">
@@ -96,7 +103,7 @@ flowchart LR
 flowchart LR
   subgraph phone["두 사람의 폰"]
     pwa["웹앱 PWA<br/>Next.js 정적 빌드"]
-    android["안드로이드<br/>WebView · 카드 알림 · 달력 위젯 · 폰 알림"]
+    android["안드로이드<br/>WebView · 카드 알림 · 위젯 · 폰 알림"]
   end
   subgraph supa["Supabase (백엔드 서버 없음)"]
     auth["Google OAuth"]
@@ -156,13 +163,13 @@ quadrantChart
 
 | 결정 | 얻는 것 | 내는 대가 | 2명이라 괜찮은 이유 | 다시 볼 때 |
 |---|---|---|---|---|
-| **하이브리드 앱**<br/>(vs 전부 Kotlin · 전부 PWA) | 화면 한 벌, 웹 배포로 앱 화면도 바뀜, 알림 읽기 가능 | 첫 화면이 조금 느림, 웹↔앱 다리 관리 | 체감 속도보다 **고치는 속도**가 중요(16일 PR 115개). 다리는 정해 둔 메시지만 · 우리 주소만 | 무거운 오프라인·애니메이션이 핵심이 될 때 |
+| **하이브리드 앱**<br/>(vs 전부 Kotlin · 전부 PWA) | 화면 한 벌, 웹 배포로 앱 화면도 바뀜, 알림 읽기 가능 | 첫 화면이 조금 느림, 웹↔앱 다리 관리 | 체감 속도보다 **고치는 속도**가 중요(56일 PR 220개). 다리는 정해 둔 메시지만 · 우리 주소만 | 무거운 오프라인·애니메이션이 핵심이 될 때 |
 | **서버 없이 Supabase**<br/>(vs 직접 API 서버) | 운영할 서버 0, 로그인·실시간 기본, **규칙을 DB 가 강제** | 로직이 SQL 로, 외부 연동·배치 작업이 어려움 | 요청이 적어 무료 플랜 안, 외부 연동이 없음 | 은행 API·정기 배치·푸시 서버가 필요할 때 |
 | **정적 웹 + PWA**<br/>(vs 서버 렌더링) | 호스팅 비용 0, CDN, 어디든 배포 | 첫 로딩에 JS, 검색 노출 없음 | 공개 페이지가 없음 — 전부 로그인 뒤 | 공개 페이지·공유 링크가 생길 때 |
 | **낙관적 저장 + 대기열 + rev**<br/>(vs 기다리기 · 마지막 저장이 이김) | 누르자마자 보임, 끊겨도 안 사라짐, **덮어쓰기 0** | 코드가 가장 복잡(대기열·rev 이어 맞추기·되돌리기) | 두 사람이 같은 체크·항목을 **실제로 동시에** 고치고, 돈이라 덮어쓰기는 안 됨 | 유지 (사용자가 늘어도 같은 문제) |
 | **계산은 저장 없이 매번**<br/>(vs 이체 목록을 DB 에 저장) | 저장된 결과가 없어 **어긋남 0**, 플랜만 고치면 끝 | 같은 규칙이 웹·Kotlin 두 벌 | 한 달 데이터가 수백 줄이라 즉시 계산, 두 벌은 테스트로 맞춤 | 기록이 수십만 줄이 될 때 (DB 함수로) |
 
-👉 **[결정 10가지 전체 비교와 그림](docs/DECISIONS.md)**
+👉 **[결정 11가지 전체 비교와 그림](docs/DECISIONS.md)**
 
 ## 엔지니어링 포인트
 
@@ -173,8 +180,9 @@ quadrantChart
 | 달 시작 = 달 + 항목 수십 줄 | `apply_batch` 한 트랜잭션, 같은 칸 구성끼리 한 문장으로 (014) | 500줄 **114ms → 20ms** (약 5배) |
 | PostgREST 는 1,000줄까지 | `(date, id)` keyset 페이지, OFFSET 없음 | 받는 도중 줄이 바뀌어도 빠짐·겹침 없음 |
 | 이메일만으로 멤버가 되면 위험 | RLS 를 `auth.uid()` 에 묶고, 처음 로그인은 구글 계정만 연결 | 남이 만든 같은 이메일 계정 차단 |
-| 웹·안드로이드 계산이 어긋날 위험 | 같은 규칙을 `calc.ts` · `Calc.kt` 로, 코어 테스트 51개 | 월급날 주말·공휴일 당김까지 같은 결과 |
+| 웹·안드로이드 계산이 어긋날 위험 | 같은 규칙을 `calc.ts` · `Calc.kt` 로, 코어 테스트 107개 | 월급날 주말·공휴일 당김까지 같은 결과 |
 | 카드 알림을 지출로 | 알림 해석기 + 확실하지 않은 칸은 `review` 로 남기기 | 사람이 확인할 칸만 표시 |
+| 위젯·폰 알림에는 로그인이 없음 | 웹이 요약만 앱에 넘기고, 무엇을 언제 띄울지는 폰이 오늘 날짜로 `core` 에서 계산 | 앱을 열지 않은 날도 날짜에 맞게 보임 |
 | 실수로 대량 삭제 | 문장 단위 트리거 `guard_bulk` (200줄 초과 거절) | 조건 빠진 DELETE 사고 방지 |
 
 ## 디자인 시스템
@@ -183,13 +191,13 @@ quadrantChart
 
 - 색·글꼴·간격·움직임은 [`tokens.json`](docs/design-system/tokens.json) 하나에서 → `tokens.css` 생성, CI 가 어긋남을 막음
 - 노랑은 흰 바탕과 대비가 1.35:1 → **넓은 채움에만**, 글자·선은 올리브(`brand-ink` 8.1:1)
-- 컴포넌트 28개마다 규칙 + 움직이는 미리보기 → [`docs/design-system/`](docs/design-system/README.md)
+- 컴포넌트 52개마다 규칙 + 움직이는 미리보기 → [`docs/design-system/`](docs/design-system/README.md)
 
 ## 버전
 
 ```mermaid
 timeline
-  title 22일, 14번의 릴리스
+  title 56일, 28번의 릴리스
   11.03 : v0.1.0 플랜 · 체크 · 가계부 · 구글 로그인 · 실시간
   11.05 : v0.2.0 디자인 시스템 · 지갑 · rev 충돌 막기
   11.06 : v0.3.0 할부 · 실제로 낸 금액 · 달 마무리 · 변경 이력 · 안드로이드 하이브리드
@@ -210,6 +218,14 @@ timeline
         : v0.8.8 플랜 추가는 카드마다 한 줄 · 공동비 나누기는 다 적은 뒤 시트에서
   12.02 : v0.8.9 지갑 공동·사람별 묶음 · 항목마다 누가 낼지 · 계좌 미지정도 체크에 · 항목 넣기 세 단계
         : v1.0.0 이름을 한지붕으로 · 추가 버튼 하나 · 받는 곳 고르기 · 누가 낼지 알림
+  12.04 : v1.0.1 달력에서 체크를 고리로 따로 · 새 시작 화면
+        : v1.0.2 위젯 목록의 예시 그림 · 달 고르기 창
+  12.10 : v1.0.3 꽉 찬 입력 화면 · 어디서 나가는지 체크에서 바로 정하기
+        : v1.1.0 고정비 흐름 정리 · 몫마다 나갈 곳 따로
+  12.24 : v1.1.1 새 홈(생활비 · 챙길 것 · 이번 주) · 월간/주간 달력 · 원 단위까지 정확한 몫
+        : v1.2.0 새 플랜(저장 전 돈의 흐름 · 부족한 달 채우기)
+  12.28 : v1.3.0 새 체크(지금 보낼 것부터) · 새 가계부 · 돌아보기
+        : v1.3.1 위젯 네 개 추가 · 폰 알림 정리
 ```
 
 ## 기술
