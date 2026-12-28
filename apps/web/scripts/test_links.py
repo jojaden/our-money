@@ -131,6 +131,36 @@ class Links(CalendarCase):
         self.assertIn("day=2025-12-14", page.url)
         self.assertIn("12월 14일 기록", page.locator("#list-h").inner_text())
 
+    def test_look_back_rows_open_records(self):
+        page = self.open(path="/ledger/")
+        page.locator(".lg-back").click()
+        page.wait_for_url("**/ledger/review/")
+        page.wait_for_timeout(600)
+        self.assertIn("외식·배달을 지난달보다 242,700원 덜 썼어요", page.locator("#look-h").inner_text().replace("\n", " "))
+        rows = page.locator(".lg-review-page .rows .row")
+        for i, (title, amount) in enumerate([("교통·차량 기록", 61500), ("12월 8일 기록", 111800), ("이마트 기록", 298300)]):
+            rows.nth(i).click()
+            page.wait_for_timeout(900)
+            self.assertIn(title, page.locator("#list-h").inner_text())
+            self.assertEqual(sum(won(t) for t in page.locator("section:has(#list-h) .row .money").all_inner_texts()), amount)
+            self.back(page)
+            self.assertEqual(page.evaluate("location.pathname"), "/ledger/review/")
+        rows.nth(3).click()
+        page.wait_for_url("**/ledger/?view=daily")
+        page.locator(".daily-plot").wait_for()
+        self.back(page)
+        page.get_by_role("button", name="가계부").click()
+        page.wait_for_timeout(900)
+        self.assertEqual(page.evaluate("location.pathname + location.search"), "/ledger/")
+
+    def test_look_back_every_width_and_large_text(self):
+        for width in (320, 1024):
+            for zoom in (1, 2):
+                page = self.open(path="/ledger/review/", width=width, zoom=zoom)
+                page.locator("#look-h").wait_for()
+                self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 0, f"{width}px 글자 {zoom}배")
+                page.context.close()
+
     def test_calendar_row_opens_task(self):
         page = self.open(path="/calendar/?day=2025-12-20")
         row = page.locator("a.row-open[data-check-month]").first

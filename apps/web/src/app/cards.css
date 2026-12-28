@@ -127,22 +127,6 @@
 .curve-tip .then { color: var(--label-2); }
 /* 예산 목록: 이름 ─ %(숫자) → 예산 대비 막대(Meter thin, accent 한 색) → 쓴 돈 / 예산 */
 
-/* ---------- 이번 달 기록 (StatTiles) ---------- */
-
-/* 두 칸씩. 타일이 글자 8개(8em)보다 좁아지면(큰 글자) 한 칸으로 */
-.stat-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8em, calc((100% - 10px) / 2))), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
-.stat-tiles .stat { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 14px; border-radius: var(--radius-inner); background: var(--bg-elevated); box-shadow: var(--shadow-card); }
-.stat-tiles .ic { width: 38px; height: 38px; }
-/* 좁은 폰(360px, 묶음 328px·타일 약 159px)에서는 아이콘 옆에 금액이 들어가지 않아 잘렸다 → 아이콘을 금액 위로 올린다 */
-.stat-tiles { container: stat-tiles / inline-size; }
-@container stat-tiles (max-width: 21.25em) { .stat-tiles .stat { flex-direction: column; align-items: flex-start; gap: 8px; } }
-.stat-tiles .ic svg { width: 22px; height: 22px; }
-.stat-tiles .stat div { min-width: 0; }
-.stat-tiles .stat .ic { flex: none; }
-.stat-tiles b { display: block; font: 700 18px/24px var(--font-display); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.stat-tiles b span { margin-left: 1px; color: var(--label-2); font-size: 0.72em; font-weight: 600; }
-.stat-tiles small { display: block; color: var(--label-2); font: 500 12.5px/16px var(--font-text); }
-
 /* ---------- 하루별 지출 막대 (DailyBars) ---------- */
 
 /* 막대는 accent 한 색(번지지 않게). 앱에서 처음 한 번만 바닥에서 자란다 */

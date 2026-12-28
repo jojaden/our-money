@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CalendarDays, ChevronRight, Search } from "lucide-react";
@@ -12,12 +12,12 @@ import { PersonMark } from "@/components/ds/PersonMark";
 import { MonthHeader } from "@/components/MonthHeader";
 import { Morph, still } from "@/components/Morph";
 import { ReviewCard } from "@/components/Review";
+import { usePreviousReady } from "@/components/previous";
 import { usePrimaryAction, useSheets } from "@/components/Shell";
 import { SpendCurve } from "@/components/SpendCurve";
 import { SpendingDays } from "@/components/SpendingDays";
-import { StatTiles } from "@/components/StatTiles";
 import { UseList } from "@/components/UseList";
-import { addMonths, allowanceStatus, currentMonth, groupTotals, itemsOf, livingStatus, nameOf, periodOf, spendingsIn, sum } from "@/lib/calc";
+import { addMonths, allowanceStatus, currentMonth, livingStatus, nameOf, periodOf, spendingsIn, sum } from "@/lib/calc";
 import { monthDay, monthLabel, monthName, num } from "@/lib/format";
 import { ledgerUse, lineOf } from "@/lib/ledger";
 import { useMatch } from "@/lib/media";
@@ -46,23 +46,7 @@ function usePick() {
     // 지금 상태를 통째로 넘기면 Next 가 자기 이동으로 보고 주소 바뀜을 화면에 알리지 않는다
     else window.history.replaceState({ [PICKED]: window.history.state?.[PICKED] }, "", url);
   };
-  return { who, cat: q.get("cat"), day: q.get("day"), go };
-}
-
-/** 지난달과 견주려면 그 기록이 다 와 있어야 한다 */
-function usePreviousReady(start: string): "ready" | "loading" | "failed" {
-  const { loaded, error, loadSpendingsFrom } = useData();
-  const [load, setLoad] = useState<{ start: string; ok: boolean } | null>(null);
-  useEffect(() => {
-    if (loaded !== "full") return;
-    let active = true;
-    void loadSpendingsFrom(start).then((ok) => {
-      if (active) setLoad({ start, ok });
-    });
-    return () => { active = false; };
-  }, [loaded, start, loadSpendingsFrom]);
-  if (loaded === "full" && load?.start === start) return load.ok ? "ready" : "failed";
-  return loaded !== "full" && error ? "failed" : "loading";
+  return { who, cat: q.get("cat"), day: q.get("day"), daily: q.get("view") === "daily", go };
 }
 
 /** 가계부 — 얼마 썼는지, 어디에 썼는지, 그 기록. 분류나 날짜를 누르면 아래 기록이 그것만 남는다 */
@@ -146,7 +130,7 @@ export default function LedgerPage() {
       <div className="grid">
         <div className="col span-7">
           <SpendCurve month={month} prevMonth={previousMonth} cycleStart={s.cycle_start} today={today} rows={all} prevRows={previous} compare={compare}
-            picked={day} onPick={(d) => pick.go({ day: d })}
+            startDaily={pick.daily} picked={day} onPick={(d) => pick.go({ day: d })}
             daily={<DailyBars rows={all} month={month} cycleStart={s.cycle_start} today={today} picked={day} onPick={(d) => pick.go({ day: d })} />} />
 
           {dayFirst ? records : <ReviewCard rows={reviews} />}
@@ -177,10 +161,13 @@ export default function LedgerPage() {
         <div className="col span-5">
           {!dayFirst && records}
 
-          <section className="lg-group" aria-labelledby="stat-h">
-            <div className="group-head"><h2 id="stat-h">{which} 돌아보기</h2></div>
-            <StatTiles rows={all} period={period} today={today} saving={groupTotals(itemsOf(data, month)).saving} />
-          </section>
+          {all.length > 0 && (
+            <Link className="lg-back" href="/ledger/review/">
+              <b>{monthLabel(month)} 돌아보기</b>
+              <span>저축, 가장 많이 쓴 날</span>
+              <Icon icon={ChevronRight} />
+            </Link>
+          )}
         </div>
       </div>
     </div>

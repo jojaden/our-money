@@ -52,6 +52,7 @@ export function SpendCurve({
   rows,
   prevRows,
   compare,
+  startDaily,
   picked,
   onPick,
   daily,
@@ -64,6 +65,7 @@ export function SpendCurve({
   prevRows: Pick<Spending, "date" | "amount">[];
   /** 지난달 기록을 다 불러왔는지 */
   compare: "ready" | "loading" | "failed";
+  startDaily: boolean;
   picked: string | null;
   onPick: (day: string | null) => void;
   daily: React.ReactNode;
@@ -92,7 +94,7 @@ export function SpendCurve({
   const diff = spentAt - prevAt;
   const pickedAt = picked === null ? -1 : days.indexOf(picked);
 
-  const [view, setView] = useState<"sum" | "daily">("sum");
+  const [view, setView] = useState<"sum" | "daily">(startDaily ? "daily" : "sum");
   const [hover, setHover] = useState<number | null>(null);
   const svg = useRef<SVGSVGElement>(null);
   const plot = useRef<HTMLDivElement>(null);

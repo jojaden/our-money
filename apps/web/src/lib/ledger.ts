@@ -1,4 +1,4 @@
-import { addMonths, allowanceStatus, nameOf, periodOf, type MonthSpending } from "./calc";
+import { actualAmount, addMonths, allowanceStatus, itemDone, itemsOf, type MonthSpending, nameOf, periodOf, sum } from "./calc";
 import { monthDay } from "./format";
 import type { Data, Owner, Person, Spending } from "./types";
 
@@ -102,4 +102,64 @@ export function reviewedRow(data: Pick<Data, "accounts">, me: Person, x: Spendin
   const card = data.accounts.find((a) => a.id === next.account_id);
   const paid_by = next.account_id === x.account_id ? x.paid_by : card && card.owner !== "joint" ? card.owner : me;
   return { ...x, ...next, paid_by, ...(next.owner !== "joint" && x.event_id ? { event_id: null } : {}), review: [] };
+}
+
+/** 같은 곳에서 쓴 기록인지 보는 이름 — 메모의 앞뒤 빈칸과 대소문자는 가리지 않는다 */
+const placeOf = (r: Pick<Spending, "memo">) => r.memo.trim().normalize("NFC").toLowerCase();
+
+/** 그 기록과 같은 곳에서 쓴 것 */
+export const samePlace = (rows: MonthSpending[], id: string): MonthSpending[] => {
+  const place = rows.find((r) => r.id === id);
+  return place && placeOf(place) ? rows.filter((r) => placeOf(r) === placeOf(place)) : [];
+};
+
+function groupBy(rows: MonthSpending[], key: (r: MonthSpending) => string): Map<string, MonthSpending[]> {
+  const out = new Map<string, MonthSpending[]>();
+  for (const r of rows) out.set(key(r), [...(out.get(key(r)) ?? []), r]);
+  return out;
+}
+
+export interface LookBack {
+  /** 지난달 같은 날까지와 가장 많이 달라진 줄. 견줄 것이 없으면 null */
+  most: UseRow | null;
+  /** 그와 반대로 가장 많이 달라진 줄 */
+  opposite: UseRow | null;
+  peak: { date: string; amount: number; top: MonthSpending } | null;
+  /** 두 번 넘게 간 곳 가운데 가장 자주 간 곳. 횟수가 같으면 많이 쓴 곳 */
+  often: { first: MonthSpending; count: number; amount: number } | null;
+  quiet: number;
+  days: number;
+  saving: { planned: number; sent: number };
+}
+
+/** 돌아보기 — 그달을 오늘까지(끝난 달이면 끝까지) 훑는다. use 는 ledgerUse 의 줄 */
+export function lookBack(data: Data, month: string, today: string, rows: MonthSpending[], use: UseRow[]): LookBack {
+  const p = periodOf(month, data.settings.cycle_start);
+  const last = today < p.last ? today : p.last;
+  const past = rows.filter((r) => r.date <= last);
+  const days = Math.max(0, 1 + (Date.parse(last) - Date.parse(p.start)) / DAY);
+
+  const moved = use.filter((r) => r.change).sort((a, b) => Math.abs(b.change!) - Math.abs(a.change!));
+  const most = moved[0] ?? null;
+
+  const byDay = groupBy(past, (r) => r.date);
+  const total = (list: MonthSpending[]) => sum(list, (r) => r.amount);
+  const biggest = (list: MonthSpending[]) => list.reduce((a, r) => (r.amount > a.amount ? r : a));
+  const peak = [...byDay].map(([date, list]) => ({ date, amount: total(list), top: biggest(list) })).sort((a, b) => b.amount - a.amount)[0] ?? null;
+
+  const often = [...groupBy(past.filter((r) => placeOf(r)), placeOf).values()]
+    .filter((list) => list.length > 1)
+    .map((list) => ({ first: list[0], count: list.length, amount: total(list) }))
+    .sort((a, b) => b.count - a.count || b.amount - a.amount)[0] ?? null;
+
+  const saving = itemsOf(data, month).filter((i) => i.group === "saving");
+  return {
+    most,
+    opposite: moved.find((r) => r.change! > 0 !== most.change! > 0) ?? null,
+    peak,
+    often,
+    quiet: days - byDay.size,
+    days,
+    saving: { planned: sum(saving, (i) => i.amount), sent: sum(saving.filter((i) => itemDone(data, i)), actualAmount) },
+  };
 }

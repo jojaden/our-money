@@ -22,7 +22,7 @@ import { EmptyState } from "@/components/ds/EmptyState";
 import { SpendingDays } from "@/components/SpendingDays";
 import { Morph } from "@/components/Morph";
 import { usePrimaryAction, useSheets } from "@/components/Shell";
-import { FIRST_SPENDING_DATE, LAST_SPENDING_DATE, searchSpendings, type SpendingQuery } from "@/lib/ledger";
+import { FIRST_SPENDING_DATE, LAST_SPENDING_DATE, samePlace, searchSpendings, type SpendingQuery } from "@/lib/ledger";
 import { Button } from "@/components/ds/Button";
 import { Badge } from "@/components/ds/Badge";
 import { Divider } from "@/components/ds/Divider";
@@ -32,17 +32,17 @@ type KindFilter = "all" | PayKind;
 type OwnerFilter = "all" | Owner;
 
 // 들어온 화면(?from=)으로 돌아간다. 알림처럼 표시 없이 들어왔거나 주소로 바로 열었으면 그 화면으로 바꿔 놓는다
-const ORIGIN = { home: { label: "홈", href: "/" }, ledger: { label: "가계부", href: "/ledger/" }, check: { label: "체크", href: "/check/" } } as const;
+const ORIGIN = { home: { label: "홈", href: "/" }, ledger: { label: "가계부", href: "/ledger/" }, check: { label: "체크", href: "/check/" }, review: { label: "돌아보기", href: "/ledger/review/" } } as const;
 
 /** 모든 기록 — 가계부 탭의 "모든 기록 보기", 홈의 "전체 보기", 알림의 "확인할 지출"(?review=1)에서 들어온다 */
 export default function AllSpendingsPage() {
   const q = useSearchParams();
   const review = q.get("review") === "1";
-  const from = (["home", "ledger", "check"] as const).find((x) => x === q.get("from")) ?? null;
-  return <SpendingsList key={q.toString()} review={review} globalReview={q.get("scope") === "all"} search={!review && q.get("search") === "1"} from={from} settle={q.get("settle") === "1"} cardId={q.get("card")} />;
+  const from = (["home", "ledger", "check", "review"] as const).find((x) => x === q.get("from")) ?? null;
+  return <SpendingsList key={q.toString()} review={review} globalReview={q.get("scope") === "all"} search={!review && q.get("search") === "1"} from={from} settle={q.get("settle") === "1"} cardId={q.get("card")} like={q.get("like")} />;
 }
 
-function SpendingsList({ review: needsReview, globalReview, search, from, settle, cardId }: { settle: boolean; cardId: string | null; review: boolean; globalReview: boolean; search: boolean; from: keyof typeof ORIGIN | null }) {
+function SpendingsList({ review: needsReview, globalReview, search, from, settle, cardId, like }: { like: string | null; settle: boolean; cardId: string | null; review: boolean; globalReview: boolean; search: boolean; from: keyof typeof ORIGIN | null }) {
   const { data, month, today } = useData();
   const which = monthName(month, currentMonth(data.settings.cycle_start, today));
   const s = data.settings;
@@ -64,10 +64,11 @@ function SpendingsList({ review: needsReview, globalReview, search, from, settle
   const monthly = allPeriods || search ? [] : spendingsIn(data, month);
   const reviews = allPeriods ? spendingsToReview(data) : monthly.filter((r) => r.review?.length);
   // 체크의 정산·카드값에서 왔으면 그 금액에 든 기록만. 계산이 쓰는 목록을 그대로 받아 합계가 어긋나지 않는다
+  const same = like ? samePlace(monthly, like) : [];
   const bill = cardId ? cardBills(data, month).find((b) => b.card.id === cardId) : undefined;
   const part = bill
     ? { title: `${bill.card.name} 쓴 내역`, rows: cardBillRows(data, month, bill.card), note: bill.usage ? `${shortDate(bill.usage.start)}부터 ${shortDate(bill.usage.last)}까지 쓴 것` : "지난달에 쓴 것" }
-    : settle ? { title: "정산에 들어간 기록", rows: advancedRows(data, month), note: "공동 지출을 개인 돈으로 먼저 낸 기록이에요" } : null;
+    : settle ? { title: "정산에 들어간 기록", rows: advancedRows(data, month), note: "공동 지출을 개인 돈으로 먼저 낸 기록이에요" } : same.length ? { title: `${same[0].memo.trim()} 기록`, rows: same, note: `${which}에 같은 곳에서 쓴 것` } : null;
   const autoPaid = bill && part ? bill.dueAmount - sum(part.rows, (r) => r.amount) : 0;
   const all = part ? part.rows : needsReview ? reviews : monthly;
   const reviewCount = reviews.length;

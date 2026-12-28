@@ -2,7 +2,7 @@ import "./testImports.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CASES, NOW } from "./check-cases.mjs";
-const { canAsk, comparableRanges, ledgerUse, lineOf, reviewedRow, searchSpendings, topUse } = await import("./ledger.ts");
+const { canAsk, comparableRanges, ledgerUse, lineOf, lookBack, reviewedRow, samePlace, searchSpendings, topUse } = await import("./ledger.ts");
 const { addMonths, advancedRows, cardBillRows, cardBills, livingStatus, settlementOf, spendingsIn } = await import("./calc.ts");
 const { buildDemoData } = await import("./demo-data.ts");
 
@@ -68,5 +68,32 @@ for (const [name, make] of Object.entries(CASES)) {
     // 카드로 자동결제하는 고정비를 빼면 남는 것이 모두 지출 기록이다
     const noFixed = { ...data, month_items: [] };
     for (const b of cardBills(noFixed, month)) assert.equal(total(cardBillRows(data, month, b.card)), b.dueAmount, b.card.name);
+  });
+}
+
+test("돌아보기는 가장 많이 달라진 분류를 먼저, 반대로 달라진 것을 그다음에 말한다", () => {
+  const data = buildDemoData(NOW);
+  const rows = spendingsIn(data, "2025-12");
+  const use = ledgerUse(data, "2025-12", NOW, rows, spendingsIn(data, "2025-11"));
+  const b = lookBack(data, "2025-12", NOW, rows, use);
+  assert.deepEqual([b.most.name, b.most.change, b.opposite.name, b.opposite.change], ["외식·배달", -242700, "교통·차량", 44300]);
+  assert.deepEqual([b.peak.date, b.peak.amount, b.peak.top.memo], ["2025-12-08", 111800, "이마트"]);
+  assert.deepEqual([b.often.count, b.often.amount, b.quiet, b.days], [3, 298300, 6, 23]);
+  assert.deepEqual(b.saving, { planned: 2000000, sent: 1300000 });
+  assert.equal(samePlace(rows, b.often.first.id).reduce((a, r) => a + r.amount, 0), b.often.amount);
+  assert.deepEqual(samePlace(rows, "없음"), []);
+});
+
+for (const [name, make] of Object.entries(CASES)) {
+  test(`돌아보기는 비었거나 견줄 것이 없어도 멈추지 않는다 — ${name}`, () => {
+    const { data, month, today } = { today: NOW, month: "2025-12", ...make() };
+    for (const m of [addMonths(month, -1), month, addMonths(month, 1)]) {
+      const rows = spendingsIn(data, m);
+      const b = lookBack(data, m, today, rows, []);
+      assert.equal(b.most, null);
+      assert.ok(b.quiet >= 0 && b.quiet <= b.days);
+      assert.ok(b.saving.sent >= 0);
+      if (b.peak) assert.equal(b.peak.amount, rows.filter((r) => r.date === b.peak.date).reduce((a, r) => a + r.amount, 0));
+    }
   });
 }

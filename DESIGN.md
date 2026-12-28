@@ -27,7 +27,7 @@ description: 두 사람의 한 달 돈 흐름을 보여 주는 가계부. 화면
 | 기본 부품 | [PersonMark](docs/design-system/components/PersonMark/README.md) · [InstitutionLogo](docs/design-system/components/InstitutionLogo/README.md) · [Badge](docs/design-system/components/Badge/README.md) · [Divider](docs/design-system/components/Divider/README.md) · [Skeleton](docs/design-system/components/Skeleton/README.md) |
 | 홈 | [Nudges](docs/design-system/components/Nudges/README.md) · [BudgetCard](docs/design-system/components/BudgetCard/README.md) · [HighlightCard](docs/design-system/components/HighlightCard/README.md) |
 | 체크 | [StepTrack](docs/design-system/components/StepTrack/README.md) · [Celebrate](docs/design-system/components/Celebrate/README.md) |
-| 가계부 | [SpendCurve](docs/design-system/components/SpendCurve/README.md) · [StatTiles](docs/design-system/components/StatTiles/README.md) |
+| 가계부 | [SpendCurve](docs/design-system/components/SpendCurve/README.md) |
 | 플랜 | [PlanFlow](docs/design-system/components/PlanFlow/README.md) |
 | 지갑 | [Wallet](docs/design-system/components/Wallet/README.md) · [AddPass](docs/design-system/components/AddPass/README.md) |
 | 처음과 기다림 | [Login](docs/design-system/components/Login/README.md) · [Loading](docs/design-system/components/Loading/README.md) |
@@ -41,7 +41,7 @@ description: 두 사람의 한 달 돈 흐름을 보여 주는 가계부. 화면
 | `tokens.css` | `tokens.json`에서 만든 CSS 변수. 손으로 고치지 않습니다. |
 | `globals.css` | 바탕 규칙, 12열 그리드, 여러 화면이 나눠 쓰는 작은 조각 |
 | `controls.css` | 카드, 목록 줄, 버튼, 칩, 세그먼트, 입력, 토글, 체크 링, 알약, 시트 |
-| `cards.css` | Meter, BudgetCard, StepTrack, SpendCurve, StatTiles, 막대 |
+| `cards.css` | Meter, BudgetCard, StepTrack, SpendCurve, 막대 |
 | `plan.css` | 플랜 첫 화면과 등록 화면(PlanFlow) |
 | `moments.css` | 100% 축하, 로그인·로딩의 따뜻한 무대 |
 | `wallet.css` | 지갑, 카드 상세, AddPass, 작은 카드 |

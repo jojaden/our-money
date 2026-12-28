@@ -77,7 +77,7 @@ flowchart TB
 
 ## 4. 가계부 — 지출
 
-<img src="screenshots/ledger.jpg" width="240"> <img src="screenshots/ledger-daily.jpg" width="240"> <img src="screenshots/ledger-all.jpg" width="240"> <img src="screenshots/spending.jpg" width="240">
+<img src="screenshots/ledger.jpg" width="240"> <img src="screenshots/ledger-daily.jpg" width="240"> <img src="screenshots/ledger-all.jpg" width="240"> <img src="screenshots/spending.jpg" width="240"> <img src="screenshots/ledger-review.jpg" width="240">
 
 - [ ] 누적 그래프를 **누르고 끌기** → 그날의 이번 달과 지난달 누적. 손을 떼면 아래에 그날 기록만 남아요
 - [ ] **어디에 썼나요**에서 분류 누르기 → 아래 기록이 그 분류만 남아요. **모두 보기**나 뒤로 가기로 풀어요. 고른 채 위의 **‹**로 달을 바꾸면 지난달의 같은 분류가 보여요
@@ -87,6 +87,7 @@ flowchart TB
 - [ ] **모든 기록 → 전체 기간 검색**에서 메모·결제 금액·구매일로 찾아요. 할부는 구매 전액으로 검색해요. 가계부의 지난달 비교는 월별 할부 부담액을 써요.
 - [ ] 종에서 **확인할 지출**을 누르면 전체 기간의 원거래가 보여요. 가계부의 **확인 필요**는 선택한 달에 한정돼요.
 - [ ] 그래프 위 **하루별로 보기** → 같은 자리에서 하루별 지출 막대로 바꿔 보기
+- [ ] 맨 아래 **12월 돌아보기** → 줄을 누르면 그 분류, 그날, 그곳의 기록이 열리고, 뒤로 가면 돌아보기로 와요
 - [ ] **12월 기록** 아래 **모든 기록 보기** → 날짜별 전체 목록, 칩으로 카드/현금/이체 · 공동/현빈/예진 거르기, 왼쪽 위 **‹ 가계부**로 돌아오기
 
 ## 5. 달력 — 일정과 돈 흐름

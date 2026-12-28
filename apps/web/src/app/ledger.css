@@ -32,9 +32,20 @@ body:has(.lg), .route-page:has(.lg) { background: var(--bg-base); }
 .lg .group-head .count { color: var(--label-2); font: 600 17px/26px var(--font-display); }
 .lg .group-head .iconbtn { margin-right: -10px; color: var(--label-1); }
 .lg .group-head .btn { height: auto; min-height: 44px; padding: 8px 14px; border-radius: var(--radius-control); background: var(--fill-1); font-size: 14.5px; }
-.lg .stat { background: light-dark(var(--fill-3), var(--bg-elevated)); box-shadow: none; }
 .lg-who { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 6px; }
 .lg-budget, .lg-sum { margin: 6px 0; color: var(--label-2); font: 500 14px/20px var(--font-text); word-break: keep-all; }
+.lg-back { display: flex; align-items: center; gap: 8px; min-height: 60px; margin-top: 24px; border-top: 1px solid var(--line); color: var(--label-2); font: 500 14px/20px var(--font-text); }
+.lg-back b { color: var(--label-1); font: 600 16px/22px var(--font-text); }
+.lg-back span { flex: 1; min-width: 0; text-align: right; }
+.lg-back svg, .lg-go svg { flex: none; width: 18px; height: 18px; color: var(--label-2); }
+.lg-back:active { opacity: 0.6; }
+.lg-review-page > section { max-width: 640px; }
+.lg-look-k { margin: 6px 0 0; color: var(--label-2); font: 500 15px/22px var(--font-text); }
+.lg-look { margin: 4px 0 0; font: 700 26px/36px var(--font-text); letter-spacing: -0.03em; word-break: keep-all; overflow-wrap: anywhere; }
+.lg-look a { color: inherit; }
+.lg-go { display: flex; align-items: center; gap: 6px; }
+.lg-count { background: var(--fill-1); color: var(--label-2); font: 700 15px/1 var(--font-display); }
+.lg-kept { background: var(--positive-soft); color: var(--positive-ink); }
 .lg-budget b { color: var(--label-1); }
 .lg-use { margin: 0; padding: 0; list-style: none; }
 .lg-use > li + li { border-top: 1px solid var(--fill-1); }

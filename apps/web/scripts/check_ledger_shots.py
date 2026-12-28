@@ -16,7 +16,7 @@ import shots
 
 WIDTHS = [(320, 640, 2), (390, 844, 2), (600, 960, 1), (1024, 800, 1)]
 RECORD = "button[aria-label='지출 기록'], button:text-is('지출 기록')"
-SCREENS = [("check", "/check/", None), ("ledger", "/ledger/", None), ("record", "/ledger/", RECORD)]
+SCREENS = [("check", "/check/", None), ("ledger", "/ledger/", None), ("review", "/ledger/review/", None), ("record", "/ledger/", RECORD)]
 OVERFLOW_JS = "() => document.documentElement.scrollWidth - document.documentElement.clientWidth"
 
 

@@ -23,7 +23,7 @@ export function leaveDetail(router: { back(): void; replace(href: string): void 
 }
 
 /** 가계부에서 고른 사람·분류·날짜. 뒤로 가면 풀리게 주소에 남기지만 같은 페이지라 화면 전환은 하지 않는다 */
-const IN_PAGE = ["who", "cat", "day"];
+const IN_PAGE = ["who", "cat", "day", "view"];
 const isLedger = (path: string) => /^\/ledger\/?$/.test(path);
 
 export function pageSearch(path: string, search: string): string {
