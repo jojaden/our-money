@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ArrangePage, CardOrder, Check, Data, HistoryRow, Month, MonthItem, Person, Row, Spending, TableName } from "./types";
+import { readOutbox, saveOutbox } from "./outbox";
 import { getRepo, hasSupabase, currentMember, supabase, LIST_TABLES, SNAPSHOT_KEY, ConflictError, RetryableError, upsertOp, deleteOp, type Change, type Op } from "./repo";
 import { addMonths, currentMonth, latestMonthBefore, monthRow, nameOf, paydayDate, paydayNextOf, periodOf, startItems, snapshotItems, withUserNames } from "./calc";
 import { createMonthMotion } from "./monthMotion";
@@ -240,7 +241,6 @@ interface Pending {
   /** 이 저장을 만든 계정 — 다른 계정으로 로그인이 바뀌면 보내지 않는다 */
   email?: string | null;
 }
-const OUTBOX_KEY = "our-money-outbox";
 const MAX_TRIES = 3;
 /** 다시 보내기 전 기다림: 0.5·1·2초 … 에 무작위(지터)를 섞어 두 폰이 같은 순간에 몰리지 않게 */
 const backoff = (attempt: number) => Math.min(8000, 500 * 2 ** attempt) * (0.5 + Math.random() * 0.5);
@@ -754,11 +754,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const verified = useRef(false);
   const persist = useCallback(() => {
     setPending((n) => (outbox.current.length === 0 ? 0 : n > 0 ? outbox.current.length : n));
-    if (!hasSupabase) return;
-    try {
-      if (outbox.current.length === 0) localStorage.removeItem(OUTBOX_KEY);
-      else localStorage.setItem(OUTBOX_KEY, JSON.stringify({ email: authEmail.current, items: outbox.current }));
-    } catch {}
+    if (hasSupabase) saveOutbox(outbox.current);
   }, []);
 
   /** 지웠는데 서버에 아직 남아 있으면 되살리고 알린다 */
@@ -923,18 +919,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     verified.current = auth.state === "member" && !auth.saved;
     if (!repo || auth.state !== "member") return;
     authEmail.current = auth.email;
-    try {
-      const raw = localStorage.getItem(OUTBOX_KEY);
-      if (raw && outbox.current.length === 0) {
-        const saved = JSON.parse(raw) as { email?: string; items?: Pending[] };
-        if (saved.email === auth.email && Array.isArray(saved.items) && saved.items.length > 0) {
-          outbox.current = saved.items.map((p) => ({ ...p, seq: ++seq.current, email: auth.email }));
-          setData((d) => (d ? applyOpsLocal(d, outbox.current.flatMap((x) => x.ops)) : d));
-          for (const item of outbox.current) queuedSeqs.current.add(item.seq);
-          setPending(outbox.current.length);
-        } else localStorage.removeItem(OUTBOX_KEY);
+    if (outbox.current.length === 0) {
+      const saved = readOutbox<Pending>(auth.email);
+      if (saved.length > 0) {
+        outbox.current = saved.map((p) => ({ ...p, seq: ++seq.current, email: auth.email }));
+        setData((d) => (d ? applyOpsLocal(d, outbox.current.flatMap((x) => x.ops)) : d));
+        for (const item of outbox.current) queuedSeqs.current.add(item.seq);
+        setPending(outbox.current.length);
       }
-    } catch {}
+    }
     if (auth.saved) return;
     void flush();
     const retry = () => void flush();

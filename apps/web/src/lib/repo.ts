@@ -6,6 +6,7 @@ import type { CardOrder, Data, HistoryRow, Member, Person, Row, Spending, TableN
 import { buildDemoData } from "./demo-data";
 import { yearsBefore } from "./format";
 import { clearApp, inApp } from "./native";
+import { closeOutbox } from "./outbox";
 
 export const LIST_TABLES = [
   "accounts",
@@ -629,12 +630,15 @@ export async function signInWithGoogle() {
 
 export async function signOut() {
   // 이 기기에 남은 보내지 못한 저장도 지운다 (다음에 로그인하는 다른 계정으로 보내지 않게)
+  closeOutbox();
   try {
-    localStorage.removeItem("our-money-outbox");
     localStorage.removeItem(SNAPSHOT_KEY);
   } catch {}
   // 안드로이드 앱이면 위젯·폰 알림·결제 알림 대기 목록도 지운다
   clearApp();
-  await supabase()?.auth.signOut();
-  window.location.reload();
+  try {
+    await supabase()?.auth.signOut();
+  } finally {
+    window.location.reload();
+  }
 }

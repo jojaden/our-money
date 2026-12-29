@@ -69,7 +69,8 @@ fun NoticeScreen(
                     val connected = enabled && reception.connected
                     Text(
                         when {
-                            !enabled -> "카드·은행 결제 알림을 읽으려면 알림 접근을 허용해 주세요."
+                            // Play 정책: 권한을 켜기 전에 무엇을 읽어 어디로 보내고 누가 보는지 알린다
+                            !enabled -> "알림 접근을 켜면 앱을 쓰지 않을 때도 카드·은행 결제 알림을 읽어요. 읽은 결제의 금액·쓴 곳·날짜·카드는 가계부 서버에 지출로 저장되고, 가계부를 함께 쓰는 상대에게도 보여요. 알림 원문은 이 폰에만 두고, 언제든 폰 설정에서 끌 수 있어요."
                             !connected && reception.rebindFailed -> "다시 연결하지 못했어요. 알림 접근 설정을 확인해 주세요."
                             !connected -> "알림 접근은 켜져 있지만 연결되지 않았어요. 계속 연결되지 않으면 알림 접근을 껐다 켜 주세요."
                             else -> "알림 수신 연결됨 · 이번 연결에서 받은 알림 ${reception.posted}건"
@@ -91,7 +92,7 @@ fun NoticeScreen(
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (enabled) Button(onClick = onRefresh) { Text(if (connected) "알림창 다시 읽기" else "다시 연결") }
-                        if (!connected) OutlinedButton(onClick = onOpenSettings) { Text(if (enabled) "알림 접근 설정" else "알림 접근 허용") }
+                        if (!connected) OutlinedButton(onClick = onOpenSettings) { Text(if (enabled) "알림 접근 설정" else "동의하고 알림 접근 켜기") }
                         if (enabled && !canNotify) Button(onClick = onAllowNotify) { Text("알림 허용") }
                         if (samples.isNotEmpty()) {
                             Button(onClick = onCopy) { Text("숫자 가려서 복사") }

@@ -163,6 +163,12 @@ class GlanceWidget : BaseCalendarWidget(WidgetKind.GLANCE, DpSize(374.dp, 436.dp
 
 /** 종류마다 받는 곳은 따로 두지만 하는 일은 같다: 놓이면 자정을 예약하고, 모두 치워지면 예약을 거둔다 */
 abstract class CalendarReceiver : GlanceAppWidgetReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        // Glance 의 람다 누르기 방송 — 우리 위젯은 쓰지 않고, 다른 앱이 보내면 onUpdate 의 번호 확인을 건너뛴다
+        if (intent.action == "ACTION_TRIGGER_LAMBDA") return
+        super.onReceive(context, intent)
+    }
+
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         // 이 방송은 다른 앱도 보낼 수 있다 — 다른 종류의 위젯 번호가 오면 그 위젯이 이 그림으로 덮인다
         val own = appWidgetManager.getAppWidgetIds(ComponentName(context, javaClass))
