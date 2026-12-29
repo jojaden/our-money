@@ -13,7 +13,7 @@ import { blankMonth, useData } from "@/lib/store";
 import { cycleOf, holidayShiftOf, itemsOf, monthRow, nameOf, other, paydayDate, paydayNextOf, paydayOf, ratioA, salaryCycle } from "@/lib/calc";
 import { dateWithDay, iga, monthLabel, num, shortDate } from "@/lib/format";
 import { resetDemo, signOut } from "@/lib/repo";
-import { appCan, toApp, useInApp, useNotifyKinds, useNotifyOn } from "@/lib/native";
+import { appCan, toApp, useInApp, useNotifyKinds, useNotifyOn, useVersionLabel } from "@/lib/native";
 import { Money } from "@/components/ui";
 import { Segmented } from "@/components/ds/Segmented";
 import { Switch } from "@/components/ds/Switch";
@@ -61,6 +61,7 @@ export default function SettingsPage() {
   const router = useRouter();
   const q = useSearchParams().get("s");
   const app = useInApp();
+  const version = useVersionLabel();
   const canRemind = app && appCan("remind");
   const secIds = SEC_IDS.filter((id) => id !== "notify" || canRemind);
   const sec = secIds.find((id) => id === q) ?? null;
@@ -758,6 +759,7 @@ export default function SettingsPage() {
             )}
           </Card>
         </section>
+        <p className="set-ver">{version}</p>
       </div>
 
       <AddPass open={acc.open} account={acc.account} kind={acc.kind} onOpenChange={(open) => setAcc((x) => ({ ...x, open }))} />

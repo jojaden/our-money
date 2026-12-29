@@ -149,12 +149,23 @@ export function onApp(fn: (msg: { type: "matches"; items: AppMatch[]; spends: Ap
   return () => b.removeEventListener("message", h);
 }
 
+/** 설정에 보이는 버전. 앱 안에서는 설치된 앱과 화면(웹)의 버전이 다를 수 있어, 다르면 둘 다 보인다 */
+export function versionLabel(web: string, userAgent: string): string {
+  const app = userAgent.match(/\bOurMoneyApp\/([\w.-]+)/)?.[1];
+  return app && app !== web ? `앱 버전 ${app} · 화면 버전 ${web}` : `버전 ${web}`;
+}
+
+const noSubscribe = () => () => {};
+const WEB_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "";
+
+export function useVersionLabel(): string {
+  return useSyncExternalStore(noSubscribe, () => versionLabel(WEB_VERSION, navigator.userAgent), () => versionLabel(WEB_VERSION, ""));
+}
+
 /** 이 앱이 그 일을 할 수 있나 — 앱이 user agent 에 OurMoneyCan/… 로 알린다 (예전 앱에는 없다) */
 export function appCan(feature: "ics" | "csv" | "match" | "widget" | "remind" | "share" | "today"): boolean {
   return typeof navigator !== "undefined" && new RegExp(`\\bOurMoneyCan/\\S*\\b${feature}\\b`).test(navigator.userAgent);
 }
-
-const noSubscribe = () => () => {};
 
 /** 화면용 inApp — 미리 그린 HTML(앱 밖으로 본다)과 첫 그림이 어긋나지 않게 */
 export function useInApp(): boolean {
