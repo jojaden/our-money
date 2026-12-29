@@ -43,6 +43,12 @@ export function ymd(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/** n 년 전 같은 날. 2월 29일처럼 그해에 없는 날이면 다음 날 (없는 날짜는 DB 가 거절한다) */
+export function yearsBefore(s: string, n: number): string {
+  const d = parseYmd(s);
+  return ymd(new Date(d.getFullYear() - n, d.getMonth(), d.getDate()));
+}
+
 export function parseYmd(s: string): Date {
   const [y, m, d] = s.split("-").map(Number);
   return new Date(y, m - 1, d);

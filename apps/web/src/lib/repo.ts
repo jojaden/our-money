@@ -4,6 +4,7 @@
 import { createClient, isAuthRetryableFetchError, type SupabaseClient } from "@supabase/supabase-js";
 import type { CardOrder, Data, HistoryRow, Member, Person, Row, Spending, TableName, User } from "./types";
 import { buildDemoData } from "./demo-data";
+import { yearsBefore } from "./format";
 import { clearApp, inApp } from "./native";
 
 export const LIST_TABLES = [
@@ -109,8 +110,10 @@ export function toError(e: PgError, status?: number): Error {
   const code = e.code ?? "";
   if (code === "OM409" || (code === "40001" && /^conflict:/.test(e.message))) return new ConflictError(e.message);
   if (/^(40001|40P01|08...|53...|57P0.|PGRST00.|PGRST30[13])$/.test(code)) return new RetryableError(e.message);
+  // 로그인이 풀린 채 보낸 것(42501 과 함께 온다) — 다시 로그인하면 보낼 수 있으니 버리지 않는다
+  if (status === 401) return new RetryableError(e.message);
   if (/^(22|23|42)/.test(code)) return new Error(e.message);
-  if (status === 0 || status === 401 || status === 408 || status === 429 || (status ?? 0) >= 500) return new RetryableError(e.message);
+  if (status === 0 || status === 408 || status === 429 || (status ?? 0) >= 500) return new RetryableError(e.message);
   return new Error(e.message);
 }
 
@@ -146,8 +149,7 @@ class SupabaseRepo implements Repo {
       let q = this.db.from("spendings").select("*");
       if (older === "installments") q = q.gt("installment_months", 1);
       if (older === "installments-and-reviews" && to) {
-        const cutoff = `${Number(to.slice(0, 4)) - 5}${to.slice(4)}`;
-        q = q.or(`and(date.gte.${cutoff},installment_months.gt.1),review.neq.{}`);
+        q = q.or(`and(date.gte.${yearsBefore(to, 5)},installment_months.gt.1),review.neq.{}`);
       }
       if (from) q = q.gte("date", from);
       if (to) q = q.lt("date", to);
@@ -215,7 +217,7 @@ class SupabaseRepo implements Repo {
 
   /** from 전에 산 할부 중 아직 이어지는 것 (최대 60개월) — 불러온 기간의 예산·카드값에 회차가 들어간다 */
   private olderInstallments(from: string) {
-    return this.spendings(`${Number(from.slice(0, 4)) - 5}${from.slice(4)}`, from, false, "installments");
+    return this.spendings(yearsBefore(from, 5), from, false, "installments");
   }
 
   async loadSpendings(from: string, to: string) {
@@ -243,7 +245,9 @@ class SupabaseRepo implements Repo {
       o.op === "upsert" ? { ...o, rows: [...new Map(o.rows.map((r) => [String(r.id), r])).values()].sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1)) } : o,
     );
     if (sorted.length === 0) return [];
-    if (sorted.length > 1) {
+    // 줄마다 칸이 다르면 하나라도 apply_batch 로 — upsert 는 빠진 칸을 기본값이 아니라 null 로 넣어 거절된다 (다른 달에서 가져오기)
+    const mixed = sorted.some((o) => o.op === "upsert" && new Set(o.rows.map((r) => Object.keys(r).sort().join())).size > 1);
+    if (sorted.length > 1 || mixed) {
       const { data, error, status } = await this.db.rpc("apply_batch", { ops: sorted });
       if (!error) return data as OpResult[];
       // 005 마이그레이션 전: 하나씩 보낸다 (전부-아니면-전무는 아님)

@@ -41,8 +41,13 @@ data class Reminder(val id: String, val at: LocalDateTime, val ch: String, val t
     }
 }
 
-/** 폰에 두는 상태 — 앞으로 띄울 목록, 실제로 띄운 id, 띄우지 않고 넘긴 id */
-data class ReminderState(val items: List<Reminder> = emptyList(), val posted: Set<String> = emptySet(), val skipped: Set<String> = emptySet()) {
+/** 폰에 두는 상태 — 앞으로 띄울 목록, 실제로 띄운 id, 띄우지 않고 넘긴 id, 그날 요약을 띄운 뒤에 생겨 요약에 없는 id */
+data class ReminderState(
+    val items: List<Reminder> = emptyList(),
+    val posted: Set<String> = emptySet(),
+    val skipped: Set<String> = emptySet(),
+    val added: Set<String> = emptySet(),
+) {
     private val summaryPosted get() = items.filter { it.isSummary && it.id in posted }
 
     private fun finished(r: Reminder) = r.id in posted || r.id in skipped
@@ -51,7 +56,7 @@ data class ReminderState(val items: List<Reminder> = emptyList(), val posted: Se
     fun due(now: LocalDateTime, zone: TimeZone, on: (Reminder) -> Boolean = { true }): List<Reminder> {
         val ready = items.filter { !finished(it) && it.at <= now && now < it.until && now.toInstant(zone) - it.at.toInstant(zone) <= LATE && on(it) }
         val summaries = summaryPosted + ready.filter { it.isSummary }
-        return ready.filter { r -> summaries.none { r.coveredBy(it) } }
+        return ready.filter { r -> r.id in added || summaries.none { r.coveredBy(it) } }
     }
 
     /** 다음 알람 시각 */
@@ -70,6 +75,7 @@ data class ReminderState(val items: List<Reminder> = emptyList(), val posted: Se
             list,
             posted.intersect(ids),
             skipped.intersect(ids) + list.filter { it.at <= now && it.id !in before && it.id !in posted }.map { it.id },
+            added.intersect(ids) + list.filter { r -> r.id !in before && summaryPosted.any(r::coveredBy) }.map { it.id },
         )
     }
 
@@ -80,6 +86,7 @@ data class ReminderState(val items: List<Reminder> = emptyList(), val posted: Se
         put("items", buildJsonArray { items.forEach { add(it.toJson()) } })
         put("posted", buildJsonArray { posted.forEach { add(JsonPrimitive(it)) } })
         put("skipped", buildJsonArray { skipped.forEach { add(JsonPrimitive(it)) } })
+        put("added", buildJsonArray { added.forEach { add(JsonPrimitive(it)) } })
     }.toString()
 
     companion object {
@@ -90,7 +97,7 @@ data class ReminderState(val items: List<Reminder> = emptyList(), val posted: Se
         fun parse(json: String): ReminderState {
             val o = runCatching { Json.parseToJsonElement(json) as? JsonObject }.getOrNull() ?: return ReminderState()
             fun ids(key: String) = (o[key] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.content }.toSet()
-            return ReminderState(parseItems(o["items"] as? JsonArray), ids("posted"), ids("skipped"))
+            return ReminderState(parseItems(o["items"] as? JsonArray), ids("posted"), ids("skipped"), ids("added"))
         }
 
         /** 1.3.0 까지의 두 파일(목록, 띄웠거나 넘긴 id). 둘을 가려 적지 않아서 모두 넘긴 것으로 본다 */

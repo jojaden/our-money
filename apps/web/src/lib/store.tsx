@@ -314,9 +314,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [calPick, setCalPick] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [doneSeq, setDoneSeq] = useState(0);
-  const [today] = useState(todayStr);
+  const [today, setToday] = useState(todayStr);
   const openAt = useCallback((d: Data) => {
-    setMonthState((m) => m || openingMonth(d, today));
+    setMonthState((m) => m || openingMonth(d, todayStr()));
     setCalPick((c) => {
       if (c) return c;
       try {
@@ -326,8 +326,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return null;
       }
     });
-  }, [today]);
+  }, []);
   const toastSeq = useRef(0);
+  const todayNow = useRef(today);
   const repo = useMemo(() => (typeof window === "undefined" ? null : getRepo()), []);
 
   // 사라지는 시간은 토스트가 센다(Toasts) — 손가락·초점이 올라가 있는 동안 멈추고, 실패는 닫을 때까지 남는다
@@ -351,6 +352,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   /** 서버가 받은 저장(받은 순서 번호와 서버 줄) — 그사이 나갔던 전체 불러오기가 늦게 와서 덮지 않게 다시 얹는다 */
   const landed = useRef<{ n: number; ops: Op[] }[]>([]);
   const landedN = useRef(0);
+  /** 실시간으로 받은 변경(받은 순서 번호) — 그사이 나갔던 전체 불러오기가 늦게 와서 덮지 않게 다시 얹는다 */
+  const arrived = useRef<{ n: number; c: Exclude<Change, { type: "RELOAD" }> }[]>([]);
+  const arrivedN = useRef(0);
   /** 지금 로그인한 멤버 계정 (멤버가 아니거나 로그아웃이면 null) */
   const authEmail = useRef<string | null>(null);
   const [pending, setPending] = useState(0);
@@ -378,6 +382,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
         const from = spendingsFrom.current;
         const since = landedN.current;
+        const heard = arrivedN.current;
         const d = await repo.load({
           spendingsFrom: from,
           // 아직 그린 것이 없으면(처음 로그인) 달력 표가 오는 대로 달력부터 그린다. 이미 있으면(저장본·지난 불러오기) 그대로 둔다
@@ -391,7 +396,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         // 받는 동안 서버가 받은 저장과 아직 보내지 못한 저장은 다시 얹는다 (늦게 온 옛 내용으로 덮어 입력이 사라지지 않게)
         const late = landed.current.filter((x) => x.n > since).flatMap((x) => x.ops);
         setData((cur) => {
-          const next = applyOpsLocal(d, [...late, ...outbox.current.flatMap((p) => p.ops)]);
+          const next = applyOpsLocal(arrived.current.filter((x) => x.n > heard).reduce((acc, x) => applyChange(acc, x.c), d), [...late, ...outbox.current.flatMap((p) => p.ops)]);
           // 받는 동안 더 앞선 기간의 지출을 따로 받았으면(옛 달을 보던 중) 그 기간은 그대로 둔다
           if (!cur || spendingsFrom.current >= from) return next;
           const have = new Set(next.spendings.map((x) => x.id));
@@ -435,7 +440,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setLoaded("saved");
     openAt(snap.data);
     setAuth({ state: "member", email: snap.email, saved: true });
-  }, [repo, today, openAt]);
+  }, [repo, openAt]);
 
   // 로그인 상태
   useEffect(() => {
@@ -519,7 +524,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       sub?.data.subscription.unsubscribe();
       window.removeEventListener("online", online);
     };
-  }, [repo, today, openAt]);
+  }, [repo, openAt]);
 
   // 데이터 로드와 실시간 동기화: 처음엔 전체, 그다음엔 바뀐 테이블만. 저장본으로 열었으면 계정 확인과 함께 바로 시작한다
   const live = auth.state === "member" ? auth.email : auth.state === "demo" ? "demo" : null;
@@ -527,9 +532,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (!repo || !live) return;
     void reload();
     let timer: number | undefined;
+    let whole = false;
+    let waiting: TableName | undefined;
     const unsub = repo.subscribe((c) => {
       // 바뀐 줄을 바로 붙인다. 무엇이 바뀌었는지 모를 때만 다시 읽는다
       if (c.type !== "RELOAD") {
+        arrived.current = [...arrived.current.slice(-199), { n: ++arrivedN.current, c }];
         setData((d) => {
           if (!d) return d;
           // 다시 읽기(앱 복귀·재연결)로 온 줄과 가려진 동안 온 줄은 표시하지 않는다
@@ -539,18 +547,47 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => void reload(c.table), 200);
+      // 다시 붙을 때는 채널마다 따로 온다 — 전체를 읽으라는 것이 하나라도 있으면 뒤에 온 표 하나짜리가 지우지 못하게
+      whole ||= !c.table || (waiting !== undefined && waiting !== c.table);
+      waiting = c.table;
+      timer = window.setTimeout(() => {
+        const table = whole ? undefined : waiting;
+        whole = false;
+        waiting = undefined;
+        void reload(table);
+      }, 200);
     });
     // 앱으로·연결이 돌아왔을 때: 실시간 연결이 끊겼을 수 있으니 30초 이상 지났으면(처음 받기가 실패했으면) 전체를 다시
     const onFocus = () => {
       if (Date.now() - lastFull.current > 30_000) void reload();
     };
+    // 앱을 켜 둔 채 날이 바뀌면 오늘을 옮긴다 (지출이 어제로 적히지 않게)
+    const onDay = () => {
+      const now = todayStr();
+      if (now === todayNow.current) return;
+      const before = todayNow.current;
+      todayNow.current = now;
+      setToday(now);
+      void reload();
+      // 이번 달을 보고 있었으면 새 달로. 시트가 열려 있으면 적던 달이 바뀌지 않게 둔다
+      const start = dataNow.current?.settings.cycle_start;
+      if (start === undefined || window.history.state?.sheet) return;
+      setMonthState((m) => (m === currentMonth(start, before) ? currentMonth(start, now) : m));
+    };
+    const dayTimer = window.setInterval(onDay, 30_000);
+    window.addEventListener("focus", onDay);
+    window.addEventListener("ourmoney-resume", onDay);
+    document.addEventListener("visibilitychange", onDay);
     window.addEventListener("focus", onFocus);
     window.addEventListener("online", onFocus);
     return () => {
       unsub();
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("online", onFocus);
+      window.clearInterval(dayTimer);
+      window.removeEventListener("focus", onDay);
+      window.removeEventListener("ourmoney-resume", onDay);
+      document.removeEventListener("visibilitychange", onDay);
       window.clearTimeout(timer);
     };
   }, [repo, live, reload]);
@@ -737,23 +774,34 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [repo, toast],
   );
 
+  /** 줄 선 저장을 모두 폰에 보관한 것으로 둔다 */
+  const park = useCallback(() => {
+    for (const p of outbox.current) {
+      queuedSeqs.current.add(p.seq);
+      // 기다리던 화면은 '보관'으로 끝났으니, 나중의 거절은 전역 알림으로 알린다
+      quietSeqs.current.delete(p.seq);
+      waiters.current.get(p.seq)?.("queued");
+      waiters.current.delete(p.seq);
+    }
+    setPending(outbox.current.length);
+  }, []);
+
   const flush = useCallback(async () => {
     if (!repo || flushing.current) return;
     if (hasSupabase && !verified.current) {
       // 계정 확인 전: 폰에 모아 두고(화면에는 이미 반영) 확인되면 보낸다 — 기다리는 쪽은 "보관됨"으로 끝낸다
-      for (const p of outbox.current) {
-        queuedSeqs.current.add(p.seq);
-        quietSeqs.current.delete(p.seq);
-        waiters.current.get(p.seq)?.("queued");
-        waiters.current.delete(p.seq);
-      }
-      setPending(outbox.current.length);
+      park();
       return;
     }
     flushing.current = true;
     try {
       let attempt = 0;
       while (outbox.current.length > 0) {
+        // 보내는 중에 로그인이 풀렸다: 같은 계정으로 다시 로그인하면 보낸다
+        if (hasSupabase && authEmail.current === null) {
+          park();
+          return;
+        }
         const head = outbox.current[0];
         // 저장을 만든 계정과 지금 로그인한 계정이 다르면 (다른 탭에서 로그아웃·다른 계정 로그인) 보내지 않고 버린다
         if (hasSupabase && (head.email ?? null) !== authEmail.current) {
@@ -806,6 +854,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               if (res.rows.length) setData((d) => (d ? mergeServer(d, o.table, res.rows as Revved[]) : d));
             }
             // 지우려던 줄보다 적게 지워졌으면: 이미 다른 폰이 지웠거나, 권한이 없어 지워지지 않았다 → 서버 내용으로 확인
+            // 지운 줄을 같은 id 로 다시 만들면 rev 가 처음부터라, 지우기 전의 이어짐을 쓰면 충돌로 거절된다
+            if (o?.op === "delete") for (const id of o.ids) myRevs.current.delete(`${o.table}:${id}`);
             if (o?.op === "delete" && (res.deleted ?? o.ids.length) < o.ids.length) void verifyDeleted(o.table, o.ids);
           });
           attempt = 0;
@@ -817,14 +867,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               continue;
             }
             // 3번 다 실패: 보관해 두고 멈춘다. 다음 저장·연결 복구·앱 복귀 때 다시 시도
-            setPending(outbox.current.length);
-            for (const p of outbox.current) {
-              queuedSeqs.current.add(p.seq);
-              // 기다리던 화면은 '보관'으로 끝났으니, 나중의 거절은 전역 알림으로 알린다
-              quietSeqs.current.delete(p.seq);
-              waiters.current.get(p.seq)?.("queued");
-              waiters.current.delete(p.seq);
-            }
+            park();
             return;
           }
           // 기다리는 화면이 남아 있을 때만 그 화면에 알림을 맡긴다(보관으로 끝난 저장은 전역 알림)
@@ -845,7 +888,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     } finally {
       flushing.current = false;
     }
-  }, [repo, rebase, remember, persist, reload, toast, verifyDeleted]);
+  }, [repo, rebase, remember, persist, park, reload, toast, verifyDeleted]);
 
   const batchResult = useCallback(
     async (ops: Op[], opts?: { quiet?: boolean }): Promise<SaveResult> => {
@@ -1006,7 +1049,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const autoStarted = useRef<string | null>(null);
   useEffect(() => {
     // 서버에서 전부 받은 뒤에만 — 달력 표만 왔거나 저장본이면 이미 있는 달을 또 만들 수 있다
-    if (!data || loaded !== "full" || (auth.state !== "member" && auth.state !== "demo")) return;
+    // 켜 둔 채 날이 바뀌었으면 그날 다시 받은 뒤에 — 상대가 이미 만들고 고친 달에 지운 항목을 되살리지 않게
+    if (!data || loaded !== "full" || ymd(new Date(lastFull.current)) !== today || (auth.state !== "member" && auth.state !== "demo")) return;
     const s = data.settings;
     const cur = currentMonth(s.cycle_start, today);
     const next = addMonths(cur, 1);

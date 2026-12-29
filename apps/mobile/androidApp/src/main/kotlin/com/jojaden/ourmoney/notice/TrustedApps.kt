@@ -2,9 +2,9 @@ package com.jojaden.ourmoney.notice
 
 import android.content.Context
 import android.provider.Telephony
+import com.jojaden.ourmoney.PrivateFile
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 
 /**
  * 결제 알림을 가계부에 쓰는 앱 — 카드 알림 화면에서 앱마다 켜고 끈다(폰 안에만 저장).
@@ -24,7 +24,7 @@ object TrustedApps {
         OFF,
     }
 
-    private const val FILE = "notice-apps.json"
+    private val FILE = PrivateFile("notice-apps.json")
 
     /** 문자·메신저 앱 (기본 문자 앱은 따로 묻는다) */
     private val MESSENGERS = setOf(
@@ -35,15 +35,12 @@ object TrustedApps {
         "com.kakao.talk",
     )
 
-    private fun file(context: Context) = File(context.filesDir, FILE)
-
     /** 사람이 고른 것: 켬·끔 (고르지 않은 앱은 기본값) */
     @Synchronized
     private fun choices(context: Context): Map<String, Boolean> {
-        val f = file(context)
-        if (!f.exists()) return emptyMap()
+        val text = FILE.read(context) ?: return emptyMap()
         return runCatching {
-            val o = JSONObject(f.readText())
+            val o = JSONObject(text)
             val on = o.optJSONArray("on") ?: JSONArray()
             val off = o.optJSONArray("off") ?: JSONArray()
             (0 until on.length()).associate { on.getString(it) to true } + (0 until off.length()).associate { off.getString(it) to false }
@@ -53,7 +50,8 @@ object TrustedApps {
     @Synchronized
     fun set(context: Context, pkg: String, on: Boolean) {
         val all = choices(context) + (pkg to on)
-        file(context).writeText(
+        FILE.write(
+            context,
             JSONObject()
                 .put("on", JSONArray(all.filterValues { it }.keys.toList()))
                 .put("off", JSONArray(all.filterValues { !it }.keys.toList()))
