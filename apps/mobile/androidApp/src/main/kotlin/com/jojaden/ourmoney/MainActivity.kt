@@ -45,6 +45,7 @@ import com.jojaden.ourmoney.notice.CardNoticeListener
 import com.jojaden.ourmoney.notice.Expects
 import com.jojaden.ourmoney.notice.MatchQueue
 import com.jojaden.ourmoney.notice.NoticeActivity
+import com.jojaden.ourmoney.notice.RecentPayments
 import com.jojaden.ourmoney.notice.SpendQueue
 import com.jojaden.ourmoney.remind.Reminders
 import com.jojaden.ourmoney.widget.CalendarStore
@@ -198,6 +199,7 @@ class MainActivity : ComponentActivity() {
                 Expects.clear(this)
                 MatchQueue.clear(this)
                 SpendQueue.clear(this)
+                RecentPayments.clear(this)
             }
             "expect" -> Expects.save(this, msg.optJSONArray("items"))
             "matches" -> lifecycleScope.launch {

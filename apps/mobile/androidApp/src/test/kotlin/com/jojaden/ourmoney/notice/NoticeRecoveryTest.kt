@@ -118,6 +118,54 @@ class NoticeRecoveryTest {
         assertEquals(listOf("가상서점", "가상상점"), SpendQueue.list(service).map { it.merchant })
     }
 
+    private val byPay = "네이버페이 카드 결제 12,000원\n가상서점"
+    private val byCard = "가상카드(0000) 승인 12,000원 일시불\n네이버페이"
+
+    private fun post(vararg all: StatusBarNotification) {
+        all.forEach { service.onNotificationPosted(it) }
+        waitForQueue()
+    }
+
+    @Test
+    fun 페이와_카드사가_알린_같은_결제는_한_번만_적고_빈칸을_채운다() {
+        for ((first, second) in listOf(notice(1, byPay, pay) to notice(2, byCard, time = at + 20_000), notice(3, byCard, time = at + 90_000) to notice(4, byPay, pay, at + 119_000))) {
+            post(first, second)
+            val spend = SpendQueue.list(service).single()
+            assertEquals("가상서점", spend.merchant)
+            assertEquals("0000", spend.last4)
+            SpendQueue.clear(service)
+        }
+    }
+
+    @Test
+    fun 삼십_초가_지났거나_금액이_다르면_따로_적는다() {
+        post(notice(1, byPay, pay, at), notice(2, byCard, time = at + 31_000), notice(3, byCard.replace("12,000", "12,100"), time = at + 1_000))
+        assertEquals(3, SpendQueue.list(service).size)
+    }
+
+    @Test
+    fun 웹이_먼저_가져간_결제도_다시_적지_않는다() {
+        post(notice(1, byPay, pay))
+        SpendQueue.remove(service, setOf(SpendQueue.list(service).single().id))
+        post(notice(2, byCard))
+        assertTrue(SpendQueue.list(service).isEmpty())
+    }
+
+    @Test
+    fun 두_앱이_알린_취소도_한_번만_다룬다() {
+        post(notice(1, byPay, pay), notice(2, byCard))
+        post(notice(3, byCard.replace("승인", "취소"), time = at + 60_000), notice(4, byPay.replace("결제", "취소"), pay, at + 61_000))
+        assertTrue(SpendQueue.list(service).isEmpty())
+    }
+
+    @Test
+    fun 문자로_온_글은_진짜_결제를_가리지_않는다() {
+        val sms = notice(1, byPay, "com.kakao.talk")
+        TrustedApps.set(service, "com.kakao.talk", true)
+        post(sms, notice(2, byCard))
+        assertEquals(1, SpendQueue.list(service).size)
+    }
+
     @Test
     fun 표본_파일을_읽지_못한_거래는_복구_후_재시도한다() {
         val file = service.filesDir.resolve("notice-samples.json")
