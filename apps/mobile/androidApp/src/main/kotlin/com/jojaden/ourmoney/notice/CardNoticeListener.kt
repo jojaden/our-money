@@ -101,7 +101,7 @@ class CardNoticeListener : NotificationListenerService() {
         NoticeSamples.add(this, sample)
         val level = TrustedApps.level(this, pkg, notification.category == Notification.CATEGORY_MESSAGE)
         if (level != TrustedApps.Level.OFF) {
-            parseNotice(title, text)?.let { onPayment(this, it, at, ask = level == TrustedApps.Level.ASK) }
+            parseNotice(title, text)?.let { onPayment(this, it, at, pkg, ask = level == TrustedApps.Level.ASK) }
         }
         receipts.remember(sbn.key, sample)
         return if (level == TrustedApps.Level.OFF) Result.DISABLED else Result.COLLECTED

@@ -238,9 +238,11 @@ button, a, [role="button"], .chip, .tab, .seg button, .preset, .db {
 /* 폰: 묶음 목록(주소에 ?s 없음) 또는 고른 묶음 하나만. 묶음 이름·설명은 페이지 머리로 올라간다.
    데스크톱: 목록 없이 모든 묶음을 왼쪽 설명 + 오른쪽 내용으로 한 화면에 */
 .set-list { display: grid; gap: var(--layout-section-gap); }
+.set-ver { margin-top: 16px; color: var(--label-2); font-size: 12.5px; text-align: center; }
 .set-list .chev { width: 18px; height: 18px; color: var(--label-3); }
 @media (max-width: 1023px) {
   .settings-wrap[data-sec] .set-list,
+  .settings-wrap[data-sec] .set-ver,
   .settings-wrap:not([data-sec]) .set-sec,
   .settings-wrap[data-sec] .set-sec:not(.on),
   .settings-wrap[data-sec] .set-sec > .head,

@@ -16,8 +16,12 @@ import com.jojaden.ourmoney.core.notice.Expect
 import com.jojaden.ourmoney.core.notice.Match
 import com.jojaden.ourmoney.core.notice.Payment
 import com.jojaden.ourmoney.core.notice.PaymentKind
+import com.jojaden.ourmoney.core.notice.SeenPayment
 import com.jojaden.ourmoney.core.notice.Sureness
+import com.jojaden.ourmoney.core.notice.TWIN_MS
 import com.jojaden.ourmoney.core.notice.matchPayment
+import com.jojaden.ourmoney.core.notice.mergeTwin
+import com.jojaden.ourmoney.core.notice.twinOf
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
@@ -239,7 +243,7 @@ class MatchActionReceiver : BroadcastReceiver() {
 
 /**
  * 할 일과 맞지 않는 카드 결제 — 웹이 가계부에 "확인 필요"로 적는다 (카드·분류·누구 돈 중 모르는 칸을 표시).
- * 계좌 출금은 내 통장끼리 옮긴 돈이 섞여서 모으지 않는다. 같은 결제가 두 앱(카드사·페이)에서 오면 한 번만,
+ * 계좌 출금은 내 통장끼리 옮긴 돈이 섞여서 모으지 않는다. 같은 결제가 두 앱(카드사·페이)에서 오면 한 번만([RecentPayments]),
  * 아직 웹이 가져가지 않은 결제의 취소가 오면 둘 다 지운다(가져간 뒤의 취소는 웹이 원래 기록에 "취소 확인"을 단다).
  */
 object SpendQueue {
@@ -288,19 +292,34 @@ object SpendQueue {
             (a.last4 == null || p.last4 == null || a.last4 == p.last4) &&
             (a.merchant == null || p.counterpart == null || a.merchant == p.counterpart)
 
+    /** 모은 지출의 id. 넘기지 않은 결제의 취소라 함께 지웠으면 null */
     @Synchronized
-    fun add(context: Context, p: Payment, at: Long) {
+    fun add(context: Context, p: Payment, at: Long): String? {
         val now = list(context).filter { at - it.at < KEEP_MS }
         val cancel = p.kind == PaymentKind.CANCEL
         if (cancel) {
             // 아직 넘기지 않은 결제의 취소면 둘 다 없던 것으로
             val paid = now.firstOrNull { !it.cancel && same(it, p) }
-            if (paid != null) return write(context, now - paid)
-        } else if (now.any { duplicate(it, p, at) }) {
-            return
+            if (paid != null) {
+                write(context, now - paid)
+                return null
+            }
+        } else {
+            now.firstOrNull { duplicate(it, p, at) }?.let { return it.id }
         }
         val e = Entry(UUID.randomUUID().toString(), cancel, p.amount, p.counterpart?.take(60), p.last4, p.months, at, p.hint.takeIf { it.isNotBlank() })
         write(context, (listOf(e) + now).take(MAX))
+        return e.id
+    }
+
+    /** 다른 앱이 알린 같은 결제로 빈칸을 채운다. 웹이 이미 가져갔으면 그대로 둔다 */
+    @Synchronized
+    fun merge(context: Context, id: String, p: Payment) {
+        val now = list(context)
+        val e = now.firstOrNull { it.id == id } ?: return
+        val m = mergeTwin(Payment(p.kind, e.amount, e.merchant, e.last4, e.months, e.hint.orEmpty()), p)
+        val filled = e.copy(merchant = m.counterpart?.take(60), last4 = m.last4, months = m.months, hint = m.hint.takeIf { it.isNotBlank() })
+        write(context, now.map { if (it.id == id) filled else it })
     }
 
     /** 웹이 가계부에 적을 것 */
@@ -316,17 +335,71 @@ object SpendQueue {
     fun clear(context: Context) = FILE.delete(context)
 }
 
+/** 방금 처리한 카드 결제 — 웹이 지출을 이미 가져간 뒤에 다른 앱의 알림이 와도 알아보게 따로 적어 둔다 */
+object RecentPayments {
+    private val FILE = PrivateFile("notice-recent.json")
+
+    @Synchronized
+    fun list(context: Context): List<SeenPayment> {
+        val text = FILE.read(context) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(text)
+            (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                val apps = o.getJSONArray("apps")
+                SeenPayment(
+                    (0 until apps.length()).mapTo(mutableSetOf()) { apps.getString(it) },
+                    o.getBoolean("cancel"), o.getLong("amount"),
+                    if (o.isNull("last4")) null else o.getString("last4"),
+                    o.getLong("at"),
+                    if (o.isNull("spend")) null else o.getString("spend"),
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    /** [s]를 적는다. [old]를 주면 그 자리를 바꾼다 */
+    @Synchronized
+    fun put(context: Context, s: SeenPayment, old: SeenPayment? = null) {
+        val arr = JSONArray()
+        (list(context).filter { it != old && kotlin.math.abs(s.at - it.at) <= 2 * TWIN_MS } + s).forEach {
+            arr.put(
+                JSONObject().put("apps", JSONArray(it.apps.toList())).put("cancel", it.cancel).put("amount", it.amount)
+                    .put("last4", it.last4 ?: JSONObject.NULL).put("at", it.at).put("spend", it.spendId ?: JSONObject.NULL),
+            )
+        }
+        FILE.write(context, arr.toString())
+    }
+
+    @Synchronized
+    fun clear(context: Context) = FILE.delete(context)
+}
+
 /**
  * 결제 알림을 이번 달 남은 할 일과 맞춰 보고, 맞으면 대기열에 넣고 알린다. 맞지 않는 카드 결제는 확인할 지출로 (CardNoticeListener 에서).
  * [ask]: 문자·메신저처럼 누구나 보낼 수 있는 앱의 알림 — 체크는 늘 "체크할까요?"로 묻고, 지출로 적지 않는다.
+ * 누구나 보낼 수 있는 글이 진짜 결제를 가리지 않게 같은 결제를 찾을 때도 뺀다.
  */
-fun onPayment(context: Context, p: Payment, at: Long, ask: Boolean = false) {
-    val on = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate().toString()
-    val m = matchPayment(p, on, Expects.list(context))?.let { if (ask) it.copy(sureness = Sureness.MAYBE) else it }
-    if (m == null) {
-        if (p.isCard && !ask) SpendQueue.add(context, p, at)
+fun onPayment(context: Context, p: Payment, at: Long, app: String, ask: Boolean = false) {
+    if (ask || !p.isCard) {
+        match(context, p, at, ask)
         return
     }
+    val twin = twinOf(p, app, at, RecentPayments.list(context))
+    if (twin == null) {
+        val spend = if (match(context, p, at)) null else SpendQueue.add(context, p, at)
+        RecentPayments.put(context, SeenPayment(setOf(app), p.kind == PaymentKind.CANCEL, p.amount, p.last4, at, spend))
+        return
+    }
+    twin.spendId?.let { SpendQueue.merge(context, it, p) }
+    RecentPayments.put(context, twin.copy(apps = twin.apps + app, last4 = twin.last4 ?: p.last4), old = twin)
+}
+
+/** 맞는 할 일이 있으면 대기열에 넣고 알린다 */
+private fun match(context: Context, p: Payment, at: Long, ask: Boolean = false): Boolean {
+    val on = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+    val m = matchPayment(p, on, Expects.list(context))?.let { if (ask) it.copy(sureness = Sureness.MAYBE) else it } ?: return false
     val what = listOfNotNull(p.counterpart, if (p.isCard) "카드" else "계좌").joinToString(" · ").take(60)
     MatchQueue.add(context, m, what, at)?.let { MatchNotifier.show(context, it) }
+    return true
 }
