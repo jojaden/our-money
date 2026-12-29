@@ -25,8 +25,9 @@ import org.robolectric.shadows.ShadowAlertDialog
 class MustUpdateTest {
     private val controller = Robolectric.buildActivity(ComponentActivity::class.java)
     private val activity = controller.get()
+    private var online = true
     private val play = FakeAppUpdateManager(activity)
-    private val update = MustUpdate(activity, { false }) { play }
+    private val update = MustUpdate(activity, { false }, { online }) { play }
 
     init {
         controller.setup()
@@ -55,6 +56,15 @@ class MustUpdateTest {
         play.setInstallErrorCode(InstallErrorCode.ERROR_APP_NOT_OWNED)
         assertNull(check())
         assertFalse(activity.isFinishing)
+    }
+
+    @Test
+    fun 연결이_없으면_막지_않는다() {
+        play.setUpdateAvailable(99, AppUpdateType.IMMEDIATE)
+        online = false
+        assertNull(check())
+        online = true
+        assertNotNull(check())
     }
 
     @Test

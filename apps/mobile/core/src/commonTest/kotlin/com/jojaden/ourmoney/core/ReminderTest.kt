@@ -35,6 +35,16 @@ class ReminderTest {
     }
 
     @Test
+    fun 요약을_띄운_뒤에_적은_오늘_일정은_따로_알린다() {
+        val new = r("e:new@2026-12-29:0", "2026-12-29T09:00")
+        val s = ReminderState(listOf(summary, sameDay), posted = setOf(summary.id)).replace(listOf(summary, sameDay, new), t("2026-12-29T08:30"))
+        assertEquals(listOf(new.id), s.ids("2026-12-29T09:00"))
+        // 저장했다 읽거나 웹이 같은 목록을 다시 보내도 그대로
+        val again = ReminderState.parse(s.toJson()).replace(listOf(summary, sameDay, new), t("2026-12-29T08:40"))
+        assertEquals(listOf(new.id), again.ids("2026-12-29T09:00"))
+    }
+
+    @Test
     fun 요약보다_이른_일정은_요약이_있어도_따로_알린다() {
         val early = r("e:fly@2026-12-29:0", "2026-12-29T06:00")
         assertEquals(listOf(early.id), ReminderState(listOf(early, summary)).ids("2026-12-29T06:01"))

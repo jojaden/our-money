@@ -17,6 +17,9 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -51,6 +54,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 
 /**
@@ -105,6 +109,7 @@ class MainActivity : ComponentActivity() {
             // 웹이 앱 안인지, 이 앱이 무엇을 할 수 있는지 알도록 (로그인 돌아올 주소, 카드 알림 메뉴, 일정 공유)
             settings.userAgentString = "${settings.userAgentString} OurMoneyApp/${BuildConfig.VERSION_NAME} OurMoneyCan/ics,csv,match,widget,remind,share,today"
             webViewClient = ShellClient()
+            webChromeClient = WebChromeClient() // 없으면 웹의 confirm() 이 묻지도 않고 "취소"가 된다 (로그아웃)
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(web, "OurMoneyApp", setOf(origin)) { _, message, _, isMainFrame, reply ->
@@ -112,7 +117,14 @@ class MainActivity : ComponentActivity() {
                 when {
                     !isMainFrame || data == null || data.length > MAX_ICS -> Unit
                     data == "card-notice" -> startActivity(Intent(this, NoticeActivity::class.java))
-                    data.startsWith("{") -> runCatching { JSONObject(data) }.getOrNull()?.let { onMessage(it, data, reply) }
+                    data.startsWith("{") -> runCatching { JSONObject(data) }.getOrNull()?.let {
+                        // 저장 공간이 없어 파일을 못 쓰더라도 앱은 계속 쓸 수 있게
+                        try {
+                            onMessage(it, data, reply)
+                        } catch (e: IOException) {
+                            Log.w(TAG, "웹이 보낸 것을 저장하지 못함", e)
+                        }
+                    }
                 }
             }
         }
@@ -323,11 +335,11 @@ class MainActivity : ComponentActivity() {
         runCatching { startActivity(Intent.createChooser(send, null)) }
     }
 
-    /** ourmoney://auth-callback?code=… 이면 우리 주소에 code 만 붙여서. 그 밖의 값은 쓰지 않는다 */
+    /** ourmoney://auth-callback?code=… 이면 우리 주소에 code 만 붙여서. code 가 없으면 보던 화면을 그대로 둔다(아무 링크나 쓰던 내용을 날리지 못하게) */
     private fun callbackUrl(intent: Intent?): String? {
         val data = intent?.data ?: return null
         if (data.scheme != "ourmoney" || data.host != "auth-callback") return null
-        val code = data.getQueryParameter("code")?.takeIf { CODE.matches(it) } ?: return BuildConfig.WEB_URL
+        val code = data.getQueryParameter("code")?.takeIf { CODE.matches(it) } ?: return null
         return home.buildUpon().path("/").clearQuery().appendQueryParameter("code", code).build().toString()
     }
 
@@ -340,12 +352,20 @@ class MainActivity : ComponentActivity() {
             webShown = true
         }
 
+        /** 메모리가 모자라 웹뷰 프로세스가 죽은 것 — 처리하지 않으면 앱까지 꺼진다. 화면을 새로 만들어 이어서 쓴다 */
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            Log.w(TAG, "웹뷰가 죽어 다시 연다 (crash=${detail.didCrash()})")
+            root.removeView(view)
+            recreate()
+            return true
+        }
+
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val url = request.url
             if ("${url.scheme}://${url.authority}" == origin) return false
             val http = url.scheme == "https" || url.scheme == "http"
             if (http && url.host?.endsWith(".supabase.co") == true && url.path?.startsWith("/auth/v1/authorize") == true) {
-                CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(this@MainActivity, url)
+                runCatching { CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(this@MainActivity, url) }
             } else if (http) {
                 runCatching { startActivity(Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE)) }
             }
@@ -355,6 +375,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val TAG = "MainActivity"
         /** 시작 화면을 붙잡아 두는 가장 긴 시간(ms) — 연결이 안 돼도 이 뒤에는 걷는다 */
         private const val SPLASH_MAX_MS = 2500L
         /** 위젯이 앱을 열 때 넘기는 값 — 어느 화면으로 */

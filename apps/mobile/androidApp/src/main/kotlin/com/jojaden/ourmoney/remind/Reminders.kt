@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.jojaden.ourmoney.MainActivity
@@ -22,6 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toKotlinLocalDateTime
+import java.io.IOException
 import java.time.LocalDateTime
 
 // 앱이 스스로 띄우는 폰 알림 (오늘 요약 · 일정 미리 알림 · 월급날 아침 · 나갈 돈 전날).
@@ -54,7 +56,9 @@ object Reminders {
     }
 
     private fun store(context: Context, state: ReminderState) {
-        FILE.write(context, state.toJson())
+        val text = state.toJson()
+        if (FILE.read(context) == text) return
+        FILE.write(context, text)
         OLD_ITEMS.delete(context)
         OLD_SHOWN.delete(context)
     }
@@ -79,19 +83,24 @@ object Reminders {
         // 꺼 둔 종류는 띄운 것으로 치지 않는다 — 요약만 꺼 두었으면 당일 미리 알림이 대신 나가야 한다
         val due = state.due(now, TimeZone.currentSystemDefault()) { canNotify(context, channelId(it.channel)) }
         val next = state.post(due.filter { notify(context, it) }.map { it.id })
-        store(context, next)
-        schedule(context, next)
+        // 알람은 한 번짜리라 먼저 건다 — 저장 공간이 없어 적지 못해도 다음 알림이 끊기지 않게
+        schedule(context, next, now)
+        try {
+            store(context, next)
+        } catch (e: IOException) {
+            Log.w("Reminders", "띄운 기록을 저장하지 못함", e)
+        }
     }
 
     /** 아직 띄우지 않은 것 중 가장 이른 시각에 알람 하나 (없으면 거둔다) */
-    private fun schedule(context: Context, state: ReminderState) {
+    private fun schedule(context: Context, state: ReminderState, now: kotlinx.datetime.LocalDateTime) {
         val am = context.getSystemService(AlarmManager::class.java) ?: return
         val pi = PendingIntent.getBroadcast(
             context, 0,
             Intent(context, ReminderReceiver::class.java).setAction(ReminderReceiver.FIRE),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val at = state.next(now()) ?: return am.cancel(pi)
+        val at = state.next(now) ?: return am.cancel(pi)
         // 정확하지 않아도 되는 알림이라 정확 알람 권한을 쓰지 않는다. 절전(Doze) 중에도 몇 분 안에 울린다
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds(), pi)
     }

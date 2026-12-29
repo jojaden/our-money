@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- 결제 알림이 이번 달 할 일과 맞을 때 알리려고 (Android 13+ 는 사용자가 허용해야 한다, 카드 알림 화면에서 묻는다) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- 폰 알림(일정·월급날·나갈 돈)의 알람은 재부팅하면 지워져서 다시 건다 -->

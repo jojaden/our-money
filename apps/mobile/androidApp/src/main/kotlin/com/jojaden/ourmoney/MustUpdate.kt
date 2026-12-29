@@ -2,8 +2,11 @@ package com.jojaden.ourmoney
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Context
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,6 +26,7 @@ import com.google.android.play.core.install.model.UpdateAvailability
 class MustUpdate(
     private val activity: ComponentActivity,
     private val isDark: () -> Boolean,
+    private val online: () -> Boolean = { isOnline(activity) },
     manager: () -> AppUpdateManager = { AppUpdateManagerFactory.create(activity) },
 ) {
     private val manager by lazy(manager)
@@ -34,7 +38,8 @@ class MustUpdate(
 
     /** 앱이 앞으로 올 때마다 부른다 — 며칠씩 켜 둔 앱도 새 버전을 알게 */
     fun check() {
-        if (pass || dialog?.isShowing == true) return
+        // Play 는 연결이 없어도 전에 받아 둔 답을 줄 수 있다 — 받을 수 없는 업데이트로 막지 않는다
+        if (pass || dialog?.isShowing == true || !online()) return
         manager.appUpdateInfo
             .addOnSuccessListener { info ->
                 if (pass || dialog?.isShowing == true || activity.isFinishing || activity.isDestroyed) return@addOnSuccessListener
@@ -96,5 +101,9 @@ class MustUpdate(
 
     private companion object {
         const val TAG = "MustUpdate"
+
+        fun isOnline(context: Context): Boolean = context.getSystemService(ConnectivityManager::class.java)
+            ?.run { getNetworkCapabilities(activeNetwork) }
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
     }
 }

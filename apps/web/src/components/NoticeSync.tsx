@@ -116,6 +116,8 @@ export function NoticeSync() {
 
   const expects = useMemo(() => all.map((t) => expectOf(t, data)).filter((e): e is AppExpect => e !== null), [all, data]);
   const sent = useRef("");
+  /** 저장이 끝나지 않은 지출 — 그 사이 앱이 또 보내도 앱에서 지우지 않는다 (저장이 거절되면 다시 받아야 한다) */
+  const saving = useRef(new Set<string>());
   useEffect(() => {
     if (!appCan("match")) return;
     const s = JSON.stringify(expects);
@@ -144,7 +146,7 @@ export function NoticeSync() {
       // 체크(보낼 저장에 바로 들어간다)·취소·건너뛴 것은 앱에서 바로 지우고, 새로 적는 지출은 저장이 끝난 뒤에 지운다
       // (저장이 거절되면 앱에 남아 다음에 다시 받는다)
       const writing = new Set(rows.map((r) => r.id));
-      toApp({ type: "applied", ids: [...items.map((m) => m.id), ...spends.map((n) => n.id).filter((id) => !writing.has(id))] });
+      toApp({ type: "applied", ids: [...items.map((m) => m.id), ...spends.map((n) => n.id).filter((id) => !writing.has(id) && !saving.current.has(id))] });
       if (done.length > 0) {
         const what = done.length > 1 ? `${done[0].title} 외 ${done.length - 1}건을` : eul(done[0].title);
         toast(`${what} 결제 알림으로 체크했어요`, () => {
@@ -153,7 +155,9 @@ export function NoticeSync() {
       }
       if (rows.length > 0) {
         const check = rows.filter((r) => r.review!.length > 0).length;
+        for (const id of writing) saving.current.add(id);
         void upsert("spendings", rows).then((ok) => {
+          for (const id of writing) saving.current.delete(id);
           if (!ok) return;
           toApp({ type: "applied", ids: [...writing] });
           toast(`결제 알림으로 지출 ${rows.length}건을 적었어요${check > 0 ? ` · 확인 필요 ${check}건` : ""}`, () => void remove("spendings", rows.map((r) => r.id)));
