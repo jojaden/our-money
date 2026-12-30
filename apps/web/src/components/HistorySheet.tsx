@@ -27,6 +27,9 @@ const TABLE: Record<string, string> = {
   events: "일정",
   nudges: "콕 찌르기",
   month_inflows: "들어온 돈",
+  wedding_items: "결혼 준비 항목",
+  wedding_payments: "결혼 준비 결제",
+  wedding_todos: "결혼 준비 할 일",
 };
 
 const FIELD: Record<string, string> = {
@@ -94,11 +97,26 @@ const FIELD: Record<string, string> = {
   todo: "할 일",
   start_time: "시작 시간",
   end_time: "끝 시간",
+  amount_min: "금액",
+  amount_max: "금액",
+  group_name: "묶음",
+  confirmed: "금액 확정",
+  people: "인원",
+  unit_price: "한 사람 값",
+  timing: "내는 때",
+  reserve: "예비비",
+  due_on: "언제까지",
+  paid_on: "낸 날",
+  spending_id: "옮긴 가계부 기록",
+  done_on: "끝낸 날",
+  wedding_on: "결혼 준비 켜기",
+  wedding_date: "결혼식 날",
+  wedding_saved: "모아 둔 돈",
 };
 
-const MONEY = new Set(["amount", "paid_amount", "budget", "goal_amount", "goal_start", "income_a", "income_b", "extra_income", "salary_a", "salary_b"]);
+const MONEY = new Set(["amount", "paid_amount", "budget", "goal_amount", "goal_start", "income_a", "income_b", "extra_income", "salary_a", "salary_b", "amount_min", "amount_max", "unit_price", "wedding_saved"]);
 /** 사람이 볼 필요 없는 칸 (트리거가 채우거나 화면 순서) */
-const HIDDEN = new Set(["id", "rev", "created_at", "created_by", "updated_at", "updated_by", "sort", "paid_at", "paid_by", "source", "approval_no"]);
+const HIDDEN = new Set(["id", "rev", "created_at", "created_by", "updated_at", "updated_by", "sort", "paid_at", "paid_by", "source", "approval_no", "done_by"]);
 
 function value(data: Data, key: string, v: unknown): string {
   if (v == null || v === "") return "없음";
@@ -109,8 +127,10 @@ function value(data: Data, key: string, v: unknown): string {
   if (key === "pay_kind") return PAY_KIND_LABEL[v as keyof typeof PAY_KIND_LABEL] ?? String(v);
   if (key === "method" || key === "method_b") return METHOD_LABEL[v as keyof typeof METHOD_LABEL] ?? String(v);
   if (key === "group") return GROUP_LABEL[v as keyof typeof GROUP_LABEL] ?? String(v);
-  if (key === "date" || key === "start_date" || key === "end_date") return shortDate(String(v));
+  if (key === "date" || key === "start_date" || key === "end_date" || key === "due_on" || key === "paid_on" || key === "done_on" || key === "wedding_date") return shortDate(String(v));
   if (key === "repeat") return REPEAT_LABEL[v as keyof typeof REPEAT_LABEL] ?? String(v);
+  if (key === "timing") return { before: "식 전", day: "식 당일", after: "식이 끝나고" }[String(v)] ?? String(v);
+  if (key === "spending_id") return "있음";
   if (key === "remind_days") return Number(v) === 0 ? "당일" : `${v}일 전`;
   if (key === "start_month" || key === "end_month") return monthLabel(String(v));
   if (key === "installment_months") return Number(v) > 1 ? `${v}개월` : "일시불";
@@ -125,12 +145,18 @@ function value(data: Data, key: string, v: unknown): string {
 function subject(data: Data, h: HistoryRow): string {
   const row = (h.after ?? h.before ?? {}) as Record<string, unknown>;
   const text = (row.name ?? row.memo ?? row.title) as string | undefined;
-  if (text) return text;
+  if (text && h.table_name !== "wedding_payments") return text;
   const id = h.row_id;
   // 일정 할 일 체크: e:${month}:${일정 id}@${회차 시작일}
   if (h.table_name === "checks" && id?.startsWith("e:")) return data.events.find((e) => e.id === id.split(":")[2]?.split("@")[0])?.title ?? "";
   if (h.table_name === "months" && id) return monthLabel(id);
   if (h.table_name === "settings") return "";
+  // 결제 줄의 이름은 '계약금'이거나 비어 있어 항목 이름으로 부른다
+  if (h.table_name === "wedding_payments") {
+    const p = data.wedding_payments.find((x) => x.id === id);
+    const item = data.wedding_items.find((x) => x.id === (row.item_id ?? p?.item_id));
+    return [item?.name, p?.name].filter(Boolean).join(" ") || text || "";
+  }
   const list = (data as unknown as Record<string, { id: string; name?: string; memo?: string; title?: string }[]>)[h.table_name];
   const now = Array.isArray(list) ? list.find((x) => x.id === id) : undefined;
   return now?.name || now?.memo || now?.title || "";

@@ -34,6 +34,8 @@ import { useShownMonth } from "@/lib/shownMonth";
 import { leaveWeek, showWeek, useWeekView } from "@/lib/calendarView";
 import { Segmented } from "./ds/Segmented";
 import { cssTimeMs, dragAxis, fromEdge } from "@/lib/motion";
+import { weddingShown } from "@/lib/wedding";
+import { showWedding, useWeddingView } from "@/lib/weddingView";
 import { LoadingScreen, StageScreen } from "./Stage";
 
 // 설정은 탭이 아니다 — 폰은 위쪽 막대의 내 동전 버튼, 데스크톱은 레일 맨 아래
@@ -425,7 +427,7 @@ function BarMonth({ month, stacked }: { month: string; /** 다른 해의 연도�
  * 내용이 막대 밑으로 지나가면 막대가 유리 바탕이 된다. 데스크톱은 종·톱니가 레일 아래에 있어 막대에서는 뺀다.
  */
 function TopBar({ path }: { path: string }) {
-  const { auth, calDay, today } = useStore();
+  const { auth, data, calDay, today } = useStore();
   const { month, now, setMonth, toNow } = useShownMonth();
   const { openMonths } = useSheets();
   const q = useSearchParams();
@@ -433,7 +435,8 @@ function TopBar({ path }: { path: string }) {
   // 모아 보기(달력 + 기간 주소)·설정은 달 대신 그 화면 제목
   const summary = path === "/calendar" && q.has("from");
   const settings = path === "/settings";
-  const monthPage = !settings && !summary && Boolean(month);
+  const wedding = useWeddingView() && Boolean(data && weddingShown(data.settings)) && (path === "/plan" || path === "/check");
+  const monthPage = !settings && !summary && !wedding && Boolean(month);
   const calendar = monthPage && path === "/calendar";
   const week = useWeekView();
   const away = calendar ? calDay !== today : month !== now;
@@ -457,7 +460,7 @@ function TopBar({ path }: { path: string }) {
     );
     io.observe(row);
     return () => io.disconnect();
-  }, [path, month, search]);
+  }, [path, month, search, wedding]);
   const demo = auth.state === "demo" && (
     <Link href="/settings" className="pill warning">
       예시<span className="demo-label"> 데이터</span>
@@ -482,6 +485,13 @@ function TopBar({ path }: { path: string }) {
             </button>
           )}
           {!(calendar && away) && demo}
+        </div>
+      ) : wedding ? (
+        <div className="bar-month">
+          <span className="bar-title" aria-hidden="true">
+            결혼 준비
+          </span>
+          {demo}
         </div>
       ) : (
         <>
@@ -518,6 +528,9 @@ function Frame({ children }: { children: React.ReactNode }) {
   const openMonths = useCallback((o?: { range?: Range }) => setMonths((x) => ({ open: true, key: x.key + 1, range: o?.range })), []);
   const path = norm(usePathname() ?? "/");
   const { data, loaded } = useStore();
+  useEffect(() => {
+    if (path !== "/plan" && path !== "/check") showWedding(false);
+  }, [path]);
   // 달력 표만 먼저 온 동안은 화면 밖의 일(시트·축하·폰 위젯·알림 맞추기)을 미룬다 — 빈 표로 계산해 위젯·알림을 비우지 않게
   const all = Boolean(data) && loaded !== "calendar";
   const app = useInApp();

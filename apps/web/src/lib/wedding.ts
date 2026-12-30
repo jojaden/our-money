@@ -11,6 +11,9 @@ export interface Range {
   max: number;
 }
 
+/** 항목·결제·모아 둔 돈의 위 끝 (031 의 CHECK) */
+export const MAX_WEDDING = 1_000_000_000;
+
 export const EMPTY: Range = { min: 0, max: 0 };
 const one = (n: number): Range => ({ min: n, max: n });
 const add = (a: Range, b: Range): Range => ({ min: a.min + b.min, max: a.max + b.max });
