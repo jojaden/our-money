@@ -236,6 +236,11 @@ export interface Change {
   undo: (latest: Data) => Op[];
 }
 
+/** 이미 있던 줄인데 rev 를 모르면 이 폰이 막 넣고 답을 못 받은 줄이다. 서버의 첫 rev 는 1 이고, 비워 보내면 서버가 견주지 않아 상대가 고친 것을 덮는다 */
+export const known = <T extends { rev?: number }>(row: T): T => (row.rev == null ? { ...row, rev: 1 } : row);
+
+const seedRest = (itemId: string, sort = 0): Op => upsertOp("wedding_payments", [{ ...blankPayment(itemId), sort }], { ignoreDuplicates: true });
+
 const paymentOf = (data: Data, id: string) => (data.wedding_payments ?? []).find((p) => p.id === id);
 
 /** 저장 전 값으로 되돌린다. rev 는 지금 것을 쓴다 */
@@ -243,7 +248,7 @@ const restore = (latest: Data, before: WeddingPayment): Op[] => {
   const now = paymentOf(latest, before.id);
   if (!now) return [];
   const { paid_on, paid_amount, paid_by, spending_id, pay_kind, account_id, installment_months } = before;
-  return [upsertOp("wedding_payments", [{ ...now, paid_on, paid_amount, paid_by, spending_id, pay_kind, account_id, installment_months }])];
+  return [upsertOp("wedding_payments", [known({ ...now, paid_on, paid_amount, paid_by, spending_id, pay_kind, account_id, installment_months })])];
 };
 
 /**
@@ -251,7 +256,7 @@ const restore = (latest: Data, before: WeddingPayment): Op[] => {
  */
 export function payOps(line: WeddingLine, money: PaidFields, part?: { keepRest: true; id: string; name: string }): Change {
   const p = line.payment;
-  const base = line.virtual ? [upsertOp("wedding_payments", [blankPayment(p.item_id)], { ignoreDuplicates: true })] : [];
+  const base = line.virtual ? [seedRest(p.item_id)] : [];
   if (part) {
     const row: WeddingPayment = { ...blankPayment(p.item_id, part.id), name: part.name, sort: p.sort, amount: money.paid_amount, ...money };
     return {
@@ -259,17 +264,17 @@ export function payOps(line: WeddingLine, money: PaidFields, part?: { keepRest: 
       undo: (latest) => {
         const now = paymentOf(latest, part.id);
         // 낸 줄은 서버가 지우지 못하게 하므로 먼저 안 낸 것으로
-        return now ? [upsertOp("wedding_payments", [{ ...now, ...UNPAID }]), deleteOp("wedding_payments", [part.id])] : [];
+        return now ? [upsertOp("wedding_payments", [known({ ...now, ...UNPAID })]), deleteOp("wedding_payments", [part.id])] : [];
       },
     };
   }
   // 새로 만든 기본 줄의 rev 는 1 이다. 다른 폰이 먼저 냈으면 2 라 이 저장은 충돌로 거절된다
-  return { ops: [...base, upsertOp("wedding_payments", [{ ...p, ...money, ...(line.virtual ? { rev: 1 } : {}) }])], undo: (latest) => restore(latest, p) };
+  return { ops: [...base, upsertOp("wedding_payments", [known({ ...p, ...money })])], undo: (latest) => restore(latest, p) };
 }
 
 /** 낸 것을 취소한다. 이은 기록은 가계부로 돌아간다 */
 export function unpayOps(p: WeddingPayment): Change {
-  return { ops: [upsertOp("wedding_payments", [{ ...p, ...UNPAID, installment_months: 1 }])], undo: (latest) => restore(latest, p) };
+  return { ops: [upsertOp("wedding_payments", [known({ ...p, ...UNPAID, installment_months: 1 })])], undo: (latest) => restore(latest, p) };
 }
 
 /** 가계부 카드 기록의 값을 결제 줄로 옮긴다 */
@@ -279,23 +284,28 @@ export function fromSpending(s: Spending): PaidFields {
 
 /** 이미 낸 결제에 가계부 기록을 잇거나(늦게 온 카드 알림), 이은 기록의 바뀐 값을 따른다 */
 export function linkOps(p: WeddingPayment, s: Spending): Change {
-  return { ops: [upsertOp("wedding_payments", [{ ...p, ...fromSpending(s), paid_by: p.paid_by ?? s.paid_by }])], undo: (latest) => restore(latest, p) };
+  return { ops: [upsertOp("wedding_payments", [known({ ...p, ...fromSpending(s), paid_by: p.paid_by ?? s.paid_by })])], undo: (latest) => restore(latest, p) };
 }
 
 /**
  * 항목 저장. before 는 창을 연 때의 결제 줄, payments 는 화면에 남은 줄 — 그사이 상대가 넣은 줄은 before 에 없어 지우지 않는다.
- * 그대로인 줄은 보내지 않고, 나머지 줄이 없으면 채운다
+ * 그대로인 줄은 보내지 않는다. 나머지 줄은 창에 없었어도 그사이 상대가 만들어 냈을 수 있어, 없을 때만 넣고 고친 값은 rev 를 견주게 따로 보낸다
  */
 export function saveItemOps(before: WeddingPayment[], item: WeddingItem, payments: WeddingPayment[]): Op[] {
   const kept = new Set(payments.map((p) => p.id));
   const gone = before.filter((p) => !kept.has(p.id));
-  const rows = kept.has(restId(item.id)) ? payments : [...payments, { ...blankPayment(item.id), sort: 99 }];
-  const changed = rows.filter((p) => !before.some((x) => x.id === p.id && JSON.stringify(x) === JSON.stringify(p)));
+  const old = new Set(before.map((p) => p.id));
+  const rest = payments.find((p) => p.id === restId(item.id));
+  const seed = rest?.rev == null ? [seedRest(item.id, rest?.sort ?? 99)] : [];
+  const same = (x: WeddingPayment, y: WeddingPayment) => JSON.stringify(x) === JSON.stringify(y);
+  const changed = payments
+    .filter((p) => !before.some((x) => x.id === p.id && same(x, p)) && !(p === rest && same(p, { ...blankPayment(item.id), sort: p.sort })))
+    .map((p) => (p === rest || old.has(p.id) ? known(p) : p));
   // 낸 줄은 서버가 지우지 못하게 하므로 먼저 안 낸 것으로
-  const cleared = gone.filter((p) => p.paid_on).map((p) => ({ ...p, ...UNPAID }));
+  const cleared = gone.filter((p) => p.paid_on).map((p) => known({ ...p, ...UNPAID }));
   // 푼 줄이 먼저 가야 그 기록을 다른 줄에 이을 수 있다 (한 기록에 한 줄만 받는 유니크)
   const [linked, free] = [changed.filter((p) => p.spending_id), changed.filter((p) => !p.spending_id)];
-  return [upsertOp("wedding_items", [item]), upsertOp("wedding_payments", [...free, ...cleared]), upsertOp("wedding_payments", linked), deleteOp("wedding_payments", gone.map((p) => p.id))].filter((o) => (o.op === "upsert" ? o.rows.length : o.ids.length) > 0);
+  return [upsertOp("wedding_items", [before.length ? known(item) : item]), ...seed, upsertOp("wedding_payments", [...free, ...cleared]), upsertOp("wedding_payments", linked), deleteOp("wedding_payments", gone.map((p) => p.id))].filter((o) => (o.op === "upsert" ? o.rows.length : o.ids.length) > 0);
 }
 
 /** 낸 돈이 있으면 null — 먼저 낸 것을 취소해야 한다 */

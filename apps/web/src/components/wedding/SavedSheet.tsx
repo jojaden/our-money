@@ -15,19 +15,24 @@ import { rangeText } from "./parts";
 export function SavedSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const { data, upsert, toast } = useData();
   const pane = usePlanPane();
-  const now = data.settings.wedding_saved ?? null;
+  /** 창을 연 때의 설정 — 그 rev 로 보내야 그사이 상대가 고친 것을 옛 화면 값으로 덮지 않는다 */
+  const [opened, setOpened] = useState(data.settings);
+  const now = opened.wedding_saved ?? null;
   const [value, setValue] = useState<number | null>(null);
   const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) setValue(now);
+    if (open) {
+      setOpened(data.settings);
+      setValue(data.settings.wedding_saved ?? null);
+    }
   }
   const error = amountError(value, MAX_WEDDING);
   const { toSave } = weddingTotals({ ...data, settings: { ...data.settings, wedding_saved: value } });
   const save = async () => {
     if (error) return document.getElementById("wd-saved")?.focus();
     onOpenChange(false);
-    if (value !== now && (await upsert("settings", [{ ...data.settings, wedding_saved: value }]))) toast(value === null ? "모아 둔 돈을 비웠어요" : `모아 둔 돈을 ${num(value)}원으로 적었어요`);
+    if (value !== now && (await upsert("settings", [{ ...opened, wedding_saved: value }]))) toast(value === null ? "모아 둔 돈을 비웠어요" : `모아 둔 돈을 ${num(value)}원으로 적었어요`);
   };
   return (
     <Sheet

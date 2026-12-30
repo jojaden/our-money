@@ -6,7 +6,7 @@ import type { Owner, WeddingItem, WeddingPayment, WeddingSource, WeddingTiming, 
 import { useData } from "@/lib/store";
 import { deleteOp, upsertOp } from "@/lib/repo";
 import { eul, num } from "@/lib/format";
-import { blankPayment, dayOk, fromSpending, issueOf, itemView, MAX_DAY, MAX_WEDDING, MIN_DAY, removeItemOps, saveItemOps, type WeddingLine } from "@/lib/wedding";
+import { blankPayment, dayOk, fromSpending, issueOf, itemView, known, MAX_DAY, MAX_WEDDING, MIN_DAY, removeItemOps, saveItemOps, type WeddingLine } from "@/lib/wedding";
 import { Chips } from "@/components/ui";
 import { amountError } from "@/components/ds/logic";
 import { AmountInput } from "@/components/ds/AmountInput";
@@ -157,7 +157,7 @@ export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boo
     }
     onOpenChange(false);
     if (kind === "todo") {
-      const row: WeddingTodo = { ...(todo ?? { id: newId("wt"), done_on: null, done_by: null, sort: Math.max(0, ...data.wedding_todos.map((t) => t.sort)) + 1 }), title: name.trim(), owner, due_on: due || null };
+      const row: WeddingTodo = { ...(todo ? known(todo) : { id: newId("wt"), done_on: null, done_by: null, sort: Math.max(0, ...data.wedding_todos.map((t) => t.sort)) + 1 }), title: name.trim(), owner, due_on: due || null };
       if (await batch([upsertOp("wedding_todos", [row])])) toast(todo ? "고쳤어요" : "할 일을 넣었어요 · 끝내면 체크에서 눌러요");
       return;
     }

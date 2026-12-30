@@ -226,8 +226,8 @@ test("항목 저장: 새 항목은 나머지 줄과 함께, 남은 돈이 생기
   // 낸 줄을 빼면 안 낸 것으로 돌린 뒤에 지운다 (서버는 낸 줄 삭제를 거절한다)
   const was = [paid({ id: "p1", amount: 1_000_000 })];
   const ops = w.saveItemOps(was, item(), []).filter((o) => o.table === "wedding_payments");
-  assert.deepEqual(ops.map((o) => o.op), ["upsert", "delete"]);
-  assert.equal(ops[0].rows.find((r) => r.id === "p1").paid_on, null);
+  assert.deepEqual(ops.map((o) => o.op), ["upsert", "upsert", "delete"]);
+  assert.equal(ops[1].rows.find((r) => r.id === "p1").paid_on, null);
 });
 
 test("총액을 다 나눠 적었어도 적게 낸 차액은 남은 돈이다", () => {
@@ -243,6 +243,45 @@ test("항목 저장: 다른 줄로 옮겨 단 기록은 푼 줄을 먼저 보낸
   const now = [pay({ id: "p0", amount: 2_000_000, ...w.fromSpending(spend()), rev: undefined }), { ...was[0], paid_on: null, paid_amount: null, paid_by: null, spending_id: null }, was[1]];
   const ops = w.saveItemOps(was, item(), now).filter((o) => o.table === "wedding_payments");
   assert.deepEqual(ops.map((o) => o.rows.map((x) => x.id)), [["p1"], ["p0"]]);
+});
+
+test("항목 저장: 창을 연 뒤 상대가 나머지를 냈으면 이름만 고친 저장이 그것을 덮지 않는다", () => {
+  const s = spend({ amount: 6_000_000 });
+  const opened = make([item()], [], { spendings: [s] });
+  const server = run(opened, w.payOps(only(opened).lines[0], { ...w.fromSpending(s), paid_by: "b" }).ops);
+  const saved = run(server, w.saveItemOps([], item({ name: "예식장 본식" }), []));
+  assert.equal(saved.wedding_items[0].name, "예식장 본식");
+  assert.deepEqual(saved.wedding_payments, server.wedding_payments);
+  // 날짜를 넣었다 지운 것은 고친 것이 아니다
+  const cleared = { ...w.blankPayment("i1"), sort: 99 };
+  assert.deepEqual(run(server, w.saveItemOps([], item({ name: "예식장 본식" }), [cleared])).wedding_payments, server.wedding_payments);
+});
+
+test("항목 저장: 저장된 적 없는 나머지 줄을 고쳤으면 처음 rev 로 견주게 보낸다", () => {
+  const opened = make([item()], []);
+  const dated = { ...w.blankPayment("i1"), sort: 99, due_on: "2026-01-10" };
+  const ops = w.saveItemOps([], item(), [dated]);
+  assert.deepEqual([run(opened, ops).wedding_payments[0].due_on, run(opened, ops).wedding_payments.length], ["2026-01-10", 1]);
+  // 상대가 먼저 냈으면(rev 2) 저장 전체가 충돌로 거절된다
+  const server = run(opened, w.payOps(only(opened).lines[0], { paid_on: "2025-12-20", paid_amount: 6_000_000, paid_by: "b", pay_kind: "transfer", account_id: null, installment_months: 1, spending_id: null }).ops);
+  assert.throws(() => run(server, ops), /읽은 rev/);
+});
+
+test("항목 저장: 이 폰에서 막 넣어 rev 를 아직 모르는 줄도 견주고 보낸다", () => {
+  const part = { ...w.blankPayment("i1", "p1"), name: "계약금", amount: 1_000_000 };
+  const rest = w.blankPayment("i1");
+  const { rev: _, ...fresh } = item();
+  const server = run(make([], []), w.saveItemOps([], fresh, [part, rest]));
+  const ops = w.saveItemOps([part, rest], { ...fresh, name: "예식장 본식" }, [{ ...part, name: "예약금" }, rest]);
+  assert.equal(run(server, ops).wedding_payments.find((p) => p.id === "p1").name, "예약금");
+  const partner = run(server, [{ table: "wedding_payments", op: "upsert", rows: [{ ...server.wedding_payments.find((p) => p.id === "p1"), pay_kind: "transfer", paid_on: "2025-12-20", paid_amount: 1_000_000, paid_by: "b" }] }]);
+  assert.throws(() => run(partner, ops), /읽은 rev/);
+});
+
+test("지운 항목 되돌리기: rev 를 지닌 줄도 그대로 다시 들어간다", () => {
+  const before = [pay({ rev: 4, due_on: "2026-01-10" })];
+  const d = run(make([], []), w.saveItemOps([], item({ rev: 3 }), before));
+  assert.deepEqual([d.wedding_items.length, d.wedding_payments.length, d.wedding_payments[0].due_on], [1, 1, "2026-01-10"]);
 });
 
 test("이 창에서 이음을 푼 기록은 다시 고를 수 있다", () => {

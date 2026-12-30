@@ -8,7 +8,7 @@ import { useData } from "@/lib/store";
 import { eul, num, parseYmd } from "@/lib/format";
 import { haptic } from "@/lib/native";
 import { upsertOp } from "@/lib/repo";
-import { issueOf, lineName, payOps, sumRange, unpayOps, weddingChecks, weddingItems, weddingTotals, type Change, type PaidFields, type WeddingLine } from "@/lib/wedding";
+import { issueOf, known, lineName, payOps, sumRange, unpayOps, weddingChecks, weddingItems, weddingTotals, type Change, type PaidFields, type WeddingLine } from "@/lib/wedding";
 import { Celebrate } from "@/components/Celebrate";
 import { Button } from "@/components/ds/Button";
 import { Checkbox } from "@/components/ds/Checkbox";
@@ -92,10 +92,10 @@ export function WeddingCheck() {
     if (done) hold(x.id, still() ? tokens().press : tokens().move);
     void send(
       {
-        ops: [upsertOp("wedding_todos", [{ ...x, done_on: done ? today : null, done_by: done ? me : null }])],
+        ops: [upsertOp("wedding_todos", [known({ ...x, done_on: done ? today : null, done_by: done ? me : null })])],
         undo: (now) => {
           const row = now.wedding_todos.find((r) => r.id === x.id);
-          return row ? [upsertOp("wedding_todos", [{ ...row, done_on: x.done_on, done_by: x.done_by }])] : [];
+          return row ? [upsertOp("wedding_todos", [known({ ...row, done_on: x.done_on, done_by: x.done_by })])] : [];
         },
       },
       done ? `${eul(x.title)} 끝냈어요` : "다시 할 일로 옮겼어요",
