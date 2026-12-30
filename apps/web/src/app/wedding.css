@@ -52,6 +52,12 @@
 .wd-group .pl-list > li + li { border-top: 0.6px solid var(--line); }
 .wd-group .pl-row { min-height: 52px; align-content: center; padding-block: 12px; }
 .wd-group .pl-row > .money { white-space: normal; }
+.wd-group .pl-row:has(> .wd-rest) { display: flex; flex-wrap: wrap; }
+.pl-row:has(> .wd-rest) > .t { flex: 1 1 104px; }
+.pl-row:has(> .wd-rest) > .s { flex: 1 0 100%; }
+.pl-row > .wd-rest { max-width: 100%; margin-left: auto; }
+.wd-rest { white-space: normal; }
+.wd-rest small { color: var(--label-2); font: 500 14px/20px var(--font-text); letter-spacing: 0; }
 .wd-group .pl-row .pill { vertical-align: 2px; }
 .wd-group .pl-row .s { grid-column: 1 / -1; }
 .wd-group .pl-row .who { grid-column: 1 / -1; font-size: 14px; }

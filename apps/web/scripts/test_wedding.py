@@ -4,7 +4,7 @@ import unittest
 
 import json
 
-from calendar_harness import NOW, SEED_JS, CalendarCase
+from calendar_harness import NOW, SEED_JS, ZOOM_JS, CalendarCase
 from shots import open_route
 
 WED = "결혼 준비"
@@ -74,6 +74,27 @@ class Plan(Wedding):
         self.assertEqual(sorted((p["amount"], p["paid_amount"]) for p in rows.values() if p["amount"]), [(200000, 200000)])
         self.assertIn(f"r:{item['id']}", rows)
         self.assertEqual(item["group_name"], "기타")
+        self.fits(page)
+
+    def test_partly_paid_amount_reads_as_what_is_left(self):
+        page = self.wed()
+        row = page.locator('[data-row="wd-hall"]')
+        self.assertRegex(row.inner_text().replace("\n", " "), r"남은 [\d,]+원")
+        self.assertRegex(row.inner_text(), r"계약금 1,000,000원 냈어요 · 총 [\d,]+원")
+        self.assertRegex(page.locator(".wd-fold").first.inner_text().replace("\n", " "), r"남은 ")
+        self.assertNotIn("남은", page.locator('[data-row="wd-meal"]').inner_text())
+        # 긴 이름과 긴 금액에서도 이름 칸이 한 글자로 눌리지 않는다
+        item = next(i for i in self.data(page)["wedding_items"] if i["id"] == "wd-hall")
+        self.write(page, "wedding_items", [{**item, "name": "야외 예식장과 꽃 장식 그리고 음향 장비", "confirmed": False, "amount_min": 887_654_321, "amount_max": 999_999_999}])
+        self.assertGreater(row.locator(".t").bounding_box()["width"], 100)
+        for zoom, width in ((1, 390), (1.3, 360)):
+            page.set_viewport_size({"width": width, "height": 844})
+            if zoom != 1:
+                page.evaluate(ZOOM_JS, zoom)
+            edge = row.bounding_box()
+            for part in row.locator(".money .nb").all():
+                box = part.bounding_box()
+                self.assertLessEqual(box["x"] + box["width"], edge["x"] + edge["width"] + 0.5)
         self.fits(page)
 
     def test_estimate_range_and_people(self):

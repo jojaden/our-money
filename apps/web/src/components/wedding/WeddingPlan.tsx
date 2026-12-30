@@ -45,6 +45,7 @@ export function WeddingPlan() {
       ? [paid.length ? `${dayText(paid[paid.length - 1].payment.paid_on!, today)}에 냈어요` : null]
       : [
           paid.length === 1 ? `${paid[0].label || "먼저"} ${num(v.paid)}원 냈어요` : paid.length > 1 ? `${paid.length}번에 ${num(v.paid)}원 냈어요` : null,
+          v.paid > 0 ? `총 ${rangeText(v.total)}` : null,
           i.people && i.unit_price ? `${num(i.people)}명 × ${num(i.unit_price)}원` : null,
           i.reserve ? "쓸 일이 생기면 내요" : next ? `${dayText(next.payment.due_on!, today)}에 내요` : null,
         ];
@@ -55,7 +56,7 @@ export function WeddingPlan() {
           <span className="t">
             {i.name} {check ? <Tag tone="warning">확인 필요</Tag> : !i.confirmed && !done && <Tag>예상</Tag>}
           </span>
-          <RangeMoney value={done ? { min: v.paid, max: v.paid } : v.left} />
+          <RangeMoney value={done ? { min: v.paid, max: v.paid } : v.left} rest={!done && v.paid > 0} />
           {text && <span className="s">{text}</span>}
         </button>
       </li>
@@ -142,7 +143,7 @@ export function WeddingPlan() {
                 <h2>
                   <button type="button" className="wd-fold" aria-expanded={open} onClick={() => setFolds((x) => ({ ...x, [g.name]: !open }))}>
                     <span className="t">{g.name}</span>
-                    <RangeMoney value={g.left.max > 0 ? g.left : { min: g.paid, max: g.paid }} />
+                    <RangeMoney value={g.left.max > 0 ? g.left : { min: g.paid, max: g.paid }} rest={g.left.max > 0 && g.paid > 0} />
                     <Icon icon={ChevronDown} size={20} className="chev" />
                     <span className="s">{groupText(g)}</span>
                   </button>
