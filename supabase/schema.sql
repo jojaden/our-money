@@ -2,14 +2,14 @@
 --
 -- 새 Supabase 프로젝트의 SQL Editor 에 전체를 붙여넣고 한 번 실행한다.
 -- 이미 쓰고 있는 DB 는 이 파일을 다시 돌리지 말고 supabase/migrations/ 의 새 파일만 번호 순서대로 실행한다
--- (CHANGELOG 의 "DB 이전" 줄). 이 파일은 migrations 021 까지 반영한 최종 모양이다(칸 순서는 운영 DB 와 다를 수 있다).
+-- (CHANGELOG 의 "DB 이전" 줄). 이 파일은 migrations 031 까지 반영한 최종 모양이다(칸 순서는 운영 DB 와 다를 수 있다).
 -- 마지막의 members INSERT 두 줄은 두 사람의 구글 이메일로 바꿔서 실행한다.
 --
 -- 차례
 --   1. 멤버와 로그인 계정   members · users · is_member() · current_person() · ensure_user() · bootstrap()
---   2. 데이터 표           accounts · settings · plan_items · months · month_items · checks · categories · spendings · events · nudges · month_inflows
+--   2. 데이터 표           accounts · settings · plan_items · months · month_items · checks · categories · spendings · events · nudges · month_inflows · wedding_items · wedding_payments · wedding_todos
 --   3. 바뀐 기록           history
---   4. 줄마다 붙는 트리거    stamp_row(rev·누가 언제) · log_change(기록) · guard_bulk(대량 사고 방지)
+--   4. 줄마다 붙는 트리거    stamp_row(rev·누가 언제) · log_change(기록) · guard_bulk(대량 사고 방지) · guard_paid(낸 결제 지우기 막기)
 --   5. 한 번에 저장         apply_batch()
 --   6. 접근 제어           RLS · 권한
 --   7. 실시간 · 기본 분류 · 두 사람 등록
@@ -233,6 +233,10 @@ create table public.settings (
   -- 월급이 다음 달 플랜에 드는가 (비우면 공동 기간 안의 월급날). 정하면 용돈도 월급날부터 다음 월급 전날까지
   payday_next_a boolean,
   payday_next_b boolean,
+  -- 결혼 준비: 보이기(꺼도 적은 것은 남는다) · 결혼식 날 · 모아 둔 돈
+  wedding_on boolean not null default false,
+  wedding_date date,
+  wedding_saved bigint,
   rev integer not null default 1,
   created_at timestamptz not null default now(),
   created_by text check (created_by in ('a', 'b')),
@@ -240,8 +244,13 @@ create table public.settings (
   updated_by text check (updated_by in ('a', 'b')),
   constraint settings_salary_range check (salary_a between 0 and 1000000000 and salary_b between 0 and 1000000000),
   constraint settings_text_len check (char_length(name_a) <= 20 and char_length(name_b) <= 20),
-  constraint settings_rev_range check (rev between 1 and 1000000000)
+  constraint settings_rev_range check (rev between 1 and 1000000000),
+  constraint settings_wedding_ok check (
+    (wedding_date is null or wedding_date between '2000-01-01' and '2100-12-31')
+    and (wedding_saved is null or wedding_saved between 0 and 1000000000)
+  )
 );
+comment on column public.settings.wedding_on is '결혼 준비 보이기. 꺼도 적은 것은 남는다 (migrations/031)';
 comment on column public.settings.payday is '예전 공통 월급날 (v0.1 앱용). 새 앱은 payday_a / payday_b 를 쓴다';
 comment on column public.settings.cycle_start_a is 'A 의 한 달 시작일 — 용돈·내 지출 기준 (비우면 cycle_start) (migrations/017)';
 comment on column public.settings.cycle_start_b is 'B 의 한 달 시작일 — 용돈·내 지출 기준 (비우면 cycle_start) (migrations/017)';
@@ -566,6 +575,122 @@ create table public.month_inflows (
 );
 comment on table public.month_inflows is '그달에 월급 말고 한 사람에게 들어온 돈 — extra 더 들어온 돈(상여금 등), withdraw 저축·비상금에서 꺼낸 돈 (migrations/030)';
 
+-- ---------- 결혼 준비 ----------
+create table public.wedding_items (
+  id text primary key,
+  name text not null,
+  -- 묶음 이름 (예식장·예복…). 화면이 이름으로 모은다
+  group_name text not null,
+  -- 금액이 정해졌는가. 정해졌으면 min 과 max 가 같다
+  confirmed boolean not null default false,
+  amount_min bigint not null,
+  amount_max bigint not null,
+  -- 인원 × 한 사람 값으로 적은 항목. 곱한 값이 금액이다
+  people int,
+  unit_price bigint,
+  timing text not null default 'before',
+  source text not null default 'ours',
+  -- 예비비: 금액에는 들지만 낼 것으로 세지 않는다
+  reserve boolean not null default false,
+  note text not null default '',
+  sort int not null default 0,
+  rev integer not null default 1,
+  created_at timestamptz not null default now(),
+  created_by text check (created_by in ('a', 'b')),
+  updated_at timestamptz not null default now(),
+  updated_by text check (updated_by in ('a', 'b')),
+  constraint wedding_items_ok check (
+    char_length(id) between 1 and 40
+    and char_length(btrim(name)) between 1 and 40
+    and char_length(btrim(group_name)) between 1 and 20
+    and char_length(note) <= 200
+    and timing in ('before', 'day', 'after')
+    and source in ('ours', 'gift')
+    and rev between 1 and 1000000000
+  ),
+  constraint wedding_items_amount_ok check (
+    amount_min between 0 and 1000000000
+    and amount_max between amount_min and 1000000000
+    and (not confirmed or amount_min = amount_max)
+    and (people is null) = (unit_price is null)
+    and (people is null or (people between 1 and 10000 and unit_price between 0 and 1000000000
+      and amount_min = people * unit_price and amount_max = amount_min))
+  )
+);
+comment on table public.wedding_items is '결혼 준비 항목 — 묶음·예상/확정 금액(min~max 또는 인원×단가)·언제(before 식 전, day 식 당일, after 식 뒤)·어떤 돈(ours 우리 돈, gift 축의금) (migrations/031)';
+
+create table public.wedding_payments (
+  id text primary key,
+  item_id text not null constraint wedding_payments_item_fk references public.wedding_items(id) on delete restrict,
+  -- 계약금·중도금·잔금. 비우면 항목 이름으로 보인다
+  name text not null default '',
+  -- 낼 금액. null 은 '나머지 전부'(항목 금액에서 낸 돈과 금액을 정한 줄을 뺀 것)이고 항목마다 'r:<item_id>' 한 줄뿐이다
+  amount bigint,
+  due_on date,
+  pay_kind text,
+  account_id text constraint wedding_payments_account_fk references public.accounts(id) on delete set null,
+  installment_months smallint not null default 1,
+  paid_on date,
+  paid_amount bigint,
+  -- 낸 사람은 기록만 한다. 정산에 쓰지 않는다
+  paid_by text,
+  -- 가계부에서 옮긴 지출. 이어진 지출은 생활비·예산·정산에서 빠진다. 옛 앱에서 지우면 취소 알림을 확인할 근거가 사라져 막는다
+  spending_id text constraint wedding_payments_spending_fk references public.spendings(id) on delete restrict,
+  sort int not null default 0,
+  rev integer not null default 1,
+  created_at timestamptz not null default now(),
+  created_by text check (created_by in ('a', 'b')),
+  updated_at timestamptz not null default now(),
+  updated_by text check (updated_by in ('a', 'b')),
+  constraint wedding_payments_ok check (
+    char_length(id) between 1 and 42
+    and char_length(name) <= 20
+    and (amount is null) = (id = 'r:' || item_id)
+    and (amount is null or amount between 1 and 1000000000)
+    and (due_on is null or due_on between '2000-01-01' and '2100-12-31')
+    and (pay_kind is null or pay_kind in ('card', 'transfer', 'cash'))
+    and installment_months between 1 and 60
+    and (installment_months = 1 or coalesce(pay_kind, '') = 'card')
+    and rev between 1 and 1000000000
+  ),
+  constraint wedding_payments_paid_ok check (
+    case when paid_on is null then paid_amount is null and paid_by is null and spending_id is null
+    else paid_on between '2000-01-01' and '2100-12-31'
+      and coalesce(paid_amount between 1 and 1000000000, false)
+      and coalesce(paid_by in ('a', 'b', 'joint'), false)
+      and pay_kind is not null
+    end
+  )
+);
+comment on table public.wedding_payments is '결혼 준비 항목을 나눠 내는 한 번 — 낼 날·낸 날·방법. 카드로 낸 것은 그 카드값에만 들고 생활비·예산·정산에는 들지 않는다 (migrations/031)';
+create index wedding_payments_item on public.wedding_payments (item_id);
+-- 지출 하나는 결제 하나에만 옮긴다
+create unique index wedding_payments_spending on public.wedding_payments (spending_id) where spending_id is not null;
+
+create table public.wedding_todos (
+  id text primary key,
+  title text not null,
+  owner text not null default 'joint',
+  done_on date,
+  done_by text,
+  sort int not null default 0,
+  rev integer not null default 1,
+  created_at timestamptz not null default now(),
+  created_by text check (created_by in ('a', 'b')),
+  updated_at timestamptz not null default now(),
+  updated_by text check (updated_by in ('a', 'b')),
+  constraint wedding_todos_ok check (
+    char_length(id) between 1 and 40
+    and char_length(btrim(title)) between 1 and 60
+    and owner in ('joint', 'a', 'b')
+    and (done_on is null) = (done_by is null)
+    and (done_on is null or done_on between '2000-01-01' and '2100-12-31')
+    and (done_by is null or done_by in ('a', 'b'))
+    and rev between 1 and 1000000000
+  )
+);
+comment on table public.wedding_todos is '결혼 준비 할 일 — 돈이 들지 않는 것 (migrations/031)';
+
 -- ============================================================
 -- 3. 바뀐 기록 (history) — 트리거만 쓰고, 두 사람은 읽기만 한다
 -- ============================================================
@@ -664,6 +789,18 @@ begin
   return null;
 end $$;
 
+-- ---------- 낸 결혼 결제 지우기 막기 ----------
+-- 상대가 방금 낸 것으로 바꾼 결제를 옛 화면에서 항목째 지우지 않게 거절한다 (SQL Editor 는 막지 않는다)
+create or replace function public.guard_paid() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if current_user in ('authenticated', 'anon') and old.paid_on is not null then
+    raise exception 'conflict: wedding payment % is already paid', old.id
+      using errcode = 'OM409', hint = '낸 돈은 먼저 안 낸 것으로 되돌린 뒤 지울 수 있어요';
+  end if;
+  return old;
+end $$;
+
 -- ---------- 트리거 붙이기 (표 목록이 셋 다 다르다) ----------
 -- stamp:      rev 가 있는 데이터 표 (checks 는 rev 가 없고, users 는 users_touch 를 쓴다)
 -- log_change: 데이터 표 + checks + users
@@ -671,17 +808,18 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['settings','accounts','plan_items','months','month_items','categories','spendings','events','nudges','month_inflows'] loop
+  foreach t in array array['settings','accounts','plan_items','months','month_items','categories','spendings','events','nudges','month_inflows','wedding_items','wedding_payments','wedding_todos'] loop
     execute format('create trigger stamp before insert or update on public.%I for each row execute function public.stamp_row()', t);
   end loop;
-  foreach t in array array['settings','accounts','plan_items','months','month_items','categories','spendings','checks','users','events','nudges','month_inflows'] loop
+  foreach t in array array['settings','accounts','plan_items','months','month_items','categories','spendings','checks','users','events','nudges','month_inflows','wedding_items','wedding_payments','wedding_todos'] loop
     execute format('create trigger log_change after insert or update or delete on public.%I for each row execute function public.log_change()', t);
   end loop;
-  foreach t in array array['settings','accounts','plan_items','months','month_items','checks','categories','spendings','events','nudges','month_inflows'] loop
+  foreach t in array array['settings','accounts','plan_items','months','month_items','checks','categories','spendings','events','nudges','month_inflows','wedding_items','wedding_payments','wedding_todos'] loop
     execute format('create trigger guard_bulk_delete after delete on public.%I referencing old table as old_rows for each statement execute function public.guard_bulk()', t);
     execute format('create trigger guard_bulk_update after update on public.%I referencing new table as new_rows for each statement execute function public.guard_bulk()', t);
   end loop;
 end $$;
+create trigger guard_paid before delete on public.wedding_payments for each row execute function public.guard_paid();
 
 -- ============================================================
 -- 5. 여러 저장을 한 트랜잭션으로 (apply_batch)
@@ -700,8 +838,8 @@ end $$;
 create or replace function public.apply_batch(ops jsonb) returns jsonb
 language plpgsql security invoker set search_path = public as $$
 declare
-  -- 019 에서 nudges, 030 에서 month_inflows 를 더했다
-  writable constant text[] := array['settings','accounts','plan_items','months','month_items','checks','categories','spendings','events','nudges','month_inflows'];
+  -- 019 에서 nudges, 030 에서 month_inflows, 031 에서 wedding_* 를 더했다
+  writable constant text[] := array['settings','accounts','plan_items','months','month_items','checks','categories','spendings','events','nudges','month_inflows','wedding_items','wedding_payments','wedding_todos'];
   chunk constant int := 200;
   op jsonb;
   t text;
@@ -798,7 +936,7 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['settings','accounts','plan_items','months','month_items','checks','categories','spendings','events','nudges','month_inflows'] loop
+  foreach t in array array['settings','accounts','plan_items','months','month_items','checks','categories','spendings','events','nudges','month_inflows','wedding_items','wedding_payments','wedding_todos'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('create policy "members only" on public.%I for all to authenticated using ((select public.is_member())) with check ((select public.is_member()))', t);
     execute format('revoke all on public.%I from anon', t);
@@ -852,6 +990,7 @@ grant execute on function public.apply_batch(jsonb) to authenticated;
 revoke execute on function public.stamp_row() from public, anon, authenticated;
 revoke execute on function public.log_change() from public, anon, authenticated;
 revoke execute on function public.guard_bulk() from public, anon, authenticated;
+revoke execute on function public.guard_paid() from public, anon, authenticated;
 revoke execute on function public.touch_updated_at() from public, anon, authenticated;
 revoke execute on function public.members_unbind() from public, anon, authenticated;
 
@@ -862,7 +1001,8 @@ revoke execute on function public.members_unbind() from public, anon, authentica
 -- 다른 폰에서 바꾸면 바로 (members·history 는 넣지 않는다)
 alter publication supabase_realtime add table
   public.settings, public.accounts, public.plan_items, public.months, public.month_items,
-  public.checks, public.categories, public.spendings, public.users, public.events, public.nudges, public.month_inflows;
+  public.checks, public.categories, public.spendings, public.users, public.events, public.nudges, public.month_inflows,
+  public.wedding_items, public.wedding_payments, public.wedding_todos;
 
 -- 기본 분류
 insert into public.categories (id, name, budget, sort) values
