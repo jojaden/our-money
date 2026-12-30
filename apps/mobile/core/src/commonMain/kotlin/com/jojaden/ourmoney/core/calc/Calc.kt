@@ -421,10 +421,28 @@ fun installmentShare(amount: Long, months: Int, no: Int): Long {
  */
 fun AppData.spendingsIn(month: String, c: Int = settings.cycleStart): List<Spending> = spendingsIn(month, dayCycle(c))
 
-fun AppData.spendingsIn(month: String, cycle: Cycle): List<Spending> {
+fun AppData.spendingsIn(month: String, cycle: Cycle): List<Spending> = householdSpendings.spreadIn(month, cycle)
+
+/** 결혼 준비로 옮긴 지출(migrations/031)을 뺀 가계 지출. 웹 householdSpendings 와 같다 */
+val AppData.householdSpendings: List<Spending>
+    get() {
+        val moved = weddingPayments.mapNotNull { it.spendingId }.toSet()
+        return if (moved.isEmpty()) spendings else spendings.filter { it.id !in moved }
+    }
+
+/** 카드로 낸 결혼 결제를 지출 모양으로 — 할부와 이용기간을 지출과 똑같이 나눠 카드값에 넣는다. 웹 weddingCharges 와 같다 */
+private val AppData.weddingCharges: List<Spending>
+    get() = weddingPayments.mapNotNull { p ->
+        val on = p.paidOn
+        val amount = p.paidAmount
+        if (p.payKind != PayKind.CARD || on == null || amount == null) return@mapNotNull null
+        Spending(p.id, on, amount, null, PayKind.CARD, p.accountId, Owner.JOINT, Person.A, p.name, p.createdAt, installmentMonths = p.installmentMonths)
+    }
+
+private fun List<Spending>.spreadIn(month: String, cycle: Cycle): List<Spending> {
     val p = cycle.period(month)
     val out = mutableListOf<Spending>()
-    for (x in spendings) {
+    for (x in this) {
         val n = x.installments
         if (n == 1) {
             if (x.date in p) out += x
@@ -532,7 +550,7 @@ fun AppData.categoryUse(month: String): List<CategoryUse> {
 
 data class CardBill(
     val card: Account,
-    /** 이번 달에 결제되는 금액 (지난 기간 사용분) */
+    /** 이번 달에 결제되는 금액 (지난 기간 사용분). 결혼 준비로 카드에 낸 돈까지 든, 통장에서 실제로 나가는 합계 */
     val dueAmount: Long,
     val dueDate: String?,
     /** 이번 기간에 쌓이는 중인 금액 (다음 달 청구). 이용기간을 정한 카드는 다음 결제분 */
@@ -540,20 +558,28 @@ data class CardBill(
     val billing: Account?,
     /** 이번 결제분의 이용기간 (이용기간 시작일을 정한 카드만) */
     val usage: Period? = null,
+    /** dueAmount 중 결혼 준비 */
+    val dueWedding: Long = 0,
+    /** usingAmount 중 결혼 준비 */
+    val usingWedding: Long = 0,
 )
+
+private class CardUse(val total: Long, val wedding: Long)
 
 /** 그달에 실제로 나간 금액: 납부 확인 때 다른 금액을 적었으면 그 금액, 아니면 플랜 금액 */
 val MonthItem.actualAmount: Long get() = if (paid && paidAmount != null) paidAmount else amount
 
-/** 그 카드로 key 기간에 쓴 금액 + 자동결제 고정비. 이용기간(cycle)이 있으면 고정비는 카드에 찍힌 날로 가른다. 웹 cardUsage 와 같다 */
-private fun AppData.cardUsage(cardId: String, key: String, cycle: Cycle?): Long {
+/** 그 카드로 key 기간에 쓴 금액 + 자동결제 고정비 + 결혼 준비로 낸 금액(wedding). 이용기간(cycle)이 있으면 고정비는 카드에 찍힌 날로 가른다. 웹 cardUsage 와 같다 */
+private fun AppData.cardUsage(cardId: String, key: String, cycle: Cycle?): CardUse {
     val cs = settings.cycleStart
     val p = cycle?.period(key)
-    val spent = spendingsIn(key, cycle ?: dayCycle(cs)).filter { it.payKind == PayKind.CARD && it.accountId == cardId }.sumOf { it.amount }
+    val onCard = { rows: List<Spending> -> rows.filter { it.payKind == PayKind.CARD && it.accountId == cardId }.sumOf { it.amount } }
+    val spent = onCard(spendingsIn(key, cycle ?: dayCycle(cs)))
     val ratios = mutableMapOf<String, Double>()
     val ratioOf = { month: String -> ratios.getOrPut(month) { ratioA(settings, monthRow(month), itemsOf(month)) } }
     val fixed = monthItems.filter { !it.skipped && (if (p != null) chargeDate(it, cs) in p else it.month == key) }.sumOf { cardShare(it, cardId, ratioOf) }
-    return spent + fixed
+    val wedding = onCard(weddingCharges.spreadIn(key, cycle ?: dayCycle(cs)))
+    return CardUse(spent + fixed + wedding, wedding)
 }
 
 /**
@@ -582,13 +608,17 @@ fun AppData.cardBills(month: String): List<CardBill> {
         val cycle = if (card.usageStart != null && dueDate != null) dayCycle(card.usageStart) else null
         // 결제일이 든 이용기간은 아직 안 끝났으니 그 앞 기간이 이번 결제분
         val key = if (cycle != null && dueDate != null) addMonths(cycle.monthOf(dueDate), -1) else addMonths(month, -1)
+        val due = cardUsage(card.id, key, cycle)
+        val using = cardUsage(card.id, addMonths(key, 1), cycle)
         CardBill(
             card = card,
-            dueAmount = cardUsage(card.id, key, cycle),
+            dueAmount = due.total,
             dueDate = dueDate,
-            usingAmount = cardUsage(card.id, addMonths(key, 1), cycle),
+            usingAmount = using.total,
             billing = card.billingAccountId?.let { acc[it] },
             usage = cycle?.period(key),
+            dueWedding = due.wedding,
+            usingWedding = using.wedding,
         )
     }
 }

@@ -373,6 +373,34 @@ data class MonthInflow(
     @SerialName("updated_by") val updatedBy: Person? = null,
 )
 
+/** 결혼 준비로 나눠 내는 한 번 (migrations/031) */
+@Serializable
+data class WeddingPayment(
+    val id: String,
+    @SerialName("item_id") val itemId: String,
+    /** 계약금·중도금·잔금. 비면 항목 이름으로 보인다 */
+    val name: String = "",
+    /** 낼 금액. null 은 나머지 전부 */
+    val amount: Long? = null,
+    @SerialName("due_on") val dueOn: String? = null,
+    @SerialName("pay_kind") val payKind: PayKind? = null,
+    @SerialName("account_id") val accountId: String? = null,
+    @SerialName("installment_months") val installmentMonths: Int = 1,
+    @SerialName("paid_on") val paidOn: String? = null,
+    @SerialName("paid_amount") val paidAmount: Long? = null,
+    /** 낸 사람. 기록만 하고 정산에 쓰지 않는다 */
+    @SerialName("paid_by") val paidBy: Owner? = null,
+    /** 가계부에서 옮긴 지출. 이어진 지출은 생활비·예산·정산에서 빠진다 */
+    @SerialName("spending_id") val spendingId: String? = null,
+    val sort: Int = 0,
+    @SerialName("created_at") val createdAt: String? = null,
+    /** 서버가 채우는 칸 (migrations/004). rev 는 읽은 그대로 돌려보낸다 — 다른 기기가 그사이 고쳤으면 저장 거절 */
+    val rev: Int? = null,
+    @SerialName("created_by") val createdBy: Person? = null,
+    @SerialName("updated_at") val updatedAt: String? = null,
+    @SerialName("updated_by") val updatedBy: Person? = null,
+)
+
 /** 앱이 한 번에 들고 있는 전체 데이터 */
 data class AppData(
     val settings: Settings = Settings(),
@@ -386,6 +414,7 @@ data class AppData(
     val users: List<User> = emptyList(),
     val events: List<CalEvent> = emptyList(),
     val monthInflows: List<MonthInflow> = emptyList(),
+    val weddingPayments: List<WeddingPayment> = emptyList(),
 )
 
 val GROUP_ORDER = listOf(Group.FIXED, Group.LIVING, Group.ALLOWANCE, Group.SAVING)
