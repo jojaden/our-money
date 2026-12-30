@@ -7,6 +7,9 @@ import { buildDemoData } from "./demo-data";
 import { yearsBefore } from "./format";
 import { clearApp, inApp } from "./native";
 import { closeOutbox } from "./outbox";
+import type { Op } from "./ops";
+
+export { deleteOp, upsertOp, type Op } from "./ops";
 
 export const LIST_TABLES = [
   "accounts",
@@ -20,26 +23,23 @@ export const LIST_TABLES = [
   "events",
   "nudges",
   "month_inflows",
+  "wedding_items",
+  "wedding_payments",
+  "wedding_todos",
 ] as const satisfies readonly TableName[];
+
+/** 결혼 준비(migrations/031)의 표. 세 표와 settings.wedding_on 이 함께 생긴다 */
+export const WEDDING_TABLES = ["wedding_items", "wedding_payments", "wedding_todos"] as const satisfies readonly TableName[];
+/** 나중에 생겨서, 그 migration 전 DB 에는 없을 수 있는 표 */
+const LATE_TABLES: ReadonlySet<TableName> = new Set<TableName>(["users", "events", "nudges", "month_inflows", ...WEDDING_TABLES]);
 
 /** 다른 폰이 먼저 같은 줄을 고쳐서 서버가 저장을 거절했다 (SQLSTATE OM409, migrations/005. 005 전에는 40001 + "conflict:") */
 export class ConflictError extends Error {}
 /** 잠깐의 문제(네트워크, 서버 5xx·429, 교착 40P01, 직렬화 40001) — 같은 저장을 다시 보내면 된다 */
 export class RetryableError extends Error {}
 
-/** 저장 한 건. 여러 건을 한 번에 보내면 한 트랜잭션으로 처리된다 (apply_batch) */
-export type Op =
-  | { table: TableName; op: "upsert"; rows: Record<string, unknown>[]; ignore_duplicates?: boolean }
-  | { table: TableName; op: "delete"; ids: string[] };
 /** Op 와 같은 순서. upsert 는 서버가 저장한 줄(내용이 같아 건너뛴 줄·이미 있던 줄은 빠짐), delete 는 실제로 지운 줄 수 */
 export type OpResult = { table: TableName; rows?: Record<string, unknown>[]; deleted?: number };
-
-export function upsertOp<T extends TableName>(table: T, rows: Row<T>[], opts?: { ignoreDuplicates?: boolean }): Op {
-  return { table, op: "upsert", rows: rows as unknown as Record<string, unknown>[], ...(opts?.ignoreDuplicates ? { ignore_duplicates: true } : {}) };
-}
-export function deleteOp(table: TableName, ids: string[]): Op {
-  return { table, op: "delete", ids };
-}
 
 /** 실시간 변경 한 건. RELOAD 는 무엇이 바뀌었는지 모를 때 (데모의 다른 탭, 실시간 연결이 다시 붙었을 때) — table 이 없으면 전부 */
 export type Change =
@@ -77,8 +77,8 @@ export interface Repo {
   updateMyName(me: Person, name: string): Promise<void>;
   /** 로그인한 사람(me)의 카드 순서. 015 전 DB 라 칸이 없으면 "local"(이 기기에만 남길 것) */
   updateMyCardOrder(me: Person, order: CardOrder): Promise<"saved" | "local">;
-  /** 다른 기기·탭에서 바뀌면 호출 */
-  subscribe(onChange: (change: Change) => void): () => void;
+  /** 다른 기기·탭에서 바뀌면 호출. wedding 이면 결혼 준비 표만 — 표가 있는 것을 확인한 뒤에 따로 구독한다 */
+  subscribe(onChange: (change: Change) => void, wedding?: boolean): () => void;
 }
 
 /* ---------- Supabase ---------- */
@@ -142,6 +142,8 @@ async function pageAll<T>(page: (after: T | null) => PromiseLike<PageResult>): P
 
 class SupabaseRepo implements Repo {
   mode = "supabase" as const;
+  /** 마지막으로 읽었을 때 없던 표 */
+  private absent = new Set<TableName>();
   constructor(private db: SupabaseClient) {}
 
   /** 지출: (date, id) 순서로 [from, to). 과거 기록은 필요한 원거래만 불러온다. */
@@ -177,13 +179,18 @@ class SupabaseRepo implements Repo {
       return [...recent, ...older];
     }
     try {
-      return await pageAll<{ id: string }>((after) => {
+      const rows = await pageAll<{ id: string }>((after) => {
         const q = this.db.from(table).select("*");
         return (after ? q.gt("id", after.id) : q).order("id").limit(PAGE);
       });
+      this.absent.delete(table);
+      return rows;
     } catch (e) {
-      // 003 전이면 users, 011 전이면 events, 019 전이면 nudges, 030 전이면 month_inflows 가 없다 → 빈 목록 (이름은 settings 로, 달력은 일정 없이, 콕 찌르기 없이)
-      if ((table === "users" || table === "events" || table === "nudges" || table === "month_inflows") && e instanceof Error && isMissingTable({ message: e.message })) return [];
+      // 003 전이면 users, 011 전이면 events, 019 전이면 nudges, 030 전이면 month_inflows, 031 전이면 결혼 준비가 없다 → 빈 목록 (이름은 settings 로, 달력은 일정 없이, 콕 찌르기 없이)
+      if (LATE_TABLES.has(table) && e instanceof Error && isMissingTable({ message: e.message })) {
+        this.absent.add(table);
+        return [];
+      }
       throw e;
     }
   }
@@ -203,12 +210,12 @@ class SupabaseRepo implements Repo {
       const early = new Set<string>(CALENDAR_TABLES);
       const first = opts.first;
       Promise.all([settings, ...lists.map((p, i) => (early.has(LIST_TABLES[i]) ? p : []))]).then(
-        ([s, ...ls]) => first(build(s, ls)),
+        ([s, ...ls]) => first(build(withoutWedding(s), ls)),
         () => {}, // 실패는 아래 전체 쪽이 알린다
       );
     }
     const [s, ...ls] = await Promise.all([settings, ...lists]);
-    return build(s, ls);
+    return build(WEDDING_TABLES.some((t) => this.absent.has(t)) ? withoutWedding(s) : s, ls);
   }
 
   async loadTable<T extends TableName>(table: T, opts?: LoadOpts) {
@@ -303,7 +310,7 @@ class SupabaseRepo implements Repo {
   }
 
 
-  subscribe(onChange: (change: Change) => void) {
+  subscribe(onChange: (change: Change) => void, wedding = false) {
     // 나중에 생긴 표(019 nudges, 030 month_inflows)는 따로 구독한다 — Realtime 은 한 채널의 표 중 하나라도 발행에 없으면
     // 그 채널 구독을 통째로 되돌려서, 019 전 DB 에서 지출·체크까지 실시간이 멈춘다
     const late = new Set<TableName>(["nudges", "month_inflows"]);
@@ -328,7 +335,11 @@ class SupabaseRepo implements Repo {
       });
       return channel;
     };
-    const all = [...LIST_TABLES, "settings"] as TableName[];
+    if (wedding) {
+      const channel = listen("household-wedding", [...WEDDING_TABLES], () => onChange({ type: "RELOAD" }));
+      return () => void this.db.removeChannel(channel);
+    }
+    const all = ([...LIST_TABLES, "settings"] as TableName[]).filter((t) => !(WEDDING_TABLES as readonly TableName[]).includes(t));
     const channels = [
       listen("household", all.filter((t) => !late.has(t)), () => onChange({ type: "RELOAD" })),
       ...[...late].map((t) => listen(`household-${t}`, [t], () => onChange({ type: "RELOAD", table: t }))),
@@ -346,6 +357,18 @@ function isMissingColumn(e: { code?: string; message: string }) {
 
 function isMissingTable(e: { code?: string; message: string }) {
   return e.code === "42P01" || e.code === "PGRST205" || /relation .* does not exist|Could not find the table/i.test(e.message);
+}
+
+/**
+ * 결혼 준비 칸을 뺀 설정. 칸이 있으면 화면이 쓸 수 있다고 보므로(weddingReady), 세 표를 읽었는지 모를 때는 떼어 둔다 —
+ * 없는 표에 저장해 거절되거나, 아직 안 받은 것을 빈 목록으로 보이지 않게
+ */
+export function withoutWedding(s: Data["settings"]): Data["settings"] {
+  const out = { ...s };
+  delete out.wedding_on;
+  delete out.wedding_date;
+  delete out.wedding_saved;
+  return out;
 }
 
 export function defaultSettings(): Data["settings"] {
@@ -428,6 +451,12 @@ class LocalRepo implements Repo {
         this.data.nudges ??= [];
         // 월급 말고 들어온 돈(030)이 생기기 전에 저장된 데모 데이터
         this.data.month_inflows ??= [];
+        // 결혼 준비(031)가 생기기 전에 저장된 데모 데이터
+        if (!this.data.wedding_items) {
+          const { settings, wedding_items, wedding_payments, wedding_todos } = buildDemoData();
+          Object.assign(this.data, { wedding_items, wedding_payments, wedding_todos });
+          Object.assign(this.data.settings, { wedding_on: settings.wedding_on, wedding_date: settings.wedding_date, wedding_saved: settings.wedding_saved });
+        }
         // 카드 순서 칸(015)이 생기기 전에 저장된 데모 데이터 — 서버처럼 빈 순서로 시작
         for (const u of this.data.users) u.card_order ??= {};
         return this.data;
@@ -528,7 +557,9 @@ class LocalRepo implements Repo {
   }
 
 
-  subscribe(onChange: (change: Change) => void) {
+  subscribe(onChange: (change: Change) => void, wedding = false) {
+    // 다른 탭의 변경은 표를 가리지 않고 한 번에 온다
+    if (wedding) return () => {};
     const handler = (e: StorageEvent) => {
       if (e.key === STORE_KEY) {
         this.data = null;
@@ -594,7 +625,7 @@ export async function currentMember(calendar = false): Promise<{ email: string; 
     const member: Member = { email, person: b.person };
     if (!calendar) return { email, member };
     const lists = Object.fromEntries(LIST_TABLES.map((t) => [t, []])) as unknown as Omit<Data, "settings">;
-    return { email, member, early: { ...lists, settings: b.settings ?? defaultSettings(), users: b.users ?? [], events: b.events ?? [], checks: b.checks ?? [] } };
+    return { email, member, early: { ...lists, settings: withoutWedding(b.settings ?? defaultSettings()), users: b.users ?? [], events: b.events ?? [], checks: b.checks ?? [] } };
   }
   // 연결 문제는 다시 시도. 함수가 없는 등 그 밖의 오류는 아래 예전 방식으로
   if (toError(boot.error, boot.status) instanceof RetryableError) throw toError(boot.error, boot.status);

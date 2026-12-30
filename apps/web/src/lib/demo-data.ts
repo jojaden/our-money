@@ -1,6 +1,6 @@
 // 데모 모드용 예시 데이터. 이름·금액·계좌는 모두 가상이며 실제 설정으로 바꿔야 한다.
 
-import type { Account, CalEvent, Category, Check, Data, Month, MonthItem, PlanItem, Settings, Spending, User } from "./types";
+import type { Account, CalEvent, Category, Check, Data, Month, MonthItem, PlanItem, Settings, Spending, User, WeddingItem, WeddingPayment, WeddingTodo } from "./types";
 import { addMonths, checkId, currentMonth, dateInMonth, paydayDate, periodOf, snapshotItems, transfersOf } from "./calc";
 import { parseYmd, ymd } from "./format";
 
@@ -211,7 +211,7 @@ export function buildDemoData(today = ymd(new Date())): Data {
   );
 
   return {
-    settings,
+    settings: { ...settings, wedding_on: true, wedding_date: shift(today, 150), wedding_saved: 3_000_000 },
     accounts,
     plan_items: plan,
     months,
@@ -223,6 +223,43 @@ export function buildDemoData(today = ymd(new Date())): Data {
     events: demoEvents(today),
     nudges: [],
     month_inflows: [],
+    ...demoWedding(today),
+  };
+}
+
+/** 예시: 결혼 준비 — 낸 것·곧 낼 것·예상만 있는 것·축의금으로 낼 것. 낸 돈은 이체라 예시 카드값에는 들지 않는다 */
+function demoWedding(today: string): Pick<Data, "wedding_items" | "wedding_payments" | "wedding_todos"> {
+  let sort = 0;
+  const it = (id: string, group_name: string, name: string, min: number, max: number, p: Partial<WeddingItem> = {}): WeddingItem => ({
+    id, group_name, name, confirmed: false, amount_min: min, amount_max: max, people: null, unit_price: null, timing: "before", source: "ours", reserve: false, note: "", sort: ++sort, ...p,
+  });
+  const pay = (item_id: string, p: Partial<WeddingPayment> = {}): WeddingPayment => ({
+    id: `r:${item_id}`, item_id, name: "", amount: null, due_on: null, pay_kind: null, account_id: null, installment_months: 1, paid_on: null, paid_amount: null, paid_by: null, spending_id: null, sort: 99, ...p,
+  });
+  const todo = (id: string, title: string, owner: WeddingTodo["owner"], done: string | null = null): WeddingTodo => ({ id, title, owner, done_on: done, done_by: done ? "a" : null, sort: ++sort });
+  return {
+    wedding_items: [
+      it("wd-hall", "예식", "예식장", 5_000_000, 5_000_000, { confirmed: true }),
+      it("wd-meal", "예식", "식대", 9_900_000, 9_900_000, { people: 180, unit_price: 55_000, timing: "day", source: "gift" }),
+      it("wd-photo", "예식", "사진", 800_000, 800_000, { confirmed: true }),
+      it("wd-suit", "예복·예물", "예복", 1_200_000, 1_800_000),
+      it("wd-ring", "예복·예물", "반지", 2_000_000, 2_000_000),
+      it("wd-air", "신혼여행", "항공권", 2_400_000, 2_400_000, { confirmed: true }),
+      it("wd-trip", "신혼여행", "여행 경비", 1_500_000, 2_000_000, { timing: "after" }),
+      it("wd-spare", "예비비", "예비비", 1_000_000, 1_000_000, { reserve: true }),
+    ],
+    wedding_payments: [
+      pay("wd-hall", { id: "wd-hall-1", name: "계약금", amount: 1_000_000, pay_kind: "transfer", account_id: "acc-emergency", paid_on: shift(today, -40), paid_amount: 1_000_000, paid_by: "joint", sort: 1 }),
+      pay("wd-hall", { name: "잔금", due_on: shift(today, 120) }),
+      pay("wd-meal"),
+      pay("wd-photo", { due_on: shift(today, 5), pay_kind: "card", account_id: "card-joint" }),
+      pay("wd-suit"),
+      pay("wd-ring"),
+      pay("wd-air", { due_on: shift(today, 34), pay_kind: "card", account_id: "card-joint" }),
+      pay("wd-trip"),
+      pay("wd-spare"),
+    ],
+    wedding_todos: [todo("wt-invite", "청첩장 문구 정하기", "joint"), todo("wt-stay", "신혼여행 숙소 알아보기", "b"), todo("wt-song", "축가 부탁하기", "a", shift(today, -3))],
   };
 }
 

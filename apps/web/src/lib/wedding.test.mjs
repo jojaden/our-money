@@ -1,0 +1,239 @@
+import "./testImports.mjs";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { CASES } from "./check-cases.mjs";
+
+const w = await import("./wedding.ts");
+const { cardBills, householdSpendings } = await import("./calc.ts");
+
+const item = (patch) => ({ id: "i1", name: "예식장", group_name: "예식", confirmed: true, amount_min: 6_000_000, amount_max: 6_000_000, people: null, unit_price: null, timing: "before", source: "ours", reserve: false, note: "", sort: 0, rev: 1, ...patch });
+const pay = (patch) => ({ id: "r:i1", item_id: "i1", name: "", amount: null, due_on: null, pay_kind: null, account_id: null, installment_months: 1, paid_on: null, paid_amount: null, paid_by: null, spending_id: null, sort: 9, rev: 1, ...patch });
+const paid = (patch) => pay({ pay_kind: "transfer", paid_on: "2025-11-10", paid_amount: 1_000_000, paid_by: "a", ...patch });
+const spend = (patch) => ({ id: "sp1", date: "2025-12-16", amount: 2_000_000, category_id: null, pay_kind: "card", account_id: "card-joint", owner: "joint", paid_by: "b", memo: "예식장", created_at: "2025-12-16T01:00:00.000Z", review: [], ...patch });
+const base = CASES["보통"]().data;
+const make = (items, payments, patch = {}, settings = {}) => ({ ...base, spendings: [], wedding_items: items, wedding_payments: payments, wedding_todos: [], ...patch, settings: { ...base.settings, wedding_on: true, wedding_date: "2026-05-16", wedding_saved: null, ...settings } });
+/** 저장 묶음을 자료에 얹는다 — 서버처럼 차례대로 */
+const run = (d, ops) => {
+  let out = d;
+  for (const o of ops) {
+    const list = out[o.table];
+    if (o.op === "delete") {
+      for (const x of list.filter((r) => o.ids.includes(r.id))) assert.equal(x.paid_on ?? null, null, "낸 줄은 지울 수 없다");
+      out = { ...out, [o.table]: list.filter((x) => !o.ids.includes(x.id)) };
+      continue;
+    }
+    let next = [...list];
+    for (const row of o.rows) {
+      const i = next.findIndex((x) => x.id === row.id);
+      if (i < 0) next.push({ ...row, rev: 1 });
+      else if (!o.ignore_duplicates) {
+        assert.equal(row.rev, next[i].rev, "읽은 rev 를 돌려보낸다");
+        next[i] = { ...next[i], ...row, rev: next[i].rev + 1 };
+      }
+    }
+    out = { ...out, [o.table]: next };
+  }
+  for (const p of out.wedding_payments) {
+    assert.equal(p.amount === null, p.id === `r:${p.item_id}`);
+    assert.equal(p.paid_on === null, p.paid_amount === null);
+    assert.equal(p.paid_on === null, p.paid_by === null);
+    if (p.paid_on === null) assert.equal(p.spending_id, null);
+    if (p.pay_kind !== "card") assert.equal(p.installment_months, 1);
+  }
+  const used = out.wedding_payments.flatMap((p) => p.spending_id ?? []);
+  assert.equal(new Set(used).size, used.length);
+  return out;
+};
+const only = (d) => w.weddingItems(d)[0];
+
+test("남은 돈: 나머지 줄은 낸 돈과 정한 줄을 뺀 전부다", () => {
+  const d = make([item()], [paid({ id: "p1", amount: 1_000_000, name: "계약금" }), pay({ id: "p2", amount: 2_000_000, name: "중도금" }), pay()]);
+  const v = only(d);
+  assert.deepEqual([v.paid, v.left, v.total], [1_000_000, { min: 5_000_000, max: 5_000_000 }, { min: 6_000_000, max: 6_000_000 }]);
+  assert.deepEqual(v.lines.map((l) => [l.label, l.amount.max]), [["계약금", 1_000_000], ["중도금", 2_000_000], ["잔금", 3_000_000]]);
+});
+
+test("줄이 없는 항목은 전액이 남았고, 나머지를 냈으면 끝난 항목이다", () => {
+  const none = only(make([item()], []));
+  assert.deepEqual([none.left.max, none.lines.length, none.lines[0].virtual, none.lines[0].payment.id], [6_000_000, 1, true, "r:i1"]);
+  const over = only(make([item()], [paid({ paid_amount: 6_500_000 })]));
+  assert.deepEqual([over.paid, over.left.max, over.total.max], [6_500_000, 0, 6_500_000]);
+  const under = only(make([item()], [paid({ paid_amount: 5_500_000 })]));
+  assert.deepEqual([under.left.max, under.total.max], [0, 5_500_000]);
+  // 줄로 다 덮은 항목(가져온 자료)은 나머지 줄이 없어도 된다
+  assert.equal(only(make([item()], [paid({ id: "p1", amount: 1_000_000 })])).left.max, 0);
+});
+
+test("범위는 작은 값끼리, 큰 값끼리 더한다", () => {
+  const items = [item({ confirmed: false, amount_min: 1_000_001, amount_max: 3_000_003 }), item({ id: "i2", name: "반지", source: "gift", sort: 1 }), item({ id: "i3", name: "여행", timing: "after", confirmed: false, amount_min: 500_000, amount_max: 700_000, sort: 2 })];
+  const d = make(items, [paid({ id: "p1", paid_amount: 2_000_000, amount: 2_000_000 }), pay(), pay({ id: "r:i2", item_id: "i2" }), pay({ id: "r:i3", item_id: "i3" })], {}, { wedding_saved: 300_000 });
+  const t = w.weddingTotals(d);
+  assert.equal(t.paid, 2_000_000);
+  assert.deepEqual(t.left, { min: 6_500_000, max: 7_700_003 });
+  assert.deepEqual(t.gift, { min: 6_000_000, max: 6_000_000 });
+  assert.deepEqual(t.ours, { min: 500_000, max: 1_700_003 });
+  // 식 전 · 우리 돈만. 이미 낸 돈이 예상 최솟값을 넘으면 0 에서 멈춘다
+  assert.deepEqual(t.prepare, { min: 0, max: 1_000_003 });
+  assert.deepEqual([t.confirmed, t.estimated], [0, { min: 0, max: 1_000_003 }]);
+  assert.deepEqual(t.toSave, { min: 0, max: 700_003 });
+});
+
+test("묶음: 같은 이름끼리 모으고 처음 적은 차례를 지킨다", () => {
+  const d = make([item({ sort: 2 }), item({ id: "i2", group_name: "예물", name: "반지", sort: 0 }), item({ id: "i3", name: "사진", sort: 1 })], []);
+  assert.deepEqual(w.weddingGroups(d).map((g) => [g.name, g.items.map((v) => v.item.name)]), [["예물", ["반지"]], ["예식", ["사진", "예식장"]]]);
+});
+
+test("예비비는 금액에는 들고 낼 것에는 없다", () => {
+  const d = make([item({ reserve: true })], [pay({ due_on: "2025-12-20" })]);
+  assert.equal(w.weddingTotals(d).prepare.max, 6_000_000);
+  const c = w.weddingChecks(d, "2025-12-17");
+  assert.deepEqual([c.next, c.rest, c.undated, w.weddingDues(d)], [null, [], [], []]);
+});
+
+test("체크: 이번 달에 낼 것이 있으면 이번 달, 없으면 다음으로 낼 달", () => {
+  const items = [item(), item({ id: "i2", name: "반지", amount_min: 900_000, amount_max: 900_000, sort: 1 }), item({ id: "i3", name: "예복", sort: 2 })];
+  const d = make(items, [pay({ due_on: "2026-02-10" }), pay({ id: "r:i2", item_id: "i2", due_on: "2026-02-03" }), pay({ id: "r:i3", item_id: "i3" })]);
+  const c = w.weddingChecks(d, "2025-12-17");
+  assert.deepEqual([c.month, c.current, c.count, c.done, c.left.max], ["2026-02", false, 2, 0, 6_900_000]);
+  assert.deepEqual([c.next.item.name, c.far, c.rest.map((l) => l.item.name), c.undated.map((l) => l.item.name)], ["반지", true, ["예식장"], ["예복"]]);
+  // 지난 날짜는 이번 달에 함께 센다
+  const late = w.weddingChecks(make(items, [pay({ due_on: "2025-11-30" }), paid({ id: "r:i2", item_id: "i2", due_on: "2025-12-05", paid_on: "2025-12-05", paid_amount: 900_000 })]), "2025-12-17");
+  assert.deepEqual([late.month, late.current, late.count, late.done, late.left.max, late.next.item.name, late.far, late.progress], ["2025-12", true, 2, 1, 6_000_000, "예식장", false, 900_000 / 6_900_000]);
+});
+
+test("식 당일에 낼 돈은 날을 안 적어도 결혼식 날이 낼 날이다", () => {
+  const d = make([item({ timing: "day" })], [pay()]);
+  assert.equal(w.weddingDues(d)[0].due, "2026-05-16");
+  assert.equal(w.weddingDues(make([item({ timing: "day" })], [pay()], {}, { wedding_date: null })).length, 0);
+});
+
+test("숨겼거나 031 전이면 달력·알림에 넘기는 것이 없다", () => {
+  const dated = [pay({ due_on: "2025-12-20" })];
+  assert.equal(w.weddingDues(make([item()], dated)).length, 1);
+  assert.equal(w.weddingDues(make([item()], dated, {}, { wedding_on: false })).length, 0);
+});
+
+const money = { paid_on: "2025-12-17", paid_amount: 6_000_000, paid_by: "joint", pay_kind: "transfer", account_id: null, installment_months: 1, spending_id: null };
+
+test("냈어요와 되돌리기: 줄 하나, 없는 줄은 기본 줄을 먼저 만든다", () => {
+  for (const rows of [[pay({ due_on: "2025-12-20" })], []]) {
+    const d = make([item()], rows);
+    const line = only(d).lines[0];
+    const { ops, undo } = w.payOps(line, money);
+    const after = run(d, ops);
+    assert.deepEqual([only(after).paid, only(after).left.max], [6_000_000, 0]);
+    const back = run(after, undo(after));
+    assert.deepEqual([only(back).paid, only(back).left.max, only(back).lines.length], [0, 6_000_000, 1]);
+    assert.equal(back.wedding_payments[0].due_on, rows[0]?.due_on ?? null);
+  }
+  // 두 폰이 동시에: 둘째 폰은 이미 바뀐 줄이라 rev 가 맞지 않아 거절된다
+  const d = make([item()], []);
+  const { ops } = w.payOps(only(d).lines[0], money);
+  assert.throws(() => run(run(d, ops), ops), /rev/);
+});
+
+test("덜 냈고 나머지는 다음에: 낸 만큼 줄이 생기고 나머지 줄은 남는다", () => {
+  for (const rows of [[pay({ due_on: "2025-12-20", name: "잔금" })], []]) {
+    const d = make([item()], rows);
+    const { ops, undo } = w.payOps(only(d).lines[0], { ...money, paid_amount: 1_234_567 }, { keepRest: true, id: "new", name: "중도금" });
+    const after = run(d, ops);
+    assert.deepEqual([only(after).paid, only(after).left.max, only(after).total.max], [1_234_567, 4_765_433, 6_000_000]);
+    const back = run(after, undo(after));
+    assert.deepEqual([only(back).left.max, back.wedding_payments.map((p) => p.id)], [6_000_000, ["r:i1"]]);
+  }
+});
+
+test("가계부 기록 옮기기와 되돌리기: 카드값은 그대로, 기록은 가계부에서 빠졌다 돌아온다", () => {
+  const s = spend({ installment_months: 3 });
+  const d = make([item({ amount_min: 2_000_000, amount_max: 2_000_000 })], [], { spendings: [s] });
+  const bills = (x) => ["2025-12", "2026-01", "2026-02", "2026-03", "2026-04"].map((m) => cardBills(x, m).map((b) => [b.card.id, b.dueAmount]));
+  const { ops, undo } = w.payOps(only(d).lines[0], w.fromSpending(s));
+  const after = run(d, ops);
+  assert.deepEqual(bills(after), bills(d));
+  assert.deepEqual(householdSpendings(after), []);
+  const p = after.wedding_payments[0];
+  assert.deepEqual([p.spending_id, p.paid_on, p.paid_amount, p.account_id, p.installment_months, p.paid_by], ["sp1", s.date, s.amount, s.account_id, 3, "b"]);
+  const back = run(after, undo(after));
+  assert.deepEqual(bills(back), bills(d));
+  assert.deepEqual(householdSpendings(back), [s]);
+});
+
+test("같은 금액 기록은 모두 내놓고 고르지 않는다", () => {
+  const d = make([item()], [], { spendings: [spend(), spend({ id: "sp2", date: "2025-12-10" }), spend({ id: "cash", pay_kind: "cash" }), spend({ id: "off", review: ["canceled"] }), spend({ id: "won", amount: 2_000_001 }), spend({ id: "old", date: "2025-09-01" })] });
+  assert.deepEqual(w.recordsFor(d, 2_000_000, "2025-12-17").map((x) => x.id), ["sp1", "sp2"]);
+  const linked = { ...d, wedding_payments: [paid({ pay_kind: "card", spending_id: "sp1" })] };
+  assert.deepEqual(w.recordsFor(linked, 2_000_000, "2025-12-17").map((x) => x.id), ["sp2"]);
+});
+
+test("지출 하나에 맞는 결혼 결제: 금액이 하나로 정해진 안 낸 줄과, 카드로 냈는데 잇지 않은 줄", () => {
+  const two = { amount_min: 2_000_000, amount_max: 2_000_000 };
+  const items = [item(two), item({ id: "i2", name: "예복", ...two, confirmed: false, sort: 1 }), item({ id: "i3", name: "여행", confirmed: false, amount_min: 1_000_000, amount_max: 3_000_000, sort: 2 }), item({ id: "i4", name: "반지", ...two, sort: 3 }), item({ id: "i5", name: "예비비", ...two, reserve: true, sort: 4 })];
+  const card = { id: "r:i4", item_id: "i4", pay_kind: "card", account_id: "card-joint", paid_amount: 2_000_000, paid_on: "2025-12-15" };
+  const d = make(items, [paid(card)], { spendings: [spend()] });
+  assert.deepEqual(w.linesFor(d, spend()).map((l) => l.item.name), ["반지", "예식장", "예복"]);
+  assert.deepEqual(w.linesFor(d, spend({ account_id: "other" })).map((l) => l.item.name), ["예식장", "예복"]);
+  assert.deepEqual(w.linesFor(d, spend({ pay_kind: "cash", account_id: null })), []);
+  assert.deepEqual(w.linesFor({ ...d, settings: { ...d.settings, wedding_on: false } }, spend()), []);
+  assert.equal(w.paidTwin(d, spend()).item.name, "반지");
+  assert.equal(w.paidTwin(d, spend({ date: "2025-12-30" })), null);
+});
+
+test("늦게 온 카드 기록을 낸 결제에 잇고 푼다", () => {
+  const s = spend({ date: "2025-12-15", paid_by: "a" });
+  const d = make([item()], [paid({ id: "p1", amount: 2_000_000, pay_kind: "card", account_id: "card-joint", paid_amount: 2_000_000, paid_on: "2025-12-16", paid_by: "joint" }), pay()], { spendings: [s] });
+  const line = only(d).lines[0];
+  const { ops, undo } = w.linkOps(line.payment, s);
+  const after = run(d, ops);
+  const p = after.wedding_payments.find((x) => x.id === "p1");
+  // 누가 냈는지는 사람이 고른 값을 둔다
+  assert.deepEqual([p.spending_id, p.paid_on, p.paid_by], ["sp1", "2025-12-15", "joint"]);
+  const back = run(after, undo(after)).wedding_payments.find((x) => x.id === "p1");
+  assert.deepEqual([back.spending_id, back.paid_on], [null, "2025-12-16"]);
+});
+
+test("확인 필요: 이은 기록이 취소됐거나 값이 달라졌을 때만", () => {
+  const p = paid({ pay_kind: "card", account_id: "card-joint", paid_amount: 2_000_000, paid_on: "2025-12-16", spending_id: "sp1" });
+  const issue = (patch) => w.issueOf(p, spend(patch));
+  assert.equal(issue({}), null);
+  assert.equal(issue({ review: ["category"], memo: "다른 이름", paid_by: "a" }), null);
+  assert.equal(issue({ review: ["canceled"] }), "canceled");
+  for (const patch of [{ amount: 1 }, { date: "2025-12-15" }, { account_id: "x" }, { installment_months: 2 }]) assert.equal(issue(patch), "changed");
+  // 불러온 기간 밖이라 기록을 모르면 말하지 않는다
+  assert.equal(w.issueOf(p, undefined), null);
+  assert.equal(w.issueOf({ ...p, spending_id: null }, undefined), null);
+});
+
+test("항목 저장: 새 항목은 나머지 줄과 함께, 남은 돈이 생기면 나머지 줄을 채운다", () => {
+  const d = make([], []);
+  const it = item({ id: "n1" });
+  const after = run(d, w.saveItemOps(d, it, [pay({ id: "a1", item_id: "n1", amount: 500_000, rev: undefined })]));
+  assert.deepEqual(after.wedding_payments.map((p) => p.id).sort(), ["a1", "r:n1"]);
+  assert.equal(only(after).left.max, 6_000_000);
+  // 가져온 자료: 계약금만 적힌 항목의 금액을 올리면 나머지가 생긴다
+  const covered = make([item({ amount_min: 1_000_000, amount_max: 1_000_000 })], [paid({ id: "p1", amount: 1_000_000 })]);
+  const raised = run(covered, w.saveItemOps(covered, { ...covered.wedding_items[0], amount_min: 3_000_000, amount_max: 3_000_000 }, covered.wedding_payments));
+  assert.equal(only(raised).left.max, 2_000_000);
+  // 손대지 않은 줄은 보내지 않는다 — 그사이 상대가 낸 줄과 부딪치지 않게
+  assert.deepEqual(w.saveItemOps(after, after.wedding_items[0], structuredClone(after.wedding_payments)).map((o) => o.table), ["wedding_items"]);
+  // 뺀 줄은 지운다
+  const less = run(after, w.saveItemOps(after, after.wedding_items[0], after.wedding_payments.filter((p) => p.id !== "a1")));
+  assert.deepEqual(less.wedding_payments.map((p) => p.id), ["r:n1"]);
+});
+
+test("항목 지우기: 결제 줄 먼저, 낸 돈이 있으면 못 지운다", () => {
+  const d = make([item()], [pay(), pay({ id: "p1", amount: 5 })]);
+  const after = run(d, w.removeItemOps(d, "i1"));
+  assert.deepEqual([after.wedding_items, after.wedding_payments], [[], []]);
+  assert.equal(w.removeItemOps(make([item()], [paid()]), "i1"), null);
+});
+
+test("031 전 자료(표 없음)에서도 멈추지 않는다", () => {
+  const { wedding_items, wedding_payments, wedding_todos, ...bare } = base;
+  void wedding_items; void wedding_payments; void wedding_todos;
+  const { wedding_on, wedding_date, wedding_saved, ...settings } = base.settings;
+  void wedding_on; void wedding_date; void wedding_saved;
+  const old = { ...bare, settings };
+  assert.equal(w.weddingReady(old.settings), false);
+  assert.deepEqual(w.weddingDues(old), []);
+  assert.deepEqual(w.linesFor(old, spend()), []);
+});
