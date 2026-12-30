@@ -13,7 +13,7 @@ import { eul, iga, monthLabel, num, monthDay } from "@/lib/format";
 import { useMatch } from "@/lib/media";
 import { answer, useAnswered } from "@/lib/answered";
 import { earlyDues, missingSource, type EarlyDue, partnerChanges } from "@/lib/plan";
-import { FirstRun, MonthHeader } from "@/components/MonthHeader";
+import { FirstRun } from "@/components/MonthHeader";
 import { Money } from "@/components/ui";
 import { Icon } from "@/components/ds/Icon";
 import { Button } from "@/components/ds/Button";
@@ -31,6 +31,8 @@ import { PlanPane } from "@/components/plan/pane";
 import { NextMonthSheet, nextMonthAsk, nextMonthKey } from "@/components/plan/NextMonthSheet";
 import { PaydaySheet } from "@/components/plan/PaydaySheet";
 import { SalarySheet } from "@/components/plan/SalarySheet";
+import { WeddingPlan } from "@/components/wedding/WeddingPlan";
+import { WeddingViews } from "@/components/wedding/WeddingViews";
 
 /** 상대가 바꾼 기록을 어디까지 봤는지 (lib/answered) */
 const SEEN = "plan-history";
@@ -40,6 +42,14 @@ const SEEN = "plan-history";
  * 위에서부터 두 사람의 남는 돈 · 정할 것 · 같이 내는 돈 · 사람마다 자기 돈 · 가끔 쓰는 것.
  */
 export default function PlanPage() {
+  return (
+    <div className="pl-home">
+      <WeddingViews name="플랜" household={<HouseholdPlan />} wedding={<WeddingPlan />} />
+    </div>
+  );
+}
+
+function HouseholdPlan() {
   const { data, month, today, me, batch, toast, loadHistory } = useData();
   const s = data.settings;
   // 아직 시작하지 않은 달도 빈 플랜을 그대로 보여 준다 (항목·월급을 처음 저장하면 그 달이 생긴다)
@@ -250,9 +260,7 @@ export default function PlanPage() {
   );
 
   return (
-    <div className="pl-home">
-      <MonthHeader name="플랜" />
-
+    <>
       {!saved && <FirstRun inPlan />}
 
       <div className="pl-cols">
@@ -329,7 +337,7 @@ export default function PlanPage() {
       <ImportSheet open={importOpen} onOpenChange={setImportOpen} />
       <SimulationSheet open={simulationOpen} onOpenChange={setSimulationOpen} data={data} month={m} today={today} />
       </PlanPane.Provider>
-    </div>
+    </>
   );
 }
 

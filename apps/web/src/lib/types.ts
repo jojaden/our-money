@@ -56,6 +56,14 @@ export interface Settings extends Meta {
   /** 사람별 월급날 (1~31, 그달에 없는 날이면 말일) */
   payday_a?: number;
   payday_b?: number;
+  /**
+   * 결혼 준비를 화면에 보일까 (migrations/031). 꺼도 적은 것은 남는다.
+   * 칸이 없으면(undefined) 031 전 DB 라 쓸 수 없다 — weddingReady() 로 읽는다. defaultSettings 에 넣지 않는다
+   */
+  wedding_on?: boolean;
+  wedding_date?: string | null;
+  /** 결혼 준비로 모아 둔 돈 */
+  wedding_saved?: number | null;
 }
 
 export interface Account extends Meta {
@@ -324,6 +332,65 @@ export interface User {
   card_order?: CardOrder;
 }
 
+export type WeddingTiming = "before" | "day" | "after";
+export type WeddingSource = "ours" | "gift";
+
+/** 결혼 준비 항목 (migrations/031) */
+export interface WeddingItem extends Meta {
+  id: string;
+  name: string;
+  /** 묶음 이름 — 같은 이름끼리 모아 보인다 */
+  group_name: string;
+  /** 금액이 정해졌는가. 정해졌으면 min 과 max 가 같다 */
+  confirmed: boolean;
+  amount_min: number;
+  amount_max: number;
+  /** 인원 × 한 사람 값으로 적은 항목. 곱한 값이 amount_min·max 다 */
+  people: number | null;
+  unit_price: number | null;
+  /** before 식 전 / day 식 당일 / after 식이 끝나고 */
+  timing: WeddingTiming;
+  /** ours 우리 돈 / gift 축의금 */
+  source: WeddingSource;
+  /** 예비비: 금액에는 들지만 낼 것으로 세지 않는다 */
+  reserve: boolean;
+  note: string;
+  sort: number;
+}
+
+/** 항목을 나눠 내는 한 번 (migrations/031) */
+export interface WeddingPayment extends Meta {
+  id: string;
+  item_id: string;
+  /** 계약금·중도금·잔금. 비면 항목 이름으로 보인다 */
+  name: string;
+  /** 낼 금액. null 은 나머지 전부 — 항목마다 `r:${item_id}` 한 줄뿐이고, 내고 나서도 null 그대로다 */
+  amount: number | null;
+  due_on: string | null;
+  pay_kind: PayKind | null;
+  account_id: string | null;
+  installment_months: number;
+  paid_on: string | null;
+  paid_amount: number | null;
+  /** 낸 사람. 기록만 하고 정산에 쓰지 않는다 */
+  paid_by: Owner | null;
+  /** 가계부에서 옮긴 지출. 이어진 지출은 생활비·예산·정산에서 빠진다 */
+  spending_id: string | null;
+  sort: number;
+}
+
+/** 결혼 준비 할 일 — 돈이 들지 않는 것 (migrations/031) */
+export interface WeddingTodo extends Meta {
+  id: string;
+  title: string;
+  owner: Owner;
+  /** 언제까지. 비우면 날짜 없이 보인다 */
+  due_on: string | null;
+  done_on: string | null;
+  done_by: Person | null;
+  sort: number;
+}
+
 export interface Data {
   settings: Settings;
   accounts: Account[];
@@ -337,6 +404,9 @@ export interface Data {
   events: CalEvent[];
   nudges: Nudge[];
   month_inflows: MonthInflow[];
+  wedding_items: WeddingItem[];
+  wedding_payments: WeddingPayment[];
+  wedding_todos: WeddingTodo[];
 }
 
 export type TableName = Exclude<keyof Data, "settings"> | "settings";

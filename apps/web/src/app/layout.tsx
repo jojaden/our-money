@@ -13,6 +13,7 @@ import "./home.css";
 import "./plan.css";
 import "./check.css";
 import "./ledger.css";
+import "./wedding.css";
 
 
 export const metadata: Metadata = {

@@ -5,6 +5,7 @@
 // - 나갈 돈 전날 저녁 8시: 내일 저절로 나가는 고정비·저축과 카드값 (나와 공동 몫, 아직 나갔다고 표시하지 않은 것)
 // - 오늘 요약 아침 8시: 그날 시작하는 내 일정·공동 일정(끝낸 할 일 빼고)과 그날 기한인 나갈 돈을 한 알림으로.
 //   당일(0일 전) 일정 미리 알림도 함께 넘기고, 같은 날 요약을 실제로 띄웠으면 폰이 건너뛴다(core remind/Reminder.kt) — 띄웠는지는 폰만 안다.
+// - 결혼 준비 전날 저녁 8시와 그날 요약: 낼 날이 된 결제와 할 일의 이름만(금액은 넣지 않는다). 설치된 앱이 아는 due·check 로 보낸다
 //   ch 는 예전 앱도 아는 event·due 를 쓰고, 새 앱은 id 의 "t:" 를 보고 '오늘 요약' 채널로 띄운다.
 
 import type { CalEvent, Data, Person } from "./types";
@@ -12,6 +13,7 @@ import type { PaydayGroup, Task } from "./tasks";
 import { addDays, eventTodo, occurrences, timeText } from "./calendar";
 import { cardBills, checkId, findCheck, monthRow, nameOf, paydayDate } from "./calc";
 import { dateWithDay, num, parseYmd, ymd } from "./format";
+import { weddingDates } from "./wedding";
 
 export interface Reminder {
   /** 같은 알림이면 다시 보내도 같은 id (폰이 한 번만 띄운다) */
@@ -138,9 +140,26 @@ export function reminders(data: Data, me: Person, today: string, months: MonthTa
     });
   }
 
+  const wedding = new Map<string, string[]>();
+  for (const w of weddingDates(data)) {
+    if (w.date < today || w.date > addDays(until, 1) || !mine(me, w.owner)) continue;
+    wedding.set(w.date, [...(wedding.get(w.date) ?? []), w.title]);
+  }
+  for (const [due, names] of wedding) {
+    if (due === today) continue;
+    out.push({
+      id: `w:${me}:${due}`,
+      at: `${addDays(due, -1)}T${EVENING}`,
+      ch: "due",
+      title: `내일 결혼 준비 ${names.length}건`,
+      body: `${names.slice(0, 2).join(" · ")}${names.length > 2 ? ` 외 ${names.length - 2}건` : ""}`,
+      open: "check",
+    });
+  }
+
   // 오늘 요약 — 그날 시작하는 일정과 그날 기한인 나갈 돈
-  const day = new Map<string, { events: string[]; dues: Due[] }>();
-  const at = (d: string) => day.get(d) ?? (day.set(d, { events: [], dues: [] }), day.get(d)!);
+  const day = new Map<string, { events: string[]; dues: Due[]; wedding: string[] }>();
+  const at = (d: string) => day.get(d) ?? (day.set(d, { events: [], dues: [], wedding: [] }), day.get(d)!);
   for (const e of data.events) {
     if (!mine(me, e.owner) || early(e)) continue;
     for (const o of occurrences(e, today, until)) {
@@ -150,10 +169,11 @@ export function reminders(data: Data, me: Person, today: string, months: MonthTa
     }
   }
   for (const [d, list] of byDay) if (d <= until) at(d).dues.push(...list);
-  for (const [d, { events, dues }] of day) {
-    if (events.length === 0 && dues.length === 0) continue;
-    const head = [events.length > 0 && `일정 ${events.length}개`, dues.length > 0 && `나갈 돈 ${dues.length}건 · ${num(dues.reduce((a, t) => a + t.amount, 0))}원`].filter(Boolean).join(" · ");
-    const names = [...events, ...dues.map((t) => (t.card ? `${t.name} 카드값` : t.name))];
+  for (const [d, list] of wedding) if (d <= until) at(d).wedding.push(...list);
+  for (const [d, { events, dues, wedding }] of day) {
+    if (events.length === 0 && dues.length === 0 && wedding.length === 0) continue;
+    const head = [events.length > 0 && `일정 ${events.length}개`, dues.length > 0 && `나갈 돈 ${dues.length}건 · ${num(dues.reduce((a, t) => a + t.amount, 0))}원`, wedding.length > 0 && `결혼 준비 ${wedding.length}건`].filter(Boolean).join(" · ");
+    const names = [...events, ...dues.map((t) => (t.card ? `${t.name} 카드값` : t.name)), ...wedding];
     out.push({
       id: `t:${me}:${d}`,
       at: `${d}T${EARLY}`,

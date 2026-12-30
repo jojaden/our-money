@@ -3,13 +3,14 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ArrangePage, CardOrder, Check, Data, HistoryRow, Month, MonthItem, Person, Row, Spending, TableName } from "./types";
 import { readOutbox, saveOutbox } from "./outbox";
-import { getRepo, hasSupabase, currentMember, supabase, LIST_TABLES, SNAPSHOT_KEY, ConflictError, RetryableError, upsertOp, deleteOp, type Change, type Op } from "./repo";
-import { addMonths, currentMonth, latestMonthBefore, monthRow, nameOf, paydayDate, paydayNextOf, periodOf, startItems, snapshotItems, withUserNames } from "./calc";
+import { getRepo, hasSupabase, currentMember, supabase, LIST_TABLES, SNAPSHOT_KEY, WEDDING_TABLES, withoutWedding, ConflictError, RetryableError, upsertOp, deleteOp, type Change, type Op } from "./repo";
+import { addMonths, currentMonth, householdSpendings, latestMonthBefore, monthRow, nameOf, paydayDate, paydayNextOf, periodOf, startItems, snapshotItems, withUserNames } from "./calc";
 import { createMonthMotion } from "./monthMotion";
 import { claimApp, haptic, hideFromApp } from "./native";
 import { markArrival } from "./fresh";
 import { isDay } from "./calendar";
 import { num, ymd } from "./format";
+import { weddingReady } from "./wedding";
 
 type Auth =
   | { state: "loading" }
@@ -65,7 +66,10 @@ export function finishQueuedToasts(toasts: Toast[], count: number, id: number): 
 
 interface Store {
   auth: Auth;
+  /** 결혼 준비로 옮긴 지출은 여기 없다 — moved 에 있고, latest() 는 모두 준다 */
   data: Data | null;
+  /** 결혼 준비로 옮긴 지출 (id → 지출). 불러온 기간의 것만 */
+  moved: ReadonlyMap<string, Spending>;
   loaded: Loaded | null;
   error: string | null;
   me: Person;
@@ -101,7 +105,7 @@ interface Store {
   batchResult: (ops: Op[], opts?: { quiet?: boolean }) => Promise<SaveResult>;
   /** 보내지 못하고 폰에 보관 중인 저장 수 (연결되면 자동으로 보낸다). 보내는 중인 것은 세지 않는다 */
   pending: number;
-  /** 부르는 순간의 데이터 — 알림의 되돌리기처럼 그린 뒤 한참 지나 부르는 곳이 지금 줄을 읽는다 */
+  /** 부르는 순간의 데이터(결혼 준비로 옮긴 지출까지) — 알림의 되돌리기처럼 그린 뒤 한참 지나 부르는 곳이 지금 줄을 읽는다 */
   latest: () => Data | null;
   /** 아직 서버가 받았다고 하지 않은 저장 수 (보내는 중 + 보관 중) — 로그아웃 전에 묻는 데 쓴다 */
   unsent: () => number;
@@ -181,7 +185,11 @@ interface Snapshot {
 function readSnapshot(): Snapshot | null {
   try {
     const v = JSON.parse(localStorage.getItem(SNAPSHOT_KEY) ?? "null") as Partial<Snapshot> | null;
-    // 표가 새로 생기기 전에 남긴 저장본은 버린다 (없는 표를 읽다 멈추지 않게)
+    // 결혼 준비 표(031)가 생기기 전 저장본은 빈 목록으로 채워 연다 — 웹을 올린 날에도 연결 없이 열리게
+    // 옛 웹은 표 없이 설정 칸만 남기므로, 그 칸도 떼어 아직 받지 않은 것을 '없음'으로 보이지 않게 한다
+    if (v?.data?.settings && WEDDING_TABLES.some((t) => !v.data![t])) v.data.settings = withoutWedding(v.data.settings);
+    if (v?.data) for (const t of WEDDING_TABLES) v.data[t] ??= [];
+    // 그 밖의 표가 새로 생기기 전에 남긴 저장본은 버린다 (없는 표를 읽다 멈추지 않게)
     return v && typeof v.email === "string" && (v.person === "a" || v.person === "b") && v.data?.settings && LIST_TABLES.every((t) => Array.isArray(v.data?.[t]))
       ? (v as Snapshot)
       : null;
@@ -201,8 +209,11 @@ function writeSnapshot(v: Snapshot | null) {
   }
 }
 
+/** 결혼 준비 칸은 표까지 모두 읽은 전체 불러오기만 켠다. 실시간·저장 결과로 온 설정 줄이 먼저 켜지 않게 뗀다 */
+const keepGate = (now: Data["settings"], next: Data["settings"]) => (weddingReady(now) ? next : withoutWedding(next));
+
 function applyLocal<T extends TableName>(d: Data, table: T, rows: Row<T>[], ignoreDuplicates?: boolean): Data {
-  if (table === "settings") return { ...d, settings: { ...d.settings, ...(rows[0] as Data["settings"]) } };
+  if (table === "settings") return { ...d, settings: keepGate(d.settings, { ...d.settings, ...(rows[0] as Data["settings"]) }) };
   const key = table as (typeof LIST_TABLES)[number];
   const list = [...(d[key] as unknown as { id: string }[])];
   for (const row of rows as unknown as { id: string }[]) {
@@ -255,7 +266,7 @@ function mergeServer(d: Data, table: TableName, rows: Revved[]): Data {
   if (table === "settings") {
     const row = rows[0] as unknown as Data["settings"] | undefined;
     if (!row || (d.settings.rev ?? 0) > (row.rev ?? 0)) return d;
-    return { ...d, settings: { ...d.settings, ...row } };
+    return { ...d, settings: keepGate(d.settings, { ...d.settings, ...row }) };
   }
   const key = table as (typeof LIST_TABLES)[number];
   const list = [...(d[key] as unknown as Revved[])];
@@ -376,7 +387,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               const spendings = [...recent, ...d.spendings.filter((row) => row.date < from && !have.has(row.id))];
               return applyOpsLocal({ ...d, spendings }, pend, table);
             }
-            return applyOpsLocal(table === "settings" ? { ...d, settings: rows as Data["settings"] } : { ...d, [table]: rows }, pend, table);
+            return applyOpsLocal(table === "settings" ? { ...d, settings: keepGate(d.settings, rows as Data["settings"]) } : { ...d, [table]: rows }, pend, table);
           });
           return;
         }
@@ -412,7 +423,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [repo, openAt],
   );
 
-  const exportSpendings = useCallback(async () => (repo ? repo.exportSpendings() : []), [repo]);
   const loadHistory = useCallback(async (before: number | null) => (repo ? repo.history(before) : []), [repo]);
 
   // 이 기기 저장본이 있으면 서버를 기다리지 않고 바로 그린다 (그리기 전에 — 로딩 화면이 스치지 않게).
@@ -428,6 +438,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     dataNow.current = data;
   }, [data]);
   const latest = useCallback(() => dataNow.current, []);
+  const exportSpendings = useCallback(async () => {
+    if (!repo) return [];
+    const spendings = await repo.exportSpendings();
+    return householdSpendings({ spendings, wedding_payments: latest()?.wedding_payments ?? [] });
+  }, [repo, latest]);
   useLayoutEffect(() => {
     if (!repo || !hasSupabase) return;
     const snap = readSnapshot();
@@ -526,6 +541,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
   }, [repo, openAt]);
 
+  const onChange = useRef<(c: Change) => void>(() => {});
   // 데이터 로드와 실시간 동기화: 처음엔 전체, 그다음엔 바뀐 테이블만. 저장본으로 열었으면 계정 확인과 함께 바로 시작한다
   const live = auth.state === "member" ? auth.email : auth.state === "demo" ? "demo" : null;
   useEffect(() => {
@@ -534,7 +550,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     let timer: number | undefined;
     let whole = false;
     let waiting: TableName | undefined;
-    const unsub = repo.subscribe((c) => {
+    onChange.current = (c) => {
       // 바뀐 줄을 바로 붙인다. 무엇이 바뀌었는지 모를 때만 다시 읽는다
       if (c.type !== "RELOAD") {
         arrived.current = [...arrived.current.slice(-199), { n: ++arrivedN.current, c }];
@@ -544,6 +560,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           if (c.type === "INSERT" && c.table === "spendings" && document.visibilityState === "visible" && !d.spendings.some((x) => x.id === c.row.id)) markArrival(String(c.row.id));
           return applyChange(d, c);
         });
+        // 앱을 켜 둔 사이 031 이 실행됐다 — 표까지 다시 읽어야 켜진다
+        const now = dataNow.current;
+        if (c.type !== "DELETE" && c.table === "settings" && now && !weddingReady(now.settings) && weddingReady(c.row as unknown as Data["settings"])) void reload();
         return;
       }
       window.clearTimeout(timer);
@@ -556,7 +575,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         waiting = undefined;
         void reload(table);
       }, 200);
-    });
+    };
+    const unsub = repo.subscribe((c) => onChange.current(c));
     // 앱으로·연결이 돌아왔을 때: 실시간 연결이 끊겼을 수 있으니 30초 이상 지났으면(처음 받기가 실패했으면) 전체를 다시
     const onFocus = () => {
       if (Date.now() - lastFull.current > 30_000) void reload();
@@ -591,6 +611,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       window.clearTimeout(timer);
     };
   }, [repo, live, reload]);
+
+  // 결혼 준비 표는 있는 것을 확인한 뒤에 구독한다 — 031 전 DB 에 없는 표를 구독하면 연결을 계속 다시 시도한다
+  const weddingOn = data !== null && weddingReady(data.settings);
+  useEffect(() => {
+    if (!repo || !live || !weddingOn) return;
+    return repo.subscribe((c) => onChange.current(c), true);
+  }, [repo, live, weddingOn]);
 
   // 서버에서 전부 받은 뒤의 내용을 이 기기에 남긴다 (바뀔 때마다, 몰아서 1초 뒤에)
   const snapEmail = auth.state === "member" && !auth.saved && loaded === "full" ? auth.email : null;
@@ -1086,12 +1113,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [upsert, me, toast],
   );
 
-  // 화면에는 각자 계정의 이름을 쓴다 (계산과 저장은 원본 data 로)
-  const view = useMemo(() => (data ? withUserNames(data) : null), [data]);
+  // 화면에는 각자 계정의 이름을 쓰고, 결혼 준비로 옮긴 지출은 뺀다 (계산과 저장은 원본 data 로)
+  const view = useMemo(() => (data ? { ...withUserNames(data), spendings: householdSpendings(data) } : null), [data]);
+  const moved = useMemo(() => {
+    const ids = new Set(data?.wedding_payments.map((p) => p.spending_id));
+    return new Map((data?.spendings ?? []).filter((s) => ids.has(s.id)).map((s) => [s.id, s]));
+  }, [data]);
 
   const value: Store = {
     auth,
     data: view,
+    moved,
     loaded,
     error,
     me,

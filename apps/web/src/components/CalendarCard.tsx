@@ -199,7 +199,7 @@ export function CalendarCard({
               const plainCount = showChecks ? ms.filter((m) => m.event && !m.event.todo && !(ranged(m) && m.occ!.end !== d)).length : 0;
               const plainOwners = showChecks ? [...new Set(ms.filter((m) => m.event && !m.event.todo).map((m) => m.event!.owner))].slice(0, 3) : [];
               // 체크: 카드값·이체·납부, 그리고 그날 끝낼 할 일 일정(기간이면 끝나는 날) — 위젯과 같은 기준
-              const checks = ms.filter((m) => m.kind === "card" || m.kind === "item");
+              const checks = ms.filter((m) => m.kind === "card" || m.kind === "item" || m.kind === "wedding");
               const checkMarks = ms.filter((m) => isCheckOn(m, d));
               const doneCount = checkMarks.filter(done).length;
               const unpaid = checks.filter((m) => !done(m)).length;

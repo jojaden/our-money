@@ -62,6 +62,7 @@ export function Sheet({
   className = "",
   keep,
   page,
+  typing,
   host,
   onBlocked,
 }: {
@@ -83,6 +84,8 @@ export function Sheet({
    * 데스크톱(1024px~)은 가운데 카드로 둔다.
    */
   page?: boolean;
+  /** 바닥 시트인데 금액·날짜를 적는 칸이 있으면 true — 키보드가 뜨면 시트가 그 위로 올라온다. 끌어내려 닫는 짧은 창에만 쓴다 */
+  typing?: boolean;
   /**
    * 주면 시트 대신 이 자리에 판으로 연다(넓은 화면의 목록-상세). 열린 채 주었다 뺐다 해도 내용의 상태와 뒤로 가기 기록은 그대로.
    * 판은 화면을 막지 않아, 바깥을 누르면 판을 닫은 뒤 그 일을 한다. 적던 내용이 있으면 하지 않고 판으로 초점을 옮긴다.
@@ -95,7 +98,7 @@ export function Sheet({
   const titleId = useId();
   useBackToClose(open, onOpenChange, () => onOpenChange(false));
   const content = useRef<HTMLDivElement>(null);
-  usePageViewport(open && !!page && !pane, content);
+  usePageViewport(open && (!!page || !!typing) && !pane, content);
   // 연 곳 기억: Drawer.Trigger 없이 open 으로 열어 Radix 가 돌려줄 곳을 모른다 — 열리는 순간의 초점을 잡아 두고, 닫히면(Esc·뒤로 가기·닫기·바깥) 그리로 돌려준다
   const opener = useRef<HTMLElement | null>(null);
   const group = useRef<HTMLElement | null>(null);
@@ -232,7 +235,7 @@ export function Sheet({
         <Drawer.Overlay className="sheet-overlay" onClick={keep ? nudge : page ? () => onOpenChange(false) : undefined} />
         <Drawer.Content
           ref={content}
-          className={`sheet ${page ? "page " : ""}${className}`}
+          className={`sheet ${page ? "page " : typing ? "typing " : ""}${className}`}
           aria-describedby={undefined}
           onOpenAutoFocus={(event) => {
             event.preventDefault();

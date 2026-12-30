@@ -661,10 +661,13 @@ function shiftMonths(date: string, n: number): string {
  * (예산·카드값·정산 모두 이 금액). 2회차부터는 산 날과 같은 날짜에 둔다.
  */
 export function spendingsIn(data: Data, month: string, c: number | Cycle = data.settings.cycle_start): MonthSpending[] {
-  const cy = cycleFrom(c);
+  return spreadIn(householdSpendings(data), month, cycleFrom(c));
+}
+
+function spreadIn(rows: Spending[], month: string, cy: Cycle): MonthSpending[] {
   const p = cy.period(month);
   const out: MonthSpending[] = [];
-  for (const x of data.spendings) {
+  for (const x of rows) {
     const n = installmentsOf(x);
     if (n === 1) {
       if (inPeriod(x.date, p)) out.push(x);
@@ -678,9 +681,25 @@ export function spendingsIn(data: Data, month: string, c: number | Cycle = data.
   return out.sort((x, y) => (x.date === y.date ? y.created_at.localeCompare(x.created_at) : y.date.localeCompare(x.date)));
 }
 
+/** 결혼 준비로 옮긴 지출(migrations/031)을 뺀 가계 지출. 옮긴 줄은 지우지 않고 이어 두므로 가계 계산은 모두 이것을 거친다 */
+export function householdSpendings(data: Pick<Data, "spendings" | "wedding_payments">): Spending[] {
+  // 031 전 자료에는 표가 없다
+  const moved = new Set((data.wedding_payments ?? []).flatMap((p) => p.spending_id ?? []));
+  return moved.size ? data.spendings.filter((x) => !moved.has(x.id)) : data.spendings;
+}
+
+/** 카드로 낸 결혼 결제를 지출 모양으로 — 할부와 이용기간을 지출과 똑같이 나눠 카드값에 넣는다 */
+function weddingCharges(data: Data): Spending[] {
+  return (data.wedding_payments ?? []).flatMap((p) =>
+    p.pay_kind === "card" && p.paid_on && p.paid_amount
+      ? [{ id: p.id, date: p.paid_on, amount: p.paid_amount, category_id: null, pay_kind: "card" as const, account_id: p.account_id, owner: "joint" as const, paid_by: "a" as const, memo: p.name, created_at: p.created_at ?? "", installment_months: p.installment_months }]
+      : [],
+  );
+}
+
 /** 전체 기간에서 확인이 필요한 원거래. 할부도 구매 날짜와 전액으로 한 번만 표시한다. */
-export function spendingsToReview(data: Pick<Data, "spendings">): Spending[] {
-  return data.spendings
+export function spendingsToReview(data: Pick<Data, "spendings" | "wedding_payments">): Spending[] {
+  return householdSpendings(data)
     .filter((row) => row.review?.length)
     .sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
 }
@@ -795,11 +814,15 @@ export function categoryUse(data: Data, month: string): CategoryUse[] {
 
 export interface CardBill {
   card: Account;
-  /** 이번 달에 결제되는 금액 (지난 기간 사용분) */
+  /** 이번 달에 결제되는 금액 (지난 기간 사용분). 결혼 준비로 카드에 낸 돈까지 든, 통장에서 실제로 나가는 합계 */
   dueAmount: number;
+  /** dueAmount 중 결혼 준비 */
+  dueWedding: number;
   dueDate: string | null;
   /** 이번 기간에 쌓이는 중인 금액 (다음 달 청구). 이용기간을 정한 카드는 다음 결제분 */
   usingAmount: number;
+  /** usingAmount 중 결혼 준비 */
+  usingWedding: number;
   billing: Account | null;
   /** 이번 결제분의 이용기간 (이용기간 시작일을 정한 카드만) */
   usage: { start: string; last: string } | null;
@@ -810,14 +833,15 @@ export function actualAmount(i: Pick<MonthItem, "amount" | "paid" | "paid_amount
   return i.paid && i.paid_amount != null ? i.paid_amount : i.amount;
 }
 
+const onCard = (rows: MonthSpending[], cardId: string) => rows.filter((x) => x.pay_kind === "card" && x.account_id === cardId);
 const cardRows = (data: Data, cardId: string, key: string, cy: Cycle | null): MonthSpending[] =>
-  spendingsIn(data, key, cy ?? data.settings.cycle_start).filter((x) => x.pay_kind === "card" && x.account_id === cardId);
+  onCard(spendingsIn(data, key, cy ?? data.settings.cycle_start), cardId);
 
 /**
- * 그 카드로 key 기간에 쓴 금액 + 그 카드로 나간 자동결제 고정비.
+ * 그 카드로 key 기간에 쓴 금액 + 그 카드로 나간 자동결제 고정비 + 결혼 준비로 낸 금액(wedding).
  * 이용기간(cy)이 있으면 고정비는 카드에 찍힌 날(chargeDate)로 기간을 가르고, 없으면 그 공동 달의 항목이다.
  */
-function cardUsage(data: Data, cardId: string, key: string, cy: Cycle | null): number {
+function cardUsage(data: Data, cardId: string, key: string, cy: Cycle | null): { total: number; wedding: number } {
   const cs = data.settings.cycle_start;
   const p = cy ? cy.period(key) : null;
   const spent = sum(cardRows(data, cardId, key, cy), (x) => x.amount);
@@ -831,7 +855,8 @@ function cardUsage(data: Data, cardId: string, key: string, cy: Cycle | null): n
     data.month_items.filter((i) => !i.skipped && (p ? inPeriod(chargeDate(i, cs), p) : i.month === key)),
     (i) => cardShare(i, cardId, ratioOf),
   );
-  return spent + fixed;
+  const wedding = sum(onCard(spreadIn(weddingCharges(data), key, cy ?? dayCycle(cs)), cardId), (x) => x.amount);
+  return { total: spent + fixed + wedding, wedding };
 }
 
 /**
@@ -866,11 +891,15 @@ export function cardBills(data: Data, month: string): CardBill[] {
     .map((card) => {
       const { dueDate, cy, key } = billCycle(card, month, cs);
       const p = cy?.period(key);
+      const due = cardUsage(data, card.id, key, cy);
+      const using = cardUsage(data, card.id, addMonths(key, 1), cy);
       return {
         card,
-        dueAmount: cardUsage(data, card.id, key, cy),
+        dueAmount: due.total,
+        dueWedding: due.wedding,
         dueDate,
-        usingAmount: cardUsage(data, card.id, addMonths(key, 1), cy),
+        usingAmount: using.total,
+        usingWedding: using.wedding,
         billing: card.billing_account_id ? acc.get(card.billing_account_id) ?? null : null,
         usage: p ? { start: p.start, last: p.last } : null,
       };
@@ -886,7 +915,7 @@ function billCycle(card: Account, month: string, cs: number) {
   return { dueDate, cy, key };
 }
 
-/** 그 달 카드값(cardBills 의 dueAmount)에 든 지출 기록. 나머지는 그 카드로 자동결제한 고정비다 */
+/** 그 달 카드값(cardBills 의 dueAmount)에 든 지출 기록. 나머지는 결혼 준비(dueWedding)와 그 카드로 자동결제한 고정비다 */
 export function cardBillRows(data: Data, month: string, card: Account): MonthSpending[] {
   const { cy, key } = billCycle(card, month, data.settings.cycle_start);
   return cardRows(data, card.id, key, cy);

@@ -8,6 +8,7 @@ import { PAY_KIND_LABEL, type Data } from "@/lib/types";
 import { monthLabel, num, shortDate } from "@/lib/format";
 import { balanceNote, billNote } from "@/lib/home";
 import { useData } from "@/lib/store";
+import { billSplit } from "@/lib/wedding";
 import { Icon } from "./ds/Icon";
 import { Progress, drawMeter, useTween } from "./ds/Progress";
 import { Sheet } from "./ds/Sheet";
@@ -145,6 +146,7 @@ export function CardBillsRow({ bills }: { bills: CardBill[] }) {
   const note = billNote(bills, month, today);
   const due = sum(bills, (b) => b.dueAmount);
   if (!note) return null;
+  const split = billSplit(note.amount, note.wedding);
   const go = (href: string) => {
     afterSheet(() => router.push(href));
     setOpen(false);
@@ -156,6 +158,7 @@ export function CardBillsRow({ bills }: { bills: CardBill[] }) {
         <div>
           <div className="t">{note.title}</div>
           <div className={note.soon ? "s wrap soon" : "s wrap"}>{note.sub}</div>
+          {split && <div className="s wrap">{split}</div>}
         </div>
       </ListRow>
       <Sheet open={open} onOpenChange={setOpen} title="카드값" keep={false} footer={
@@ -171,10 +174,12 @@ export function CardBillsRow({ bills }: { bills: CardBill[] }) {
               <div>
                 <div className="t">{b.card.name}</div>
                 <div className="s wrap">{!b.dueDate ? "결제일 미지정" : b.dueAmount ? `${shortDate(b.dueDate)} 결제` : "이달 결제분 없음"}</div>
+                {b.dueWedding > 0 && <div className="s wrap">{billSplit(b.dueAmount, b.dueWedding)}</div>}
               </div>
             </ListRow>
             <p className="home-note">{b.usage ? `${shortDate(b.usage.start)}~${shortDate(b.usage.last)} 사용분` : b.billing?.name}</p>
             <div className="home-pair stat">{b.usage ? "다음 결제" : "쓰는 중"}<Money value={b.usingAmount} /></div>
+            {b.usingWedding > 0 && <p className="home-note">{billSplit(b.usingAmount, b.usingWedding)}</p>}
           </div>
         ))}
       </Sheet>

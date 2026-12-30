@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { Data, Person, ReviewField, Spending } from "@/lib/types";
 import { useData } from "@/lib/store";
+import { paidTwin, weddingShown } from "@/lib/wedding";
 import { addMonths, currentMonth, periodOf } from "@/lib/calc";
 import { eul, parseYmd, ro, ymd } from "@/lib/format";
 import { guessFromMemo } from "@/lib/categories";
@@ -48,13 +49,13 @@ function cardOf(data: Data, n: AppSpend, archived = false) {
 }
 
 /** 결제 알림으로 적는 카드 지출 — 아는 칸은 채우고 모르는 칸은 "확인 필요"(review, supabase/migrations/010)로 */
-function spendOf(data: Data, me: Person, n: AppSpend): Spending {
+function spendOf(data: Data, all: Data, me: Person, n: AppSpend): Spending {
   const card = cardOf(data, n);
   const memo = n.merchant ?? "";
   // 같은 가게의 지난 기록이 있으면 분류·누구 돈을 그대로 따른다
   const g = guessFromMemo(data, memo);
   const date = ymd(new Date(n.at));
-  const dup = data.spendings.some((s) => s.date === date && s.amount === n.amount && s.pay_kind === "card" && (!card || s.account_id === card.id));
+  const dup = all.spendings.some((s) => s.date === date && s.amount === n.amount && s.pay_kind === "card" && (!card || s.account_id === card.id));
   // 할부는 DB 가 받는 1~60개월만 — 그 밖이면 일시불로 두고 확인 필요
   const months = n.months !== null && n.months >= 1 && n.months <= MAX_MONTHS ? n.months : null;
   const review: ReviewField[] = [];
@@ -63,8 +64,7 @@ function spendOf(data: Data, me: Person, n: AppSpend): Spending {
   if (!g.from) review.push("owner");
   if (months === null) review.push("installment");
   if (!memo) review.push("merchant");
-  if (dup) review.push("duplicate");
-  return {
+  const row: Spending = {
     id: n.id,
     date,
     amount: n.amount,
@@ -79,6 +79,9 @@ function spendOf(data: Data, me: Person, n: AppSpend): Spending {
     installment_months: months ?? 1,
     review,
   };
+  // 냈다고 먼저 적은 결혼 준비 결제의 알림이 늦게 왔을 수도 있다 — 저절로 잇지 않고 사람이 보고 옮긴다
+  if (dup || paidTwin(all, row)) review.push("duplicate");
+  return row;
 }
 
 /** 취소 알림이 가리키는 원래 기록 — 같은 금액의 카드 기록 중 60일 안에서 가장 최근 (카드·가게 이름을 알면 그것도 같아야) */
@@ -99,7 +102,7 @@ function canceledOf(data: Data, n: AppSpend): Spending | undefined {
  * - 할 일과 맞지 않은 카드 결제는 가계부에 "확인 필요"로 적고(아는 칸은 채움), 취소 알림은 원래 기록에 "승인 취소 알림"을 단다.
  */
 export function NoticeSync() {
-  const { data, today, me, toast, toggleCheck, upsert, remove } = useData();
+  const { data, today, me, toast, toggleCheck, upsert, remove, latest: raw } = useData();
   const month = currentMonth(data.settings.cycle_start, today);
   const cur = useTasks(month);
   const prev = useTasks(addMonths(month, -1));
@@ -138,11 +141,13 @@ export function NoticeSync() {
         }
       }
       const d = latestData.current;
+      // 결혼 준비로 옮긴 기록은 data 에 없다 — 같은 알림을 또 적거나 취소를 놓치지 않게 모두 본다
+      const all = raw() ?? d;
       // 이미 적은 것(앱이 지우기 전에 다시 보낸 것)은 건너뛰고, DB 가 받지 않는 금액은 버린다
       const rows = spends
-        .filter((n) => !n.cancel && !d.spendings.some((s) => s.id === n.id) && Number.isInteger(n.amount) && n.amount >= 1 && n.amount <= MAX_SPENDING)
-        .map((n) => spendOf(d, me, n));
-      const canceled = spends.filter((n) => n.cancel).map((n) => canceledOf(d, n)).filter((s): s is Spending => Boolean(s));
+        .filter((n) => !n.cancel && !all.spendings.some((s) => s.id === n.id) && Number.isInteger(n.amount) && n.amount >= 1 && n.amount <= MAX_SPENDING)
+        .map((n) => spendOf(d, all, me, n));
+      const canceled = spends.filter((n) => n.cancel).map((n) => canceledOf(all, n)).filter((s): s is Spending => Boolean(s));
       // 체크(보낼 저장에 바로 들어간다)·취소·건너뛴 것은 앱에서 바로 지우고, 새로 적는 지출은 저장이 끝난 뒤에 지운다
       // (저장이 거절되면 앱에 남아 다음에 다시 받는다)
       const writing = new Set(rows.map((r) => r.id));
@@ -164,9 +169,11 @@ export function NoticeSync() {
         });
       }
       if (canceled.length > 0) {
+        // 옮긴 기록의 확인 표시는 결혼 준비 화면에만 나온다
+        const hidden = !weddingShown(d.settings) && canceled.some((s) => all.wedding_payments?.some((p) => p.spending_id === s.id));
         // 지우지 않고 "승인 취소 알림"만 단다 — 사람이 보고 지운다 (되돌리기는 원래 줄로)
         void upsert("spendings", canceled.map((s) => ({ ...s, review: [...new Set([...(s.review ?? []), "canceled" as const])] }))).then((ok) => {
-          if (ok) toast(`카드 취소 알림이 와서 ${canceled.length}건에 확인 표시를 달았어요`, () => void upsert("spendings", canceled.map((s) => ({ ...s, review: s.review ?? [] }))));
+          if (ok) toast(`카드 취소 알림이 와서 ${canceled.length}건에 확인 표시를 달았어요${hidden ? " · 설정에서 결혼 준비를 켜면 볼 수 있어요" : ""}`, () => void upsert("spendings", canceled.map((s) => ({ ...s, review: s.review ?? [] }))));
         });
       }
     });
@@ -177,7 +184,7 @@ export function NoticeSync() {
       off();
       window.removeEventListener("ourmoney-resume", ask);
     };
-  }, [toast, me, upsert, remove]);
+  }, [toast, me, upsert, remove, raw]);
 
   return null;
 }

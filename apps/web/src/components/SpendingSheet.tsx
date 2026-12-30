@@ -26,6 +26,7 @@ import { Segmented } from "./ds/Segmented";
 import { RadioGroup, radioTab } from "./ds/RadioGroup";
 import { amountError, MAX_SPENDING } from "./ds/logic";
 import { InlineAlert } from "./ds/InlineAlert";
+import { MoveBox } from "./wedding/MoveBox";
 import { AmountInput } from "./ds/AmountInput";
 import { still, tokens } from "./Morph";
 import { MiniCard } from "./pass";
@@ -464,6 +465,7 @@ export function SpendingSheet({ open, session, onOpenChange, editing, host }: { 
       )}
       {lost && <InlineAlert error>{lost}</InlineAlert>}
       {editing?.review?.length ? <InlineAlert>{reviewText(editing.review)}</InlineAlert> : null}
+      {editing && !dirty && <MoveBox key={editing.id} spending={editing} onMoved={() => onOpenChange(false)} />}
       <Label className="sr-only" htmlFor="sp-amount">
         금액 (원)
       </Label>

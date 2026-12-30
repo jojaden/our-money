@@ -431,6 +431,34 @@ class CalcTest {
         assertEquals(100_000, data.copy(spendings = listOf(cash)).spendingsIn("2026-11").single().amount)
     }
 
+    @Test fun wedding_card_payment_is_only_in_the_card_bill() {
+        val hall = WeddingPayment("r:hall", "hall", payKind = PayKind.CARD, accountId = "card-joint", installmentMonths = 3, paidOn = "2026-10-28", paidAmount = 100_000, paidBy = Owner.JOINT)
+        val none = AppData(settings = settings, accounts = accounts, months = listOf(month), monthItems = nov)
+        val has = none.copy(weddingPayments = listOf(hall))
+        val months = listOf("2026-12", "2027-01", "2027-02", "2027-03")
+        assertEquals(listOf(33_334L, 33_333L, 33_333L, 0L), months.map { has.cardBills(it).first().dueWedding })
+        assertEquals(none.cardBills("2026-12").first().dueAmount + 33_334, has.cardBills("2026-12").first().dueAmount)
+        assertEquals(none.livingStatus("2026-11", "2026-11-03"), has.livingStatus("2026-11", "2026-11-03"))
+        assertEquals(none.settlementOf("2026-11"), has.settlementOf("2026-11"))
+        // 이용기간(18일~)을 정한 카드도 회차 합이 낸 금액과 같다
+        val cycle = has.copy(accounts = accounts.map { if (it.id == "card-joint") it.copy(payDay = 14, usageStart = 18) else it })
+        assertEquals(listOf(33_334L, 33_333L, 33_333L), (0..7).map { cycle.cardBills(addMonths("2026-10", it)).first().dueWedding }.filter { it > 0 })
+        // 이체로 냈거나 아직 안 냈으면 카드값에 없다
+        for (p in listOf(hall.copy(payKind = PayKind.TRANSFER, installmentMonths = 1), hall.copy(paidOn = null, paidAmount = null, paidBy = null))) {
+            assertEquals(none.cardBills("2026-12"), none.copy(weddingPayments = listOf(p)).cardBills("2026-12"))
+        }
+    }
+
+    @Test fun moved_spending_keeps_the_bill_and_leaves_the_budget() {
+        val row = Spending("dress", "2026-10-28", 90_000, null, PayKind.CARD, "card-joint", Owner.JOINT, Person.A, "예복")
+        val before = AppData(settings = settings, accounts = accounts, months = listOf(month), monthItems = nov, spendings = listOf(row))
+        val moved = before.copy(weddingPayments = listOf(WeddingPayment("r:dress", "dress", payKind = PayKind.CARD, accountId = "card-joint", paidOn = row.date, paidAmount = row.amount, paidBy = Owner.A, spendingId = row.id)))
+        assertEquals(before.cardBills("2026-12").first().dueAmount, moved.cardBills("2026-12").first().dueAmount)
+        assertEquals(90_000, moved.cardBills("2026-12").first().dueWedding)
+        assertEquals(before.livingStatus("2026-11", "2026-11-03").spent - 90_000, moved.livingStatus("2026-11", "2026-11-03").spent)
+        assertTrue(moved.spendingsIn("2026-11").isEmpty())
+    }
+
     @Test fun plan_period_limits_months() {
         // 보험은 2027-03 ~ 2027-08 만, 대출은 2026-12 까지
         val plan = listOf(

@@ -13,14 +13,16 @@ import { buttonClasses } from "@/components/ds/logic";
 import { useFinish } from "@/components/finish";
 import { TaskMeter } from "@/components/BudgetCard";
 import { MonthClose } from "@/components/MonthClose";
-import { FirstRun, MonthHeader } from "@/components/MonthHeader";
+import { FirstRun } from "@/components/MonthHeader";
 import { Morph, useMorphFlip } from "@/components/Morph";
 import { RouteFixSheet, SalaryFixSheet } from "@/components/RouteFixSheet";
 import { TaskRow } from "@/components/TaskRow";
 import { byUrgency, eventTasks, useTasks, waiting, type RouteFix, type Task } from "@/components/tasks";
 import { Money } from "@/components/ui";
+import { WeddingCheck } from "@/components/wedding/WeddingCheck";
+import { WeddingViews } from "@/components/wedding/WeddingViews";
 import { answer, useAnswered } from "@/lib/answered";
-import { addMonths, currentMonth, nameOf, other, paydayDate, periodOf, sourceFor, sum } from "@/lib/calc";
+import { addMonths, currentMonth, monthRow, nameOf, other, paydayDate, periodOf, sourceFor, sum } from "@/lib/calc";
 import { checkGroups, heroLabel, leftText, wantedTask } from "@/lib/check";
 import { iga, monthDay, monthLabel, num } from "@/lib/format";
 import { haptic, shareText } from "@/lib/native";
@@ -29,6 +31,8 @@ import { nudgeId, sentRecently } from "@/lib/partner";
 import { upsertOp } from "@/lib/repo";
 import { useData } from "@/lib/store";
 import type { MonthItem, Person } from "@/lib/types";
+import { weddingShown } from "@/lib/wedding";
+import { showWedding, useWeddingView } from "@/lib/weddingView";
 
 const total = (l: Task[]) => sum(l, (t) => t.amount);
 
@@ -145,6 +149,22 @@ function useArrive(selector: string | null) {
 
 export default function CheckPage() {
   const q = useSearchParams();
+  const { data, month } = useData();
+  const wedding = useWeddingView() && weddingShown(data.settings);
+  // 이번 달 할 일을 짚어 온 링크는 한 달 살림에서 찾는다
+  const target = q.get("task") ?? q.get("who");
+  useEffect(() => {
+    if (target) showWedding(false);
+  }, [target]);
+  return (
+    <div className={wedding || monthRow(data, month) ? "ck" : undefined}>
+      <WeddingViews name="체크" household={<HouseholdCheck />} wedding={<WeddingCheck />} />
+    </div>
+  );
+}
+
+function HouseholdCheck() {
+  const q = useSearchParams();
   const { data, month, today, toggleCheck, me, calDay, setCalDay, setLinkedMonth } = useData();
   const s = data.settings;
   const you = other(me);
@@ -178,12 +198,7 @@ export default function CheckPage() {
   useArrive(wanted ? `[data-task="${CSS.escape(wanted.key)}"]` : toTheirs ? "#ck-theirs-h" : null);
 
   if (!started) {
-    return (
-      <>
-        <MonthHeader name="체크" />
-        <FirstRun />
-      </>
-    );
+    return <FirstRun />;
   }
 
   const current = currentMonth(s.cycle_start, today);
@@ -225,9 +240,7 @@ export default function CheckPage() {
   const late = yours && month === current && yours.date <= today ? yours.transfers.filter((t) => !t.done) : [];
 
   return (
-    <div className="ck">
-      <MonthHeader name="체크" />
-
+    <>
       <RouteFixSheet key={`route-${routeFix.n}`} open={routeFix.open} onOpenChange={(v) => setRouteFix((f) => ({ ...f, open: v }))} items={routeFix.items} person={routeFix.person} />
       <SalaryFixSheet key={`salary-${salaryFix.n}`} open={salaryFix.open} onOpenChange={(v) => setSalaryFix((f) => ({ ...f, open: v }))} person={salaryFix.person} />
 
@@ -320,6 +333,6 @@ export default function CheckPage() {
           <MonthClose key={month} month={month} />
         </div>
       </div>
-    </div>
+    </>
   );
 }

@@ -8,9 +8,10 @@ type Props = Omit<ComponentProps<typeof Input>, "value" | "onChange" | "type" | 
   onChange: (value: number | null) => void;
   loading?: boolean;
   bare?: boolean;
+  unit?: string;
 };
 
-export function AmountInput({ value, onChange, loading, bare, id, "aria-describedby": description, className = "input amount", placeholder = "–", ...props }: Props) {
+export function AmountInput({ value, onChange, loading, bare, unit = "원", id, "aria-describedby": description, className = "input amount", placeholder = "–", ...props }: Props) {
   const unitId = !bare && id ? `${id}-unit` : undefined;
   const input = (
     <Input
@@ -34,7 +35,7 @@ export function AmountInput({ value, onChange, loading, bare, id, "aria-describe
   return (
     <div className="amount-input-wrap">
       {input}
-      <span className="amount-input-unit" id={unitId} aria-hidden={!unitId || undefined}>원</span>
+      <span className="amount-input-unit" id={unitId} aria-hidden={!unitId || undefined}>{unit}</span>
     </div>
   );
 }

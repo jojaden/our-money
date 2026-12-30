@@ -1,6 +1,7 @@
 "use client";
 
 import { taskHref } from "@/lib/check";
+import { showWedding } from "@/lib/weddingView";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, BellOff, BellRing, CalendarCheck, CalendarDays, CalendarPlus, CreditCard, Heart, ReceiptText, Repeat, Smartphone, TrendingUp, Wallet, X } from "lucide-react";
@@ -190,6 +191,8 @@ export function BellButton({ rail = false }: { rail?: boolean }) {
   };
   const go = (href: string, target?: string) => {
     afterSheet(() => {
+      // 종의 체크·플랜 소식은 모두 한 달 살림 이야기다
+      showWedding(false);
       if (target) setLinkedMonth(target, href);
       router.push(href);
     });
