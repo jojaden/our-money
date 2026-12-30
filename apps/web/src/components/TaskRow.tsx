@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, ChevronDown, Copy } from "lucide-react";
 import { Icon } from "./ds/Icon";
 import { useData } from "@/lib/store";
+import { billSplit } from "@/lib/wedding";
 import { nameOf } from "@/lib/calc";
 import { Money } from "./ui";
 import { Checkbox } from "./ds/Checkbox";
@@ -118,6 +119,7 @@ export function TaskRow({ task, expandable = false, home, link }: { task: Task; 
             // 좁은 폰(320px)에서도 끝까지 읽히게 줄을 바꾼다
             <div className="s wrap">{task.sub}</div>
           )}
+          {task.bill && task.bill.dueWedding > 0 && <div className="s wrap">{billSplit(task.amount, task.bill.dueWedding)}</div>}
           {task.payee && (
             <div className="s payee">
               <ArrowRight aria-label="받는 곳" />

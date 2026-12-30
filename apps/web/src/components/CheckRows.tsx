@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronDown, CreditCard, PiggyBank } from "lucide-react";
 import { autoTitle, autoWhy, isMore, sendTitle, sendWhen, sendWhy } from "@/lib/check";
 import { useData } from "@/lib/store";
+import { billSplit } from "@/lib/wedding";
 import { Button } from "./ds/Button";
 import { Checkbox } from "./ds/Checkbox";
 import { Icon } from "./ds/Icon";
@@ -126,6 +127,7 @@ export function AskRow({ task, finish, notYet }: { task: Task; finish: Finish; n
         <div>
           <div className="t">{title}</div>
           <div className="s wrap">{autoWhy(task, data, today)}</div>
+          {task.bill && task.bill.dueWedding > 0 && <div className="s wrap">{billSplit(task.amount, task.bill.dueWedding)}</div>}
           <Records task={task} />
         </div>
       </ListRow>
@@ -147,6 +149,7 @@ export function AutoRow({ task, finish }: { task: Task; finish: Finish }) {
         <div>
           <div className="t">{title}</div>
           <div className="s wrap">{autoWhy(task, data, today)}</div>
+          {task.bill && task.bill.dueWedding > 0 && <div className="s wrap">{billSplit(task.amount, task.bill.dueWedding)}</div>}
           <Records task={task} />
         </div>
       </ListRow>

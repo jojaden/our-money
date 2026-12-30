@@ -69,7 +69,7 @@ function SpendingsList({ review: needsReview, globalReview, search, from, settle
   const part = bill
     ? { title: `${bill.card.name} 쓴 내역`, rows: cardBillRows(data, month, bill.card), note: bill.usage ? `${shortDate(bill.usage.start)}부터 ${shortDate(bill.usage.last)}까지 쓴 것` : "지난달에 쓴 것" }
     : settle ? { title: "정산에 들어간 기록", rows: advancedRows(data, month), note: "공동 지출을 개인 돈으로 먼저 낸 기록이에요" } : same.length ? { title: `${same[0].memo.trim()} 기록`, rows: same, note: `${which}에 같은 곳에서 쓴 것` } : null;
-  const autoPaid = bill && part ? bill.dueAmount - sum(part.rows, (r) => r.amount) : 0;
+  const autoPaid = bill && part ? bill.dueAmount - bill.dueWedding - sum(part.rows, (r) => r.amount) : 0;
   const all = part ? part.rows : needsReview ? reviews : monthly;
   const reviewCount = reviews.length;
   const rows = all.filter((r) => (kind === "all" || r.pay_kind === kind) && (owner === "all" || r.owner === owner));
@@ -97,7 +97,7 @@ function SpendingsList({ review: needsReview, globalReview, search, from, settle
         </div>
         <Card>
           {part ? (
-            <p className="lg-sum">{part.note}{autoPaid > 0 && ` · 자동결제 고정비 ${num(autoPaid)}원은 플랜에 있어요`}</p>
+            <p className="lg-sum">{part.note}{autoPaid > 0 && ` · 자동결제 고정비 ${num(autoPaid)}원은 플랜에 있어요`}{bill && bill.dueWedding > 0 && ` · 결혼 준비로 낸 ${num(bill.dueWedding)}원은 생활비가 아니라 여기에 없어요`}</p>
           ) : (
             <Link className="more-row" href={`/ledger/all/?search=1${from ? `&from=${from}` : ""}`} replace>
               전체 기간 검색

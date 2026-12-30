@@ -8,6 +8,7 @@ import { IconButton } from "./ds/Button";
 import type { Account, Data, Group, Owner, Spending } from "@/lib/types";
 import { BUCKET, PERSON, cardMix, passArt, useRemovePass } from "./pass";
 import { useData } from "@/lib/store";
+import { billSplit } from "@/lib/wedding";
 import { cardBills, checkId, findCheck, monthRow, nameOf, paydayDate, salaryAccount, spendingsIn } from "@/lib/calc";
 import { dDay, monthLabel, num, parseYmd, shortDate, ymd } from "@/lib/format";
 import { haptic } from "@/lib/native";
@@ -293,11 +294,13 @@ function PassDetail({ p, from, onClose, onEdit, onRemove }: { p: PassInfo; from:
       void toggleCheck({ id, month, kind: "card", amount: due }, !paid);
     };
     const billing = bill?.billing?.name;
+    const split = bill && (isCheck ? billSplit(bill.usingAmount, bill.usingWedding) : billSplit(due, bill.dueWedding));
     tiles = (
       <>
         <div className="ptile">
           <small>{isCheck ? "이번 달 쓴 돈" : bill?.usage ? `카드값 · ${shortDate(bill.usage.start)}~${shortDate(bill.usage.last)} 사용분` : "이번 달 카드값"}</small>
           <b>{num(isCheck ? bill?.usingAmount ?? 0 : due)}원</b>
+          {split && <span>{split}</span>}
           <span>{isCheck ? "체크카드라 바로 빠져요" : `다음 달 예정 ${num(bill?.usingAmount ?? 0)}원`}</span>
         </div>
         <div className={`ptile tall ${paid ? "paid" : ""}`}>

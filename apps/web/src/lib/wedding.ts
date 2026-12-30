@@ -1,7 +1,7 @@
 // 결혼 준비 (migrations/031) — 남은 돈·합계 계산과 저장 묶음. 카드값에 드는 부분은 calc.ts 에 있다.
 
 import { householdSpendings } from "./calc";
-import { ymd, parseYmd } from "./format";
+import { num, parseYmd, ymd } from "./format";
 import { deleteOp, upsertOp, type Op } from "./ops";
 import type { Data, Settings, Spending, WeddingItem, WeddingPayment } from "./types";
 
@@ -193,6 +193,12 @@ export function weddingChecks(data: Data, today: string): WeddingChecks {
 /** 달력과 폰 알림에 보일 낼 날. 어떤 가계 계산에도 들지 않는다 */
 export function weddingDues(data: Data): WeddingLine[] {
   return weddingShown(data.settings) ? payable(data).filter((l) => !l.paid && l.due).sort(byDue) : [];
+}
+
+/** 카드값 합계 아래에 나눠 적는 글 — 결혼 준비 결제가 없으면 null 이라 지금까지의 화면 그대로다 */
+export function billSplit(total: number, wedding: number): string | null {
+  if (wedding <= 0) return null;
+  return [total > wedding && `생활\u00a0${num(total - wedding)}원`, `결혼\u00a0준비\u00a0${num(wedding)}원`].filter(Boolean).join(" · ");
 }
 
 export const lineName = (l: WeddingLine) => (l.label ? `${l.item.name} ${l.label}` : l.item.name);

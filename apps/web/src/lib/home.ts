@@ -85,13 +85,13 @@ export function reviewValues(data: Data, x: Spending): string[] | null {
 }
 
 /** 홈 카드값 한 줄. 이번 달 결제가 없으면 다음 결제분, 둘 다 없으면 null */
-export function billNote(bills: CardBill[], month: string, today: string): { title: string; sub: string; soon: boolean; amount: number } | null {
+export function billNote(bills: CardBill[], month: string, today: string): { title: string; sub: string; soon: boolean; amount: number; wedding: number } | null {
   const due = bills.filter((b) => b.dueAmount > 0);
   if (!due.length) {
     const amount = sum(bills, (b) => b.usingAmount);
-    return amount > 0 ? { title: "다음 카드값", sub: "이번 달 결제 없음", soon: false, amount } : null;
+    return amount > 0 ? { title: "다음 카드값", sub: "이번 달 결제 없음", soon: false, amount, wedding: sum(bills, (b) => b.usingWedding) } : null;
   }
-  const base = { title: `${Number(month.slice(5))}월 카드값`, amount: sum(due, (b) => b.dueAmount), soon: false };
+  const base = { title: `${Number(month.slice(5))}월 카드값`, amount: sum(due, (b) => b.dueAmount), wedding: sum(due, (b) => b.dueWedding), soon: false };
   const dates = [...new Set(due.flatMap((b) => b.dueDate ?? []))].sort();
   if (!dates.length) return { ...base, sub: "결제일 미지정" };
   const left = dates.filter((d) => d >= today);
