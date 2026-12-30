@@ -3,6 +3,7 @@
 import unittest
 
 import json
+import re
 
 from calendar_harness import NOW, SEED_JS, ZOOM_JS, CalendarCase
 from shots import open_route
@@ -79,7 +80,9 @@ class Plan(Wedding):
     def test_partly_paid_amount_reads_as_what_is_left(self):
         page = self.wed()
         row = page.locator('[data-row="wd-hall"]')
-        self.assertRegex(row.inner_text().replace("\n", " "), r"남은 [\d,]+원")
+        # 화면 낭독기가 읽는 이름에도 들어간다
+        self.assertEqual(page.get_by_role("button", name=re.compile(r"예식장.*남은 4,000,000원")).count(), 1)
+        self.assertEqual(page.get_by_role("button", name=re.compile(r"^예식 .*남은 [\d,]+원")).count(), 1)
         self.assertRegex(row.inner_text(), r"계약금 1,000,000원 냈어요 · 총 [\d,]+원")
         self.assertRegex(page.locator(".wd-fold").first.inner_text().replace("\n", " "), r"남은 ")
         self.assertNotIn("남은", page.locator('[data-row="wd-meal"]').inner_text())
