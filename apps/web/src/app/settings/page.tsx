@@ -2,10 +2,11 @@
 
 import { Label } from "@/components/ds/Label";
 import { Input } from "@/components/ds/Input";
+import { DateField } from "@/components/ds/DateField";
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Download, BellRing, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, FlaskConical, History, ListChecks, LogOut, RotateCcw, Receipt, Scale, Smartphone, SunMoon, Tags, UserRound, Users, Wallet as Wallet2, WalletCards } from "lucide-react";
+import { Download, BellRing, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, FlaskConical, Heart, History, ListChecks, LogOut, RotateCcw, Receipt, Scale, Smartphone, SunMoon, Tags, UserRound, Users, Wallet as Wallet2, WalletCards } from "lucide-react";
 import { Icon } from "@/components/ds/Icon";
 import type { Account, AccountKind, Category, Person, Settings } from "@/lib/types";
 import { PAY_KIND_LABEL } from "@/lib/types";
@@ -29,15 +30,16 @@ import { leaveDetail } from "@/lib/navigationMotion";
 import { Morph } from "@/components/Morph";
 import { setTheme, useTheme, type ThemeChoice } from "@/lib/theme";
 import { setPartnerPing, usePartnerPing } from "@/lib/partner";
+import { weddingReady, weddingShown } from "@/lib/wedding";
 import { Button } from "@/components/ds/Button";
 import { PersonMark } from "@/components/ds/PersonMark";
 import { Card } from "@/components/ds/Card";
 import { ListRow } from "@/components/ds/ListRow";
 
 /** 설정 묶음 — 폰은 목록(/settings/)에서 하나를 눌러 그 묶음만(/settings/?s=…) 보고, 데스크톱은 모두 한 화면에 둔다 */
-type SecId = "people" | "split" | "cycle" | "wallet" | "categories" | "display" | "notify" | "account";
-// notify(폰 알림)는 안드로이드 앱 안에서만
-const SEC_IDS: SecId[] = ["people", "split", "cycle", "wallet", "categories", "display", "notify", "account"];
+type SecId = "people" | "split" | "cycle" | "wallet" | "categories" | "wedding" | "display" | "notify" | "account";
+// notify(폰 알림)는 안드로이드 앱 안에서만, wedding(결혼 준비)은 DB 에 표가 생긴 뒤에만(migrations/031)
+const SEC_IDS: SecId[] = ["people", "split", "cycle", "wallet", "categories", "wedding", "display", "notify", "account"];
 
 const THEMES: { value: ThemeChoice; label: string }[] = [
   { value: "light", label: "밝게" },
@@ -63,7 +65,7 @@ export default function SettingsPage() {
   const app = useInApp();
   const version = useVersionLabel();
   const canRemind = app && appCan("remind");
-  const secIds = SEC_IDS.filter((id) => id !== "notify" || canRemind);
+  const secIds = SEC_IDS.filter((id) => (id !== "notify" || canRemind) && (id !== "wedding" || weddingReady(s)));
   const sec = secIds.find((id) => id === q) ?? null;
   const [draft, setDraft] = useState<Settings>(s);
   const [salaryInput, setSalaryInput] = useState<Partial<Record<Person, number | null>>>({});
@@ -142,6 +144,16 @@ export default function SettingsPage() {
     if (draft[key] !== s[key]) void save({});
   };
 
+  const wedding = weddingShown(s);
+  const saveWedding = async (patch: Pick<Partial<Settings>, "wedding_on" | "wedding_date">, done: string) => {
+    if (await upsert("settings", [{ ...s, ...patch }])) toast(done);
+  };
+  const pickWeddingDate = (date: string | null) => {
+    setDraft((d) => ({ ...d, wedding_date: date }));
+    // 해를 치는 중간 값(0002년)과 DB 가 받지 않는 날은 저장하지 않는다
+    if (date !== (s.wedding_date ?? null) && (!date || (date >= "2000-01-01" && date <= "2100-12-31"))) void saveWedding({ wedding_date: date }, date ? "결혼식 날을 저장했어요" : "결혼식 날을 지웠어요");
+  };
+
   const perPerson = s.payday_a != null && s.payday_b != null;
   // 017 전 DB 에는 사람별 한 달 시작일 칸이 없다(없는 칸을 보내면 저장이 거절된다) → 공동 기준만 보인다
   const perCycle = s.cycle_start_a !== undefined;
@@ -194,6 +206,12 @@ export default function SettingsPage() {
       desc: `분류 예산 합계 ${num(catTotal)}원. 플랜의 공동 생활비와 맞추면 어디서 넘치는지 보기 쉬워요.`,
       summary: `분류 ${cats.length}개 · 예산 ${num(catTotal)}원`,
       icon: Tags,
+    },
+    wedding: {
+      title: "결혼 준비",
+      desc: "플랜과 체크에서 결혼 준비를 따로 봐요. 생활비·저축·정산에는 들어가지 않고, 카드로 낸 돈만 카드값에 나눠 보여요.",
+      summary: !wedding ? "숨겨 두었어요" : s.wedding_date ? `${Number(s.wedding_date.slice(0, 4))}년 ${dateWithDay(s.wedding_date)}` : "켜져 있어요",
+      icon: Heart,
     },
     display: {
       title: "화면",
@@ -608,6 +626,30 @@ export default function SettingsPage() {
             </div>
           </Card>
         </section>
+
+        {weddingReady(s) && (
+          <section className={on("wedding")} aria-labelledby="wedding-h">
+            <div className="head">
+              <h2 id="wedding-h">{SECS.wedding.title}</h2>
+              <p>{SECS.wedding.desc}</p>
+            </div>
+            <Card>
+              <div className="switchrow">
+                <div>
+                  <div className="t">결혼 준비 보기</div>
+                  <div className="s">끄면 두 사람 화면에서 모두 숨고 달력과 알림에도 나오지 않아요. 적은 내용은 남아 있고, 이미 카드로 낸 돈은 카드값에 계속 보여요.</div>
+                </div>
+                <Switch on={wedding} onChange={(next) => void saveWedding({ wedding_on: next }, next ? "플랜과 체크에서 결혼 준비를 볼 수 있어요" : "결혼 준비를 숨겼어요")} label="결혼 준비 보기" />
+              </div>
+              {wedding && (
+                <div className="field" style={{ marginTop: 14 }}>
+                  <Label htmlFor="wedding-date">결혼식 날</Label>
+                  <DateField id="wedding-date" className="input" value={draft.wedding_date ?? ""} onChange={(e) => pickWeddingDate(e.target.value || null)} clear={{ label: "날짜 지우기", onClear: () => pickWeddingDate(null) }} />
+                </div>
+              )}
+            </Card>
+          </section>
+        )}
 
         <section className={on("display")} aria-labelledby="display-h">
           <div className="head">

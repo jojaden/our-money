@@ -2,9 +2,16 @@
 실행: npx next build && uv run --python 3.12 --with playwright scripts/test_wedding.py"""
 import unittest
 
-from calendar_harness import CalendarCase
+import json
+
+from calendar_harness import NOW, SEED_JS, CalendarCase
+from shots import open_route
 
 WED = "결혼 준비"
+UA = "Mozilla/5.0 (Linux; Android 15) Chrome/130.0 Mobile OurMoneyApp/1.4 OurMoneyCan/ics,csv,match,widget,remind,share,today"
+# 앱 다리: 웹이 보낸 글을 모으고, 결제 알림을 앱처럼 건넨다
+BRIDGE = """window.__sent=[];window.__on=[];window.OurMoneyApp={postMessage:(m)=>window.__sent.push(m),addEventListener:(t,f)=>window.__on.push(f),removeEventListener:(t,f)=>{window.__on=window.__on.filter((x)=>x!==f)}};
+window.__give=(spends)=>window.__on.forEach((f)=>f({data:JSON.stringify({type:"matches",items:[],spends})}))"""
 
 
 class Wedding(CalendarCase):
@@ -187,6 +194,115 @@ class Check(Wedding):
         page.evaluate("history.pushState(null, '', '/check/?who=b')")
         page.wait_for_timeout(600)
         self.assertEqual(page.get_by_role("button", name=WED, exact=True).get_attribute("aria-pressed"), "false")
+
+
+class Linked(Wedding):
+    """이미 있던 화면과 이어지는 곳 — 옮기기, 카드값 나누기, 달력, 설정, 결제 알림, 연결 끊김"""
+
+    def spend(self, **kw):
+        return {"id": "sp-hall", "date": "2025-12-16", "amount": 800_000, "memo": "가상 스튜디오", "pay_kind": "card", "account_id": "card-joint", "category_id": None, "review": [], **kw}
+
+    def app(self, path="/", spendings=()):
+        ctx = self.browser.new_context(user_agent=UA, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, locale="ko-KR", timezone_id="Asia/Seoul", reduced_motion="reduce")
+        self.addCleanup(ctx.close)
+        ctx.add_init_script(BRIDGE)
+        page = ctx.new_page()
+        page.set_default_timeout(8000)
+        page.clock.set_fixed_time(NOW)
+        open_route(page, self.base + path)
+        if spendings:
+            page.evaluate(SEED_JS, {"events": [], "spendings": list(spendings), "settings": None})
+        page.wait_for_timeout(500)
+        return page
+
+    def spendings(self, page):
+        return {x["id"]: x for x in self.data(page)["spendings"]}
+
+    def test_move_from_ledger_and_undo(self):
+        page = self.open(path="/ledger/", spendings=[self.spend()])
+        page.get_by_text("가상 스튜디오").first.click()
+        box = page.locator(".wd-move")
+        self.assertIn("사진", box.inner_text())
+        box.get_by_role("button", name="결혼 준비로 옮기기").click()
+        page.wait_for_timeout(500)
+        self.assertNotIn("sp-hall", self.spendings(page))
+        row = next(p for p in self.data(page)["wedding_payments"] if p["spending_id"] == "sp-hall")
+        self.assertEqual((row["paid_amount"], row["paid_on"], row["account_id"]), (800_000, "2025-12-16", "card-joint"))
+        page.locator(".toasts").get_by_role("button", name="되돌리기").click()
+        page.wait_for_timeout(500)
+        self.assertIn("sp-hall", self.spendings(page))
+        self.assertFalse(any(p["spending_id"] for p in self.data(page)["wedding_payments"]))
+
+    def test_not_a_wedding_payment_is_not_asked_again(self):
+        page = self.open(path="/ledger/", spendings=[self.spend()])
+        page.get_by_text("가상 스튜디오").first.click()
+        page.locator(".wd-move").get_by_role("button", name="아니에요").click()
+        self.assertEqual(page.locator(".wd-move").count(), 0)
+
+    def test_card_bill_is_split_even_when_hidden(self):
+        page = self.open(path="/")
+        row = next(p for p in self.data(page)["wedding_payments"] if p["item_id"] == "wd-photo")
+        left = page.locator("main.canvas").inner_text().split("\n")
+        self.write(page, "wedding_payments", [{**row, "paid_on": "2025-11-20", "paid_amount": 800_000, "paid_by": "joint"}])
+        s = self.data(page)["settings"]
+        for shown in (True, False):
+            self.write(page, "settings", [{**{k: v for k, v in s.items() if k != "rev"}, "wedding_on": shown, "rev": self.data(page)["settings"].get("rev", 1)}])
+            text = page.locator("main.canvas").inner_text().replace("\u00a0", " ")
+            self.assertIn("2,200,700원", text)
+            self.assertIn("생활 1,400,700원 · 결혼 준비 800,000원", text)
+        # 카드값 말고는 그대로
+        now = page.locator("main.canvas").inner_text().split("\n")
+        self.assertEqual([x.strip() for x in left if x not in now], ["1,400,700원"])
+
+    def test_calendar_shows_due_and_opens_wedding_check(self):
+        page = self.open(path="/calendar/")
+        page.locator(".cal-day[aria-label*='12월 22일']").click()
+        page.wait_for_timeout(600)
+        sec = page.locator("section[aria-labelledby='cal-wed-h']")
+        self.assertIn("사진", sec.inner_text())
+        sec.locator("a").first.click()
+        page.wait_for_url("**/check/**")
+        page.wait_for_timeout(500)
+        self.assertEqual(page.locator(".ck-now").count(), 1)
+        self.assertEqual(page.get_by_role("button", name=WED, exact=True).get_attribute("aria-pressed"), "true")
+
+    def test_settings_hide_and_date(self):
+        page = self.open(path="/settings/?s=wedding")
+        page.locator("#wedding-date").fill("2026-06-20")
+        page.wait_for_timeout(300)
+        self.assertEqual(self.data(page)["settings"]["wedding_date"], "2026-06-20")
+        page.get_by_role("switch", name="결혼 준비 보기").click()
+        page.wait_for_timeout(300)
+        d = self.data(page)
+        self.assertEqual((d["settings"]["wedding_on"], d["settings"]["wedding_date"]), (False, "2026-06-20"))
+        self.assertTrue(d["wedding_items"])
+
+    def test_notice_after_move_is_not_logged_again_and_cancel_flags_item(self):
+        notice = {"id": "n-1", "cancel": False, "amount": 800_000, "merchant": "가상 스튜디오", "last4": None, "months": 1, "at": 1765958400000, "hint": None}
+        page = self.app("/ledger/", spendings=[self.spend(id="n-1", date="2025-12-17", source="notification")])
+        page.get_by_text("가상 스튜디오").first.click()
+        page.locator(".wd-move").get_by_role("button", name="결혼 준비로 옮기기").click()
+        page.wait_for_timeout(400)
+        page.evaluate("(n) => window.__give([n])", notice)
+        page.wait_for_timeout(400)
+        self.assertNotIn("n-1", self.spendings(page))
+        self.assertIn("n-1", [i for m in page.evaluate("window.__sent") if '"applied"' in m for i in json.loads(m)["ids"]])
+        page.evaluate("(n) => window.__give([n])", {**notice, "id": "n-2", "cancel": True})
+        page.wait_for_timeout(400)
+        page.locator("nav a[href='/check/']:visible").first.click()
+        page.get_by_role("button", name=WED, exact=True).click()
+        page.wait_for_timeout(400)
+        self.assertIn("카드 기록이 취소됐어요", page.locator(".view-body").inner_text())
+        self.assertTrue(any(p["spending_id"] == "n-1" and p["paid_on"] for p in self.data(page)["wedding_payments"]))
+
+    def test_reminders_carry_names_without_amounts(self):
+        page = self.app("/")
+        sent = [json.loads(m) for m in page.evaluate("window.__sent") if '"reminders"' in m]
+        items = [i for i in sent[-1]["items"] if i["id"].startswith("w:")]
+        self.assertTrue(items)
+        for i in items:
+            self.assertEqual((i["ch"], i["open"]), ("due", "check"))
+            self.assertNotRegex(i["title"] + i["body"], r"\d[\d,]*원")
 
 
 if __name__ == "__main__":

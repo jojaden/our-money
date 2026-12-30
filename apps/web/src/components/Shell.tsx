@@ -557,7 +557,9 @@ function Frame({ children }: { children: React.ReactNode }) {
       // 이미 달력이면 이동하지 않는다. 같은 주소로 이동하면 Next 가 뒤로 가기 기록(주간·열린 시트)을 조용히 지운다
       if (key === "calendar" && norm(location.pathname) === "/calendar" && !new URLSearchParams(location.search).has("from")) return void leaveWeek();
       if (key === "record") return openSpending();
-      if (Object.hasOwn(OPEN_PATHS, key)) router.push(OPEN_PATHS[key]);
+      if (!Object.hasOwn(OPEN_PATHS, key)) return;
+      showWedding(false);
+      router.push(OPEN_PATHS[key]);
     };
     window.addEventListener("ourmoney-open", open);
     return () => window.removeEventListener("ourmoney-open", open);
