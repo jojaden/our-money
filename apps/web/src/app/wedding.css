@@ -102,3 +102,11 @@
   .pl-list > .wd-group:first-child { margin-top: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .wd-fold .chev { transition: none; } }
+
+/* ---------- 가계부 기록 창의 '결혼 준비로 낸 돈인가요' ---------- */
+
+.wd-move { margin-bottom: 16px; padding: 14px 16px; border-radius: var(--radius-lg); background: var(--bg-grouped); }
+.wd-move h3 { font: 600 16px/23px var(--font-text); }
+.wd-move p { margin: 2px 0 12px; color: var(--label-2); font: 500 14px/20px var(--font-text); }
+.wd-move .pl-group { margin-bottom: 12px; padding: 0; }
+.wd-move .wd-two .btn { min-width: 0; min-height: 44px; }
