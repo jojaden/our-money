@@ -20,8 +20,10 @@ import { holidayName, specialDayName } from "@/lib/holidays";
 import { Button } from "@/components/ds/Button";
 import { Tag } from "@/components/ds/Tag";
 import { ListRow } from "@/components/ds/ListRow";
+import { payerName, RangeMoney } from "@/components/wedding/parts";
+import { showWedding } from "@/lib/weddingView";
 
-const ORDER: Record<Mark["kind"], number> = { event: 0, payday: 1, card: 2, item: 3 };
+const ORDER: Record<Mark["kind"], number> = { event: 0, payday: 1, card: 2, item: 3, wedding: 4 };
 const WEEKDAY = ["일", "월", "화", "수", "목", "금", "토"];
 
 /** 날짜 패널 제목: "11월 21일 토요일" */
@@ -162,6 +164,7 @@ export function DayAgenda({ inline, day, spending, marks, onOpenEvent, onOpenSpe
   const events = marks.filter((m) => m.event).sort((a, b) => (a.event!.start_time ?? "").localeCompare(b.event!.start_time ?? ""));
   const incoming = marks.filter((m) => m.kind === "payday");
   const outgoing = marks.filter((m) => m.kind === "card" || m.kind === "item").sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
+  const wedding = marks.filter((m) => m.kind === "wedding");
   const daySpendings = data.spendings.filter((x) => x.date === day).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const spentTotal = daySpendings.reduce((a, x) => a + x.amount, 0);
   const book = monthOf(day, s.cycle_start);
@@ -169,7 +172,7 @@ export function DayAgenda({ inline, day, spending, marks, onOpenEvent, onOpenSpe
   const lead = [inline ? "" : fromToday(day, today), holidayName(day) ?? specialDayName(day) ?? "", ...(inline ? [] : counts), book !== day.slice(0, 7) ? `${monthLabel(book)} 가계부` : ""].filter(Boolean).join(" · ");
   return (
     <Morph className="cal-agenda" track=":scope > *, .rows > *, .ev-list > *">
-      {events.length === 0 && incoming.length === 0 && outgoing.length === 0 && daySpendings.length === 0 && spending.state === "ready" ? (
+      {events.length === 0 && incoming.length === 0 && outgoing.length === 0 && wedding.length === 0 && daySpendings.length === 0 && spending.state === "ready" ? (
         <div className="cal-empty" key={day}>
           <span className="cal-empty-icon" aria-hidden="true"><Icon icon={CalendarPlus} /></span>
           <p className="t">비어 있는 날이에요</p>
@@ -230,6 +233,30 @@ export function DayAgenda({ inline, day, spending, marks, onOpenEvent, onOpenSpe
               </div>
               <div className="rows cal-money">
                 {outgoing.map((m, i) => <CheckMark key={`${m.kind}${i}`} m={m} hold={hold} />)}
+              </div>
+            </section>
+          )}
+          {wedding.length > 0 && (
+            <section className="cal-sec" aria-labelledby="cal-wed-h">
+              <div className="group-head">
+                <h3 id="cal-wed-h">결혼 준비</h3>
+              </div>
+              <div className="rows cal-money">
+                {wedding.map(({ wedding: w }) => (
+                  <ListRow
+                    key={w!.key}
+                    href="/check/"
+                    onClick={() => showWedding(true)}
+                    className="cal-mark"
+                    lead={<span className="mark-lead" aria-hidden="true"><i className={`mark-dot k-${w!.amount ? "item" : "event"} ${w!.owner}`} /></span>}
+                    trail={<div className="r">{w!.amount && <RangeMoney value={w!.amount} />}</div>}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div className="t">{w!.title}</div>
+                      <div className="s">{w!.amount ? "낼 돈" : `할 일 · ${payerName(data, w!.owner)}`}</div>
+                    </div>
+                  </ListRow>
+                ))}
               </div>
             </section>
           )}

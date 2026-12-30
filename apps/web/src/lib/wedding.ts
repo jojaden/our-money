@@ -3,7 +3,7 @@
 import { householdSpendings } from "./calc";
 import { num, parseYmd, ymd } from "./format";
 import { deleteOp, upsertOp, type Op } from "./ops";
-import type { Data, Settings, Spending, WeddingItem, WeddingPayment } from "./types";
+import type { Data, Owner, Settings, Spending, WeddingItem, WeddingPayment } from "./types";
 
 /** 예상 금액은 범위일 수 있다. 정해진 금액은 min = max */
 export interface Range {
@@ -193,6 +193,24 @@ export function weddingChecks(data: Data, today: string): WeddingChecks {
 /** 달력과 폰 알림에 보일 낼 날. 어떤 가계 계산에도 들지 않는다 */
 export function weddingDues(data: Data): WeddingLine[] {
   return weddingShown(data.settings) ? payable(data).filter((l) => !l.paid && l.due).sort(byDue) : [];
+}
+
+/** 달력과 폰 알림에 놓을 날짜 하나 — 안 낸 결제와 안 끝낸 할 일. 살림 계산에는 들어가지 않는다 */
+export interface WeddingDate {
+  key: string;
+  date: string;
+  title: string;
+  owner: Owner;
+  /** 할 일이면 null */
+  amount: Range | null;
+}
+
+export function weddingDates(data: Data): WeddingDate[] {
+  if (!weddingShown(data.settings)) return [];
+  return [
+    ...weddingDues(data).map((l) => ({ key: l.payment.id, date: l.due!, title: lineName(l), owner: "joint" as const, amount: l.amount })),
+    ...data.wedding_todos.filter((t) => t.due_on && !t.done_on).map((t) => ({ key: t.id, date: t.due_on!, title: t.title, owner: t.owner, amount: null })),
+  ].sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /** 카드값 합계 아래에 나눠 적는 글 — 결혼 준비 결제가 없으면 null 이라 지금까지의 화면 그대로다 */

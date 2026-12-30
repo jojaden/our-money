@@ -2,6 +2,7 @@
 // 달력은 가계부 기간(예: 10/25~11/24)이 아니라 보통 달력 달(11/1~11/30)로 그린다.
 
 import type { CalEvent, Check, Data, MonthItem, Owner, Person, Spending } from "./types";
+import { weddingDates, type WeddingDate } from "./wedding";
 import { actualAmount, cardBills, checkId, dateInMonth, findCheck, itemsOf, monthOf, monthRow, nameOf, needsPayCheck, paydayDate, paydayNominal } from "./calc";
 import { dateWithDay, numKo, parseYmd, ymd } from "./format";
 
@@ -76,7 +77,7 @@ export function ddayText(o: Occurrence, today: string): string {
   return `진행 중 · ${days(today, o.end)}일 남음`;
 }
 
-export type MarkKind = "payday" | "card" | "item" | "event";
+export type MarkKind = "payday" | "card" | "item" | "event" | "wedding";
 
 /** 달력 칸에 찍는 것 하나 */
 export interface Mark {
@@ -95,13 +96,15 @@ export interface Mark {
   event?: CalEvent;
   /** 기간 일정의 시작·끝 (칸마다 띠를 그린다) */
   occ?: Occurrence;
+  /** 결혼 준비에서 낼 돈이나 할 일이면 그 날짜 (끝내는 것은 체크의 결혼 준비에서) */
+  wedding?: WeddingDate;
   /** 월급날이 주말이라 앞 평일로 당겨졌으면 원래 날짜 */
   nominal?: string;
 }
 
 /** 그 날짜에 끝낼 체크인가 — 카드값·이체·납부, 그리고 할 일 일정(기간이면 끝나는 날). 달력 칸의 고리 띠와 위젯이 같은 기준을 쓴다 */
 export function isCheckOn(m: Mark, date: string): boolean {
-  if (m.kind === "card" || m.kind === "item") return true;
+  if (m.kind === "card" || m.kind === "item" || m.kind === "wedding") return true;
   return Boolean(m.event?.todo) && (!m.occ || m.occ.start === m.occ.end || m.occ.end === date);
 }
 
@@ -150,6 +153,9 @@ export function marksIn(data: Data, from: string, to: string): Map<string, Mark[
         add({ kind: "event", date: d, title: e.title, amount: e.amount, owner: e.owner, event: e, occ: o });
       }
     }
+  }
+  for (const w of weddingDates(data)) {
+    add({ kind: "wedding", date: w.date, title: w.title, amount: w.amount && w.amount.min === w.amount.max ? w.amount.max : null, owner: w.owner, wedding: w });
   }
   return out;
 }
@@ -226,7 +232,7 @@ export function widgetCalendar(data: Data, today: string): WidgetCalendar {
       const end = x.occ?.end ?? date;
       if (end < today || up.has(key)) continue;
       // 체크(카드값·이체·납부·할 일)는 끝낸 것도 담는다 — 위젯이 줄을 긋고 흐리게 보인다
-      const isCheck = x.kind === "card" || x.kind === "item" || Boolean(x.event?.todo);
+      const isCheck = x.kind === "card" || x.kind === "item" || x.kind === "wedding" || Boolean(x.event?.todo);
       // 들어올 돈은 +, 나갈 돈은 − (웹 금액 표기와 같다). 일정은 시간이 있으면 시간
       const money = x.amount ? `${x.kind === "payday" ? "+" : "−"}${numKo(x.amount)}` : "";
       const note = (x.kind === "event" && timeText(x.event!)) || money;
@@ -248,7 +254,7 @@ export function widgetCalendar(data: Data, today: string): WidgetCalendar {
 }
 
 /** 같은 날 안에서 일정 → 월급날 → 카드값 → 이체 순서 (달력 화면의 날짜 패널과 같다) */
-const ORDER: Record<MarkKind, number> = { event: 0, payday: 1, card: 2, item: 3 };
+const ORDER: Record<MarkKind, number> = { event: 0, payday: 1, card: 2, item: 3, wedding: 4 };
 
 /* ---------- 일정 할 일 ---------- */
 

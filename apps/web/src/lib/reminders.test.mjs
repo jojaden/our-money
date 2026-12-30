@@ -8,6 +8,8 @@ const { buildDemoData } = await import("./demo-data.ts");
 const { addMonths, currentMonth } = await import("./calc.ts");
 const noop = async () => true;
 const D = "2026-12-28";
+/** 살림만 보는 시험에서 결혼 준비 알림을 뺀다 */
+const plain = (data) => ({ ...data, settings: { ...data.settings, wedding_on: false } });
 
 const run = (data, today = D, me = "a") => {
   const m = currentMonth(data.settings.cycle_start, today);
@@ -32,13 +34,13 @@ test("자동으로 나가는 고정비를 전날과 그날 알린다", () => {
 test("직접 보내는 고정비는 체크에서 챙기므로 나갈 돈으로 또 알리지 않는다", () => {
   const data = buildDemoData(D);
   const manual = { ...data, events: [], accounts: data.accounts.filter((a) => a.kind !== "card"), month_items: data.month_items.map((i) => (i.group === "fixed" ? { ...i, method: "manual" } : i)).filter((i) => i.group === "fixed") };
-  assert.deepEqual(run(manual).filter((r) => /^[dt]:/.test(r.id)), []);
+  assert.deepEqual(run(plain(manual)).filter((r) => /^[dt]:/.test(r.id)), []);
 });
 
 test("낸 고정비는 알리지 않는다", () => {
   const data = buildDemoData(D);
   const paid = { ...data, events: [], accounts: data.accounts.filter((a) => a.kind !== "card"), month_items: data.month_items.filter((i) => i.group === "fixed").map((i) => ({ ...i, paid: true })) };
-  assert.deepEqual(run(paid).filter((r) => /^[dt]:/.test(r.id)), []);
+  assert.deepEqual(run(plain(paid)).filter((r) => /^[dt]:/.test(r.id)), []);
 });
 
 test("다음 달을 아직 만들지 않았어도 카드값을 알린다", () => {
