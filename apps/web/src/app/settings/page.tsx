@@ -30,7 +30,7 @@ import { leaveDetail } from "@/lib/navigationMotion";
 import { Morph } from "@/components/Morph";
 import { setTheme, useTheme, type ThemeChoice } from "@/lib/theme";
 import { setPartnerPing, usePartnerPing } from "@/lib/partner";
-import { weddingReady, weddingShown } from "@/lib/wedding";
+import { dayOk, weddingReady, weddingShown } from "@/lib/wedding";
 import { Button } from "@/components/ds/Button";
 import { PersonMark } from "@/components/ds/PersonMark";
 import { Card } from "@/components/ds/Card";
@@ -117,7 +117,8 @@ export default function SettingsPage() {
   }, [s]);
 
   const save = async (patch: Partial<Settings>) => {
-    const next = { ...draft, salary_a: s.salary_a, salary_b: s.salary_b, ...patch };
+    // 결혼식 날은 치는 대로 따로 저장한다. 덜 친 해가 draft 에 남아 있어도 다른 설정에 딸려 가지 않게 뺀다
+    const next = { ...draft, salary_a: s.salary_a, salary_b: s.salary_b, ...(s.wedding_date !== undefined && { wedding_date: s.wedding_date }), ...patch };
     setDraft(next);
     if (!(await upsert("settings", [next]))) return;
     toast("저장했어요");
@@ -151,7 +152,7 @@ export default function SettingsPage() {
   const pickWeddingDate = (date: string | null) => {
     setDraft((d) => ({ ...d, wedding_date: date }));
     // 해를 치는 중간 값(0002년)과 DB 가 받지 않는 날은 저장하지 않는다
-    if (date !== (s.wedding_date ?? null) && (!date || (date >= "2000-01-01" && date <= "2100-12-31"))) void saveWedding({ wedding_date: date }, date ? "결혼식 날을 저장했어요" : "결혼식 날을 지웠어요");
+    if (date !== (s.wedding_date ?? null) && (!date || dayOk(date))) void saveWedding({ wedding_date: date }, date ? "결혼식 날을 저장했어요" : "결혼식 날을 지웠어요");
   };
 
   const perPerson = s.payday_a != null && s.payday_b != null;

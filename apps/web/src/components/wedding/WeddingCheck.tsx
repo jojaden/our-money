@@ -8,7 +8,7 @@ import { useData } from "@/lib/store";
 import { eul, num, parseYmd } from "@/lib/format";
 import { haptic } from "@/lib/native";
 import { upsertOp } from "@/lib/repo";
-import { issueOf, lineName, payOps, unpayOps, weddingChecks, weddingItems, weddingTotals, type Change, type PaidFields, type WeddingLine } from "@/lib/wedding";
+import { issueOf, lineName, payOps, sumRange, unpayOps, weddingChecks, weddingItems, weddingTotals, type Change, type PaidFields, type WeddingLine } from "@/lib/wedding";
 import { Celebrate } from "@/components/Celebrate";
 import { Button } from "@/components/ds/Button";
 import { Checkbox } from "@/components/ds/Checkbox";
@@ -54,7 +54,6 @@ export function WeddingCheck() {
   const drawn = (key: string) => held?.key === key;
 
   const c = weddingChecks(data, today);
-  const t = weddingTotals(data);
   const paidLines = weddingItems(data)
     .flatMap((v) => v.lines)
     .filter((l) => l.paid)
@@ -158,7 +157,7 @@ export function WeddingCheck() {
                 <h2 id="wd-hero-h" tabIndex={-1}>
                   {n || !c.undated.length ? `${month}에 낼 돈` : "앞으로 낼 돈"}
                 </h2>
-                <p className="ck-total">{c.left.max > 0 ? <RangeMoney value={c.left} animate /> : c.done === c.count ? "모두 냈어요" : !n ? <RangeMoney value={t.left} animate /> : "다 냈어요"}</p>
+                <p className="ck-total">{c.left.max > 0 ? <RangeMoney value={c.left} animate /> : c.done === c.count ? "모두 냈어요" : !n ? <RangeMoney value={sumRange(c.undated.map((l) => l.amount))} animate /> : "다 냈어요"}</p>
                 <Progress value={c.done / c.count} label={`결혼 준비 ${c.count}건 중 ${c.done}건 냈어요`} />
                 <p className="ck-count">
                   <span>{n && !c.current ? `${Number(today.slice(5, 7))}월에는 낼 돈이 없어요` : c.undated.length && !n ? "낼 날을 정하면 순서대로 보여요" : ""}</span>

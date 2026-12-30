@@ -6,7 +6,7 @@ import { useData } from "@/lib/store";
 import { nameOf } from "@/lib/calc";
 import { num } from "@/lib/format";
 import { haptic } from "@/lib/native";
-import { fromSpending, lineName, MAX_WEDDING, recordsFor, type PaidFields, type WeddingLine } from "@/lib/wedding";
+import { dayOk, fromSpending, lineName, MAX_WEDDING, MIN_DAY, recordsFor, type PaidFields, type WeddingLine } from "@/lib/wedding";
 import { amountError } from "@/components/ds/logic";
 import { Button } from "@/components/ds/Button";
 import { Checkbox } from "@/components/ds/Checkbox";
@@ -39,7 +39,7 @@ export function PaySheet({
   rows: WeddingPayment[];
   onPay: (money: PaidFields, part?: PayPart) => void;
 }) {
-  const { data, today, me } = useData();
+  const { data, today, me, moved } = useData();
   const cards = data.accounts.filter((a) => a.kind === "card" && !a.archived).sort((a, b) => a.sort - b.sort);
   const [amount, setAmount] = useState<number | null>(null);
   const [by, setBy] = useState<Owner>(me);
@@ -70,7 +70,7 @@ export function PaySheet({
   if (!line) return null;
 
   const invalid = amountError(amount, MAX_WEDDING, 1) ?? (amount === null ? "낸 금액을 적어 주세요." : null);
-  const records = kind === "card" && !invalid ? recordsFor(data, amount!, today).filter((s) => !rows.some((r) => r.spending_id === s.id)) : [];
+  const records = kind === "card" && !invalid ? recordsFor(data, amount!, today, { itemId: line.item.id, rows, moved }) : [];
   // 하나뿐이면 골라 둔 채 보여 주고, 여럿이면 고르게 한다
   const chosen = record ?? (records.length === 1 ? records[0].id : null);
   const picked = records.find((s) => s.id === chosen) ?? null;
@@ -78,7 +78,7 @@ export function PaySheet({
   const isRest = line.payment.amount === null;
   const over = isRest && !invalid ? line.amount.max - amount! : 0;
   const noCard = kind === "card" && !picked && !card;
-  const badDay = !picked && (!day || day > today);
+  const badDay = !picked && (!dayOk(day) || day > today);
 
   const recordText = (id: string) => {
     const s = records.find((x) => x.id === id)!;
@@ -177,13 +177,13 @@ export function PaySheet({
             )}
             <label className="pl-pair" htmlFor="wd-day">
               <span className="k">낸 날</span>
-              <DateField id="wd-day" className="input wd-date" value={day} max={today} onChange={(e) => setDay(e.target.value)} />
+              <DateField id="wd-day" className="input wd-date" value={day} min={MIN_DAY} max={today} onChange={(e) => setDay(e.target.value)} />
             </label>
           </div>
           {kind === "card" && <p className="pl-note">{cards.length === 0 ? "지갑에 카드를 먼저 넣어 주세요. 카드를 알아야 카드값에 넣을 수 있어요." : "그 카드의 카드값에 들어가요. 생활비와 예산에는 들어가지 않아요."}</p>}
           {tried && badDay && (
             <p className="pl-note warn" role="alert">
-              낸 날은 오늘까지로 골라 주세요.
+              {day > today ? "낸 날은 오늘까지로 골라 주세요." : "낸 날의 해를 네 자리로 적어 주세요."}
             </p>
           )}
         </section>

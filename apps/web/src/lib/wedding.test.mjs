@@ -60,8 +60,9 @@ test("줄이 없는 항목은 전액이 남았고, 나머지를 냈으면 끝난
   assert.deepEqual([over.paid, over.left.max, over.total.max], [6_500_000, 0, 6_500_000]);
   const under = only(make([item()], [paid({ paid_amount: 5_500_000 })]));
   assert.deepEqual([under.left.max, under.total.max], [0, 5_500_000]);
-  // 줄로 다 덮은 항목(가져온 자료)은 나머지 줄이 없어도 된다
-  assert.equal(only(make([item()], [paid({ id: "p1", amount: 1_000_000 })])).left.max, 0);
+  // 나머지 줄이 저장돼 있지 않아도 낸 돈을 뺀 금액이 남아 있다
+  const deposit = only(make([item()], [paid({ id: "p1", amount: 1_000_000, name: "계약금" })]));
+  assert.deepEqual([deposit.left.max, deposit.lines.map((l) => [l.label, l.virtual])], [5_000_000, [["계약금", false], ["잔금", true]]]);
 });
 
 test("범위는 작은 값끼리, 큰 값끼리 더한다", () => {
@@ -227,6 +228,34 @@ test("항목 저장: 새 항목은 나머지 줄과 함께, 남은 돈이 생기
   const ops = w.saveItemOps(was, item(), []).filter((o) => o.table === "wedding_payments");
   assert.deepEqual(ops.map((o) => o.op), ["upsert", "delete"]);
   assert.equal(ops[0].rows.find((r) => r.id === "p1").paid_on, null);
+});
+
+test("총액을 다 나눠 적었어도 적게 낸 차액은 남은 돈이다", () => {
+  const parts = [pay({ id: "a1", name: "계약금", amount: 2_000_000, rev: undefined }), pay({ id: "a2", name: "중도금", amount: 4_000_000, rev: undefined })];
+  const d = run(make([], []), w.saveItemOps([], item(), parts));
+  assert.deepEqual([only(d).left.max, only(d).lines.length], [6_000_000, 2]);
+  const after = run(d, w.payOps(only(d).lines[0], { ...money, paid_amount: 1_500_000 }).ops);
+  assert.deepEqual([only(after).left.max, only(after).total.max], [4_500_000, 6_000_000]);
+});
+
+test("항목 저장: 다른 줄로 옮겨 단 기록은 푼 줄을 먼저 보낸다 — 한 기록에 두 줄이 이어지는 순간이 없게", () => {
+  const was = [paid({ id: "p1", amount: 2_000_000, pay_kind: "card", account_id: "card-joint", spending_id: "sp1" }), pay()];
+  const now = [pay({ id: "p0", amount: 2_000_000, ...w.fromSpending(spend()), rev: undefined }), { ...was[0], paid_on: null, paid_amount: null, paid_by: null, spending_id: null }, was[1]];
+  const ops = w.saveItemOps(was, item(), now).filter((o) => o.table === "wedding_payments");
+  assert.deepEqual(ops.map((o) => o.rows.map((x) => x.id)), [["p1"], ["p0"]]);
+});
+
+test("이 창에서 이음을 푼 기록은 다시 고를 수 있다", () => {
+  const linked = paid({ pay_kind: "card", account_id: "card-joint", paid_amount: 2_000_000, spending_id: "sp1" });
+  const d = make([item()], [linked], { spendings: [spend()] });
+  const moved = new Map([["sp1", spend()]]);
+  const ids = (rows) => w.recordsFor(d, 2_000_000, "2025-12-17", { itemId: "i1", rows, moved }).map((x) => x.id);
+  assert.deepEqual(ids([linked]), []);
+  assert.deepEqual(ids([{ ...linked, paid_on: null, paid_amount: null, paid_by: null, spending_id: null }]), ["sp1"]);
+});
+
+test("DB 가 받는 날짜만 받는다 — 해를 덜 친 0026년은 거절", () => {
+  assert.deepEqual(["0026-12-30", "1999-12-31", "2000-01-01", "2100-12-31", "2101-01-01", ""].map(w.dayOk), [false, false, true, true, false, false]);
 });
 
 test("항목 지우기: 결제 줄 먼저, 낸 돈이 있으면 못 지운다", () => {

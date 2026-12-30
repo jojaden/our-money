@@ -6,7 +6,7 @@ import type { Owner, WeddingItem, WeddingPayment, WeddingSource, WeddingTiming, 
 import { useData } from "@/lib/store";
 import { deleteOp, upsertOp } from "@/lib/repo";
 import { eul, num } from "@/lib/format";
-import { blankPayment, fromSpending, issueOf, itemView, MAX_WEDDING, removeItemOps, saveItemOps, type WeddingLine } from "@/lib/wedding";
+import { blankPayment, dayOk, fromSpending, issueOf, itemView, MAX_DAY, MAX_WEDDING, MIN_DAY, removeItemOps, saveItemOps, type WeddingLine } from "@/lib/wedding";
 import { Chips } from "@/components/ui";
 import { amountError } from "@/components/ds/logic";
 import { AmountInput } from "@/components/ds/AmountInput";
@@ -30,6 +30,7 @@ type Mode = "one" | "range" | "people";
 type Kind = "money" | "todo";
 const UNPAID = { paid_on: null, paid_amount: null, paid_by: null, spending_id: null, installment_months: 1 } as const;
 const MAX_PEOPLE = 10_000;
+const DAY_ERROR = "날짜의 해를 네 자리로 적어 주세요.";
 const TIMING: Record<WeddingTiming, string> = { before: "식 전", day: "식 당일", after: "식이 끝나고" };
 
 /** 낼 돈이나 할 일 하나를 넣고 고친다. 결제 줄도 이 창 안에서 고친 뒤 저장할 때 한 번에 보낸다 */
@@ -127,6 +128,7 @@ export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boo
     label: p.name || (parts.length ? (p.amount === null ? "잔금" : "나눠 내기") : ""),
   });
 
+  const dueError = kind === "todo" && due && !dayOk(due) ? DAY_ERROR : null;
   const nameError = name.trim() ? null : kind === "todo" ? "할 일을 적어 주세요." : "이름을 적어 주세요.";
   const amountIssue =
     kind === "todo" || restPaid
@@ -140,12 +142,12 @@ export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boo
         : max === null
           ? "금액을 적어 주세요."
           : (amountError(max, MAX_WEDDING, 1) ?? (mode === "range" && (min ?? 0) > max ? "앞 금액이 뒤 금액보다 커요." : null));
-  const partError = kind === "todo" ? null : parts.some((r) => !r.paid_on && amountError(r.amount, MAX_WEDDING, 1)) ? "나눠 낼 금액을 적어 주세요." : !restPaid && fixed > 0 && view.paid + fixed > amounts.max ? `나눠 낸 돈이 총액보다 ${num(view.paid + fixed - amounts.max)}원 많아요. 금액을 고쳐 주세요.` : null;
+  const partError = kind === "todo" ? null : rows.some((r) => !r.paid_on && r.due_on && !dayOk(r.due_on)) ? DAY_ERROR : parts.some((r) => !r.paid_on && amountError(r.amount, MAX_WEDDING, 1)) ? "나눠 낼 금액을 적어 주세요." : !restPaid && fixed > 0 && view.paid + fixed > amounts.max ? `나눠 낸 돈이 총액보다 ${num(view.paid + fixed - amounts.max)}원 많아요. 금액을 고쳐 주세요.` : null;
 
   const save = async () => {
-    if (nameError || amountIssue || partError) {
+    if (nameError || amountIssue || partError || dueError) {
       setTried(true);
-      const at = nameError ? "wd-name" : amountIssue ? (mode === "people" ? "wd-people" : "wd-amount") : "wd-parts";
+      const at = nameError ? "wd-name" : dueError ? "wd-due" : amountIssue ? (mode === "people" ? "wd-people" : "wd-amount") : "wd-parts";
       requestAnimationFrame(() => {
         const el = document.getElementById(at);
         el?.scrollIntoView({ block: "center" });
@@ -175,12 +177,15 @@ export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boo
   };
 
   const onPay = (row: WeddingPayment, money: Partial<WeddingPayment> & { paid_amount: number }, part?: PayPart) => {
+    // 금액을 적지 않고 낸 것부터 적은 줄은 낸 금액이 그 줄의 금액이다 (DB 는 0원 줄을 받지 않는다)
     if (part) setRows((x) => [...x, { ...blankPayment(id, part.id), name: part.name, amount: money.paid_amount, sort: x.length, ...money }]);
-    else patch(row, money);
-    // 금액을 적기 전에 낸 것부터 적었으면 그 금액이 총액이다
-    if (!part && row.amount === null && mode !== "people" && max === null) {
-      setMin(money.paid_amount);
-      setMax(money.paid_amount);
+    else patch(row, row.amount === 0 ? { ...money, amount: money.paid_amount } : money);
+    // 총액을 덜 적었거나 잘못 적은 채 남은 돈을 모두 냈으면 낸 금액이 총액이다 — 내고 나면 총액 칸이 숨어 고칠 수 없다
+    if (!part && row.amount === null && amountIssue) {
+      const total = Math.min(MAX_WEDDING, view.paid + fixed + money.paid_amount);
+      setMode("one");
+      setMin(total);
+      setMax(total);
     }
   };
 
@@ -227,7 +232,7 @@ export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boo
                 )}
                 <div className="field">
                   <Label htmlFor={`wd-d-${p.id}`}>낼 날</Label>
-                  <DateField id={`wd-d-${p.id}`} className="input" value={p.due_on ?? ""} onChange={(e) => patch(p, { due_on: e.target.value || null })} clear={{ label: "날짜 지우기", onClear: () => patch(p, { due_on: null }) }} />
+                  <DateField id={`wd-d-${p.id}`} className="input" min={MIN_DAY} max={MAX_DAY} value={p.due_on ?? ""} onChange={(e) => patch(p, { due_on: e.target.value || null })} clear={{ label: "날짜 지우기", onClear: () => patch(p, { due_on: null }) }} />
                 </div>
                 {!isRest && (
                   <Button variant="tinted" onClick={() => setRows((x) => x.filter((r) => r.id !== p.id))}>
@@ -301,7 +306,12 @@ export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boo
             </div>
             <div className="field">
               <Label htmlFor="wd-due">언제까지</Label>
-              <DateField id="wd-due" className="input" value={due} onChange={(e) => setDue(e.target.value)} clear={{ label: "날짜 지우기", onClear: () => setDue("") }} />
+              <DateField id="wd-due" className="input" min={MIN_DAY} max={MAX_DAY} value={due} onChange={(e) => setDue(e.target.value)} clear={{ label: "날짜 지우기", onClear: () => setDue("") }} aria-invalid={tried && dueError ? true : undefined} aria-describedby={tried && dueError ? "wd-due-err" : undefined} />
+              {tried && dueError && (
+                <p className="help error" id="wd-due-err">
+                  {dueError}
+                </p>
+              )}
             </div>
           </>
         ) : (

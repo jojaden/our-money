@@ -13,6 +13,10 @@ export interface Range {
 
 /** 항목·결제·모아 둔 돈의 위 끝 (031 의 CHECK) */
 export const MAX_WEDDING = 1_000_000_000;
+export const MIN_DAY = "2000-01-01";
+export const MAX_DAY = "2100-12-31";
+/** 031 의 CHECK 가 받는 날인가 — 해를 덜 치면 0026년 같은 값이 온다 */
+export const dayOk = (day: string) => day >= MIN_DAY && day <= MAX_DAY;
 
 export const EMPTY: Range = { min: 0, max: 0 };
 const one = (n: number): Range => ({ min: n, max: n });
@@ -28,7 +32,7 @@ export const weddingShown = (s: Settings): boolean => s.wedding_on === true;
 export interface WeddingLine {
   item: WeddingItem;
   payment: WeddingPayment;
-  /** 저장된 줄이 아직 없는 항목의 '전액' 줄. 처음 낼 때 만든다 */
+  /** 아직 저장되지 않은 나머지 줄. 처음 낼 때 만든다 */
   virtual: boolean;
   /** 낼 금액. 낸 줄은 실제로 낸 금액 */
   amount: Range;
@@ -59,8 +63,7 @@ const byDue = (a: WeddingLine, b: WeddingLine) => (a.due ?? "9999").localeCompar
 /** 항목 하나의 결제 줄과 남은 돈 */
 export function itemView(item: WeddingItem, rows: WeddingPayment[], weddingDate: string | null | undefined): WeddingItemView {
   const mine = rows.filter((p) => p.item_id === item.id);
-  const virtual = mine.length === 0;
-  const payments = virtual ? [blankPayment(item.id)] : mine;
+  const payments = mine.some((p) => p.amount === null) ? mine : [...mine, blankPayment(item.id)];
   const paid = payments.reduce((n, p) => n + (p.paid_amount ?? 0), 0);
   const fixed = payments.reduce((n, p) => n + (p.paid_on ? 0 : (p.amount ?? 0)), 0);
   const rest = minus({ min: item.amount_min, max: item.amount_max }, paid + fixed);
@@ -70,7 +73,7 @@ export function itemView(item: WeddingItem, rows: WeddingPayment[], weddingDate:
       return {
         item,
         payment: p,
-        virtual,
+        virtual: !mine.includes(p),
         amount: p.paid_on ? one(p.paid_amount ?? 0) : isRest ? rest : one(p.amount ?? 0),
         paid: p.paid_on !== null,
         due: p.due_on ?? (item.timing === "day" ? (weddingDate ?? null) : null),
@@ -281,17 +284,18 @@ export function linkOps(p: WeddingPayment, s: Spending): Change {
 
 /**
  * 항목 저장. before 는 창을 연 때의 결제 줄, payments 는 화면에 남은 줄 — 그사이 상대가 넣은 줄은 before 에 없어 지우지 않는다.
- * 그대로인 줄은 보내지 않고, 덮이지 않은 금액이 있으면 나머지 줄을 채운다
+ * 그대로인 줄은 보내지 않고, 나머지 줄이 없으면 채운다
  */
 export function saveItemOps(before: WeddingPayment[], item: WeddingItem, payments: WeddingPayment[]): Op[] {
   const kept = new Set(payments.map((p) => p.id));
   const gone = before.filter((p) => !kept.has(p.id));
-  const covered = payments.reduce((n, p) => n + (p.paid_amount ?? p.amount ?? 0), 0);
-  const rows = kept.has(restId(item.id)) || covered >= item.amount_max ? payments : [...payments, { ...blankPayment(item.id), sort: 99 }];
+  const rows = kept.has(restId(item.id)) ? payments : [...payments, { ...blankPayment(item.id), sort: 99 }];
   const changed = rows.filter((p) => !before.some((x) => x.id === p.id && JSON.stringify(x) === JSON.stringify(p)));
   // 낸 줄은 서버가 지우지 못하게 하므로 먼저 안 낸 것으로
   const cleared = gone.filter((p) => p.paid_on).map((p) => ({ ...p, ...UNPAID }));
-  return [upsertOp("wedding_items", [item]), upsertOp("wedding_payments", [...changed, ...cleared]), deleteOp("wedding_payments", gone.map((p) => p.id))].filter((o) => (o.op === "upsert" ? o.rows.length : o.ids.length) > 0);
+  // 푼 줄이 먼저 가야 그 기록을 다른 줄에 이을 수 있다 (한 기록에 한 줄만 받는 유니크)
+  const [linked, free] = [changed.filter((p) => p.spending_id), changed.filter((p) => !p.spending_id)];
+  return [upsertOp("wedding_items", [item]), upsertOp("wedding_payments", [...free, ...cleared]), upsertOp("wedding_payments", linked), deleteOp("wedding_payments", gone.map((p) => p.id))].filter((o) => (o.op === "upsert" ? o.rows.length : o.ids.length) > 0);
 }
 
 /** 낸 돈이 있으면 null — 먼저 낸 것을 취소해야 한다 */
@@ -309,11 +313,16 @@ const TWIN_DAYS = 7;
 
 const movable = (s: Spending) => s.pay_kind === "card" && !s.review?.includes("canceled");
 
-/** 이 금액으로 적힌 카드 기록 (최근 것부터). 여럿이면 화면이 고르게 한다 */
-export function recordsFor(data: Data, amount: number, today: string): Spending[] {
+/**
+ * 이 금액으로 적힌 카드 기록 (최근 것부터). 여럿이면 화면이 고르게 한다.
+ * draft 는 아직 저장하지 않은 결제 줄 — 거기서 이은 기록은 빼고, 이음을 푼 기록은 다시 내놓는다
+ */
+export function recordsFor(data: Data, amount: number, today: string, draft?: { itemId: string; rows: WeddingPayment[]; moved: ReadonlyMap<string, Spending> }): Spending[] {
   const from = plusDays(today, -RECORD_DAYS);
-  return householdSpendings(data)
-    .filter((s) => movable(s) && s.amount === amount && s.date >= from)
+  const held = new Set(draft?.rows.map((r) => r.spending_id));
+  const freed = draft ? data.wedding_payments.filter((p) => p.spending_id && p.item_id === draft.itemId && !held.has(p.spending_id)).flatMap((p) => draft.moved.get(p.spending_id!) ?? []) : [];
+  return [...householdSpendings(data).filter((s) => s.date >= from), ...freed]
+    .filter((s) => movable(s) && s.amount === amount && !held.has(s.id))
     .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
 }
 

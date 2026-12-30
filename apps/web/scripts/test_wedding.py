@@ -95,6 +95,67 @@ class Plan(Wedding):
         item = next(i for i in self.data(page)["wedding_items"] if i["name"] == "답례품")
         self.assertEqual((item["amount_min"], item["amount_max"], item["people"], item["unit_price"]), (600000, 600000, 150, 4000))
 
+    def pay_now(self, page, amount=None):
+        pay = page.locator(".sheet").last
+        if amount:
+            pay.locator("#wd-pay").fill(str(amount))
+        pay.get_by_role("radio", name="이체").click()
+        pay.get_by_role("button", name="냈어요", exact=True).click()
+        page.wait_for_timeout(300)
+
+    def new_item(self, page, name):
+        page.get_by_role("button", name="항목 추가").last.click()
+        sheet = page.locator(".sheet").first
+        sheet.get_by_label("이름").fill(name)
+        return sheet
+
+    def saved(self, page, sheet, name):
+        sheet.get_by_role("button", name="저장").click()
+        page.wait_for_timeout(300)
+        item = next(i for i in self.data(page)["wedding_items"] if i["name"] == name)
+        return item, self.pays(page, item["id"])
+
+    def test_deposit_paid_before_its_amount_is_written(self):
+        page = self.wed()
+        sheet = self.new_item(page, "영상")
+        sheet.locator("#wd-amount").fill("900000")
+        sheet.get_by_role("button", name="계약금 넣기").click()
+        sheet.get_by_role("checkbox", name="계약금 냈어요").click()
+        self.pay_now(page, 200000)
+        self.assertIn("200,000원 냈고 700,000원 남았어요", sheet.inner_text())
+        _, rows = self.saved(page, sheet, "영상")
+        self.assertEqual([(p["amount"], p["paid_amount"]) for p in rows.values() if p["paid_on"]], [(200000, 200000)])
+
+    def test_paid_in_full_with_half_written_total(self):
+        page = self.wed()
+        sheet = self.new_item(page, "답례품")
+        sheet.get_by_role("radio", name="인원 × 한 사람 값").click()
+        sheet.locator("#wd-people").fill("200")
+        sheet.get_by_role("checkbox", name="한 번에 내기 냈어요").click()
+        self.pay_now(page, 600000)
+        item, _ = self.saved(page, sheet, "답례품")
+        self.assertEqual([item[k] for k in ("amount_min", "amount_max", "people", "unit_price")], [600000, 600000, None, None])
+
+    def test_short_year_is_not_saved(self):
+        page = self.wed()
+        sheet = self.new_item(page, "영상")
+        sheet.locator("#wd-amount").fill("900000")
+        sheet.get_by_role("button", name="한 번에 내기").click()
+        sheet.get_by_label("낼 날").fill("0027-03-02")
+        sheet.get_by_role("button", name="저장").click()
+        self.assertTrue(sheet.get_by_text("해를 네 자리로").is_visible())
+        sheet.get_by_label("낼 날").fill("2027-03-02")
+        sheet.get_by_role("checkbox", name="한 번에 내기 냈어요").click()
+        pay = page.locator(".sheet").last
+        pay.get_by_role("radio", name="이체").click()
+        pay.locator("#wd-day").fill("0025-12-17")
+        pay.get_by_role("button", name="냈어요", exact=True).click()
+        self.assertTrue(pay.get_by_text("해를 네 자리로").is_visible())
+        pay.locator("#wd-day").fill("2025-12-17")
+        self.pay_now(page)
+        _, rows = self.saved(page, sheet, "영상")
+        self.assertEqual([(p["due_on"], p["paid_on"]) for p in rows.values()], [("2027-03-02", "2025-12-17")])
+
     def test_paid_item_cannot_be_removed(self):
         page = self.wed()
         page.locator(".pl-row", has_text="예식장").first.click()
@@ -239,6 +300,35 @@ class Linked(Wedding):
         page.locator(".wd-move").get_by_role("button", name="아니에요").click()
         self.assertEqual(page.locator(".wd-move").count(), 0)
 
+    def test_unpay_and_pay_again_offers_the_same_record(self):
+        page = self.open(path="/ledger/", spendings=[self.spend()])
+        page.get_by_text("가상 스튜디오").first.click()
+        page.locator(".wd-move").get_by_role("button", name="결혼 준비로 옮기기").click()
+        page.wait_for_timeout(500)
+        page.locator("#tabbar a", has_text="플랜").click()
+        page.get_by_role("button", name=WED, exact=True).click()
+        page.locator(".view-body").get_by_role("button", name="사진").first.click()
+        sheet = page.locator(".sheet").first
+        sheet.get_by_role("checkbox", name="낸 것 취소").click()
+        sheet.get_by_role("checkbox", name="냈어요").click()
+        pay = page.locator(".sheet").last
+        self.assertIn("가상 스튜디오", pay.inner_text())
+        pay.get_by_role("button", name="냈어요", exact=True).click()
+        page.wait_for_timeout(300)
+        sheet.get_by_role("button", name="저장").click()
+        page.wait_for_timeout(400)
+        self.assertEqual([p["spending_id"] for p in self.pays(page, "wd-photo").values()], ["sp-hall"])
+        self.assertNotIn("sp-hall", self.spendings(page))
+
+    def test_undated_total_leaves_out_the_reserve(self):
+        page = self.wed("/check/")
+        self.write(page, "wedding_payments", [{**p, "due_on": None} for p in self.data(page)["wedding_payments"] if not p["paid_on"]])
+        self.write(page, "settings", [{**self.data(page)["settings"], "wedding_date": None}])
+        self.assertIn("앞으로 낼 돈", page.locator(".ck-hero").inner_text())
+        left = page.locator(".ck-total").inner_text().replace("\n", "")
+        self.assertIn("2,180만", left)
+        self.assertIn("2,290만", left)
+
     def test_card_bill_is_split_even_when_hidden(self):
         page = self.open(path="/")
         row = next(p for p in self.data(page)["wedding_payments"] if p["item_id"] == "wd-photo")
@@ -276,6 +366,25 @@ class Linked(Wedding):
         d = self.data(page)
         self.assertEqual((d["settings"]["wedding_on"], d["settings"]["wedding_date"]), (False, "2026-06-20"))
         self.assertTrue(d["wedding_items"])
+
+    def test_short_year_does_not_ride_along_with_other_settings(self):
+        page = self.open(path="/settings/?s=wedding", width=1280, height=900)
+        was = self.data(page)["settings"]["wedding_date"]
+        page.locator("#wedding-date").fill("0020-05-16")
+        page.locator("#pd-a").select_option("11")
+        page.wait_for_timeout(300)
+        now = self.data(page)["settings"]
+        self.assertEqual((now["payday_a"], now["wedding_date"]), (11, was))
+
+    def test_cancel_notice_while_hidden_says_where_to_look(self):
+        page = self.app("/ledger/", spendings=[self.spend(id="n-1", date="2025-12-17", source="notification")])
+        page.get_by_text("가상 스튜디오").first.click()
+        page.locator(".wd-move").get_by_role("button", name="결혼 준비로 옮기기").click()
+        page.wait_for_timeout(400)
+        self.write(page, "settings", [{**self.data(page)["settings"], "wedding_on": False}])
+        page.evaluate("(n) => window.__give([n])", {"id": "n-2", "cancel": True, "amount": 800_000, "merchant": "가상 스튜디오", "last4": None, "months": 1, "at": 1765958400000, "hint": None})
+        page.wait_for_timeout(400)
+        self.assertIn("설정에서 결혼 준비를 켜면 볼 수 있어요", page.locator(".toasts").inner_text())
 
     def test_notice_after_move_is_not_logged_again_and_cancel_flags_item(self):
         notice = {"id": "n-1", "cancel": False, "amount": 800_000, "merchant": "가상 스튜디오", "last4": None, "months": 1, "at": 1765958400000, "hint": None}
