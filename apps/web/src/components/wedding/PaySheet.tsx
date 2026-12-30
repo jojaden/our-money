@@ -92,6 +92,8 @@ export function PaySheet({
   const noCard = kind === "card" && !picked && !card;
   const badDay = !picked && (!dayOk(day) || day > today);
 
+  const paid = rows.reduce((n, r) => n + (r.paid_amount ?? 0), 0);
+  const facts = [paid > 0 && `지금까지 ${num(paid)}원 냈어요`, line.item.source === "gift" && "축의금으로 내요"].filter(Boolean).join(" · ");
   const part = over > 0 && keepRest;
   // 같은 줄을 다시 내는 것은 서버가 rev 로 막는다 — 물을 것은 줄이 따로 생기는 때뿐
   const sameIn = (d: Data) => (invalid ? null : samePaid(d, line.item.id, amount!, part ? seen : new Set([...seen, line.payment.id])));
@@ -155,6 +157,12 @@ export function PaySheet({
       )}
       <BigAmount id="wd-pay" value={amount} onChange={setAmount} error={tried ? invalid : null}>
         {line.amount.min === line.amount.max ? "예상과 다르면 실제 낸 금액으로 고쳐요" : `예상 ${rangeText(line.amount)} · 실제 낸 금액을 적어요`}
+        {facts && (
+          <>
+            <br />
+            {facts}
+          </>
+        )}
       </BigAmount>
       <section className="pl-block">
         <h3>누가 냈나요</h3>

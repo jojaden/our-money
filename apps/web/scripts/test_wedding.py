@@ -468,6 +468,24 @@ class Check(Wedding):
         self.assertEqual(page.locator(".ck-now h3").inner_text(), first)
         self.fits(page)
 
+    def test_next_card_is_short_and_the_pay_sheet_has_the_rest(self):
+        page = self.wed("/check/")
+        for _ in range(2):  # 사진, 항공권을 내면 계약금을 낸 예식장이 다음이다
+            page.locator(".ck-send").click()
+            page.locator(".sheet").get_by_role("button", name="냈어요", exact=True).click()
+            page.wait_for_timeout(1200)
+        now = page.locator(".ck-now")
+        self.assertEqual(now.locator("h3").inner_text(), "예식장 잔금")
+        self.assertEqual(now.locator(".s").count(), 0)
+        now.locator(".ck-send").click()
+        self.assertIn("지금까지 1,000,000원 냈어요", page.locator(".sheet").inner_text())
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(500)
+        page.get_by_role("checkbox", name="식대 냈어요").click()
+        self.assertIn("축의금으로 내요", page.locator(".sheet").inner_text())
+        self.assertNotIn("지금까지", page.locator(".sheet").inner_text())
+        self.fits(page)
+
     def test_card_payment_enters_card_bill_only(self):
         page = self.wed("/check/")
         self.pay(page, "냈어요")

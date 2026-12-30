@@ -140,7 +140,6 @@ export function WeddingCheck() {
   );
 
   const n = c.next;
-  const deposits = n ? paidLines.filter((l) => l.item.id === n.item.id) : [];
   const empty = c.count === 0 && data.wedding_todos.length === 0;
   const finished = paidLines.length + finishedTodos.length;
   const month = monthText(c.month, today);
@@ -207,8 +206,6 @@ export function WeddingCheck() {
                     <p className="ck-now-amt">
                       <RangeMoney value={n.amount} />
                     </p>
-                    {deposits.length > 0 && <div className="s">{deposits.map((l) => `${l.label || "먼저"} ${num(l.payment.paid_amount!)}원`).join(", ")}은 냈어요</div>}
-                    {n.item.source === "gift" && <div className="s">축의금으로 내요</div>}
                     <Button size="lg" block variant={c.far ? "gray" : "filled"} className="ck-send" onClick={() => setPaying({ open: true, line: n })}>
                       {drawn(n.payment.id) ? (
                         <svg className="wd-draw" viewBox="0 0 16 16" role="img" aria-label="냈어요">
