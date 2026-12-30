@@ -271,25 +271,22 @@ test("항목 저장: 저장된 적 없는 나머지 줄을 고쳤으면 처음 r
   assert.throws(() => run(server, ops), /읽은 rev/);
 });
 
-test("항목 저장: 답을 잃어 다시 보낸 저장 뒤에도 다음 수정이 거절되지 않는다", () => {
-  const fresh = item();
-  delete fresh.rev;
-  const dated = { ...w.blankPayment("i1"), sort: 99, due_on: "2026-01-10" };
-  for (const rest of [dated, { ...dated, pay_kind: "transfer", paid_on: "2025-12-16", paid_amount: 6_000_000, paid_by: "a" }]) {
-    const ops = w.saveItemOps([], fresh, [rest]);
-    const server = run(run(make([], []), ops), ops);
-    // 다시 보낸 것은 모두 건너뛰어 답에 rev 가 없다 — 이 폰에는 보낸 값만 남는다
-    const here = ops.filter((o) => o.table === "wedding_payments" && !o.ignore_duplicates).reduce((x, o) => ({ ...x, ...o.rows.find((r) => r.id === "r:i1") }), {});
-    const next = run(server, w.saveItemOps([here], fresh, [{ ...here, due_on: "2026-02-10" }]));
-    assert.equal(next.wedding_payments[0].due_on, "2026-02-10");
-  }
-});
-
 test("항목 저장: 낡은 창에서 넣은 날짜는 상대가 먼저 넣은 날짜를 말없이 덮지 않고, 빈 나머지 줄에는 들어간다", () => {
   const opened = make([item()], []);
   const dated = (due_on) => w.saveItemOps([], item(), [{ ...w.blankPayment("i1"), sort: 99, due_on }]);
   assert.throws(() => run(run(opened, dated("2026-01-10")), dated("2026-02-10")), /읽은 rev/);
   assert.equal(run(run(opened, w.saveItemOps([], item(), [])), dated("2026-02-10")).wedding_payments[0].due_on, "2026-02-10");
+});
+
+test("항목 저장: 끊긴 채 나머지 줄을 두 번 고쳐도 그사이 상대가 낸 것을 덮지 않는다", () => {
+  const opened = make([item()], []);
+  const server = run(opened, w.payOps(only(opened).lines[0], { ...money, paid_by: "b" }).ops);
+  const first = w.saveItemOps([], item(), [{ ...w.blankPayment("i1"), sort: 99, due_on: "2026-01-10" }]);
+  // 답을 받기 전 이 폰의 줄 — 보낸 값이 차례로 얹혀 있다
+  const here = first.filter((o) => o.table === "wedding_payments").reduce((x, o) => ({ ...x, ...o.rows[0] }), {});
+  const dated = w.saveItemOps([here], item(), [{ ...here, due_on: "2026-02-10" }]);
+  const paidHere = w.payOps(only(make([item()], [here])).lines[0], money).ops;
+  for (const ops of [first, dated, paidHere]) assert.throws(() => run(server, ops), /읽은 rev/);
 });
 
 test("항목 저장: 이 폰에서 막 넣어 rev 를 아직 모르는 줄도 견주고 보낸다", () => {

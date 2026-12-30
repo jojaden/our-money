@@ -289,8 +289,7 @@ export function linkOps(p: WeddingPayment, s: Spending): Change {
 
 /**
  * 항목 저장. before 는 창을 연 때의 결제 줄, payments 는 화면에 남은 줄 — 그사이 상대가 넣은 줄은 before 에 없어 지우지 않는다.
- * 그대로인 줄은 보내지 않는다. 나머지 줄은 창에 없었어도 그사이 상대가 만들어 냈을 수 있어, 없을 때만 넣고 고친 값은 rev 를 견주게 따로 보낸다.
- * 그 저장이 되면 서버의 rev 는 늘 2 다. 답을 잃으면 다시 보내도 rev 를 돌려받지 못하므로 같은 값을 rev 2 로 한 번 더 실어 이 폰에 남긴다 (서버는 같은 내용이라 건너뛴다)
+ * 그대로인 줄은 보내지 않는다. 나머지 줄은 창에 없었어도 그사이 상대가 만들어 냈을 수 있어, 없을 때만 넣고 고친 값은 rev 를 견주게 따로 보낸다
  */
 export function saveItemOps(before: WeddingPayment[], item: WeddingItem, payments: WeddingPayment[]): Op[] {
   const kept = new Set(payments.map((p) => p.id));
@@ -306,8 +305,7 @@ export function saveItemOps(before: WeddingPayment[], item: WeddingItem, payment
   const cleared = gone.filter((p) => p.paid_on).map((p) => known({ ...p, ...UNPAID }));
   // 푼 줄이 먼저 가야 그 기록을 다른 줄에 이을 수 있다 (한 기록에 한 줄만 받는 유니크)
   const [linked, free] = [changed.filter((p) => p.spending_id), changed.filter((p) => !p.spending_id)];
-  const settled = seed.length ? changed.filter((p) => p.id === restId(item.id)).map((p) => ({ ...p, rev: 2 })) : [];
-  return [upsertOp("wedding_items", [before.length ? known(item) : item]), ...seed, upsertOp("wedding_payments", [...free, ...cleared]), upsertOp("wedding_payments", linked), upsertOp("wedding_payments", settled), deleteOp("wedding_payments", gone.map((p) => p.id))].filter((o) => (o.op === "upsert" ? o.rows.length : o.ids.length) > 0);
+  return [upsertOp("wedding_items", [before.length ? known(item) : item]), ...seed, upsertOp("wedding_payments", [...free, ...cleared]), upsertOp("wedding_payments", linked), deleteOp("wedding_payments", gone.map((p) => p.id))].filter((o) => (o.op === "upsert" ? o.rows.length : o.ids.length) > 0);
 }
 
 /** 낸 돈이 있으면 null — 먼저 낸 것을 취소해야 한다 */
