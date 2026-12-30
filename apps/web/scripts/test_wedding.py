@@ -294,6 +294,20 @@ class Linked(Wedding):
         self.assertIn("sp-hall", self.spendings(page))
         self.assertFalse(any(p["spending_id"] for p in self.data(page)["wedding_payments"]))
 
+    def test_late_notice_while_hidden_can_still_be_moved(self):
+        paid = {"paid_on": "2025-12-16", "paid_amount": 800_000, "paid_by": "a", "pay_kind": "card", "account_id": "card-joint"}
+        page = self.open(path="/ledger/", spendings=[self.spend()])
+        self.write(page, "settings", [{**self.data(page)["settings"], "wedding_on": False}])
+        page.get_by_text("가상 스튜디오").first.click()
+        self.assertEqual(page.locator(".wd-move").count(), 0)
+        row = next(p for p in self.data(page)["wedding_payments"] if p["item_id"] == "wd-photo")
+        self.write(page, "wedding_payments", [{**row, **paid}])
+        box = page.locator(".wd-move")
+        self.assertIn("옮기지 않으면 카드값에 두 번 들어가요", box.inner_text())
+        box.get_by_role("button", name="결혼 준비로 옮기기").click()
+        page.wait_for_timeout(500)
+        self.assertNotIn("sp-hall", self.spendings(page))
+
     def test_not_a_wedding_payment_is_not_asked_again(self):
         page = self.open(path="/ledger/", spendings=[self.spend()])
         page.get_by_text("가상 스튜디오").first.click()

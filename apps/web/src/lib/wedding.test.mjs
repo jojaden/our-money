@@ -175,7 +175,8 @@ test("지출 하나에 맞는 결혼 결제: 금액이 하나로 정해진 안 �
   assert.deepEqual(w.linesFor(d, spend()).map((l) => l.item.name), ["반지", "예식장", "예복"]);
   assert.deepEqual(w.linesFor(d, spend({ account_id: "other" })).map((l) => l.item.name), ["예식장", "예복"]);
   assert.deepEqual(w.linesFor(d, spend({ pay_kind: "cash", account_id: null })), []);
-  assert.deepEqual(w.linesFor({ ...d, settings: { ...d.settings, wedding_on: false } }, spend()), []);
+  // 숨겨도 이미 낸 것과 같은 기록은 옮길 수 있어야 카드값에 두 번 남지 않는다. 안 낸 항목은 권하지 않는다
+  assert.deepEqual(w.linesFor({ ...d, settings: { ...d.settings, wedding_on: false } }, spend()).map((l) => l.item.name), ["반지"]);
   assert.equal(w.paidTwin(d, spend()).item.name, "반지");
   assert.equal(w.paidTwin(d, spend({ date: "2025-12-30" })), null);
 });

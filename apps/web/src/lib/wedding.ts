@@ -347,10 +347,11 @@ function twins(data: Data, s: Spending): WeddingLine[] {
 
 export const paidTwin = (data: Data, s: Spending): WeddingLine | null => twins(data, s)[0] ?? null;
 
-/** 이 카드 지출로 냈을 법한 결혼 결제. 범위로 적은 예상은 생활비와 우연히 겹치기 쉬워 뺀다 */
+/** 이 카드 지출로 냈을 법한 결혼 결제. 범위로 적은 예상은 생활비와 우연히 겹치기 쉬워 뺀다. 숨겼을 때는 이미 낸 것만 — 잇지 않으면 카드값에 두 번 든다 */
 export function linesFor(data: Data, s: Spending): WeddingLine[] {
-  if (!weddingShown(data.settings) || !movable(s)) return [];
-  return [...twins(data, s), ...payable(data).filter((l) => !l.paid && l.amount.min === s.amount && l.amount.max === s.amount)];
+  if (!movable(s)) return [];
+  const paid = twins(data, s);
+  return !weddingShown(data.settings) ? paid : [...paid, ...payable(data).filter((l) => !l.paid && l.amount.min === s.amount && l.amount.max === s.amount)];
 }
 
 /** 이은 기록이 취소됐거나 달라졌는가. 기록을 모르면(불러온 기간 밖) 말하지 않는다 */
