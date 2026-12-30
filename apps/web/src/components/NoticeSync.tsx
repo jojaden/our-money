@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { Data, Person, ReviewField, Spending } from "@/lib/types";
 import { useData } from "@/lib/store";
-import { paidTwin } from "@/lib/wedding";
+import { paidTwin, weddingShown } from "@/lib/wedding";
 import { addMonths, currentMonth, periodOf } from "@/lib/calc";
 import { eul, parseYmd, ro, ymd } from "@/lib/format";
 import { guessFromMemo } from "@/lib/categories";
@@ -169,9 +169,11 @@ export function NoticeSync() {
         });
       }
       if (canceled.length > 0) {
+        // 옮긴 기록의 확인 표시는 결혼 준비 화면에만 나온다
+        const hidden = !weddingShown(d.settings) && canceled.some((s) => all.wedding_payments?.some((p) => p.spending_id === s.id));
         // 지우지 않고 "승인 취소 알림"만 단다 — 사람이 보고 지운다 (되돌리기는 원래 줄로)
         void upsert("spendings", canceled.map((s) => ({ ...s, review: [...new Set([...(s.review ?? []), "canceled" as const])] }))).then((ok) => {
-          if (ok) toast(`카드 취소 알림이 와서 ${canceled.length}건에 확인 표시를 달았어요`, () => void upsert("spendings", canceled.map((s) => ({ ...s, review: s.review ?? [] }))));
+          if (ok) toast(`카드 취소 알림이 와서 ${canceled.length}건에 확인 표시를 달았어요${hidden ? " · 설정에서 결혼 준비를 켜면 볼 수 있어요" : ""}`, () => void upsert("spendings", canceled.map((s) => ({ ...s, review: s.review ?? [] }))));
         });
       }
     });
