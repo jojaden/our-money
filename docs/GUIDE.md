@@ -75,6 +75,14 @@ flowchart TB
 - [ ] 끝낸 것은 맨 아래 **끝낸 것 N건 · 보기**에 접혀요
 - [ ] 월급날이 주말이면 **앞 금요일**로 표시 (25일 일요일 → 23일) — 설정의 "쉬는 날이면 앞 영업일에 받아요"가 켜진(기본) 때. 끄면 정한 날짜 그대로
 
+### 결혼 준비
+
+플랜과 체크 위의 `결혼 준비`를 누르면 한 달 살림과 따로 봐요. 설정 › 결혼 준비에서 켜고 숨겨요.
+
+1. 플랜에서 노란 +를 눌러 항목을 넣어요. 금액을 모르면 예상으로, 나눠 내면 계약금을 따로 적어요.
+2. 체크에서 다음에 낼 것의 `냈어요`를 눌러요. 카드로 내면 그 달 카드값에 `생활 · 결혼 준비`로 나뉘어 보여요.
+3. 카드 알림으로 이미 가계부에 적혔으면 그 기록을 눌러 `결혼 준비로 옮기기`를 눌러요. 잘못 옮겼으면 `되돌리기`를 눌러요.
+
 ## 4. 가계부 — 지출
 
 <img src="screenshots/ledger.jpg" width="240"> <img src="screenshots/ledger-daily.jpg" width="240"> <img src="screenshots/ledger-all.jpg" width="240"> <img src="screenshots/spending.jpg" width="240"> <img src="screenshots/ledger-review.jpg" width="240">
