@@ -23,13 +23,14 @@
 .wd-big .unit { font-size: 0.62em; }
 .wd-card .meter { margin-top: 14px; }
 .wd-legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin-top: 8px; color: var(--label-2); font: 500 14px/20px var(--font-text); }
-.wd-saved { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 52px; padding: 12px 16px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--label-1); font: 500 15px/22px var(--font-text); text-align: left; word-break: keep-all; }
+.wd-saved, .wd-detail { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 52px; padding: 12px 16px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--label-1); font: 500 15px/22px var(--font-text); text-align: left; word-break: keep-all; }
 .wd-saved > span { flex: 1; min-width: 0; }
 .wd-saved b { font-weight: 700; }
-.wd-saved small { display: block; color: var(--label-2); font: 500 14px/20px var(--font-text); }
 .wd-saved > svg { flex: none; color: var(--label-2); }
-.wd-saved:active { opacity: 0.6; }
-.wd-sums { margin: 0; }
+.wd-saved:active, .wd-detail:active { opacity: 0.6; }
+.wd-detail { justify-content: space-between; min-height: 48px; color: var(--label-2); }
+.wd-detail-body { padding: 0 16px 16px; }
+.wd-sums { margin: 12px 0 0; }
 .wd-sums > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 5px 0; }
 .wd-sums dt { color: var(--label-2); font: 500 15px/22px var(--font-text); }
 .wd-sums dd { margin: 0 0 0 auto; text-align: right; }
@@ -44,22 +45,18 @@
 .wd-fold { display: grid; grid-template-columns: minmax(76px, 1fr) minmax(0, auto) auto; align-items: center; gap: 0 8px; width: 100%; min-height: 48px; padding: 0 4px 8px; border: 0; background: none; color: var(--label-1); text-align: left; }
 .wd-fold .t { font: 700 19px/26px var(--font-text); letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .wd-fold .money { font: 700 17px/26px var(--font-display); text-align: right; white-space: normal; }
-.wd-fold .s { grid-column: 1 / -1; color: var(--label-2); font: 500 14px/20px var(--font-text); }
-.wd-fold .chev { color: var(--label-2); transition: transform var(--dur-fast) var(--ease-decelerate); }
-.wd-fold[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.wd-fold .chev, .wd-detail .chev { flex: none; color: var(--label-2); transition: transform var(--dur-fast) var(--ease-decelerate); }
+.wd-fold[aria-expanded="true"] .chev, .wd-detail[aria-expanded="true"] .chev { transform: rotate(180deg); }
 .wd-fold:active { opacity: 0.6; }
 .wd-group .pl-list { padding: 0 16px; }
 .wd-group .pl-list > li + li { border-top: 0.6px solid var(--line); }
-.wd-group .pl-row { min-height: 52px; align-content: center; padding-block: 12px; }
+.wd-group .pl-row { min-height: 52px; align-content: center; padding-block: 12px; scroll-margin-block: calc(122px + env(safe-area-inset-top, 0px)) calc(var(--size-tabbar) + var(--tabbar-inset) * 2 + env(safe-area-inset-bottom, 0px)); }
 .wd-group .pl-row > .money { white-space: normal; }
-.wd-group .pl-row:has(> .wd-rest) { display: flex; flex-wrap: wrap; }
-.pl-row:has(> .wd-rest) > .t { flex: 1 1 104px; }
-.pl-row:has(> .wd-rest) > .s { flex: 1 0 100%; }
-.pl-row > .wd-rest { max-width: 100%; margin-left: auto; }
-.wd-rest { white-space: normal; }
-.wd-rest small { color: var(--label-2); font: 500 14px/20px var(--font-text); letter-spacing: 0; }
-.wd-group .pl-row .pill { vertical-align: 2px; }
-.wd-group .pl-row .s { grid-column: 1 / -1; }
+.wd-group .pl-row:has(> .money) { display: flex; flex-wrap: wrap; }
+.wd-group .pl-row:has(> .money) > .t { flex: 1 1 104px; }
+.wd-group .pl-row > .money { max-width: 100%; margin-left: auto; }
+.wd-group .t .pill { vertical-align: 2px; }
+.wd-group .t svg { vertical-align: -2px; }
 .wd-group .pl-row .who { grid-column: 1 / -1; font-size: 14px; }
 .wd-done .t, .wd-done > .money { color: var(--label-2); font-weight: 500; }
 
@@ -108,7 +105,7 @@
 @media (min-width: 1024px) {
   .pl-list > .wd-group:first-child { margin-top: 0; }
 }
-@media (prefers-reduced-motion: reduce) { .wd-fold .chev { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .wd-fold .chev, .wd-detail .chev { transition: none; } }
 
 /* ---------- 가계부 기록 창의 '결혼 준비로 낸 돈인가요' ---------- */
 

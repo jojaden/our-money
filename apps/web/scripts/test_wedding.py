@@ -28,6 +28,10 @@ class Wedding(CalendarCase):
         self.assertEqual(page.evaluate("document.documentElement.scrollWidth - innerWidth"), 0)
         self.assertEqual(page.errors, [])
 
+    def unfold(self, page, name="예식"):
+        page.locator(".wd-fold").filter(has_text=re.compile(rf"^\s*{name}")).click()
+        page.wait_for_timeout(100)
+
     def pays(self, page, item):
         return {p["id"]: p for p in self.data(page)["wedding_payments"] if p["item_id"] == item}
 
@@ -77,27 +81,118 @@ class Plan(Wedding):
         self.assertEqual(item["group_name"], "기타")
         self.fits(page)
 
-    def test_partly_paid_amount_reads_as_what_is_left(self):
+    def test_first_screen_has_only_names_and_totals(self):
         page = self.wed()
-        row = page.locator('[data-row="wd-hall"]')
-        # 화면 낭독기가 읽는 이름에도 들어간다
-        self.assertEqual(page.get_by_role("button", name=re.compile(r"예식장.*남은 4,000,000원")).count(), 1)
-        self.assertEqual(page.get_by_role("button", name=re.compile(r"^예식 .*남은 [\d,]+원")).count(), 1)
-        self.assertRegex(row.inner_text(), r"계약금 1,000,000원 냈어요 · 총 [\d,]+원")
-        self.assertRegex(page.locator(".wd-fold").first.inner_text().replace("\n", " "), r"남은 ")
-        self.assertNotIn("남은", page.locator('[data-row="wd-meal"]').inner_text())
-        # 긴 이름과 긴 금액에서도 이름 칸이 한 글자로 눌리지 않는다
+        lines = lambda el: [el.locator(".t").inner_text().strip(), el.inner_text().split("\n", 1)[1].replace("에서", "").replace("\n", "").strip()]
+        folds = page.locator(".wd-fold")
+        self.assertEqual({f.get_attribute("aria-expanded") for f in folds.all()}, {"false"})
+        self.assertEqual(page.locator('.wd-group [data-row="wd-hall"]').count(), 0)
+        self.assertEqual([lines(f) for f in folds.all()], [["예식", "15,700,000원"], ["예복·예물", "320만~380만원"], ["신혼여행", "390만~440만원"], ["예비비", "1,000,000원"]])
+        self.unfold(page)
+        rows = {i: page.locator(f'[data-row="{i}"]') for i in ("wd-hall", "wd-meal", "wd-photo")}
+        # 일부를 낸 예식장도 총액이다
+        self.assertEqual([lines(x) for x in rows.values()], [["예식장", "5,000,000원"], ["식대", "9,900,000원"], ["사진", "800,000원"]])
+        for name in ("예복·예물", "신혼여행", "예비비"):
+            self.unfold(page, name)
+        for text in ("예상", "확정", "낸 돈", "냈어요", "남은", "내요"):
+            self.assertNotIn(text, "".join(g.inner_text() for g in page.locator(".wd-group:has(> h2 > .wd-fold)").all()))
+        self.fits(page)
+
+    def test_paid_item_and_group_have_a_named_check(self):
+        page = self.wed()
+        paid = {"paid_on": "2025-12-16", "paid_by": "a", "pay_kind": "transfer"}
+        self.write(page, "wedding_payments", [{**p, **paid, "paid_amount": 800_000} for p in self.data(page)["wedding_payments"] if p["item_id"] == "wd-photo"])
+        self.unfold(page)
+        self.assertEqual(page.get_by_role("button", name=re.compile(r"^사진 다 냈어요 800,000원$")).count(), 1)
+        self.assertEqual(page.get_by_role("button", name=re.compile(r"^예식 15,700,000원$")).count(), 1)
+        page.locator('[data-row="wd-photo"]').click()
+        self.assertIn("12월 16일에 모두 냈어요", page.locator(".sheet").inner_text())
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(400)
+        self.write(page, "wedding_payments", [{**p, **paid, "paid_amount": 1_000_000} for p in self.data(page)["wedding_payments"] if p["item_id"] == "wd-spare"])
+        self.assertEqual(page.get_by_role("button", name=re.compile(r"^예비비 다 냈어요 1,000,000원$")).count(), 1)
+
+    def test_item_sheet_says_paid_left_and_due(self):
+        page = self.wed()
+        self.unfold(page)
+        page.locator('[data-row="wd-hall"]').click()
+        sheet = page.locator(".sheet")
+        self.assertEqual(sheet.locator("#wd-amount").input_value(), "5,000,000")
+        self.assertIn("총액 · 1,000,000원 냈고 4,000,000원 남았어요", sheet.inner_text())
+        self.assertIn("2026년 4월 16일에 내요", sheet.inner_text())
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(400)
+        # 인원으로 적은 항목도 남은 돈을 말한다
+        meal = next(p for p in self.data(page)["wedding_payments"] if p["item_id"] == "wd-meal")
+        self.write(page, "wedding_payments", [{**meal, "id": "wd-meal-1", "name": "계약금", "amount": 900_000, "paid_amount": 900_000, "paid_on": "2025-12-16", "paid_by": "a", "pay_kind": "transfer"}])
+        page.locator('[data-row="wd-meal"]').click()
+        self.assertIn("900,000원 냈고 9,000,000원 남았어요", sheet.inner_text())
+
+    def test_saved_item_is_shown_in_its_group(self):
+        page = self.wed(motion="no-preference", height=600)
+        def shown(item, group):
+            self.assertEqual([f.locator(".t").inner_text() for f in page.locator('.wd-fold[aria-expanded="true"]').all()], group)
+            box = page.locator(f'[data-row="{item}"]').bounding_box()
+            self.assertGreater(box["y"], page.locator(".topbar").bounding_box()["height"])
+            self.assertLess(box["y"] + box["height"], page.locator("#tabbar").bounding_box()["y"])
+        sheet = self.new_item(page, "영상")
+        sheet.locator("#wd-amount").fill("900000")
+        item, _ = self.saved(page, sheet, "영상")
+        page.wait_for_timeout(1500)
+        shown(item["id"], ["기타"])
+        page.locator(f'[data-row="{item["id"]}"]').click()
+        page.wait_for_timeout(600)
+        sheet.locator("#wd-group").fill("예비비")
+        self.saved(page, sheet, "영상")
+        page.wait_for_timeout(1500)
+        shown(item["id"], ["예비비"])
+        # 묶음을 그대로 두고 고치면 펼침도 그대로다
+        self.unfold(page, "예비비")
+        self.unfold(page)
+        page.wait_for_timeout(600)
+        page.locator('[data-row="wd-hall"]').click()
+        sheet.locator("#wd-amount").fill("5100000")
+        self.saved(page, sheet, "예식장")
+        page.wait_for_timeout(1200)
+        shown("wd-hall", ["예식"])
+        self.fits(page)
+
+    def test_single_group_starts_open(self):
+        page = self.wed()
+        self.write(page, "wedding_items", [{**i, "group_name": "예식"} for i in self.data(page)["wedding_items"]])
+        self.assertEqual([f.get_attribute("aria-expanded") for f in page.locator(".wd-fold").all()], ["true"])
+
+    def test_sums_open_from_details(self):
+        page = self.wed()
+        card = page.locator(".wd-card").first
+        for text in ("낸 돈", "낼 돈", "확정", "예상"):
+            self.assertNotIn(text, card.inner_text())
+        more = card.get_by_role("button", name="자세히")
+        self.assertEqual(more.get_attribute("aria-expanded"), "false")
+        self.assertGreaterEqual(more.bounding_box()["height"], 44)
+        more.click()
+        page.wait_for_timeout(100)
+        self.assertEqual(more.get_attribute("aria-expanded"), "true")
+        for text in ("확정", "예상", "모아 둔 돈", "지금까지 낸 돈", "앞으로 낼 돈", "축의금으로 낼 돈", "우리 돈으로 낼 돈"):
+            self.assertIn(text, card.inner_text())
+        self.fits(page)
+
+    def test_long_amounts_stay_inside(self):
+        page = self.wed()
         item = next(i for i in self.data(page)["wedding_items"] if i["id"] == "wd-hall")
         self.write(page, "wedding_items", [{**item, "name": "야외 예식장과 꽃 장식 그리고 음향 장비", "confirmed": False, "amount_min": 887_654_321, "amount_max": 999_999_999}])
-        self.assertGreater(row.locator(".t").bounding_box()["width"], 100)
+        self.unfold(page)
+        page.get_by_role("button", name="자세히").click()
+        self.assertGreater(page.locator('[data-row="wd-hall"] .t').bounding_box()["width"], 100)
         for zoom, width in ((1, 390), (1.3, 360)):
             page.set_viewport_size({"width": width, "height": 844})
             if zoom != 1:
                 page.evaluate(ZOOM_JS, zoom)
-            edge = row.bounding_box()
-            for part in row.locator(".money .nb").all():
-                box = part.bounding_box()
-                self.assertLessEqual(box["x"] + box["width"], edge["x"] + edge["width"] + 0.5)
+            for box in page.locator('[data-row="wd-hall"], .wd-fold, .wd-card').all():
+                edge = box.bounding_box()
+                for part in box.locator(".money .nb").all():
+                    at = part.bounding_box()
+                    self.assertLessEqual(at["x"] + at["width"], edge["x"] + edge["width"] + 0.5)
         self.fits(page)
 
     def test_estimate_range_and_people(self):
@@ -182,6 +277,7 @@ class Plan(Wedding):
 
     def test_paid_item_cannot_be_removed(self):
         page = self.wed()
+        self.unfold(page)
         page.locator(".pl-row", has_text="예식장").first.click()
         page.locator(".sheet").get_by_role("button", name="빼기", exact=True).click()
         self.assertTrue(page.get_by_text("낸 것을 먼저 취소하고").is_visible())
@@ -198,6 +294,7 @@ class Plan(Wedding):
     def test_drag_closes_clean_sheet_and_keeps_edited_one(self):
         from calendar_harness import Touch
         page = self.wed(motion="no-preference")
+        self.unfold(page)
         page.locator(".pl-row", has_text="예식장").first.click()
         page.wait_for_timeout(700)
         # vaul 은 연 지 0.5초 안의 끌기를 무시한다 — 멈춰 둔 시계를 조금 옮긴다
@@ -265,6 +362,7 @@ class Check(Wedding):
 
     def test_item_sheet_asks_before_saving_the_same_amount(self):
         page = self.wed()
+        self.unfold(page)
         page.locator('[data-row="wd-hall"]').click()
         sheet = page.locator(".sheet").first
         sheet.get_by_role("checkbox", name="잔금 냈어요").click()
@@ -293,6 +391,7 @@ class Check(Wedding):
 
     def test_item_sheet_does_not_ask_again_after_the_answer(self):
         page = self.wed()
+        self.unfold(page)
         page.locator('[data-row="wd-hall"]').click()
         sheet, pay = self.hall_pay(page, 500000)
         self.partner_pays(page)
@@ -307,6 +406,7 @@ class Check(Wedding):
 
     def test_payment_canceled_in_the_sheet_is_not_asked_as_new(self):
         page = self.wed()
+        self.unfold(page)
         page.locator('[data-row="wd-hall"]').click()
         page.locator(".sheet").get_by_role("checkbox", name="계약금 낸 것 취소").click()
         sheet, pay = self.hall_pay(page, 1000000)
@@ -341,6 +441,7 @@ class Check(Wedding):
 
     def test_double_tap_on_save_does_not_skip_the_question(self):
         page = self.wed()
+        self.unfold(page)
         page.locator('[data-row="wd-hall"]').click()
         sheet, pay = self.hall_pay(page, 500000)
         pay.get_by_role("button", name="냈어요", exact=True).click()
@@ -482,6 +583,7 @@ class Linked(Wedding):
         page.wait_for_timeout(500)
         page.locator("#tabbar a", has_text="플랜").click()
         page.get_by_role("button", name=WED, exact=True).click()
+        self.unfold(page)
         page.locator(".view-body").get_by_role("button", name="사진").first.click()
         sheet = page.locator(".sheet").first
         sheet.get_by_role("checkbox", name="낸 것 취소").click()
@@ -578,6 +680,14 @@ class Linked(Wedding):
         page.wait_for_timeout(400)
         self.assertIn("카드 기록이 취소됐어요", page.locator(".view-body").inner_text())
         self.assertTrue(any(p["spending_id"] == "n-1" and p["paid_on"] for p in self.data(page)["wedding_payments"]))
+        # 해야 할 일이라 접힌 묶음에서도 보이고, 펴면 그 항목에만 남는다
+        page.locator("nav a[href='/plan/']:visible").first.click()
+        page.wait_for_url("**/plan/")
+        page.wait_for_timeout(400)
+        self.assertIn("확인 필요", page.locator(".wd-fold").first.inner_text())
+        self.unfold(page)
+        self.assertNotIn("확인 필요", page.locator(".wd-fold").first.inner_text())
+        self.assertIn("확인 필요", page.locator('[data-row="wd-photo"]').inner_text())
 
     def test_reminders_carry_names_without_amounts(self):
         page = self.app("/")

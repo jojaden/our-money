@@ -34,7 +34,7 @@ const DAY_ERROR = "날짜의 해를 네 자리로 적어 주세요.";
 const TIMING: Record<WeddingTiming, string> = { before: "식 전", day: "식 당일", after: "식이 끝나고" };
 
 /** 낼 돈이나 할 일 하나를 넣고 고친다. 결제 줄도 이 창 안에서 고친 뒤 저장할 때 한 번에 보낸다 */
-export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boolean; onOpenChange: (v: boolean) => void; item?: WeddingItem; todo?: WeddingTodo }) {
+export function WeddingItemSheet({ open, onOpenChange, item, todo, onPlaced }: { open: boolean; onOpenChange: (v: boolean) => void; item?: WeddingItem; todo?: WeddingTodo; /** 새로 넣거나 묶음을 옮겨 저장할 때 */ onPlaced?: (item: WeddingItem) => void }) {
   const { data, today, batch, toast, moved, latest } = useData();
   const pane = usePlanPane();
   const [kind, setKind] = useState<Kind>("money");
@@ -148,6 +148,8 @@ export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boo
         : max === null
           ? "금액을 적어 주세요."
           : (amountError(max, MAX_WEDDING, 1) ?? (mode === "range" && (min ?? 0) > max ? "앞 금액이 뒤 금액보다 커요." : null));
+  const lastPaid = view.lines.filter((l) => l.paid).at(-1);
+  const paidSay = !lastPaid ? null : amountIssue ? `${num(view.paid)}원 냈어요` : view.left.max > 0 ? `${num(view.paid)}원 냈고 ${rangeText(view.left)} 남았어요` : `${dayText(lastPaid.payment.paid_on!, today)}에 모두 냈어요`;
   const partError = kind === "todo" ? null : rows.some((r) => !r.paid_on && r.due_on && !dayOk(r.due_on)) ? DAY_ERROR : parts.some((r) => !r.paid_on && amountError(r.amount, MAX_WEDDING, 1)) ? "나눠 낼 금액을 적어 주세요." : !restPaid && fixed > 0 && view.paid + fixed > amounts.max ? `나눠 낸 돈이 총액보다 ${num(view.paid + fixed - amounts.max)}원 많아요. 금액을 고쳐 주세요.` : null;
 
   /** 이 창에서 새로 낸 것과 같은 금액이 그사이 같은 항목에 적혔는가 */
@@ -189,6 +191,7 @@ export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boo
       if (await batch([upsertOp("wedding_todos", [row])])) toast(todo ? "고쳤어요" : "할 일을 넣었어요 · 끝내면 체크에서 눌러요");
       return;
     }
+    if (item?.group_name !== draft.group_name) onPlaced?.(draft);
     if (await batch(saveItemOps(before, draft, rows))) toast(item ? "고쳤어요" : `${eul(draft.name)} 넣었어요`);
   };
   const drop = async () => {
@@ -379,7 +382,7 @@ export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boo
                 <p className="wd-big">
                   <RangeMoney value={view.total} />
                 </p>
-                <p className="s">{view.left.max > 0 ? `${num(view.paid)}원 냈고 ${rangeText(view.left)} 남았어요` : "모두 냈어요"}</p>
+                <p className="s">{[mode === "people" && people && unit && `${num(people)}명 × ${num(unit)}원`, paidSay].filter(Boolean).join(" · ")}</p>
               </div>
             ) : (
               <>
@@ -393,7 +396,7 @@ export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boo
                     }}
                     error={tried ? amountIssue : null}
                   >
-                    총액{view.paid > 0 && ` · ${num(view.paid)}원 냈고 ${rangeText(view.left)} 남았어요`}
+                    총액{paidSay && ` · ${paidSay}`}
                   </BigAmount>
                 ) : (
                   <>
@@ -403,7 +406,7 @@ export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boo
                       </p>
                       <p className="s">
                         {mode === "people" ? "인원과 한 사람 값을 곱했어요" : "가장 적을 때와 많을 때"}
-                        {view.paid > 0 && ` · ${num(view.paid)}원 냈어요`}
+                        {paidSay && ` · ${paidSay}`}
                       </p>
                     </div>
                     <div className="wd-two">
