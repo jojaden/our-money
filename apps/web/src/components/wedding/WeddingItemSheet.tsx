@@ -6,7 +6,7 @@ import type { Owner, WeddingItem, WeddingPayment, WeddingSource, WeddingTiming, 
 import { useData } from "@/lib/store";
 import { deleteOp, upsertOp } from "@/lib/repo";
 import { eul, num } from "@/lib/format";
-import { blankPayment, dayOk, fromSpending, issueOf, itemView, known, MAX_DAY, MAX_WEDDING, MIN_DAY, removeItemOps, saveItemOps, type WeddingLine } from "@/lib/wedding";
+import { blankPayment, dayOk, fromSpending, issueOf, itemView, known, MAX_DAY, MAX_WEDDING, MIN_DAY, removeItemOps, samePaid, saveItemOps, type WeddingLine } from "@/lib/wedding";
 import { Chips } from "@/components/ui";
 import { amountError } from "@/components/ds/logic";
 import { AmountInput } from "@/components/ds/AmountInput";
@@ -23,7 +23,7 @@ import { Switch } from "@/components/ds/Switch";
 import { newId } from "@/components/ItemSheet";
 import { BigAmount } from "@/components/plan/BigAmount";
 import { usePlanPane } from "@/components/plan/pane";
-import { dayText, nextName, paidText, payerName, PickRow, RangeMoney, rangeText } from "./parts";
+import { dayText, nextName, paidText, payerName, PickRow, RangeMoney, rangeText, sameText } from "./parts";
 import { PaySheet, type PayPart } from "./PaySheet";
 
 type Mode = "one" | "range" | "people";
@@ -35,7 +35,7 @@ const TIMING: Record<WeddingTiming, string> = { before: "식 전", day: "식 당
 
 /** 낼 돈이나 할 일 하나를 넣고 고친다. 결제 줄도 이 창 안에서 고친 뒤 저장할 때 한 번에 보낸다 */
 export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boolean; onOpenChange: (v: boolean) => void; item?: WeddingItem; todo?: WeddingTodo }) {
-  const { data, today, batch, toast, moved } = useData();
+  const { data, today, batch, toast, moved, latest } = useData();
   const pane = usePlanPane();
   const [kind, setKind] = useState<Kind>("money");
   const [id, setId] = useState("");
@@ -60,6 +60,9 @@ export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boo
   const [editing, setEditing] = useState<string | null>(null);
   const [paying, setPaying] = useState<{ open: boolean; line: WeddingLine | null }>({ open: false, line: null });
   const [tried, setTried] = useState(false);
+  /** 그사이 같은 금액으로 적힌 것을 보고도 따로 냈다고 답한 줄, 그리고 지금 묻는 줄 */
+  const [separate, setSeparate] = useState<string[]>([]);
+  const [same, setSame] = useState<WeddingPayment | null>(null);
   const [initial, setInitial] = useState<string | null>(null);
   const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
@@ -87,6 +90,8 @@ export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boo
       setEditing(null);
       setPaying({ open: false, line: null });
       setTried(false);
+      setSeparate([]);
+      setSame(null);
       setInitial(null);
     }
   }
@@ -144,12 +149,32 @@ export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boo
           : (amountError(max, MAX_WEDDING, 1) ?? (mode === "range" && (min ?? 0) > max ? "앞 금액이 뒤 금액보다 커요." : null));
   const partError = kind === "todo" ? null : rows.some((r) => !r.paid_on && r.due_on && !dayOk(r.due_on)) ? DAY_ERROR : parts.some((r) => !r.paid_on && amountError(r.amount, MAX_WEDDING, 1)) ? "나눠 낼 금액을 적어 주세요." : !restPaid && fixed > 0 && view.paid + fixed > amounts.max ? `나눠 낸 돈이 총액보다 ${num(view.paid + fixed - amounts.max)}원 많아요. 금액을 고쳐 주세요.` : null;
 
+  /** 이 창에서 새로 낸 것과 같은 금액이 그사이 같은 항목에 적혔는가 */
+  const sameNow = () => {
+    const mine = rows.filter((r) => r.paid_on && !before.some((b) => b.id === r.id && b.paid_on));
+    const known = new Set([...before.filter((b) => b.paid_on), ...rows].map((r) => r.id).concat(separate));
+    for (const r of mine) {
+      const hit = samePaid(latest() ?? data, id, r.paid_amount!, known);
+      if (hit) return hit;
+    }
+    return null;
+  };
   const save = async () => {
     if (nameError || amountIssue || partError || dueError) {
       setTried(true);
       const at = nameError ? "wd-name" : dueError ? "wd-due" : amountIssue ? (mode === "people" ? "wd-people" : "wd-amount") : "wd-parts";
       requestAnimationFrame(() => {
         const el = document.getElementById(at);
+        el?.scrollIntoView({ block: "center" });
+        el?.focus({ preventScroll: true });
+      });
+      return;
+    }
+    const twin = kind === "money" ? sameNow() : null;
+    if (twin && twin.id !== same?.id) {
+      setSame(twin);
+      requestAnimationFrame(() => {
+        const el = document.getElementById("wd-same-item");
         el?.scrollIntoView({ block: "center" });
         el?.focus({ preventScroll: true });
       });
@@ -176,7 +201,8 @@ export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boo
     if (await batch(ops)) toast(`${eul(item.name)} 뺐어요`, () => void batch(saveItemOps([], item, before)));
   };
 
-  const onPay = (row: WeddingPayment, money: Partial<WeddingPayment> & { paid_amount: number }, part?: PayPart) => {
+  const onPay = (row: WeddingPayment, money: Partial<WeddingPayment> & { paid_amount: number }, part?: PayPart, twin?: string) => {
+    if (twin) setSeparate((x) => [...x, twin]);
     // 금액을 적지 않고 낸 것부터 적은 줄은 낸 금액이 그 줄의 금액이다 (DB 는 0원 줄을 받지 않는다)
     if (part) setRows((x) => [...x, { ...blankPayment(id, part.id), name: part.name, amount: money.paid_amount, sort: x.length, ...money }]);
     else patch(row, row.amount === 0 ? { ...money, amount: money.paid_amount } : money);
@@ -278,7 +304,7 @@ export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boo
               </Button>
             )}
             <Button size="lg" block onClick={() => void save()}>
-              저장
+              {same ? "그대로 저장" : "저장"}
             </Button>
           </>
         }
@@ -316,6 +342,11 @@ export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boo
           </>
         ) : (
           <>
+            {same && (
+              <div id="wd-same-item" tabIndex={-1}>
+                <InlineAlert error>{sameText(data, draft.name, same, today)} 같은 돈이면 여기서 낸 것을 취소하고 저장해 주세요.</InlineAlert>
+              </div>
+            )}
             {issues.map(({ r, s, issue }) => (
               <div key={r.id} className="wd-issue">
                 <InlineAlert>

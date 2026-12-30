@@ -9,7 +9,7 @@ import { haptic } from "@/lib/native";
 import { fromSpending, lineName, linesFor, linkOps, payOps } from "@/lib/wedding";
 import { Button } from "@/components/ds/Button";
 import { RadioGroup, radioTab } from "@/components/ds/RadioGroup";
-import { dayText } from "./parts";
+import { dayText, settleNote } from "./parts";
 
 /** 가계부에 적힌 카드 결제가 결혼 준비에서 낼 돈(또는 이미 낸 돈)과 같은 금액이면 옮기겠는지 묻는다. 맞는 것이 여럿이면 고르게 한다 */
 export function MoveBox({ spending, onMoved }: { spending: Spending; onMoved: () => void }) {
@@ -21,6 +21,7 @@ export function MoveBox({ spending, onMoved }: { spending: Spending; onMoved: ()
   if (!lines.length || answered(key)) return null;
   const line = lines.length === 1 ? lines[0] : (lines.find((l) => l.payment.id === picked) ?? null);
   const paid = lines.every((l) => l.paid);
+  const settled = settleNote(data, spending);
 
   const move = async () => {
     if (!line) return;
@@ -54,6 +55,7 @@ export function MoveBox({ spending, onMoved }: { spending: Spending; onMoved: ()
           ))}
         </RadioGroup>
       )}
+      {settled && <p className="warn">{settled}</p>}
       <div className="wd-two">
         <Button variant="gray" size="sm" onClick={() => answer(key)}>
           아니에요

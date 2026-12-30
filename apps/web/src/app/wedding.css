@@ -80,6 +80,7 @@
 
 .wd-sheet .pl-group { background: var(--bg-grouped); }
 .wd-center { text-align: center; }
+.wd-sheet .sheet-foot .btn:not(.block) { flex: none; }
 .pl-big .wd-big .money { white-space: normal; }
 .wd-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .wd-two .field { margin-top: 8px; }
@@ -114,5 +115,6 @@
 .wd-move { margin-bottom: 16px; padding: 14px 16px; border-radius: var(--radius-lg); background: var(--bg-grouped); }
 .wd-move h3 { font: 600 16px/23px var(--font-text); }
 .wd-move p { margin: 2px 0 12px; color: var(--label-2); font: 500 14px/20px var(--font-text); }
+.wd-move p.warn { color: var(--warning-ink); }
 .wd-move .pl-group { margin-bottom: 12px; padding: 0; }
 .wd-move .wd-two .btn { min-width: 0; min-height: 44px; }

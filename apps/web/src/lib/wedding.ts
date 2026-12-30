@@ -1,6 +1,6 @@
 // 결혼 준비 (migrations/031) — 남은 돈·합계 계산과 저장 묶음. 카드값에 드는 부분은 calc.ts 에 있다.
 
-import { householdSpendings } from "./calc";
+import { householdSpendings, settlementOf, type Settlement } from "./calc";
 import { num, parseYmd, ymd } from "./format";
 import { deleteOp, upsertOp, type Op } from "./ops";
 import type { Data, Owner, Settings, Spending, WeddingItem, WeddingPayment } from "./types";
@@ -352,6 +352,28 @@ export function linesFor(data: Data, s: Spending): WeddingLine[] {
   if (!movable(s)) return [];
   const paid = twins(data, s);
   return !weddingShown(data.settings) ? paid : [...paid, ...payable(data).filter((l) => !l.paid && l.amount.min === s.amount && l.amount.max === s.amount)];
+}
+
+/** 창을 연 뒤(known 은 그때 낸 줄) 같은 항목에 같은 금액으로 적힌 낸 돈 — 두 사람이 한 결제를 각자 적었을 수 있다 */
+export function samePaid(data: Data, itemId: string, amount: number, known: ReadonlySet<string>): WeddingPayment | null {
+  return data.wedding_payments.find((p) => p.item_id === itemId && p.paid_amount === amount && !known.has(p.id)) ?? null;
+}
+
+export interface SettledShift {
+  month: string;
+  before: Settlement | null;
+  after: Settlement | null;
+}
+
+/** 이 지출을 결혼 준비로 옮기면 정산할 돈이 바뀌는, 이미 정산을 끝낸 달 */
+export function settledShifts(data: Data, s: Spending): SettledShift[] {
+  const moved = { ...data, spendings: data.spendings.filter((x) => x.id !== s.id) };
+  const signed = (x: Settlement | null) => (x ? (x.from === "a" ? x.amount : -x.amount) : 0);
+  return data.checks
+    .filter((c) => c.kind === "settle")
+    .map(({ month }) => ({ month, before: settlementOf(data, month), after: settlementOf(moved, month) }))
+    .filter((x) => signed(x.before) !== signed(x.after))
+    .sort((a, b) => a.month.localeCompare(b.month));
 }
 
 /** 이은 기록이 취소됐거나 달라졌는가. 기록을 모르면(불러온 기간 밖) 말하지 않는다 */

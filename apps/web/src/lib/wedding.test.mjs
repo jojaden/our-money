@@ -307,6 +307,32 @@ test("항목 지우기: 결제 줄 먼저, 낸 돈이 있으면 못 지운다", 
   assert.equal(w.removeItemOps(make([item()], [paid()]), "i1"), null);
 });
 
+test("창을 연 뒤 같은 항목에 같은 금액이 낸 것으로 적혔으면 찾는다", () => {
+  const part = paid({ id: "p1", amount: 1_000_000, paid_by: "b" });
+  const d = make([item(), item({ id: "i2" })], [part, pay(), paid({ id: "r:i2", item_id: "i2" })]);
+  assert.equal(w.samePaid(d, "i1", 1_000_000, new Set()).id, "p1");
+  assert.equal(w.samePaid(d, "i1", 1_000_000, new Set(["p1"])), null);
+  assert.equal(w.samePaid(d, "i1", 900_000, new Set()), null);
+});
+
+test("정산을 끝낸 달: 옮기면 정산할 돈이 바뀌는 달만 알린다", () => {
+  const s = spend({ account_id: null, paid_by: "b", amount: 2_000_000 });
+  const settled = (month) => ({ id: `s:${month}`, month, kind: "settle", amount: 1, done_at: "2025-12-17T00:00:00Z", done_by: "a" });
+  const d = make([item()], [pay()], { spendings: [s], checks: [] });
+  assert.deepEqual(w.settledShifts(d, s), []);
+  const months = ["2025-11", "2025-12"].map(settled);
+  const [shift, ...more] = w.settledShifts({ ...d, checks: months }, s);
+  assert.deepEqual([shift.month, more.length], ["2025-12", 0]);
+  assert.equal(shift.before.from, "a");
+  assert.ok(shift.before.amount > 0);
+  assert.equal(shift.after?.amount ?? 0, 0);
+  // 공동 카드로 냈거나 혼자 쓴 돈은 정산에 들지 않는다
+  for (const x of [{ ...s, account_id: "card-joint" }, { ...s, owner: "b" }]) assert.deepEqual(w.settledShifts({ ...d, spendings: [x], checks: months }, x), []);
+  // 할부는 나눠 든 달마다
+  const split = { ...s, installment_months: 3 };
+  assert.deepEqual(w.settledShifts({ ...d, spendings: [split], checks: ["2025-12", "2026-01"].map(settled) }, split).map((x) => x.month), ["2025-12", "2026-01"]);
+});
+
 test("위젯 목록: 같은 날 이름이 같은 결혼 줄도 하나씩 남는다", () => {
   const items = [item({ name: "드레스" }), item({ id: "i2", name: "드레스", amount_min: 500_000, amount_max: 500_000 })];
   const d = make(items, [pay({ due_on: "2025-12-20" }), pay({ id: "r:i2", item_id: "i2", due_on: "2025-12-20" })]);

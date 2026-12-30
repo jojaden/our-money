@@ -1,23 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import type { Owner, PayKind, WeddingPayment } from "@/lib/types";
+import type { Data, Owner, PayKind, WeddingPayment } from "@/lib/types";
 import { useData } from "@/lib/store";
 import { nameOf } from "@/lib/calc";
 import { num } from "@/lib/format";
 import { haptic } from "@/lib/native";
-import { dayOk, fromSpending, lineName, MAX_WEDDING, MIN_DAY, recordsFor, type PaidFields, type WeddingLine } from "@/lib/wedding";
+import { dayOk, fromSpending, lineName, MAX_WEDDING, MIN_DAY, recordsFor, samePaid, type PaidFields, type WeddingLine } from "@/lib/wedding";
 import { amountError } from "@/components/ds/logic";
 import { Button } from "@/components/ds/Button";
 import { Checkbox } from "@/components/ds/Checkbox";
 import { DateField } from "@/components/ds/DateField";
+import { InlineAlert } from "@/components/ds/InlineAlert";
 import { RadioGroup, radioTab } from "@/components/ds/RadioGroup";
 import { Segmented } from "@/components/ds/Segmented";
 import { Sheet } from "@/components/ds/Sheet";
 import { Switch } from "@/components/ds/Switch";
 import { newId } from "@/components/ItemSheet";
 import { BigAmount } from "@/components/plan/BigAmount";
-import { dayText, KIND_LABEL, nextName, payerName, PickRow, rangeText } from "./parts";
+import { dayText, KIND_LABEL, nextName, payerName, PickRow, rangeText, sameText, settleNote } from "./parts";
 
 const INSTALLMENTS = [1, 2, 3, 4, 5, 6, 10, 12, 24];
 const NONE = "none";
@@ -37,9 +38,10 @@ export function PaySheet({
   line: WeddingLine | null;
   /** 같은 항목의 결제 줄 — 나눠 낸 이름을 잇고, 아직 저장하지 않은 이음을 또 고르지 않게 */
   rows: WeddingPayment[];
-  onPay: (money: PaidFields, part?: PayPart) => void;
+  /** same 은 같은 금액이 이미 적힌 것을 보고도 따로 냈다고 답한 줄 */
+  onPay: (money: PaidFields, part?: PayPart, same?: string) => void;
 }) {
-  const { data, today, me, moved } = useData();
+  const { data, today, me, moved, latest } = useData();
   const cards = data.accounts.filter((a) => a.kind === "card" && !a.archived).sort((a, b) => a.sort - b.sort);
   const [amount, setAmount] = useState<number | null>(null);
   const [by, setBy] = useState<Owner>(me);
@@ -51,6 +53,9 @@ export function PaySheet({
   const [record, setRecord] = useState<string | null>(null);
   const [keepRest, setKeepRest] = useState(true);
   const [tried, setTried] = useState(false);
+  /** 창을 연 때 이미 낸 줄, 그리고 그 뒤 같은 금액으로 적힌 것을 물어본 줄 */
+  const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
+  const [asked, setAsked] = useState<string | null>(null);
   const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
     setWasOpen(open);
@@ -65,6 +70,8 @@ export function PaySheet({
       setRecord(null);
       setKeepRest(line.item.confirmed);
       setTried(false);
+      setSeen(new Set(rows.filter((r) => r.paid_on).map((r) => r.id)));
+      setAsked(null);
     }
   }
   if (!line) return null;
@@ -74,11 +81,17 @@ export function PaySheet({
   // 하나뿐이면 골라 둔 채 보여 주고, 여럿이면 고르게 한다
   const chosen = record ?? (records.length === 1 ? records[0].id : null);
   const picked = records.find((s) => s.id === chosen) ?? null;
+  const settled = picked && settleNote(data, picked);
   const unsure = records.length > 1 && !picked && chosen !== NONE;
   const isRest = line.payment.amount === null;
   const over = isRest && !invalid ? line.amount.max - amount! : 0;
   const noCard = kind === "card" && !picked && !card;
   const badDay = !picked && (!dayOk(day) || day > today);
+
+  const part = over > 0 && keepRest;
+  // 같은 줄을 다시 내는 것은 서버가 rev 로 막는다 — 물을 것은 줄이 따로 생기는 때뿐
+  const sameIn = (d: Data) => (invalid ? null : samePaid(d, line.item.id, amount!, part ? seen : new Set([...seen, line.payment.id])));
+  const same = asked ? sameIn(data) : null;
 
   const recordText = (id: string) => {
     const s = records.find((x) => x.id === id)!;
@@ -90,12 +103,18 @@ export function PaySheet({
       requestAnimationFrame(() => document.getElementById(invalid ? "wd-pay" : unsure ? "wd-records" : badDay ? "wd-day" : "wd-card")?.focus());
       return;
     }
+    const twin = sameIn(latest() ?? data);
+    if (twin && twin.id !== asked) {
+      setAsked(twin.id);
+      requestAnimationFrame(() => document.getElementById("wd-same")?.focus());
+      return;
+    }
     const money: PaidFields = picked
       ? { ...fromSpending(picked), paid_by: by }
       : { paid_on: day, paid_amount: amount!, paid_by: by, pay_kind: kind, account_id: kind === "card" ? card : null, installment_months: kind === "card" ? months : 1, spending_id: null };
     haptic(14);
     onOpenChange(false);
-    onPay(money, over > 0 && keepRest ? { keepRest: true, id: newId("wp"), name: nextName(rows) } : undefined);
+    onPay(money, part ? { keepRest: true, id: newId("wp"), name: nextName(rows) } : undefined, twin?.id);
   };
 
   return (
@@ -107,11 +126,27 @@ export function PaySheet({
       keep={false}
       title={line.item.name ? `${lineName(line)} 냈어요` : "냈어요"}
       footer={
-        <Button size="lg" block onClick={pay}>
-          냈어요
-        </Button>
+        same ? (
+          <>
+            <Button size="lg" variant="tinted" onClick={() => onOpenChange(false)}>
+              같은 돈이에요
+            </Button>
+            <Button size="lg" block onClick={pay}>
+              따로 냈어요
+            </Button>
+          </>
+        ) : (
+          <Button size="lg" block onClick={pay}>
+            냈어요
+          </Button>
+        )
       }
     >
+      {same && (
+        <div id="wd-same" tabIndex={-1}>
+          <InlineAlert error>{sameText(data, line.item.name, same, today)} 같은 돈이면 다시 적지 않아도 돼요.</InlineAlert>
+        </div>
+      )}
       <BigAmount id="wd-pay" value={amount} onChange={setAmount} error={tried ? invalid : null}>
         {line.amount.min === line.amount.max ? "예상과 다르면 실제 낸 금액으로 고쳐요" : `예상 ${rangeText(line.amount)} · 실제 낸 금액을 적어요`}
       </BigAmount>
@@ -150,6 +185,7 @@ export function PaySheet({
             </p>
           )}
           {picked && <p className="pl-note">생활비와 예산에서 빠지고 결혼 준비에만 남아요. 카드값은 그대로예요.</p>}
+          {settled && <p className="pl-note warn">{settled}</p>}
         </section>
       )}
       {!picked && (

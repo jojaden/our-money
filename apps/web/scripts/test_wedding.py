@@ -222,6 +222,61 @@ class Check(Wedding):
             sheet.locator("#wd-pay").fill(str(amount))
         sheet.get_by_role("button", name="냈어요", exact=True).click()
 
+    def partner_pays(self, page, **kw):
+        """창을 열어 둔 사이 상대가 예식장 중도금을 냈다"""
+        base = next(p for p in self.data(page)["wedding_payments"] if p["id"] == "wd-hall-1")
+        self.write(page, "wedding_payments", [{**base, "id": "late", "name": "중도금", "amount": 500_000, "paid_amount": 500_000, "paid_on": "2025-12-17", "paid_by": "b", "sort": 2, **kw}])
+
+    def halls(self, page):
+        return sorted(p["id"] for p in self.data(page)["wedding_payments"] if p["item_id"] == "wd-hall" and p["paid_on"])
+
+    def test_same_amount_from_partner_is_asked_once(self):
+        for answer, extra in (("같은 돈이에요", 0), ("따로 냈어요", 1)):
+            page = self.wed("/check/")
+            page.get_by_role("checkbox", name="예식장 잔금 냈어요").click()
+            pay = page.locator(".sheet")
+            pay.get_by_role("radio", name="이체").click()
+            pay.locator("#wd-pay").fill("500000")
+            self.partner_pays(page)
+            pay.get_by_role("button", name="냈어요", exact=True).click()
+            alert = pay.get_by_role("alert")
+            self.assertIn("그사이 예식장에 500,000원을 낸 것이 적혔어요 (중도금 · 예진 · 12월 17일)", alert.inner_text())
+            self.assertEqual(self.halls(page), ["late", "wd-hall-1"])
+            pay.get_by_role("button", name=answer).click()
+            page.wait_for_timeout(500)
+            self.assertEqual(pay.count(), 0)
+            self.assertEqual(len(self.halls(page)), 2 + extra)
+            self.fits(page)
+
+    def test_different_amount_from_partner_is_not_asked(self):
+        page = self.wed("/check/")
+        page.get_by_role("checkbox", name="예식장 잔금 냈어요").click()
+        pay = page.locator(".sheet")
+        pay.get_by_role("radio", name="이체").click()
+        pay.locator("#wd-pay").fill("600000")
+        self.partner_pays(page)
+        pay.get_by_role("button", name="냈어요", exact=True).click()
+        page.wait_for_timeout(500)
+        self.assertEqual(len(self.halls(page)), 3)
+
+    def test_item_sheet_asks_before_saving_the_same_amount(self):
+        page = self.wed()
+        page.locator('[data-row="wd-hall"]').click()
+        sheet = page.locator(".sheet").first
+        sheet.get_by_role("checkbox", name="잔금 냈어요").click()
+        pay = page.locator(".sheet").last
+        pay.get_by_role("radio", name="이체").click()
+        pay.locator("#wd-pay").fill("500000")
+        pay.get_by_role("button", name="냈어요", exact=True).click()
+        page.wait_for_timeout(400)
+        self.partner_pays(page)
+        sheet.get_by_role("button", name="저장", exact=True).click()
+        self.assertIn("그사이 예식장에 500,000원", sheet.get_by_role("alert").inner_text())
+        self.assertEqual(self.halls(page), ["late", "wd-hall-1"])
+        sheet.get_by_role("button", name="그대로 저장").click()
+        page.wait_for_timeout(500)
+        self.assertEqual(len(self.halls(page)), 3)
+
     def test_pay_next_moves_up_and_undo_restores(self):
         page = self.wed("/check/")
         before = self.data(page)["wedding_payments"]
@@ -314,6 +369,14 @@ class Linked(Wedding):
         page.wait_for_timeout(500)
         self.assertIn("sp-hall", self.spendings(page))
         self.assertFalse(any(p["spending_id"] for p in self.data(page)["wedding_payments"]))
+
+    def test_move_says_when_a_finished_settlement_changes(self):
+        page = self.open(path="/ledger/", spendings=[self.spend(account_id=None, paid_by="b")])
+        page.get_by_text("가상 스튜디오").first.click()
+        self.assertNotIn("정산", page.locator(".wd-move").inner_text())
+        self.write(page, "checks", [{"id": "s:2025-12", "month": "2025-12", "kind": "settle", "amount": 1, "done_at": "2025-12-17T00:00:00Z", "done_by": "a"}])
+        self.assertRegex(page.locator(".wd-move .warn").inner_text(), r"정산은 이미 끝냈어요\. 옮기면 정산할 돈이 .+원에서 .+원으로 바뀌어요\.")
+        self.assertEqual(page.evaluate("document.documentElement.scrollWidth - innerWidth"), 0)
 
     def test_late_notice_while_hidden_can_still_be_moved(self):
         paid = {"paid_on": "2025-12-16", "paid_amount": 800_000, "paid_by": "a", "pay_kind": "card", "account_id": "card-joint"}

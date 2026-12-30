@@ -2,10 +2,10 @@
 
 import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
-import type { Data, Owner, PayKind, WeddingPayment } from "@/lib/types";
-import type { Range, WeddingLine } from "@/lib/wedding";
-import { nameOf } from "@/lib/calc";
-import { monthDay, num, numKo } from "@/lib/format";
+import type { Data, Owner, PayKind, Spending, WeddingPayment } from "@/lib/types";
+import { settledShifts, type Range, type WeddingLine } from "@/lib/wedding";
+import { nameOf, type Settlement } from "@/lib/calc";
+import { monthDay, monthLabel, num, numKo } from "@/lib/format";
 import { Money } from "@/components/ui";
 import { Icon } from "@/components/ds/Icon";
 
@@ -61,6 +61,22 @@ export function RangeMoney({ value, className = "", animate, rest = false }: { v
 /** 낸 줄 아래 글 — "3월 2일 · 현빈 · 카드" */
 export const paidText = (data: Data, l: WeddingLine, today: string) =>
   [dayText(l.payment.paid_on!, today), l.payment.paid_by && payerName(data, l.payment.paid_by), l.payment.pay_kind && KIND_LABEL[l.payment.pay_kind]].filter(Boolean).join(" · ");
+
+/** 그사이 같은 금액이 낸 것으로 적혔을 때 묻는 글 */
+export const sameText = (data: Data, name: string, p: WeddingPayment, today: string) =>
+  `그사이 ${name}에 ${num(p.paid_amount!)}원을 낸 것이 적혔어요 (${[p.name, p.paid_by && payerName(data, p.paid_by), dayText(p.paid_on!, today)].filter(Boolean).join(" · ")}).`;
+
+/** 옮기면 이미 끝낸 정산이 바뀐다는 글. 바뀌지 않으면 null */
+export function settleNote(data: Data, s: Spending): string | null {
+  const shifts = settledShifts(data, s);
+  if (!shifts.length) return null;
+  const head = `${shifts.map((x) => monthLabel(x.month)).join(", ")} 정산은 이미 끝냈어요. 옮기면 정산할 돈이`;
+  if (shifts.length > 1) return `${head} 바뀌어요.`;
+  const { before, after } = shifts[0];
+  const flip = before?.amount && after?.amount && before.from !== after.from;
+  const text = (x: Settlement | null) => `${flip ? `${nameOf(data.settings, x!.from)} → ${nameOf(data.settings, x!.to)} ` : ""}${num(x?.amount ?? 0)}원`;
+  return `${head} ${text(before)}에서 ${text(after)}으로 바뀌어요.`;
+}
 
 /** 이름 — 고르는 값 한 줄 (기본 고르기 창을 연다) */
 export function PickRow({ id, label, value, onChange, children }: { id: string; label: string; value: string; onChange: (v: string) => void; children: ReactNode }) {
