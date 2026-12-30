@@ -245,6 +245,7 @@ class Check(Wedding):
             alert = pay.get_by_role("alert")
             self.assertIn("그사이 예식장에 500,000원을 낸 것이 적혔어요 (중도금 · 예진 · 12월 17일)", alert.inner_text())
             self.assertEqual(self.halls(page), ["late", "wd-hall-1"])
+            page.wait_for_timeout(600)
             pay.get_by_role("button", name=answer).click()
             page.wait_for_timeout(500)
             self.assertEqual(pay.count(), 0)
@@ -276,6 +277,79 @@ class Check(Wedding):
         sheet.get_by_role("button", name="저장", exact=True).click()
         self.assertIn("그사이 예식장에 500,000원", sheet.get_by_role("alert").inner_text())
         self.assertEqual(self.halls(page), ["late", "wd-hall-1"])
+        page.wait_for_timeout(600)
+        sheet.get_by_role("button", name="그대로 저장").click()
+        page.wait_for_timeout(500)
+        self.assertEqual(len(self.halls(page)), 3)
+
+    def hall_pay(self, page, amount):
+        """예식장 항목 창에서 잔금 냈어요를 열고 금액까지 적는다"""
+        sheet = page.locator(".sheet").first
+        sheet.get_by_role("checkbox", name="잔금 냈어요").click()
+        pay = page.locator(".sheet").last
+        pay.get_by_role("radio", name="이체").click()
+        pay.locator("#wd-pay").fill(str(amount))
+        return sheet, pay
+
+    def test_item_sheet_does_not_ask_again_after_the_answer(self):
+        page = self.wed()
+        page.locator('[data-row="wd-hall"]').click()
+        sheet, pay = self.hall_pay(page, 500000)
+        self.partner_pays(page)
+        pay.get_by_role("button", name="냈어요", exact=True).click()
+        page.wait_for_timeout(600)
+        pay.get_by_role("button", name="따로 냈어요").click()
+        page.wait_for_timeout(500)
+        sheet.get_by_role("button", name="저장", exact=True).click()
+        page.wait_for_timeout(500)
+        self.assertEqual(page.locator(".sheet").count(), 0)
+        self.assertEqual(len(self.halls(page)), 3)
+
+    def test_payment_canceled_in_the_sheet_is_not_asked_as_new(self):
+        page = self.wed()
+        page.locator('[data-row="wd-hall"]').click()
+        page.locator(".sheet").get_by_role("checkbox", name="계약금 낸 것 취소").click()
+        sheet, pay = self.hall_pay(page, 1000000)
+        pay.get_by_role("button", name="냈어요", exact=True).click()
+        page.wait_for_timeout(500)
+        self.assertEqual(page.locator(".sheet").count(), 1)
+        sheet.get_by_role("button", name="저장", exact=True).click()
+        page.wait_for_timeout(500)
+        self.assertEqual(page.locator(".sheet").count(), 0)
+        self.assertEqual([p["paid_amount"] for p in self.data(page)["wedding_payments"] if p["item_id"] == "wd-hall" and p["paid_on"]], [1000000])
+
+    def test_double_tap_does_not_answer_the_question(self):
+        # 왼쪽 끝은 물음이 뜨면 '같은 돈이에요'가 놓이는 자리다
+        for spot in ({"x": 30, "y": 20}, {"x": 250, "y": 20}):
+            page = self.wed("/check/")
+            page.get_by_role("checkbox", name="예식장 잔금 냈어요").click()
+            pay = page.locator(".sheet")
+            pay.get_by_role("radio", name="이체").click()
+            pay.locator("#wd-pay").fill("500000")
+            self.partner_pays(page)
+            page.wait_for_timeout(500)
+            pay.get_by_role("button", name="냈어요", exact=True).dblclick(position=spot)
+            # 다른 입력은 바로 받는다
+            pay.get_by_role("radio", name="현금").click()
+            self.assertEqual(pay.get_by_role("radio", name="현금").get_attribute("aria-checked"), "true")
+            page.wait_for_timeout(600)
+            self.assertIn("그사이 예식장에 500,000원", pay.get_by_role("alert").inner_text())
+            self.assertEqual(len(self.halls(page)), 2)
+            pay.get_by_role("button", name="따로 냈어요").click()
+            page.wait_for_timeout(500)
+            self.assertEqual(len(self.halls(page)), 3)
+
+    def test_double_tap_on_save_does_not_skip_the_question(self):
+        page = self.wed()
+        page.locator('[data-row="wd-hall"]').click()
+        sheet, pay = self.hall_pay(page, 500000)
+        pay.get_by_role("button", name="냈어요", exact=True).click()
+        page.wait_for_timeout(500)
+        self.partner_pays(page)
+        sheet.get_by_role("button", name="저장", exact=True).dblclick()
+        page.wait_for_timeout(600)
+        self.assertIn("그사이 예식장에 500,000원", sheet.get_by_role("alert").inner_text())
+        self.assertEqual(len(self.halls(page)), 2)
         sheet.get_by_role("button", name="그대로 저장").click()
         page.wait_for_timeout(500)
         self.assertEqual(len(self.halls(page)), 3)

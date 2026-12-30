@@ -28,6 +28,9 @@ export function nextName(rows: WeddingPayment[]): string {
   }
 }
 
+/** 물음을 띄운 클릭(first 는 그 timeStamp)에 바로 이어진 클릭 — 두 번 누르기가 아직 못 읽은 물음에 답하지 않게 */
+export const doubleTap = (first: number, e: { timeStamp: number }) => e.timeStamp - first < 500;
+
 /** 정해진 금액은 원 단위 그대로, 범위는 줄인 표기로(줄여도 정확한 값이다) */
 export function RangeMoney({ value, className = "", animate, rest = false }: { value: Range; className?: string; animate?: boolean; /** 일부를 내고 남은 돈 */ rest?: boolean }) {
   if (rest)

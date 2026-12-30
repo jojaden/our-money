@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type MouseEvent, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import type { Owner, WeddingItem, WeddingPayment, WeddingSource, WeddingTiming, WeddingTodo } from "@/lib/types";
 import { useData } from "@/lib/store";
@@ -23,7 +23,7 @@ import { Switch } from "@/components/ds/Switch";
 import { newId } from "@/components/ItemSheet";
 import { BigAmount } from "@/components/plan/BigAmount";
 import { usePlanPane } from "@/components/plan/pane";
-import { dayText, nextName, paidText, payerName, PickRow, RangeMoney, rangeText, sameText } from "./parts";
+import { dayText, doubleTap, nextName, paidText, payerName, PickRow, RangeMoney, rangeText, sameText } from "./parts";
 import { PaySheet, type PayPart } from "./PaySheet";
 
 type Mode = "one" | "range" | "people";
@@ -63,6 +63,7 @@ export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boo
   /** 그사이 같은 금액으로 적힌 것을 보고도 따로 냈다고 답한 줄, 그리고 지금 묻는 줄 */
   const [separate, setSeparate] = useState<string[]>([]);
   const [same, setSame] = useState<WeddingPayment | null>(null);
+  const askedAt = useRef(0);
   const [initial, setInitial] = useState<string | null>(null);
   const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
@@ -159,7 +160,7 @@ export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boo
     }
     return null;
   };
-  const save = async () => {
+  const save = async (e: MouseEvent) => {
     if (nameError || amountIssue || partError || dueError) {
       setTried(true);
       const at = nameError ? "wd-name" : dueError ? "wd-due" : amountIssue ? (mode === "people" ? "wd-people" : "wd-amount") : "wd-parts";
@@ -173,6 +174,7 @@ export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boo
     const twin = kind === "money" ? sameNow() : null;
     if (twin && twin.id !== same?.id) {
       setSame(twin);
+      askedAt.current = e.timeStamp;
       requestAnimationFrame(() => {
         const el = document.getElementById("wd-same-item");
         el?.scrollIntoView({ block: "center" });
@@ -180,6 +182,7 @@ export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boo
       });
       return;
     }
+    if (twin && doubleTap(askedAt.current, e)) return;
     onOpenChange(false);
     if (kind === "todo") {
       const row: WeddingTodo = { ...(todo ? known(todo) : { id: newId("wt"), done_on: null, done_by: null, sort: Math.max(0, ...data.wedding_todos.map((t) => t.sort)) + 1 }), title: name.trim(), owner, due_on: due || null };
@@ -303,7 +306,7 @@ export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boo
                 빼기
               </Button>
             )}
-            <Button size="lg" block onClick={() => void save()}>
+            <Button size="lg" block onClick={(e) => void save(e)}>
               {same ? "그대로 저장" : "저장"}
             </Button>
           </>
@@ -530,7 +533,7 @@ export function WeddingItemSheet({ open, onOpenChange, item, todo }: { open: boo
           </>
         )}
       </Sheet>
-      <PaySheet open={paying.open} line={paying.line} rows={rows} onOpenChange={(v) => setPaying((x) => ({ ...x, open: v }))} onPay={(money, part) => paying.line && onPay(paying.line.payment, money, part)} />
+      <PaySheet open={paying.open} line={paying.line} rows={rows} before={before} onOpenChange={(v) => setPaying((x) => ({ ...x, open: v }))} onPay={(money, part, twin) => paying.line && onPay(paying.line.payment, money, part, twin)} />
     </>
   );
 }

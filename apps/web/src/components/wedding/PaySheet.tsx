@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type MouseEvent, useRef, useState } from "react";
 import type { Data, Owner, PayKind, WeddingPayment } from "@/lib/types";
 import { useData } from "@/lib/store";
 import { nameOf } from "@/lib/calc";
@@ -18,7 +18,7 @@ import { Sheet } from "@/components/ds/Sheet";
 import { Switch } from "@/components/ds/Switch";
 import { newId } from "@/components/ItemSheet";
 import { BigAmount } from "@/components/plan/BigAmount";
-import { dayText, KIND_LABEL, nextName, payerName, PickRow, rangeText, sameText, settleNote } from "./parts";
+import { dayText, doubleTap, KIND_LABEL, nextName, payerName, PickRow, rangeText, sameText, settleNote } from "./parts";
 
 const INSTALLMENTS = [1, 2, 3, 4, 5, 6, 10, 12, 24];
 const NONE = "none";
@@ -31,6 +31,7 @@ export function PaySheet({
   onOpenChange,
   line,
   rows,
+  before = [],
   onPay,
 }: {
   open: boolean;
@@ -38,6 +39,8 @@ export function PaySheet({
   line: WeddingLine | null;
   /** 같은 항목의 결제 줄 — 나눠 낸 이름을 잇고, 아직 저장하지 않은 이음을 또 고르지 않게 */
   rows: WeddingPayment[];
+  /** 항목 창을 연 때의 결제 줄 — 그 창에서 취소한 것을 새로 적힌 것으로 묻지 않게 */
+  before?: WeddingPayment[];
   /** same 은 같은 금액이 이미 적힌 것을 보고도 따로 냈다고 답한 줄 */
   onPay: (money: PaidFields, part?: PayPart, same?: string) => void;
 }) {
@@ -56,6 +59,7 @@ export function PaySheet({
   /** 창을 연 때 이미 낸 줄, 그리고 그 뒤 같은 금액으로 적힌 것을 물어본 줄 */
   const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
   const [asked, setAsked] = useState<string | null>(null);
+  const askedAt = useRef(0);
   const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
     setWasOpen(open);
@@ -70,7 +74,7 @@ export function PaySheet({
       setRecord(null);
       setKeepRest(line.item.confirmed);
       setTried(false);
-      setSeen(new Set(rows.filter((r) => r.paid_on).map((r) => r.id)));
+      setSeen(new Set([...rows, ...before].filter((r) => r.paid_on).map((r) => r.id)));
       setAsked(null);
     }
   }
@@ -97,7 +101,7 @@ export function PaySheet({
     const s = records.find((x) => x.id === id)!;
     return [dayText(s.date, today), data.accounts.find((a) => a.id === s.account_id)?.name, s.memo].filter(Boolean).join(" · ");
   };
-  const pay = () => {
+  const pay = (e: MouseEvent) => {
     if (invalid || unsure || noCard || badDay) {
       setTried(true);
       requestAnimationFrame(() => document.getElementById(invalid ? "wd-pay" : unsure ? "wd-records" : badDay ? "wd-day" : "wd-card")?.focus());
@@ -106,9 +110,11 @@ export function PaySheet({
     const twin = sameIn(latest() ?? data);
     if (twin && twin.id !== asked) {
       setAsked(twin.id);
+      askedAt.current = e.timeStamp;
       requestAnimationFrame(() => document.getElementById("wd-same")?.focus());
       return;
     }
+    if (twin && doubleTap(askedAt.current, e)) return;
     const money: PaidFields = picked
       ? { ...fromSpending(picked), paid_by: by }
       : { paid_on: day, paid_amount: amount!, paid_by: by, pay_kind: kind, account_id: kind === "card" ? card : null, installment_months: kind === "card" ? months : 1, spending_id: null };
@@ -128,7 +134,7 @@ export function PaySheet({
       footer={
         same ? (
           <>
-            <Button size="lg" variant="tinted" onClick={() => onOpenChange(false)}>
+            <Button size="lg" variant="tinted" onClick={(e) => !doubleTap(askedAt.current, e) && onOpenChange(false)}>
               같은 돈이에요
             </Button>
             <Button size="lg" block onClick={pay}>
