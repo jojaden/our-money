@@ -80,7 +80,7 @@
 
 .wd-sheet .pl-group { background: var(--bg-grouped); }
 .wd-center { text-align: center; }
-.wd-sheet .sheet-foot .btn:not(.block) { flex: none; }
+.wd-sheet .sheet-foot .btn.secondary { padding-inline: 18px; }
 .pl-big .wd-big .money { white-space: normal; }
 .wd-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .wd-two .field { margin-top: 8px; }
