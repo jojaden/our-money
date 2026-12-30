@@ -41,7 +41,7 @@
 .wd-group { margin-top: 24px; }
 .wd-group h2 { margin: 0; }
 .wd-h { padding: 0 4px 8px; font: 700 19px/26px var(--font-text); letter-spacing: -0.02em; }
-.wd-fold { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0 8px; width: 100%; min-height: 48px; padding: 0 4px 8px; border: 0; background: none; color: var(--label-1); text-align: left; }
+.wd-fold { display: grid; grid-template-columns: minmax(76px, 1fr) minmax(0, auto) auto; align-items: center; gap: 0 8px; width: 100%; min-height: 48px; padding: 0 4px 8px; border: 0; background: none; color: var(--label-1); text-align: left; }
 .wd-fold .t { font: 700 19px/26px var(--font-text); letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .wd-fold .money { font: 700 17px/26px var(--font-display); text-align: right; white-space: normal; }
 .wd-fold .s { grid-column: 1 / -1; color: var(--label-2); font: 500 14px/20px var(--font-text); }
