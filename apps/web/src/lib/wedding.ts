@@ -149,11 +149,11 @@ export interface WeddingChecks {
   /** 맨 위에 합계를 보이는 달력 달: 이번 달에 낼 것이 없으면 다음으로 낼 것이 있는 달 */
   month: string;
   current: boolean;
+  /** 예비비를 뺀 결제 줄 전체 — 날짜를 안 정한 것도 센다 */
   count: number;
   done: number;
+  /** month 에 낼 돈 */
   left: Range;
-  /** 0~1 */
-  progress: number;
   next: WeddingLine | null;
   /** 다음에 낼 것이 아직 먼 날인가 */
   far: boolean;
@@ -176,15 +176,13 @@ export function weddingChecks(data: Data, today: string): WeddingChecks {
   const month = current ? now : unpaid[0].due!.slice(0, 7);
   const mine = inMonth(month);
   const left = sumRange(mine.filter((l) => !l.paid).map((l) => l.amount));
-  const paid = mine.reduce((n, l) => n + (l.paid ? l.amount.max : 0), 0);
   const next = unpaid[0] ?? null;
   return {
     month,
     current,
-    count: mine.length,
-    done: mine.filter((l) => l.paid).length,
+    count: lines.length,
+    done: lines.filter((l) => l.paid).length,
     left,
-    progress: paid + left.max > 0 ? paid / (paid + left.max) : 0,
     next,
     far: next !== null && next.due! > plusDays(today, NEAR_DAYS),
     rest: unpaid.slice(1),

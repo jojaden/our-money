@@ -29,8 +29,8 @@ export function nextName(rows: WeddingPayment[]): string {
 }
 
 /** 정해진 금액은 원 단위 그대로, 범위는 줄인 표기로(줄여도 정확한 값이다) */
-export function RangeMoney({ value, className = "" }: { value: Range; className?: string }) {
-  if (value.min === value.max) return <Money value={value.max} className={className} />;
+export function RangeMoney({ value, className = "", animate }: { value: Range; className?: string; animate?: boolean }) {
+  if (value.min === value.max) return <Money value={value.max} className={className} animate={animate} />;
   return (
     <span className={`money wd-range ${className}`}>
       {value.min === 0 ? (

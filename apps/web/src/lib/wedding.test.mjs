@@ -94,11 +94,11 @@ test("체크: 이번 달에 낼 것이 있으면 이번 달, 없으면 다음으
   const items = [item(), item({ id: "i2", name: "반지", amount_min: 900_000, amount_max: 900_000, sort: 1 }), item({ id: "i3", name: "예복", sort: 2 })];
   const d = make(items, [pay({ due_on: "2026-02-10" }), pay({ id: "r:i2", item_id: "i2", due_on: "2026-02-03" }), pay({ id: "r:i3", item_id: "i3" })]);
   const c = w.weddingChecks(d, "2025-12-17");
-  assert.deepEqual([c.month, c.current, c.count, c.done, c.left.max], ["2026-02", false, 2, 0, 6_900_000]);
+  assert.deepEqual([c.month, c.current, c.count, c.done, c.left.max], ["2026-02", false, 3, 0, 6_900_000]);
   assert.deepEqual([c.next.item.name, c.far, c.rest.map((l) => l.item.name), c.undated.map((l) => l.item.name)], ["반지", true, ["예식장"], ["예복"]]);
   // 지난 날짜는 이번 달에 함께 센다
   const late = w.weddingChecks(make(items, [pay({ due_on: "2025-11-30" }), paid({ id: "r:i2", item_id: "i2", due_on: "2025-12-05", paid_on: "2025-12-05", paid_amount: 900_000 })]), "2025-12-17");
-  assert.deepEqual([late.month, late.current, late.count, late.done, late.left.max, late.next.item.name, late.far, late.progress], ["2025-12", true, 2, 1, 6_000_000, "예식장", false, 900_000 / 6_900_000]);
+  assert.deepEqual([late.month, late.current, late.count, late.done, late.left.max, late.next.item.name, late.far], ["2025-12", true, 3, 1, 6_000_000, "예식장", false]);
 });
 
 test("식 당일에 낼 돈은 날을 안 적어도 결혼식 날이 낼 날이다", () => {

@@ -39,7 +39,8 @@ export function Celebrate({
   play?: number;
   /** 지금도 그달을 다 끝낸 상태인가 — 체크 저장이 거절돼(OM409 등) 다시 읽은 내용에 남은 일이 생기면 false */
   finished: boolean;
-  month: string;
+  /** 앱을 열었을 때 띄운 달을 이 기기에 적는 값. 달과 상관없는 축하는 넘기지 않는다 — 적으면 그달 축하가 다시 뜬다 */
+  month?: string;
   label: string;
   chips: { name: string; count: number }[];
   next: { title: string; sub: string; href: string; onGo: () => void };
@@ -59,7 +60,7 @@ export function Celebrate({
   if (!finished && open && !leaving) setLeaving(true);
 
   useEffect(() => {
-    if (!done) return;
+    if (!done || !month) return;
     let seen: string | null = null;
     try {
       seen = localStorage.getItem(SEEN);
@@ -83,7 +84,7 @@ export function Celebrate({
     const t = setTimeout(() => {
       if (!still.current) return;
       try {
-        localStorage.setItem(SEEN, month);
+        if (month) localStorage.setItem(SEEN, month);
       } catch {}
       setLeaving(false);
       setOpen(true);

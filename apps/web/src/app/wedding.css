@@ -57,6 +57,19 @@
 .wd-group .pl-row .who { grid-column: 1 / -1; font-size: 14px; }
 .wd-done .t, .wd-done > .money { color: var(--label-2); font-weight: 500; }
 
+/* ---------- 결혼 체크 ---------- */
+
+.wd-card .meter .fill { background: var(--label-1); }
+.ck-total .money.wd-range { font-size: 28px; }
+.ck-now-amt .money.wd-range { font-size: 24px; }
+.ck .rows .money { white-space: normal; }
+.ck-lead.warn { color: var(--warning-ink); }
+.ck .wd-who { display: flex; align-items: center; gap: 4px; }
+.wd-draw { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; }
+.wd-draw path { stroke-dasharray: 20; animation: wd-draw var(--dur-base) var(--ease-decelerate) both; }
+@keyframes wd-draw { from { stroke-dashoffset: 20; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .wd-draw path { animation: none; } }
+
 /* ---------- 항목 창 ---------- */
 
 .wd-sheet .pl-group { background: var(--bg-grouped); }
