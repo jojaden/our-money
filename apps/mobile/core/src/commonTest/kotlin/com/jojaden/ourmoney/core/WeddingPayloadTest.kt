@@ -46,4 +46,11 @@ class WeddingPayloadTest {
         assertTrue(wedding.all { !it.done && !it.auto && it.dot == Dot.OUT })
         assertEquals(CheckCount(0, 2), cal.checks[LocalDate(2025, 11, 25)])
     }
+
+    @Test
+    fun 위젯은_같은_날_같은_이름_둘을_하나로_합치지_않는다() {
+        val line = """{"s":"2025-11-26","e":"2025-11-26","t":"예복 입어 보기","c":"out","n":"","in":false,"k":1}"""
+        val cal = parseWidgetCalendar(calendarJson.replace(line, "$line,$line"))!!
+        assertEquals(2, cal.onDay(LocalDate(2025, 11, 26)).size)
+    }
 }

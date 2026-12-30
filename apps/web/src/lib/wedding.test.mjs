@@ -5,6 +5,7 @@ import { CASES } from "./check-cases.mjs";
 
 const w = await import("./wedding.ts");
 const { cardBills, householdSpendings } = await import("./calc.ts");
+const { widgetCalendar } = await import("./calendar.ts");
 
 const item = (patch) => ({ id: "i1", name: "예식장", group_name: "예식", confirmed: true, amount_min: 6_000_000, amount_max: 6_000_000, people: null, unit_price: null, timing: "before", source: "ours", reserve: false, note: "", sort: 0, rev: 1, ...patch });
 const pay = (patch) => ({ id: "r:i1", item_id: "i1", name: "", amount: null, due_on: null, pay_kind: null, account_id: null, installment_months: 1, paid_on: null, paid_amount: null, paid_by: null, spending_id: null, sort: 9, rev: 1, ...patch });
@@ -270,7 +271,8 @@ test("항목 저장: 저장된 적 없는 나머지 줄을 고쳤으면 처음 r
 test("항목 저장: 이 폰에서 막 넣어 rev 를 아직 모르는 줄도 견주고 보낸다", () => {
   const part = { ...w.blankPayment("i1", "p1"), name: "계약금", amount: 1_000_000 };
   const rest = w.blankPayment("i1");
-  const { rev: _, ...fresh } = item();
+  const fresh = item();
+  delete fresh.rev;
   const server = run(make([], []), w.saveItemOps([], fresh, [part, rest]));
   const ops = w.saveItemOps([part, rest], { ...fresh, name: "예식장 본식" }, [{ ...part, name: "예약금" }, rest]);
   assert.equal(run(server, ops).wedding_payments.find((p) => p.id === "p1").name, "예약금");
@@ -302,6 +304,16 @@ test("항목 지우기: 결제 줄 먼저, 낸 돈이 있으면 못 지운다", 
   const after = run(d, w.removeItemOps(d, "i1"));
   assert.deepEqual([after.wedding_items, after.wedding_payments], [[], []]);
   assert.equal(w.removeItemOps(make([item()], [paid()]), "i1"), null);
+});
+
+test("위젯 목록: 같은 날 이름이 같은 결혼 줄도 하나씩 남는다", () => {
+  const items = [item({ name: "드레스" }), item({ id: "i2", name: "드레스", amount_min: 500_000, amount_max: 500_000 })];
+  const d = make(items, [pay({ due_on: "2025-12-20" }), pay({ id: "r:i2", item_id: "i2", due_on: "2025-12-20" })]);
+  const { up, chk } = widgetCalendar(d, "2025-12-17");
+  const mine = up.filter((u) => u.t === "드레스");
+  assert.deepEqual(mine.map((u) => [u.s, u.k, "key" in u]), [["2025-12-20", 1, false], ["2025-12-20", 1, false]]);
+  assert.equal(new Set(mine.map((u) => u.n)).size, 2);
+  assert.equal(chk["2025-12-20"][1], up.filter((u) => u.k && u.s === "2025-12-20").length);
 });
 
 test("031 전 자료(표 없음)에서도 멈추지 않는다", () => {

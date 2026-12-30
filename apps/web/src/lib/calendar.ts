@@ -228,7 +228,7 @@ export function widgetCalendar(data: Data, today: string): WidgetCalendar {
     if (checks.length) chk[date] = [checks.filter((x) => markDone(data, x)).length, checks.length];
     for (const x of sorted) {
       // 기간 일정은 걸친 날마다 들어 있어서 한 번만
-      const key = x.occ ? `${x.event!.id}:${x.occ.start}` : `${x.kind}:${date}:${x.title}`;
+      const key = x.occ ? `${x.event!.id}:${x.occ.start}` : x.wedding ? `wedding:${x.wedding.key}` : `${x.kind}:${date}:${x.title}`;
       const end = x.occ?.end ?? date;
       if (end < today || up.has(key)) continue;
       // 체크(카드값·이체·납부·할 일)는 끝낸 것도 담는다 — 위젯이 줄을 긋고 흐리게 보인다
