@@ -186,6 +186,8 @@ function readSnapshot(): Snapshot | null {
   try {
     const v = JSON.parse(localStorage.getItem(SNAPSHOT_KEY) ?? "null") as Partial<Snapshot> | null;
     // 결혼 준비 표(031)가 생기기 전 저장본은 빈 목록으로 채워 연다 — 웹을 올린 날에도 연결 없이 열리게
+    // 옛 웹은 표 없이 설정 칸만 남기므로, 그 칸도 떼어 아직 받지 않은 것을 '없음'으로 보이지 않게 한다
+    if (v?.data?.settings && WEDDING_TABLES.some((t) => !v.data![t])) v.data.settings = withoutWedding(v.data.settings);
     if (v?.data) for (const t of WEDDING_TABLES) v.data[t] ??= [];
     // 그 밖의 표가 새로 생기기 전에 남긴 저장본은 버린다 (없는 표를 읽다 멈추지 않게)
     return v && typeof v.email === "string" && (v.person === "a" || v.person === "b") && v.data?.settings && LIST_TABLES.every((t) => Array.isArray(v.data?.[t]))
