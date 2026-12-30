@@ -1,6 +1,7 @@
 import "./testImports.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { isDeepStrictEqual } from "node:util";
 import { CASES } from "./check-cases.mjs";
 
 const w = await import("./wedding.ts");
@@ -27,7 +28,8 @@ const run = (d, ops) => {
     for (const row of o.rows) {
       const i = next.findIndex((x) => x.id === row.id);
       if (i < 0) next.push({ ...row, rev: 1 });
-      else if (!o.ignore_duplicates) {
+      // 같은 내용이면 rev 를 견주기 전에 건너뛴다
+      else if (!o.ignore_duplicates && !isDeepStrictEqual({ ...next[i], ...row, rev: 0 }, { ...next[i], rev: 0 })) {
         assert.equal(row.rev, next[i].rev, "읽은 rev 를 돌려보낸다");
         next[i] = { ...next[i], ...row, rev: next[i].rev + 1 };
       }
@@ -130,8 +132,8 @@ test("냈어요와 되돌리기: 줄 하나, 없는 줄은 기본 줄을 먼저 
   }
   // 두 폰이 동시에: 둘째 폰은 이미 바뀐 줄이라 rev 가 맞지 않아 거절된다
   const d = make([item()], []);
-  const { ops } = w.payOps(only(d).lines[0], money);
-  assert.throws(() => run(run(d, ops), ops), /rev/);
+  const by = (paid_by) => w.payOps(only(d).lines[0], { ...money, paid_by }).ops;
+  assert.throws(() => run(run(d, by("a")), by("b")), /rev/);
 });
 
 test("덜 냈고 나머지는 다음에: 낸 만큼 줄이 생기고 나머지 줄은 남는다", () => {
@@ -267,6 +269,27 @@ test("항목 저장: 저장된 적 없는 나머지 줄을 고쳤으면 처음 r
   // 상대가 먼저 냈으면(rev 2) 저장 전체가 충돌로 거절된다
   const server = run(opened, w.payOps(only(opened).lines[0], { paid_on: "2025-12-20", paid_amount: 6_000_000, paid_by: "b", pay_kind: "transfer", account_id: null, installment_months: 1, spending_id: null }).ops);
   assert.throws(() => run(server, ops), /읽은 rev/);
+});
+
+test("항목 저장: 답을 잃어 다시 보낸 저장 뒤에도 다음 수정이 거절되지 않는다", () => {
+  const fresh = item();
+  delete fresh.rev;
+  const dated = { ...w.blankPayment("i1"), sort: 99, due_on: "2026-01-10" };
+  for (const rest of [dated, { ...dated, pay_kind: "transfer", paid_on: "2025-12-16", paid_amount: 6_000_000, paid_by: "a" }]) {
+    const ops = w.saveItemOps([], fresh, [rest]);
+    const server = run(run(make([], []), ops), ops);
+    // 다시 보낸 것은 모두 건너뛰어 답에 rev 가 없다 — 이 폰에는 보낸 값만 남는다
+    const here = ops.filter((o) => o.table === "wedding_payments" && !o.ignore_duplicates).reduce((x, o) => ({ ...x, ...o.rows.find((r) => r.id === "r:i1") }), {});
+    const next = run(server, w.saveItemOps([here], fresh, [{ ...here, due_on: "2026-02-10" }]));
+    assert.equal(next.wedding_payments[0].due_on, "2026-02-10");
+  }
+});
+
+test("항목 저장: 낡은 창에서 넣은 날짜는 상대가 먼저 넣은 날짜를 말없이 덮지 않고, 빈 나머지 줄에는 들어간다", () => {
+  const opened = make([item()], []);
+  const dated = (due_on) => w.saveItemOps([], item(), [{ ...w.blankPayment("i1"), sort: 99, due_on }]);
+  assert.throws(() => run(run(opened, dated("2026-01-10")), dated("2026-02-10")), /읽은 rev/);
+  assert.equal(run(run(opened, w.saveItemOps([], item(), [])), dated("2026-02-10")).wedding_payments[0].due_on, "2026-02-10");
 });
 
 test("항목 저장: 이 폰에서 막 넣어 rev 를 아직 모르는 줄도 견주고 보낸다", () => {
