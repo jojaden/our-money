@@ -384,6 +384,8 @@ export interface WeddingTodo extends Meta {
   id: string;
   title: string;
   owner: Owner;
+  /** 언제까지. 비우면 날짜 없이 보인다 */
+  due_on: string | null;
   done_on: string | null;
   done_by: Person | null;
   sort: number;

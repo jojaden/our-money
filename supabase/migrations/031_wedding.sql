@@ -100,6 +100,7 @@ create table if not exists public.wedding_todos (
   id text primary key,
   title text not null,
   owner text not null default 'joint',
+  due_on date,
   done_on date,
   done_by text,
   sort int not null default 0,
@@ -112,6 +113,7 @@ create table if not exists public.wedding_todos (
     char_length(id) between 1 and 40
     and char_length(btrim(title)) between 1 and 60
     and owner in ('joint', 'a', 'b')
+    and (due_on is null or due_on between '2000-01-01' and '2100-12-31')
     and (done_on is null) = (done_by is null)
     and (done_on is null or done_on between '2000-01-01' and '2100-12-31')
     and (done_by is null or done_by in ('a', 'b'))

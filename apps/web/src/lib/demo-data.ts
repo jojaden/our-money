@@ -236,7 +236,7 @@ function demoWedding(today: string): Pick<Data, "wedding_items" | "wedding_payme
   const pay = (item_id: string, p: Partial<WeddingPayment> = {}): WeddingPayment => ({
     id: `r:${item_id}`, item_id, name: "", amount: null, due_on: null, pay_kind: null, account_id: null, installment_months: 1, paid_on: null, paid_amount: null, paid_by: null, spending_id: null, sort: 99, ...p,
   });
-  const todo = (id: string, title: string, owner: WeddingTodo["owner"], done: string | null = null): WeddingTodo => ({ id, title, owner, done_on: done, done_by: done ? "a" : null, sort: ++sort });
+  const todo = (id: string, title: string, owner: WeddingTodo["owner"], due: number | null, done: string | null = null): WeddingTodo => ({ id, title, owner, due_on: due === null ? null : shift(today, due), done_on: done, done_by: done ? "a" : null, sort: ++sort });
   return {
     wedding_items: [
       it("wd-hall", "예식", "예식장", 5_000_000, 5_000_000, { confirmed: true }),
@@ -259,7 +259,7 @@ function demoWedding(today: string): Pick<Data, "wedding_items" | "wedding_payme
       pay("wd-trip"),
       pay("wd-spare"),
     ],
-    wedding_todos: [todo("wt-invite", "청첩장 문구 정하기", "joint"), todo("wt-stay", "신혼여행 숙소 알아보기", "b"), todo("wt-song", "축가 부탁하기", "a", shift(today, -3))],
+    wedding_todos: [todo("wt-invite", "청첩장 문구 정하기", "joint", 12), todo("wt-stay", "신혼여행 숙소 알아보기", "b", null), todo("wt-song", "축가 부탁하기", "a", -1, shift(today, -3))],
   };
 }
 
