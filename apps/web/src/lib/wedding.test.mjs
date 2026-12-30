@@ -206,18 +206,27 @@ test("확인 필요: 이은 기록이 취소됐거나 값이 달라졌을 때만
 test("항목 저장: 새 항목은 나머지 줄과 함께, 남은 돈이 생기면 나머지 줄을 채운다", () => {
   const d = make([], []);
   const it = item({ id: "n1" });
-  const after = run(d, w.saveItemOps(d, it, [pay({ id: "a1", item_id: "n1", amount: 500_000, rev: undefined })]));
+  const after = run(d, w.saveItemOps([], it, [pay({ id: "a1", item_id: "n1", amount: 500_000, rev: undefined })]));
   assert.deepEqual(after.wedding_payments.map((p) => p.id).sort(), ["a1", "r:n1"]);
   assert.equal(only(after).left.max, 6_000_000);
   // 가져온 자료: 계약금만 적힌 항목의 금액을 올리면 나머지가 생긴다
   const covered = make([item({ amount_min: 1_000_000, amount_max: 1_000_000 })], [paid({ id: "p1", amount: 1_000_000 })]);
-  const raised = run(covered, w.saveItemOps(covered, { ...covered.wedding_items[0], amount_min: 3_000_000, amount_max: 3_000_000 }, covered.wedding_payments));
+  const raised = run(covered, w.saveItemOps(covered.wedding_payments, { ...covered.wedding_items[0], amount_min: 3_000_000, amount_max: 3_000_000 }, covered.wedding_payments));
   assert.equal(only(raised).left.max, 2_000_000);
   // 손대지 않은 줄은 보내지 않는다 — 그사이 상대가 낸 줄과 부딪치지 않게
-  assert.deepEqual(w.saveItemOps(after, after.wedding_items[0], structuredClone(after.wedding_payments)).map((o) => o.table), ["wedding_items"]);
+  assert.deepEqual(w.saveItemOps(after.wedding_payments, after.wedding_items[0], structuredClone(after.wedding_payments)).map((o) => o.table), ["wedding_items"]);
   // 뺀 줄은 지운다
-  const less = run(after, w.saveItemOps(after, after.wedding_items[0], after.wedding_payments.filter((p) => p.id !== "a1")));
+  const less = run(after, w.saveItemOps(after.wedding_payments, after.wedding_items[0], after.wedding_payments.filter((p) => p.id !== "a1")));
   assert.deepEqual(less.wedding_payments.map((p) => p.id), ["r:n1"]);
+  // 창을 연 사이 상대가 넣은 줄은 지우지 않는다
+  const open = after.wedding_payments;
+  const joined = { ...after, wedding_payments: [...open, pay({ id: "late", item_id: "n1", amount: 700_000 })] };
+  assert.ok(run(joined, w.saveItemOps(open, after.wedding_items[0], open)).wedding_payments.some((p) => p.id === "late"));
+  // 낸 줄을 빼면 안 낸 것으로 돌린 뒤에 지운다 (서버는 낸 줄 삭제를 거절한다)
+  const was = [paid({ id: "p1", amount: 1_000_000 })];
+  const ops = w.saveItemOps(was, item(), []).filter((o) => o.table === "wedding_payments");
+  assert.deepEqual(ops.map((o) => o.op), ["upsert", "delete"]);
+  assert.equal(ops[0].rows.find((r) => r.id === "p1").paid_on, null);
 });
 
 test("항목 지우기: 결제 줄 먼저, 낸 돈이 있으면 못 지운다", () => {

@@ -254,14 +254,19 @@ export function linkOps(p: WeddingPayment, s: Spending): Change {
   return { ops: [upsertOp("wedding_payments", [{ ...p, ...fromSpending(s), paid_by: p.paid_by ?? s.paid_by }])], undo: (latest) => restore(latest, p) };
 }
 
-/** 항목 저장. payments 는 화면에 남아 있는 줄 전부 — 빠진 줄은 지우고 그대로인 줄은 보내지 않는다. 덮이지 않은 금액이 있으면 나머지 줄을 채운다 */
-export function saveItemOps(data: Data, item: WeddingItem, payments: WeddingPayment[]): Op[] {
+/**
+ * 항목 저장. before 는 창을 연 때의 결제 줄, payments 는 화면에 남은 줄 — 그사이 상대가 넣은 줄은 before 에 없어 지우지 않는다.
+ * 그대로인 줄은 보내지 않고, 덮이지 않은 금액이 있으면 나머지 줄을 채운다
+ */
+export function saveItemOps(before: WeddingPayment[], item: WeddingItem, payments: WeddingPayment[]): Op[] {
   const kept = new Set(payments.map((p) => p.id));
-  const now = (data.wedding_payments ?? []).filter((p) => p.item_id === item.id);
-  const gone = now.filter((p) => !kept.has(p.id)).map((p) => p.id);
+  const gone = before.filter((p) => !kept.has(p.id));
   const covered = payments.reduce((n, p) => n + (p.paid_amount ?? p.amount ?? 0), 0);
   const rows = kept.has(restId(item.id)) || covered >= item.amount_max ? payments : [...payments, { ...blankPayment(item.id), sort: 99 }];
-  return [upsertOp("wedding_items", [item]), upsertOp("wedding_payments", rows.filter((p) => !now.some((x) => x.id === p.id && JSON.stringify(x) === JSON.stringify(p)))), deleteOp("wedding_payments", gone)].filter((o) => (o.op === "upsert" ? o.rows.length : o.ids.length) > 0);
+  const changed = rows.filter((p) => !before.some((x) => x.id === p.id && JSON.stringify(x) === JSON.stringify(p)));
+  // 낸 줄은 서버가 지우지 못하게 하므로 먼저 안 낸 것으로
+  const cleared = gone.filter((p) => p.paid_on).map((p) => ({ ...p, ...UNPAID }));
+  return [upsertOp("wedding_items", [item]), upsertOp("wedding_payments", [...changed, ...cleared]), deleteOp("wedding_payments", gone.map((p) => p.id))].filter((o) => (o.op === "upsert" ? o.rows.length : o.ids.length) > 0);
 }
 
 /** 낸 돈이 있으면 null — 먼저 낸 것을 취소해야 한다 */
